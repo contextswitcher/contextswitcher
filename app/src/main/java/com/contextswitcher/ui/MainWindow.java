@@ -2358,7 +2358,7 @@ public class MainWindow {
             String title = info != null && !info.title().isBlank() ? info.title()
                     : pr.title() != null && !pr.title().isBlank() ? pr.title() : pr.url();
             Hyperlink link = new Hyperlink(title);
-            link.setTooltip(new Tooltip(pr.url()));
+            link.setTooltip(new Tooltip(TaskListCell.prStateLabel(prStateFor(pr.url())) + "\n" + pr.url()));
             link.setOnAction(event -> focusPr(task, pr));
             link.setOnMouseEntered(event -> statusBar.hover(pr.display()));
             link.setOnMouseExited(event -> statusBar.hover(null));

@@ -1864,7 +1864,16 @@ public class TaskListCell extends ListCell<Object> {
         };
         // `pr-open`, `pr-draft`, `pr-merged`, `pr-closed`, `pr-unknown` (main.css).
         String stateClass = state == null ? "pr-unknown" : "pr-" + state.name().toLowerCase(Locale.ROOT);
-        String label = state == null
+        SvgNode svg = new SvgNode(icon.path(), 12);
+        svg.getStyleClass().add(stateClass);
+        Tooltip.install(svg, new Tooltip(prStateLabel(state) + "\n" + display));
+        return svg;
+    }
+
+    /// The state as the PR tooltips name it, e.g. `PR merged`.
+    // [impl->dsn~pr-state-indicator~3]
+    static String prStateLabel(@Nullable PrState state) {
+        return state == null
                 ? "PR — state unknown (is gh or glab installed and authenticated?)"
                 : switch (state) {
                     case OPEN -> "PR open";
@@ -1872,10 +1881,6 @@ public class TaskListCell extends ListCell<Object> {
                     case MERGED -> "PR merged";
                     case CLOSED -> "PR closed (closed without merging)";
                 };
-        SvgNode svg = new SvgNode(icon.path(), 12);
-        svg.getStyleClass().add(stateClass);
-        Tooltip.install(svg, new Tooltip(label + "\n" + display));
-        return svg;
     }
 
     /// One line telling what a switch will touch: host, tmux target, IntelliJ project, URL.
