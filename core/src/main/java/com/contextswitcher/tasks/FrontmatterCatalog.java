@@ -187,7 +187,8 @@ public final class FrontmatterCatalog {
 
             // [impl->dsn~task-agent~1]
             new Field("agent", "Agent", "Category", Type.STRING,
-                    "CLI the tasks' windows run: claude (empty), claude-api, vibe or codex."),
+                    "CLI the tasks' windows run: claude (empty), claude-api, vibe or codex. "
+                            + Agent.API_KEY_HINT),
             // [impl->dsn~category-desktop-focus~4]
             new Field("desktop", "Virtual desktop", "Category", Type.DESKTOP,
                     "Name of the Windows virtual desktop this category lives on — "

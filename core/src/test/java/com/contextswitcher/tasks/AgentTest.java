@@ -54,8 +54,11 @@ class AgentTest {
 
     @Test
     void apiKeyComesFromTheShellAndMustBeSet() {
-        assertEquals("ANTHROPIC_API_KEY=${CS_ANTHROPIC_API_KEY:?} claude --resume abc"
-                + " || ANTHROPIC_API_KEY=${CS_ANTHROPIC_API_KEY:?} claude", Agent.CLAUDE_API.resumeLine("abc", false));
+        String key = "ANTHROPIC_API_KEY=${CS_ANTHROPIC_API_KEY:?"
+                + "not set, export it in .bashrc or in .envrc with direnv allow} ";
+        assertEquals(key + "claude --resume abc || " + key + "claude", Agent.CLAUDE_API.resumeLine("abc", false));
+        // The line is typed inside single quotes (tmux send-keys).
+        assertFalse(key.contains("'"));
     }
 
     @Test

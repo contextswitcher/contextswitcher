@@ -12,6 +12,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 - Each task remembers which panes it had in front: opening *Configuration* for one task no longer leaves it in front when switching to another, and switching back brings it back.
 - Text fields in the *Configuration* and *Switch actions* panes have a copy button on their right, e.g. to copy the Claude session id.
+- Picking `claude-api` as agent says where the API key goes (`CS_ANTHROPIC_API_KEY` in the host's `~/.bashrc` or an `.envrc`), and a window started without it prints that instead of `parameter null or not set`.
 
 ## [2026-11-28] - 2026-11-28
 

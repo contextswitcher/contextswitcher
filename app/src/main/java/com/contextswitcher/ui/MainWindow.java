@@ -4022,7 +4022,7 @@ public class MainWindow {
                 hint = "Remote " + name + " runs on \"" + remote
                         + "\" (configured remote; add a group CS config to override).";
             }
-            remoteHint.setText(hint);
+            remoteHint.setText(agent == Agent.CLAUDE_API ? hint + " " + Agent.API_KEY_HINT : hint);
             // ponytail: local sessions start `claude` only; teach LocalClaudeLauncher the agent's start line when wanted.
             localHint.setText(!agent.isClaude()
                     ? "Add local " + name + " is not supported yet — local sessions run Claude."
