@@ -579,7 +579,7 @@
     -fx-max-width: -1;
 }
 
-/* The Conversation lane (dsn~conversation-pane~1): ChatPane colors itself from
+/* The Conversation lane (dsn~conversation-pane~2): ChatPane colors itself from
    Modena's lookups, which AtlantaFX does not define — mapped to the theme's.
    The user's bubbles carry the accent tint, Claude's the subtle ground. */
 .chat-pane {
@@ -593,8 +593,15 @@
 .chat-pane .message-cell:outgoing .message-bubble {
     -fx-background: -color-accent-subtle;
 }
-/* AtlantaFX fixes every list cell at 3em, which cuts a bubble after its first
-   line; 24px is JavaFX's "as tall as the content". */
-.chat-pane .message-cell {
+/* AtlantaFX fixes every list cell at 3em and ShellFX's density at 1.8em
+   (`.density-s .list-view .list-cell`, which also sets the padding): a bubble
+   was cut after its first line and long ones ran into their neighbours. 24px
+   is JavaFX's "as tall as the content"; the selectors are this long to win
+   over ShellFX's three classes. The paddings are ChatPane's own. */
+.chat-pane .list-view .list-cell.message-cell {
     -fx-cell-size: 24px;
+    -fx-padding: 0.5em 0.833em 0 0.833em;
+}
+.chat-pane .list-view .list-cell.message-cell:continued {
+    -fx-padding: 0.083em 0.833em 0 0.833em;
 }

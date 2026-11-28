@@ -466,11 +466,13 @@ Covers:
 Needs: impl, utest
 
 ### Conversation lane
-`dsn~conversation-pane~1`
+`dsn~conversation-pane~2`
 
 A **Conversation** lane (a dock tab behind **Terminal**, movable like every lane) shows the chat of the session the terminal shows as bubbles: the user's messages right, in the accent tint, Claude's replies left with their Markdown rendered (`ConversationPane`, a JabRef ChatPane, MADR 0040).
 Nothing is taken off the screen: the source is the session transcript, as for `dsn~terminal-markdown-copy~1`, read over the side channel with `grep` for user and assistant lines minus tool calls, tool results, thinking and logged API requests, and `tail -n 80` (`ClaudeConversation`).
-Consecutive text lines of one assistant message id form one reply; subagent lines, meta lines and slash-command echoes are skipped.
+Consecutive text lines of one assistant message id form one reply; subagent lines and meta lines are skipped.
+A user line shows what the user typed: the `<system-reminder>` blocks Claude Code appends and the `<pasted_content>` tags around a paste are removed, and a line that is Claude Code's own — it starts with a tag: a background task's notification, a slash or `!` command and its output — or the summary a compaction leaves (`isCompactSummary`) is no message.
+A line of dashes in a user message gets a blank line before it, so Markdown does not turn the text above it into a heading.
 
 * The transcript is read when the shown session changes and on every change of its window's poll status (`dsn~task-running-indicator~8`) — a message taken, a reply finished — and by **Refresh**; not while the lane is hidden behind another tab, then once it shows.
   An unchanged answer leaves the view alone, so reading keeps its place.
@@ -478,6 +480,9 @@ Consecutive text lines of one assistant message id form one reply; subagent line
 * Links open through the app's URL opener.
 
 The lane is read-only; a session without a recorded session id shows a hint instead.
+
+`main.css` gives the pane what the app's stylesheets take from it: ChatPane's Modena color lookups mapped to the theme's, and list cells as tall as their content — AtlantaFX fixes them at `3em` and ShellFX's density at `1.8em` with a three-class selector (`.density-s .list-view .list-cell`), which cut every bubble to one line and let long ones run into their neighbours.
+`ConversationInWindowUiTest` checks the bubbles inside the real main window, where alone the ShellFX rule applies.
 
 Tags: windows, linux
 

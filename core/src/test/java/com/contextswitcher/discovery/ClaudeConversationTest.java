@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-// [utest->dsn~conversation-pane~1]
+// [utest->dsn~conversation-pane~2]
 class ClaudeConversationTest {
 
     @Test
@@ -37,5 +37,25 @@ class ClaudeConversationTest {
                 new Message(true, "Sort the list", Instant.parse("2026-11-28T11:50:00Z")),
                 new Message(false, "Done.\n\n**P1** first.", Instant.parse("2026-11-28T11:51:00Z")),
                 new Message(true, "And this?", Instant.parse("2026-11-28T11:52:00Z")));
+    }
+
+    @Test
+    void userLinesKeepOnlyWhatTheUserTyped() {
+        assertThat(ClaudeConversation.typed("<task-notification>\n<task-id>b1</task-id>\n</task-notification>")).isEmpty();
+        assertThat(ClaudeConversation.typed("<bash-input>ls</bash-input>")).isEmpty();
+        assertThat(ClaudeConversation.typed(
+                "<pasted_content id=\"4c89\">\nEmulator via Docker?\n</pasted_content id=\"4c89\">"
+                        + "\n\n<system-reminder>\nprivate\n</system-reminder>"))
+                .isEqualTo("Emulator via Docker?");
+        // No setext heading out of the line above the dashes.
+        assertThat(ClaudeConversation.typed("between the lines\n-----\ntext")).isEqualTo("between the lines\n\n-----\ntext");
+        assertThat(ClaudeConversation.typed("a < b and <T> generics")).isEqualTo("a < b and <T> generics");
+    }
+
+    @Test
+    void theSummaryOfACompactionIsNotAMessage() {
+        assertThat(ClaudeConversation.parse(
+                "{\"type\":\"user\",\"isCompactSummary\":true,\"message\":{\"role\":\"user\",\"content\":\"This session is being continued\"}}"))
+                .isEmpty();
     }
 }

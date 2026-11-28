@@ -8,6 +8,11 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 ## [Unreleased]
 
+### Fixed
+
+- The *Conversation* tab's bubbles are as tall as their text; before, each was cut to one line and long messages ran over their neighbours.
+- The *Conversation* tab shows only what you typed as your messages: no background-task notifications, command output, compaction summaries or the tags around pasted text, and a line of dashes no longer turns the text above it into a heading.
+
 ### Changed
 
 - Each task remembers which panes it had in front: opening *Configuration* for one task no longer leaves it in front when switching to another, and switching back brings it back.
