@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test
 
 /// Against a local stand-in for GitHub and nightly.link: the newest day
 /// release and dev run, which of them wins, and both downloads.
-// [utest->dsn~android-update-hint~5]
+// [utest->dsn~android-update-hint~6]
 class AppUpdatesTest {
 
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).also { it.start() }

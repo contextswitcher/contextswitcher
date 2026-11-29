@@ -4,6 +4,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.contextswitcher.android.settings.RepoSettings
 import com.contextswitcher.android.settings.SettingsStore
@@ -19,9 +20,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/// The task list offers *Update* exactly when the newest dev build is another
-/// commit than the running build's (the release lookup fails here).
-// [utest->dsn~android-update-hint~5]
+/// The task list offers the update exactly when the newest dev build is another
+/// commit than the running build's (the release lookup fails here), and a tap
+/// on the version line asks again.
+// [utest->dsn~android-update-hint~6]
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class UpdateHintTest {
@@ -63,8 +65,7 @@ class UpdateHintTest {
     fun `a newer dev build shows Update`() {
         showTaskList(runningCommit = "older")
 
-        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithText("Update").fetchSemanticsNodes().isNotEmpty() }
-        composeRule.onNodeWithText("Update").assertExists()
+        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithText("Update to dev newer").fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test
@@ -72,7 +73,19 @@ class UpdateHintTest {
         showTaskList(runningCommit = "newer")
 
         composeRule.waitUntil(10_000) { runLookups.get() > 0 }
-        composeRule.waitForIdle()
-        composeRule.onNodeWithText("Update").assertDoesNotExist()
+        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithText("No update available").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithText("Update to dev newer").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a tap on the version line checks again`() {
+        showTaskList(runningCommit = "newer")
+        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithText("No update available").fetchSemanticsNodes().isNotEmpty() }
+        val lookups = runLookups.get()
+
+        composeRule.onNodeWithText(BuildConfig.GIT_COMMIT_LINE).performClick()
+
+        composeRule.waitUntil(10_000) { runLookups.get() > lookups }
+        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithText("No update available").fetchSemanticsNodes().isNotEmpty() }
     }
 }
