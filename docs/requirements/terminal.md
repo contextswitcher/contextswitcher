@@ -25,7 +25,7 @@ Next to the terminal, the task's Claude chat can be read as a conversation in wh
 The terminal shows both as one stream of rendered text, where a long message of one's own is hard to tell from the reply below it.
 From a message, an answer to it can be started without retyping what it is about.
 
-Tags: windows, linux
+Tags: windows, linux, android
 
 Covers:
 - feat~remote-development-context~1

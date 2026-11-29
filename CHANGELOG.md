@@ -8,6 +8,10 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 ## [Unreleased]
 
+### Added
+
+- Android: a *Conversation* page between Terminal and Queue shows the task's Claude chat as bubbles, your messages on the right and Claude's replies on the left; *Reply* under a message starts an answer in the queue's message box.
+
 ### Fixed
 
 - The *Conversation* tab's bubbles are as tall as their text; before, each was cut to one line and long messages ran over their neighbours.

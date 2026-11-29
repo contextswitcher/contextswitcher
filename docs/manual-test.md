@@ -1401,9 +1401,16 @@ Install the debug APK (`:android:assembleDebug`), a task backup repo (MADR 0011)
 Needs the debug APK on a tablet (e.g. Lenovo Idea Tab) with synced tasks.
 
 - [ ] Landscape → the task list on the left, *Select a task* on the right.
-- [ ] Tap a task → its detail opens on the right, the list stays; Terminal and Queue show side by side, no tabs.
+- [ ] Tap a task → its detail opens on the right, the list stays; Terminal and Queue show side by side; the left column has *Terminal* / *Conversation* tabs.
 - [ ] Tap another task → the right side switches to it; the Queue message box is empty.
 - [ ] Rotate to portrait → the phone layout: the open task full screen with Terminal/Queue tabs; *Back* returns to the list.
+
+## Android conversation page (`dsn~android-conversation~1`)
+
+- [ ] Open a task with a running Claude session, swipe from Terminal to **Conversation** → your messages sit on the right, Claude's replies on the left, the newest at the bottom.
+- [ ] Send a message, wait for the answer, tap **Refresh** → both appear.
+- [ ] Tap **Reply** under one of Claude's messages → the Queue page opens with `> <first line>` in the box and the keyboard up; what the box held before is under *Drafts on this phone*.
+- [ ] On a tablet in landscape: the left column has *Terminal* / *Conversation* tabs; **Reply** fills the box on the right.
 
 ## Android Auto head unit (`dsn~android-auto-tasks~1` / `dsn~android-auto-message~1`)
 

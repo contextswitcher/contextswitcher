@@ -57,7 +57,7 @@ final class ConversationPane {
         this.source = source;
         chat.setMessageLayout(MessageLayout.BUBBLES);
         chat.setMessageRenderer(MessageRenderer.markdown());
-        chat.getMessageActions().add(new MessageAction("Reply", message -> composer.accept(quote(message.text()))));
+        chat.getMessageActions().add(new MessageAction("Reply", message -> composer.accept(ClaudeConversation.quote(message.text()))));
         hint.getStyleClass().add(Styles.TEXT_MUTED);
         hint.setMouseTransparent(true);
         Button refresh = new Button("Refresh");
@@ -129,12 +129,5 @@ final class ConversationPane {
         hint.setText(shown == null ? "No Claude session recorded for this window."
                 : "No messages in the transcript yet.");
         hint.setVisible(chat.getMessages().isEmpty());
-    }
-
-    /// The start of an answer to `text`: its first line as a Markdown quote,
-    /// so Claude knows what the answer is about, then room to type.
-    static String quote(String text) {
-        String first = text.lines().filter(line -> !line.isBlank()).findFirst().orElse("").strip();
-        return "> " + (first.length() > 200 ? first.substring(0, 200) + "…" : first) + "\n\n";
     }
 }

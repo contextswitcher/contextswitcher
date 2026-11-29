@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.contextswitcher.android.queue.DraftStore
 import com.contextswitcher.android.watch.TaskWatchService
+import com.contextswitcher.discovery.ClaudeConversation
 import com.contextswitcher.discovery.TmuxDiscovery
 import com.contextswitcher.discovery.TmuxSync
 import com.contextswitcher.queue.MessageSender
@@ -69,8 +70,8 @@ import kotlinx.coroutines.withContext
 /// in landscape) the app shows side by side what a phone pages through.
 val EXPANDED_WIDTH: Dp = 840.dp
 
-/// Tapping a task row (main list) opens this: the desktop's terminal/queue
-/// columns as swipeable pager pages (side by side from [EXPANDED_WIDTH] on), system back returns to the list. The
+/// Tapping a task row (main list) opens this: the desktop's terminal,
+/// conversation and queue as swipeable pager pages (side by side from [EXPANDED_WIDTH] on), system back returns to the list. The
 /// task's effective remote and tmux target are [Task.remote] and
 /// [Task.TmuxConfig.target] directly — unlike `intellij`/`browser`/
 /// `folders`, a category's `CONTEXTSWITCHER.md` never supplies defaults for
@@ -79,6 +80,7 @@ val EXPANDED_WIDTH: Dp = 840.dp
 // [impl->dsn~android-terminal-snapshot~3]
 // [impl->dsn~android-queue-send~2]
 // [impl->dsn~android-finish-notification~1]
+// [impl->dsn~android-conversation~1]
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TaskDetailScreen(
@@ -104,13 +106,13 @@ fun TaskDetailScreen(
     var liveTask by remember(task.id()) { mutableStateOf(task) }
     val tmux = liveTask.tmux()
     val remote = liveTask.remote()
-    val titles = listOf("Terminal", "Queue")
+    val titles = listOf("Terminal", "Conversation", "Queue")
     // Swiping past Terminal or Queue lands on a page naming the neighbouring
     // task in the list, which then opens: paging quickly through the tasks.
     // [impl->dsn~android-task-swipe~1]
     val firstPage = if (previousTask != null) 1 else 0
     val pageCount = firstPage + titles.size + (if (nextTask != null) 1 else 0)
-    val pagerState = rememberPagerState(initialPage = firstPage + if (startAtQueue) 1 else 0, pageCount = { pageCount })
+    val pagerState = rememberPagerState(initialPage = firstPage + if (startAtQueue) titles.lastIndex else 0, pageCount = { pageCount })
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.settledPage }.collect { page ->
             when (page - firstPage) {
@@ -122,6 +124,9 @@ fun TaskDetailScreen(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     var queuedMessages by remember(task.id()) { mutableStateOf<List<String>>(emptyList()) }
+    // A *Reply* tapped on the conversation page, until the queue page took it into its box.
+    var reply by remember(task.id()) { mutableStateOf<String?>(null) }
+    var wideConversation by remember(task.id()) { mutableStateOf(false) }
 
     LaunchedEffect(task.id()) {
         val synced = task.tmux()?.window()
@@ -203,8 +208,26 @@ fun TaskDetailScreen(
                 NoLiveSessionPage(modifier = modifier)
             }
         }
+        val conversation: @Composable (Modifier, Boolean) -> Unit = { modifier, active ->
+            val claude = liveTask.claude()
+            val sessionId = claude?.sessionId()
+            ConversationPage(
+                fetch = {
+                    if (remote == null || claude == null || sessionId == null) emptyList()
+                    else ClaudeConversation(ssh).fetch(remote, claude.cwd(), sessionId)
+                },
+                active = active,
+                onReply = {
+                    reply = it
+                    scope.launch { pagerState.animateScrollToPage(firstPage + titles.lastIndex) }
+                },
+                modifier = modifier,
+            )
+        }
         val queue: @Composable (Modifier) -> Unit = { modifier ->
             QueuePage(
+                prefill = reply,
+                onPrefillTaken = { reply = null },
                 task = task,
                 queuedMessages = queuedMessages,
                 draftStore = draftStore,
@@ -243,7 +266,15 @@ fun TaskDetailScreen(
             if (maxWidth >= EXPANDED_WIDTH) {
                 // [impl->dsn~android-large-screen~1]
                 Row(modifier = Modifier.fillMaxSize()) {
-                    terminal(Modifier.weight(0.6f).fillMaxHeight())
+                    // No room for a third column: the conversation takes the terminal's.
+                    Column(modifier = Modifier.weight(0.6f).fillMaxHeight()) {
+                        PrimaryTabRow(selectedTabIndex = if (wideConversation) 1 else 0) {
+                            titles.take(2).forEachIndexed { index, title ->
+                                Tab(selected = wideConversation == (index == 1), onClick = { wideConversation = index == 1 }, text = { Text(title) })
+                            }
+                        }
+                        if (wideConversation) conversation(Modifier.fillMaxSize(), true) else terminal(Modifier.fillMaxSize())
+                    }
                     VerticalDivider()
                     queue(Modifier.weight(0.4f).fillMaxHeight())
                 }
@@ -265,7 +296,8 @@ fun TaskDetailScreen(
                         when (page - firstPage) {
                             -1 -> NeighbourPage("Previous task", previousTask)
                             0 -> terminal(Modifier.fillMaxSize())
-                            1 -> queue(Modifier.fillMaxSize())
+                            1 -> conversation(Modifier.fillMaxSize(), pagerState.currentPage == page)
+                            2 -> queue(Modifier.fillMaxSize())
                             else -> NeighbourPage("Next task", nextTask)
                         }
                     }

@@ -18,6 +18,7 @@ import org.tinylog.Logger;
 /// (`~/.claude/projects/<encoded-cwd>/<session>.jsonl`). The terminal shows
 /// both in one stream of rendered text; the transcript names the speaker.
 // [impl->dsn~conversation-pane~2]
+// [impl->dsn~android-conversation~1]
 public class ClaudeConversation {
 
     /// One message; `text` is the Markdown as written.
@@ -91,7 +92,7 @@ public class ClaudeConversation {
             }
             for (JsonNode block : content) {
                 if ("text".equals(block.path("type").asText())) {
-                    text.append(text.isEmpty() ? "" : "\n\n").append(block.path("text").asText());
+                    text.append(text.length() == 0 ? "" : "\n\n").append(block.path("text").asText());
                 }
             }
             String body = fromUser ? typed(text.toString()) : text.toString().strip();
@@ -100,7 +101,8 @@ public class ClaudeConversation {
             }
             String id = fromUser ? null : entry.path("message").path("id").asText(null);
             if (id != null && Objects.equals(id, lastId) && !messages.isEmpty()) {
-                Message last = messages.removeLast();
+                // Not removeLast(): the phone runs this, and that is Android 15 or later.
+                Message last = messages.remove(messages.size() - 1);
                 messages.add(new Message(false, last.text() + "\n\n" + body, last.at()));
             } else {
                 messages.add(new Message(fromUser, body, timestamp(entry)));
@@ -124,6 +126,13 @@ public class ClaudeConversation {
     static String typed(String text) {
         String body = PASTE_TAG.matcher(REMINDER.matcher(text).replaceAll("")).replaceAll("").strip();
         return WRAPPED.matcher(body).matches() ? "" : UNDERLINE.matcher(body).replaceAll("\n");
+    }
+
+    /// The start of an answer to `text`: its first line as a Markdown quote,
+    /// so Claude knows what the answer is about, then room to type.
+    public static String quote(String text) {
+        String first = text.lines().filter(line -> !line.isBlank()).findFirst().orElse("").strip();
+        return "> " + (first.length() > 200 ? first.substring(0, 200) + "…" : first) + "\n\n";
     }
 
     private static Instant timestamp(JsonNode entry) {

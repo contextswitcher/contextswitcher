@@ -1,0 +1,65 @@
+package com.contextswitcher.android.ui
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import com.contextswitcher.android.queue.DraftStore
+import com.contextswitcher.queue.MessageSender
+import com.contextswitcher.ssh.SshCommandRunner
+import com.contextswitcher.ssh.SshCommandRunner.SshResult
+import com.contextswitcher.tasks.Task
+import com.contextswitcher.tasks.TaskStatus
+import kotlin.io.path.createTempDirectory
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/// The Conversation tab shows the chat's messages; *Reply* on one starts an
+/// answer in the queue page's box.
+// [utest->dsn~android-conversation~1]
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w400dp-h800dp")
+class ConversationPageTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val transcript = """
+        {"type":"user","timestamp":"2026-11-28T11:50:00Z","message":{"role":"user","content":"Sort the list"}}
+        {"type":"assistant","timestamp":"2026-11-28T11:51:00Z","message":{"id":"m1","role":"assistant","content":[{"type":"text","text":"Sorted by name."}]}}
+    """.trimIndent()
+
+    @Test
+    fun `reply on a message of the conversation starts an answer in the queue box`() {
+        val task = Task("b", "b", TaskStatus.ACTIVE, "host", Task.TmuxConfig("0", "@1"), null, null, null,
+            Task.ClaudeConfig("/home/o/repo", "abc", null, null), null, emptyList(), emptyList(), emptyList(), null, null, "")
+        val ssh = object : SshCommandRunner {
+            override fun run(host: String, remoteCommand: List<String>) =
+                SshResult(0, if (remoteCommand.any { it.endsWith("/abc.jsonl") }) transcript else "", "")
+
+            override fun runWithInput(host: String, remoteCommand: List<String>, input: ByteArray) = run(host, remoteCommand)
+        }
+        val dir = createTempDirectory("conversation")
+        composeRule.setContent {
+            MaterialTheme {
+                Surface {
+                    TaskDetailScreen(task, dir, DraftStore(dir), ssh, MessageSender(ssh, dir), onBack = {})
+                }
+            }
+        }
+        composeRule.onNodeWithText("Conversation").performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithText("Sorted by name.").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithText("Sort the list").assertExists()
+
+        composeRule.onAllNodesWithText("Reply")[1].performClick()
+
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("> Sorted by name.", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+}

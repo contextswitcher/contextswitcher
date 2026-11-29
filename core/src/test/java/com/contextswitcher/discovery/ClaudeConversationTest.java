@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 
 // [utest->dsn~conversation-pane~2]
+// [utest->dsn~android-conversation~1]
 class ClaudeConversationTest {
 
     @Test
@@ -57,5 +58,11 @@ class ClaudeConversationTest {
         assertThat(ClaudeConversation.parse(
                 "{\"type\":\"user\",\"isCompactSummary\":true,\"message\":{\"role\":\"user\",\"content\":\"This session is being continued\"}}"))
                 .isEmpty();
+    }
+
+    @Test
+    void aReplyStartsWithTheFirstLineQuoted() {
+        assertThat(ClaudeConversation.quote("\n**Done.** All green.\nMore")).isEqualTo("> **Done.** All green.\n\n");
+        assertThat(ClaudeConversation.quote("x".repeat(300))).isEqualTo("> " + "x".repeat(200) + "…\n\n");
     }
 }

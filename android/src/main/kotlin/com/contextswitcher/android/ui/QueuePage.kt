@@ -84,6 +84,9 @@ fun QueuePage(
     attachments: AttachmentStore? = null,
     enqueuedStore: DraftStore? = null,
     transferToDesktop: (suspend (String) -> String?)? = null,
+    // Text to put into the box (a reply started on the conversation page); taken once.
+    prefill: String? = null,
+    onPrefillTaken: () -> Unit = {},
 ) {
     var draft by remember(task.id()) { mutableStateOf(runCatching { draftStore.loadUnsent(task.id()) }.getOrDefault("")) }
     var drafts by remember(task.id()) { mutableStateOf(draftStore.load(task.id())) }
@@ -152,6 +155,13 @@ fun QueuePage(
         changeDraft(text)
         boxOrigin = origin
         boxFocus.requestFocus()
+    }
+
+    LaunchedEffect(prefill) {
+        if (prefill != null) {
+            edit(prefill)
+            onPrefillTaken()
+        }
     }
 
     /// Deletes the desktop-queued message `origin`, once its edit was sent.
