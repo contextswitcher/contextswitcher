@@ -219,7 +219,9 @@ A task's own frontmatter always wins over these defaults.
 * `baseBranch:` is what the category's task worktrees branch from — the base of the refactoring view and badge; unset means `origin/main`.
 * `agent:` is the coding-agent CLI the category's tasks run in their tmux window: `claude` (the default), `claude-api`, `vibe` (Mistral Vibe) or `codex` (OpenAI Codex); a task picks its own with `agent:` under its `claude:` section.
   It is read whenever the app starts or resumes a window, so changing it applies to the next start, and a recorded session id of the old agent is useless to the new one (the window then starts fresh).
-  `claude-api` is Claude Code billed to an API key instead of the subscription — useful when the subscription's limit is reached: the line typed is `ANTHROPIC_API_KEY=${CS_ANTHROPIC_API_KEY:?} claude`, so the key comes from `CS_ANTHROPIC_API_KEY` in the remote shell — from direnv (an `.envrc` in the working directory with `export CS_ANTHROPIC_API_KEY=…`, after `direnv allow`) or `~/.bashrc` — and a plain `claude` in the same folder keeps using the subscription.
+  `claude-api` is Claude Code billed to an API key instead of the subscription — useful when the subscription's limit is reached: the line typed is `ANTHROPIC_API_KEY=${CS_ANTHROPIC_API_KEY:?…} claude`, so the key comes from `CS_ANTHROPIC_API_KEY` in the remote shell — from direnv (an `.envrc` in the working directory with `export CS_ANTHROPIC_API_KEY=…`, after `direnv allow`) or `~/.bashrc` — and a plain `claude` in the same folder keeps using the subscription.
+  Without the variable the window prints `CS_ANTHROPIC_API_KEY: not set, export it in .bashrc or in .envrc with direnv allow` and starts nothing.
+  The key's organization needs purchased credits: the monthly API credits included in Max, Ultra and Team plans [do not cover Claude Code](https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers) ("Credit balance too low").
   Claude Code asks once whether to use the key.
   For Vibe and Codex, resume continues their last session in the folder, and `claudeAuto` means `--auto-approve` or `--dangerously-bypass-approvals-and-sandbox`.
   Their model (and Codex's effort) is picked in *Add task* and applies at the start only — their `/model` opens a picker the app cannot drive; Vibe's thinking level is Vibe's own.
@@ -303,7 +305,7 @@ Recommended on the remote: `tmux set -g mouse on` (wheel scrolls inside tmux) an
 * **Colors** follow the app theme: Everforest under an Everforest theme, plain black or white otherwise. The mirror can only recolour ANSI 0–15, so a remote program emitting 24-bit colour keeps its own — see [Theme](#theme) for making Claude Code match.
 * **Scrollback, copy, Jump to bottom, Clear input** — the ordinary terminal affordances, plus a button that clears a half-typed prompt.
   `Ctrl`+wheel zooms the terminal font (`Ctrl`+`0` resets it); the size is remembered across restarts and applies to every task's terminal.
-* **Conversation** — a tab behind the terminal shows the same chat as bubbles, your messages on the right and Claude's replies on the left with their Markdown rendered; **Reply** on a message starts an answer in the queue ([`dsn~conversation-pane~1`](docs/requirements/terminal.md)).
+* **Conversation** — a tab behind the terminal shows the same chat as bubbles, your messages on the right and Claude's replies on the left with their Markdown rendered; **Reply** on a message starts an answer in the queue ([`dsn~conversation-pane~3`](docs/requirements/terminal.md)).
 * **Markdown copy** — a selection of Claude's text is copied as the Markdown Claude wrote, and **Copy reply** copies the whole last reply; `autoCopyReplies: true` copies each reply as it finishes.
 * **Links** — URLs are clickable, and so are issue numbers: `#17038` or `PR 17038` opens that issue or PR of the category's `repo:` (guessed from the checkout's git remote when the category names none). Hovering any link spells out its target in the status bar.
 * **Show diff** — pages the task workspace's uncommitted changes, or the last commit when the worktree is clean, through the remote's own git pager in a throwaway tmux window. With `@cs_commit` published and the category's `mainCheckout:` set, it still works after the session deleted its worktree — [see below](#let-claude-report-its-state-remote-setup).
@@ -460,7 +462,7 @@ The rest of this section is for setting it up by hand, and for the optional part
       {"hooks": [{"type": "command", "command": "[ -n \"$TMUX_PANE\" ] && tmux set -w -t \"$TMUX_PANE\" @cs_status waiting 2>/dev/null || true"}]}
     ],
     "Notification": [
-      {"hooks": [{"type": "command", "command": "[ -n \"$TMUX_PANE\" ] && tmux set -w -t \"$TMUX_PANE\" @cs_status attention 2>/dev/null || true"}]}
+      {"matcher": "permission_prompt|elicitation_dialog", "hooks": [{"type": "command", "command": "[ -n \"$TMUX_PANE\" ] && tmux set -w -t \"$TMUX_PANE\" @cs_status attention 2>/dev/null || true"}]}
     ],
     "SessionStart": [
       {"hooks": [{"type": "command", "command": "[ -n \"$TMUX_PANE\" ] && tmux set -w -t \"$TMUX_PANE\" @cs_session_id \"$(jq -r .session_id)\" 2>/dev/null || true"}]},
@@ -478,8 +480,8 @@ Claude Code run **outside** tmux on the same host — an ordinary ssh shell, an 
 That window is normally ContextSwitcher's own `cs-mirror-<name>` mirror session, whose current window is whatever the terminal pane last selected — so the stray session publishes its id, status, workspace and model onto **the task you are looking at**.
 A stamped `@cs_session_id` then differs from that task's recorded one, `TmuxWindowOwnership` (`dsn~tmux-window-ownership~4`) reads it as a stolen window, and the next switch resurrects a second window for a task whose own session is still running in the first (field report 2026-09-09).
 
-`UserPromptSubmit` → **working**, `Stop` (Claude finished responding) → **waiting**, `Notification` (Claude asks a question or waits for a permission) → **attention**.
-The row's dot follows traffic-light semantics: yellow while working, green once Claude is done and waits for the next prompt, red when it needs you — a question, a permission or the usage limit, told apart by the dot's tooltip. A legend at the left of the status bar names the colours.
+`UserPromptSubmit` → **working**, `Stop` (Claude finished responding) → **waiting**, `Notification` (Claude asks a question or waits for a permission) → **attention**; the matcher keeps out the *idle* notification Claude sends a minute after a finished turn, which would turn every idle task into "attention".
+The row's dot follows traffic-light semantics: yellow while working, green once Claude is done and waits for the next prompt, cyan when it asks you a question or a permission, dark red when it is blocked — the usage limit or a missing `/login`. A legend at the left of the status bar names the colours.
 No hook fires when a session runs into its **usage limit** — the turn just ends, so the `Stop` hook reports the ordinary "waiting".
 The app therefore greps the tail of each Claude pane for Claude Code's limit message and marks those tasks as **limit**, sorted and counted as awaiting your input.
 A turn cut short by an **API error** is detected the same way and simply told to `continue`, retried every five minutes while the error is still on screen.
@@ -585,7 +587,7 @@ The app never creates or configures the repository, and a failed sync never disr
 
 ## Android companion app
 
-A native Android app reads the same task repository from your phone: the task list grouped by folder with status and tags, a terminal page showing the task's tmux window (`capture-pane`, refreshed while visible), and a queue page listing the pending messages and sending a new one straight into the chat over SSH ([`docs/requirements/android.md`](docs/requirements/android.md), MADR 0026–0028).
+A native Android app reads the same task repository from your phone: the task list grouped by folder with status and tags, a terminal page showing the task's tmux window (`capture-pane`, refreshed while visible), a conversation page showing the same chat as bubbles, Markdown rendered, with **Reply** per message, and a queue page listing the pending messages and sending a new one straight into the chat over SSH ([`docs/requirements/android.md`](docs/requirements/android.md), MADR 0026–0028).
 
 The sync runs over HTTPS with a personal access token (a new task is the phone's only push); SSH uses an in-process client (no `ssh` binary on Android) with trust-on-first-use host keys and a single OpenSSH private key from the settings screen; a remote the phone cannot reach directly gets a jump host there (*Jump hosts*, `user@host via user@jump`, the phone's `ProxyJump`).
 Build it with `gradlew :android:assembleDebug`; the module is only included when an Android SDK is configured (`ANDROID_HOME` or `local.properties`), so SDK-less machines build exactly as before.

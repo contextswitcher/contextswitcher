@@ -247,9 +247,9 @@ Covers:
 Needs: impl, utest
 
 ### Running dot on the task row
-`dsn~android-running-dot~2`
+`dsn~android-running-dot~4`
 
-Each task row leads with the desktop's running dot (`dsn~task-running-indicator~8`): yellow while the session works, green when its turn is done, red when it asks or hit its usage limit, magenta when its turn was interrupted (`dsn~claude-interrupt-detection~1`), transparent (keeping the slot) when unknown.
+Each task row leads with the desktop's running dot (`dsn~task-running-indicator~10`): yellow while the session works, green when its turn is done, cyan when it asks, dark red when it is blocked (usage limit or `/login`), magenta when its turn was interrupted (`dsn~claude-interrupt-detection~1`), transparent (keeping the slot) when unknown.
 While the list is on screen, `TaskListScreen` polls `TmuxStatusPoller.statusCommand()` once per remote every 10 s (`pollStatuses`, shared with the head unit, `dsn~android-auto-tasks~1`), and again whenever the list is reloaded.
 Ceiling: a window recorded by name instead of id shows no dot.
 
@@ -272,6 +272,24 @@ Tags: android
 
 Covers:
 - req~android-task-list~1
+
+Needs: impl, utest
+
+### Conversation page
+`dsn~android-conversation~2`
+
+`TaskDetailScreen` has a *Conversation* page between Terminal and Queue: `ConversationPage` shows what `ClaudeConversation` reads from the task's session transcript (the reader and its filtering are the desktop's, `dsn~conversation-pane~3`) as bubbles, the user's messages on the right in the primary container colour and Claude's replies on the left.
+The session is the one the synced task file records (`claude.cwd`, `claude.sessionId`); without one the page says *No conversation to show*.
+The transcript is read when the page comes into view and on *Refresh* — not while the page is only kept composed beside the terminal, and not on a timer, so mobile data pays for it only when it is looked at; a failed read keeps what is shown.
+*Reply* under a message puts `ClaudeConversation.quote` of it into the queue page's message box (whatever the box held is kept as a draft, as for *Edit*) and moves there.
+In the tablet layout the conversation shares the terminal's column behind a two-tab row.
+Messages are rendered as Markdown by `multiplatform-markdown-renderer` (MADR 0041), headings in the title sizes so they fit a bubble; the text can be selected.
+One `ClaudeConversation` serves the whole app run (`conversationOf`), so reopening a task fetches only what came since its last read.
+
+Tags: android
+
+Covers:
+- req~conversation-view~1
 
 Needs: impl, utest
 
@@ -313,6 +331,20 @@ Tags: android
 
 Covers:
 - req~android-task-list~1
+
+Needs: impl, utest
+
+### Sort the task list
+`dsn~android-task-sort~1`
+
+The task list's ⋮ menu offers the desktop's three sort modes (`dsn~task-sort-modes~2`) as *Sort: Last update*, *Sort: Alphabetical* and *Sort: Action needed*, the chosen one ticked; the choice is kept across restarts and defaults to *Last update*, as on the desktop.
+`sortTaskList` applies `:core`'s `TaskOrder` comparator to each shown group, so error rows, the status blocks and pinned tasks order the same as on the desktop.
+*Action needed* reads the polled `@cs_status` (`dsn~android-running-dot~4`) and re-sorts on every poll; *Last update* reads each task file's newest commit (`lastCommitMillis`), since the phone's file times are those of the clone or pull.
+
+Tags: android
+
+Covers:
+- req~task-sort-modes~2
 
 Needs: impl, utest
 
@@ -366,6 +398,18 @@ Needs: impl, utest
 
 Right of *Refresh*, *Bottom* scrolls the terminal page to the end of what is loaded; it is enabled only while the reader is scrolled up (`followEnd` false).
 Reaching the end resumes following and the poll as in `dsn~android-terminal-snapshot~3`.
+
+Tags: android
+
+Covers:
+- req~android-terminal-snapshot~3
+
+Needs: impl, utest
+
+### Links in the terminal
+`dsn~android-terminal-links~1`
+
+`SgrParser.linkify` turns every `http(s)://` URL of the parsed capture into a `LinkAnnotation.Url`, underlined, without trailing sentence punctuation; tapping it opens the URL in the browser, and the text stays selectable.
 
 Tags: android
 
@@ -544,7 +588,7 @@ Needs: impl, utest
 `com.contextswitcher.android.watch.TaskWatchService` is a foreground service (type `specialUse`) that `TaskDetailScreen` starts for a task with `remote` and `tmux`, requesting `POST_NOTIFICATIONS` first where Android needs it; a new start replaces the watched task.
 Every 10 s it runs `:core`'s read-only `TmuxStatusPoller.statusCommand()` over its own `SshjCommandRunner` and reads the watched window's status with `TmuxStatusPoller.parseInto(…, idleThresholdSeconds)` at 120 s — the desktop poller itself never runs on the phone, since it also types into windows.
 A window recorded by name is resolved to its id once (`tmux display-message -p '#{window_id}'`).
-`com.contextswitcher.android.watch.FinishWatch` alerts only on a status change after `working` was seen: `waiting`/`done` → *Claude finished*, `attention` → *Claude needs you* (the turn stays open), `limit` → *Claude hit its usage limit*, `interrupted` → *Claude was interrupted*.
+`com.contextswitcher.android.watch.FinishWatch` alerts only on a status change after `working` was seen: `waiting`/`done` → *Claude finished*, `attention` → *Claude needs you* (the turn stays open), `limit` → *Claude is blocked: usage limit or /login*, `interrupted` → *Claude was interrupted*.
 The alert is skipped while the app is started and shows that task's detail screen; its tap intent opens `MainActivity` (`singleTop`) on the task.
 The ongoing notification shows the last status and poll time, or why the poll failed, and its *Stop* action ends the service.
 

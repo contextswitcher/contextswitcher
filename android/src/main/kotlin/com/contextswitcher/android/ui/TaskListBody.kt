@@ -184,23 +184,25 @@ fun sessionStatus(task: Task, statuses: Map<String, String>): String? {
     return statuses[TmuxStatusPoller.key(remote, window)]
 }
 
-/// The desktop row's running dot (`dsn~task-running-indicator~8`) in
+/// The desktop row's running dot (`dsn~task-running-indicator~10`) in
 /// Paul Tol's "bright" colours: yellow working, green done (waiting for the
-/// next prompt), red when stuck on the user, magenta when the turn was
+/// next prompt), cyan when it asks you, dark red when blocked (usage limit, /login), magenta when the turn was
 /// interrupted (`dsn~claude-interrupt-detection~1`). Unknown keeps the slot so titles stay aligned.
-// [impl->dsn~android-running-dot~2]
+// [impl->dsn~android-running-dot~4]
 fun runningDotColor(status: String?): Color? = when (status?.lowercase()) {
     "working" -> WORKING
-    "attention", TmuxStatusPoller.LIMIT -> NEEDS_YOU
+    "attention" -> NEEDS_YOU
+    TmuxStatusPoller.LIMIT -> PROBLEM
     TmuxStatusPoller.INTERRUPTED -> INTERRUPTED
     "waiting", "done" -> DONE
     else -> null
 }
 
-/// The desktop's `-cs-done`, `-cs-working`, `-cs-needs-you`.
+/// The desktop's `-cs-done`, `-cs-working`, `-cs-needs-you`, `-cs-problem`.
 private val DONE = Color(0xFF228833)
 private val WORKING = Color(0xFFCCBB44)
-private val NEEDS_YOU = Color(0xFFEE6677)
+private val NEEDS_YOU = Color(0xFF33BBEE)
+private val PROBLEM = Color(0xFFCC3311)
 /// The desktop's `-cs-interrupted` (Paul Tol's vibrant magenta).
 private val INTERRUPTED = Color(0xFFEE3377)
 

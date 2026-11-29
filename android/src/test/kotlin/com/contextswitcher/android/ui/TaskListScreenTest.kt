@@ -189,7 +189,7 @@ class TaskListScreenTest {
         composeRule.onNodeWithText("Cancel").assertDoesNotExist()
     }
 
-    // [utest->dsn~android-running-dot~2]
+    // [utest->dsn~android-running-dot~4]
     @Test
     fun `a row's dot follows its window's status like the desktop's`() {
         val task = Task("g/t", "t", TaskStatus.ACTIVE, "host", Task.TmuxConfig("s", "@3"),
@@ -198,7 +198,8 @@ class TaskListScreenTest {
         assertThat(sessionStatus(task, mapOf("other @3" to "working"))).isNull()
         assertThat(runningDotColor("working")).isEqualTo(Color(0xFFCCBB44))
         assertThat(runningDotColor("waiting")).isEqualTo(Color(0xFF228833))
-        assertThat(runningDotColor("attention")).isEqualTo(runningDotColor("limit")).isEqualTo(Color(0xFFEE6677))
+        assertThat(runningDotColor("attention")).isEqualTo(Color(0xFF33BBEE))
+        assertThat(runningDotColor("limit")).isEqualTo(Color(0xFFCC3311))
         assertThat(runningDotColor("interrupted")).isEqualTo(Color(0xFFEE3377))
         assertThat(runningDotColor(null)).isNull()
     }

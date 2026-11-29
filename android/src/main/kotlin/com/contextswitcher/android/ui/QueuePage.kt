@@ -1,5 +1,6 @@
 package com.contextswitcher.android.ui
 
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -84,7 +85,11 @@ fun QueuePage(
     attachments: AttachmentStore? = null,
     enqueuedStore: DraftStore? = null,
     transferToDesktop: (suspend (String) -> String?)? = null,
+    // Text to put into the box (a reply started on the conversation page); taken once.
+    prefill: String? = null,
+    onPrefillTaken: () -> Unit = {},
 ) {
+    var draftField by remember(task.id()) { mutableStateOf(TextFieldValue()) }
     var draft by remember(task.id()) { mutableStateOf(runCatching { draftStore.loadUnsent(task.id()) }.getOrDefault("")) }
     var drafts by remember(task.id()) { mutableStateOf(draftStore.load(task.id())) }
     var enqueued by remember(task.id()) { mutableStateOf(enqueuedStore?.load(task.id()) ?: emptyList()) }
@@ -152,6 +157,13 @@ fun QueuePage(
         changeDraft(text)
         boxOrigin = origin
         boxFocus.requestFocus()
+    }
+
+    LaunchedEffect(prefill) {
+        if (prefill != null) {
+            edit(prefill)
+            onPrefillTaken()
+        }
     }
 
     /// Deletes the desktop-queued message `origin`, once its edit was sent.
@@ -306,8 +318,8 @@ fun QueuePage(
             }
         }
         OutlinedTextField(
-            value = draft,
-            onValueChange = { changeDraft(it) },
+            value = synced(draftField, draft),
+            onValueChange = { draftField = it; changeDraft(it.text) },
             label = { Text("Message") },
             // Taller text scrolls inside the box, so the buttons below stay on screen.
             maxLines = 6,

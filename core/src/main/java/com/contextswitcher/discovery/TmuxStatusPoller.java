@@ -37,7 +37,7 @@ import org.tinylog.Logger;
 /// One `tmux list-windows` runs per host per tick on a daemon scheduler
 /// thread; the merged `host windowId -> status` map is handed to the callback,
 /// which is responsible for marshalling to the UI thread.
-// [impl->dsn~task-running-indicator~8]
+// [impl->dsn~task-running-indicator~10]
 public class TmuxStatusPoller implements AutoCloseable {
 
     /// A `working` window silent for at least this long is treated as `waiting`.
@@ -46,15 +46,18 @@ public class TmuxStatusPoller implements AutoCloseable {
     /// Status reported for a window whose pane shows Claude's usage-limit
     /// message — the session is blocked until the user picks another model or
     /// buys credits, which no hook announces.
-    // [impl->dsn~claude-limit-detection~2]
+    // [impl->dsn~claude-limit-detection~3]
     public static final String LIMIT = "limit";
 
     /// `grep -E` pattern matching Claude Code's limit messages: the classic
     /// "Claude usage limit reached …" and the newer "You've reached your
-    /// <model> limit. Run /usage-credits …".
+    /// <model> limit. Run /usage-credits …" — and a missing or expired
+    /// login ("… · Please run /login"), which blocks the session just as hard.
     // ponytail: grep over the last lines of the pane; replace with a published
     // `@cs_limit` option if Claude Code ever fires a hook for the limit.
-    private static final String LIMIT_PATTERN = "limit reached|reached your .{0,40}limit";
+    // ponytail: login shares the `limit` status; a status of its own when the
+    // tooltip or sort needs to tell them apart.
+    private static final String LIMIT_PATTERN = "limit reached|reached your .{0,40}limit|lease run /login";
 
     /// Status reported for a window whose pane shows that Claude's turn was
     /// interrupted (Esc, or a Ctrl+C that reached it) — the `Stop` hook does
@@ -333,7 +336,7 @@ public class TmuxStatusPoller implements AutoCloseable {
     ///
     /// A second pass greps the tail of every status-publishing window's pane
     /// for Claude's usage-limit message and emits a `limit|windowId` marker
-    /// line per hit (`dsn~claude-limit-detection~2`); `#{?@cs_status,…,}`
+    /// line per hit (`dsn~claude-limit-detection~3`); `#{?@cs_status,…,}`
     /// keeps the `capture-pane` calls to the Claude windows. The trailing
     /// `true` keeps the exit code at 0 when the last window did not match.
     /// A third grep looks at the bottom four non-blank lines — Claude's
@@ -342,7 +345,7 @@ public class TmuxStatusPoller implements AutoCloseable {
     /// whole screen: a diff Claude shows can quote the phrase (2026-09-15,
     /// JabRef's *Restart to update* button label on screen got a session
     /// its `/exit`).
-    // [impl->dsn~claude-limit-detection~2]
+    // [impl->dsn~claude-limit-detection~3]
     // [impl->dsn~claude-update-restart~7]
     // [impl->dsn~claude-interrupt-detection~1]
     // [impl->dsn~android-finish-notification~1]
@@ -560,7 +563,7 @@ public class TmuxStatusPoller implements AutoCloseable {
     }
 
     /// The window ids of the `limit|windowId` marker lines the pane grep emits.
-    // [impl->dsn~claude-limit-detection~2]
+    // [impl->dsn~claude-limit-detection~3]
     /// The window ids whose footer shows "Restart to update" (the `update|windowId` marker lines).
     // [impl->dsn~android-claude-restart~1]
     public static Set<String> parseUpdatePending(String stdout) {

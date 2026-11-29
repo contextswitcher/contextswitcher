@@ -7,15 +7,17 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-// [utest->dsn~conversation-pane~1]
+// [utest->dsn~conversation-pane~3]
+// [utest->dsn~android-conversation~2]
 class ClaudeConversationTest {
 
     @Test
     void commandKeepsUserAndAssistantLinesWithoutTheBulk() {
-        assertThat(String.join(" ", ClaudeConversation.command("/home/o/repo", "abc")))
-                .isEqualTo("grep -a -e 'role.:.assistant' -e 'role.:.user' ~/.claude/projects/-home-o-repo/abc.jsonl"
+        assertThat(String.join(" ", ClaudeConversation.command("/home/o/repo", "abc", 41)))
+                .isEqualTo("tail -n +42 ~/.claude/projects/-home-o-repo/abc.jsonl"
+                        + " | grep -a -n -e 'role.:.assistant' -e 'role.:.user'"
                         + " | grep -a -v -e '{.tool_use_id.:' -e '{.type.:.tool_' -e '{.type.:.thinking.'"
-                        + " -e '.type.:.api-request' | tail -n 80");
+                        + " -e '.type.:.api-request' | tail -n 500");
     }
 
     @Test
@@ -37,5 +39,65 @@ class ClaudeConversationTest {
                 new Message(true, "Sort the list", Instant.parse("2026-11-28T11:50:00Z")),
                 new Message(false, "Done.\n\n**P1** first.", Instant.parse("2026-11-28T11:51:00Z")),
                 new Message(true, "And this?", Instant.parse("2026-11-28T11:52:00Z")));
+    }
+
+    @Test
+    void userLinesKeepOnlyWhatTheUserTyped() {
+        assertThat(ClaudeConversation.typed("<task-notification>\n<task-id>b1</task-id>\n</task-notification>")).isEmpty();
+        assertThat(ClaudeConversation.typed("<bash-input>ls</bash-input>")).isEmpty();
+        assertThat(ClaudeConversation.typed(
+                "<pasted_content id=\"4c89\">\nEmulator via Docker?\n</pasted_content id=\"4c89\">"
+                        + "\n\n<system-reminder>\nprivate\n</system-reminder>"))
+                .isEqualTo("Emulator via Docker?");
+        // No setext heading out of the line above the dashes.
+        assertThat(ClaudeConversation.typed("between the lines\n-----\ntext")).isEqualTo("between the lines\n\n-----\ntext");
+        assertThat(ClaudeConversation.typed("a < b and <T> generics")).isEqualTo("a < b and <T> generics");
+    }
+
+    @Test
+    void theSummaryOfACompactionIsNotAMessage() {
+        assertThat(ClaudeConversation.parse(
+                "{\"type\":\"user\",\"isCompactSummary\":true,\"message\":{\"role\":\"user\",\"content\":\"This session is being continued\"}}"))
+                .isEmpty();
+    }
+
+    @Test
+    void aReplyStartsWithTheFirstLineQuoted() {
+        assertThat(ClaudeConversation.quote("\n**Done.** All green.\nMore")).isEqualTo("> **Done.** All green.\n\n");
+        assertThat(ClaudeConversation.quote("x".repeat(300))).isEqualTo("> " + "x".repeat(200) + "…\n\n");
+    }
+
+    @Test
+    void aLaterReadFetchesOnlyFromTheLastKnownMessageOn() {
+        String user = "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Sort\"}}";
+        String part1 = "{\"type\":\"assistant\",\"message\":{\"id\":\"m1\",\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"On it.\"}]}}";
+        String part2 = "{\"type\":\"assistant\",\"message\":{\"id\":\"m1\",\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Done.\"}]}}";
+        String next = "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"Thanks\"}}";
+        java.util.List<String> commands = new java.util.ArrayList<>();
+        java.util.ArrayDeque<String> answers = new java.util.ArrayDeque<>(java.util.List.of(
+                // Transcript lines 3 and 7 of the whole file …
+                "3:" + user + "\n7:" + part1 + "\n",
+                // … then read again from line 7 on: the reply has grown, a message followed.
+                "1:" + part1 + "\n4:" + part2 + "\n5:" + next + "\n",
+                ""));
+        ClaudeConversation conversation = new ClaudeConversation(new com.contextswitcher.ssh.SshCommandRunner() {
+            @Override
+            public SshResult run(String host, java.util.List<String> remoteCommand) {
+                commands.add(remoteCommand.get(2));
+                return new SshResult(0, answers.remove(), "");
+            }
+
+            @Override
+            public SshResult runWithInput(String host, java.util.List<String> remoteCommand, byte[] input) {
+                return run(host, remoteCommand);
+            }
+        });
+
+        assertThat(conversation.fetch("devbox", "/r", "abc")).extracting(Message::text).containsExactly("Sort", "On it.");
+        assertThat(conversation.fetch("devbox", "/r", "abc")).extracting(Message::text)
+                .containsExactly("Sort", "On it.\n\nDone.", "Thanks");
+        // Nothing new: what is known stays, and the next read starts at "Thanks" (line 11).
+        assertThat(conversation.fetch("devbox", "/r", "abc")).hasSize(3);
+        assertThat(commands).containsExactly("+1", "+7", "+11");
     }
 }

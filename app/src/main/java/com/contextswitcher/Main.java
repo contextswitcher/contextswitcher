@@ -888,7 +888,7 @@ public class Main extends Application {
                         .filter(entry -> entry instanceof TaskEntry.Loaded loaded && loaded.id().equals(id))
                         .map(entry -> ((TaskEntry.Loaded) entry).task())
                         .findFirst().orElse(null));
-        // [impl->dsn~conversation-pane~1]
+        // [impl->dsn~conversation-pane~3]
         terminalPane.setConversationActions(this::openUrl, queuePane::compose);
         MainWindow window = new MainWindow(taskEntries, taskFolders,
                 task -> switchTo(orchestrator, files, task),
@@ -1063,7 +1063,7 @@ public class Main extends Application {
         window.setOnSetupWizard(this::rerunSetupWizard);
         // [impl->dsn~todo-txt-line~1]
         window.setTodoLines(todoTxt::linesFor);
-        // [impl->dsn~task-field-form~6]
+        // [impl->dsn~task-field-form~7]
         window.setDesktopNamesReader(() -> {
             ExecutorService executor = this.actionExecutor;
             return executor == null
@@ -1220,7 +1220,7 @@ public class Main extends Application {
         // [impl->dsn~onenote-backlinks~1]
         startOneNoteBacklinks(repository, files, actionExecutor, scheduler, taskEntries, taskFolders);
 
-        // [impl->dsn~task-running-indicator~8]
+        // [impl->dsn~task-running-indicator~10]
         recomputeStatusHosts(repository);
         taskEntries.addListener(
                 (javafx.collections.ListChangeListener<TaskEntry>) change -> recomputeStatusHosts(repository));
@@ -2137,7 +2137,7 @@ public class Main extends Application {
     /// The distinct remotes of tasks that have a tmux window, for status
     /// polling. Suspended tasks never show a dot, so a host whose tmux tasks
     /// are all suspended is not polled at all — no idle ssh round-trips.
-    // [impl->dsn~task-running-indicator~8]
+    // [impl->dsn~task-running-indicator~10]
     private void recomputeStatusHosts(TaskRepository repository) {
         statusHosts = repository.entries().stream()
                 .filter(TaskEntry.Loaded.class::isInstance)
@@ -3194,7 +3194,7 @@ public class Main extends Application {
                                 case TmuxSync.Reconciliation.SetStatus set -> {
                                     // read (not load): a load() failure returns
                                     // error text that, transformed and saved,
-                                    // would clobber the file (dsn~richtext-markdown-editor~9).
+                                    // would clobber the file (dsn~richtext-markdown-editor~10).
                                     String content = files.read(fileName);
                                     if (content == null) {
                                         Logger.warn("Skipping status sync of {}: file unreadable", fileName);
@@ -3772,7 +3772,7 @@ public class Main extends Application {
 
     /// File names come from TaskEntry (watcher-derived), i.e. from within the
     /// tasks directory; resolution stays inside it.
-    // [impl->dsn~richtext-markdown-editor~9]
+    // [impl->dsn~richtext-markdown-editor~10]
     private static MainWindow.TaskFileAccess taskFileAccess(Path tasksDir, Path queuesDir) {
         return new MainWindow.TaskFileAccess() {
             @Override

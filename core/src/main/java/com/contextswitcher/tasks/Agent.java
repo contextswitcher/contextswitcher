@@ -17,23 +17,37 @@ import org.jspecify.annotations.Nullable;
 /// subscription (another limit pool): the key is taken from
 /// `$CS_ANTHROPIC_API_KEY` in the window's shell — set by direnv, `.bashrc` or
 /// anything else — so a plain [#CLAUDE] in the same folder keeps the
-/// subscription. An unset variable stops the command with the shell's
-/// `parameter null or not set` instead of silently falling back.
+/// subscription. An unset variable stops the command with the shell printing
+/// what to do ([Key#PREFIX]) instead of silently falling back — the check
+/// runs in the very shell the session starts in, direnv included.
 // [impl->dsn~task-agent~1]
 public enum Agent {
     CLAUDE("claude", "claude", "--dangerously-skip-permissions",
             "claude --resume %s", "claude --continue", "claude --resume %s --fork-session"),
-    CLAUDE_API("claude-api", "ANTHROPIC_API_KEY=${CS_ANTHROPIC_API_KEY:?} claude",
+    CLAUDE_API("claude-api", Key.PREFIX + "claude",
             "--dangerously-skip-permissions",
-            "ANTHROPIC_API_KEY=${CS_ANTHROPIC_API_KEY:?} claude --resume %s",
-            "ANTHROPIC_API_KEY=${CS_ANTHROPIC_API_KEY:?} claude --continue",
-            "ANTHROPIC_API_KEY=${CS_ANTHROPIC_API_KEY:?} claude --resume %s --fork-session"),
+            Key.PREFIX + "claude --resume %s",
+            Key.PREFIX + "claude --continue",
+            Key.PREFIX + "claude --resume %s --fork-session"),
     // `--trust`: the folder trust question would block the prompt paste, as
     // Claude's does (the launcher answers that one).
     VIBE("vibe", "vibe --trust", "--auto-approve",
             "vibe --trust --resume %s", "vibe --trust --continue", null),
     CODEX("codex", "codex", "--dangerously-bypass-approvals-and-sandbox",
             "codex resume %s", "codex resume --last", "codex fork %s");
+
+    /// Enum constants cannot read the enum's own static fields, hence the holder.
+    private static final class Key {
+        /// No quotes or parentheses in the message: the line travels inside
+        /// single quotes through `tmux send-keys`.
+        static final String PREFIX = "ANTHROPIC_API_KEY=${CS_ANTHROPIC_API_KEY:?"
+                + "not set, export it in .bashrc or in .envrc with direnv allow} ";
+    }
+
+    /// What `claude-api` needs on the host, for the dialogs offering it.
+    public static final String API_KEY_HINT = "claude-api reads the API key from CS_ANTHROPIC_API_KEY"
+            + " in that host's shell: export it in ~/.bashrc, or in the folder's .envrc with direnv."
+            + " Without it the window shows what is missing instead of starting Claude.";
 
     private final String id;
     private final String start;

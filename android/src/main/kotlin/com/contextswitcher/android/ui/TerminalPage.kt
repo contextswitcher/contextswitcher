@@ -111,7 +111,7 @@ fun TerminalPage(
                 // it; without them the end of the page is the last output.
                 updatePending = TmuxStatusPoller.updatePendingIn(result.stdout())
                 val parsed = SgrParser.parse(result.stdout())
-                text = parsed.subSequence(0, parsed.text.trimEnd().length)
+                text = SgrParser.linkify(parsed.subSequence(0, parsed.text.trimEnd().length))
             } else {
                 snackbarHostState.showSnackbar(
                     "Cannot capture the pane: ${result.stderr().ifBlank { "exit ${result.exitCode()}" }}")

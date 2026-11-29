@@ -6,6 +6,31 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions are release dates ([CalVer](https://calver.org/), `YYYY-MM-DD`), tagged `v<date>` on GitHub.
 Changes collect under *Unreleased* until the next morning's automatic release turns them into that day's version.
 
+## [2026-11-29] - 2026-11-29
+
+### Changed
+
+- A task waiting for your answer to a question or permission shows a cyan dot instead of red; a blocked task (usage limit, or Claude asking for `/login`) shows dark red. The status bar legend and the Android app follow.
+- The *Conversation* view reaches further back (the last 500 instead of 80 transcript lines at its first read) and afterwards fetches only what came since the last message it knows, so nothing in between is lost and a refresh transfers little.
+- Hovering a PR title above the terminal shows the PR's state (open, draft, merged, closed) above its link.
+- Each task remembers which panes it had in front: opening *Configuration* for one task no longer leaves it in front when switching to another, and switching back brings it back.
+- Text fields in the *Configuration* and *Switch actions* panes have a copy button on their right, e.g. to copy the Claude session id.
+- Picking `claude-api` as agent says where the API key goes (`CS_ANTHROPIC_API_KEY` in the host's `~/.bashrc` or an `.envrc`), and a window started without it prints that instead of `parameter null or not set`.
+
+### Added
+
+- Android: links in the terminal page are underlined and open in the browser when tapped.
+- Android: the ⋮ menu sorts the task list like the desktop — by last update (now the default, as on the desktop), alphabetically or by action needed.
+- Android: a *Conversation* page between Terminal and Queue shows the task's Claude chat as bubbles, your messages on the right and Claude's replies on the left; *Reply* under a message starts an answer in the queue's message box.
+- Android: a *Conversation* page between Terminal and Queue shows the task's Claude chat as bubbles, your messages on the right and Claude's replies on the left with their Markdown rendered; *Reply* under a message starts an answer in the queue's message box.
+
+### Fixed
+
+- A task no longer turns from green to "asks you" a minute after Claude finished: the recommended `Notification` hook now only reacts to permission and question prompts. *Install* in the setup wizard updates an existing hook; a hand-made one needs the `matcher` from the README.
+- Android: after attaching an image, the cursor sits after the marker and a space, so typing continues there.
+- The *Conversation* tab's bubbles are as tall as their text; before, each was cut to one line and long messages ran over their neighbours.
+- The *Conversation* tab shows only what you typed as your messages: no background-task notifications, command output, compaction summaries or the tags around pasted text, and a line of dashes no longer turns the text above it into a heading.
+
 ## [2026-11-28] - 2026-11-28
 
 ### Added
@@ -540,6 +565,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 - *Restart to update* in the "What's new" window works while "Checking remote …" is still running.
 - "Review comments sync" no longer queues qodo findings with a stack of repeated "The issue below was found during a code review…" lines: the preamble is stripped again now that qodo writes its headings without `##`.
 
+[2026-11-29]: https://github.com/contextswitcher/contextswitcher/compare/v2026-11-28...v2026-11-29
 [2026-11-28]: https://github.com/contextswitcher/contextswitcher/compare/v2026-11-27...v2026-11-28
 [2026-11-27]: https://github.com/contextswitcher/contextswitcher/compare/v2026-11-26...v2026-11-27
 [2026-11-26]: https://github.com/contextswitcher/contextswitcher/compare/v2026-11-25...v2026-11-26

@@ -25,7 +25,7 @@ Next to the terminal, the task's Claude chat can be read as a conversation in wh
 The terminal shows both as one stream of rendered text, where a long message of one's own is hard to tell from the reply below it.
 From a message, an answer to it can be started without retyping what it is about.
 
-Tags: windows, linux
+Tags: windows, linux, android
 
 Covers:
 - feat~remote-development-context~1
@@ -123,7 +123,7 @@ With that in place the local session joins the remote features unchanged:
 - **Focusing** (`dsn~tmux-focus-action~3`): `TmuxFocusAction` likewise, so a switch selects the window in the local session (and resurrects it when the recorded window is gone).
 - **Sending queued messages** (`dsn~message-queue-send~5`): the send buttons are enabled by the tmux host, not by a `remote:`, and the delivery takes the same `load-buffer`/`paste-buffer` route through the local shell.
   Only the attachments differ: a local chat reads the image where it already is, so nothing is uploaded and the marker is rewritten to its own absolute path.
-- **Status polling** (`dsn~task-running-indicator~8`): the pseudo-host is one of the polled hosts, so a local session gets the same running dots, `@cs_title` adoption, `@cs_pr` capture and model report — through a local shell, without an ssh round-trip.
+- **Status polling** (`dsn~task-running-indicator~10`): the pseudo-host is one of the polled hosts, so a local session gets the same running dots, `@cs_title` adoption, `@cs_pr` capture and model report — through a local shell, without an ssh round-trip.
 
 On Windows there is no tmux at all, so a local session is not mirrored but **owned** by the app instead (`dsn~terminal-owned-session~5`).
 
@@ -159,7 +159,7 @@ The bar below the terminal (`Clear input`, `Jump to bottom`, `Show diff`, `Files
 `Jump to bottom` scrolls that history back to the live output (`TerminalPanel.scrollToShowAllOutput`).
 `Show diff` runs git on this machine in the task's `claude.workspace`, else the session's directory (`LocalDiff`, the same changes-else-last-commit choice as `dsn~terminal-diff-window~2`), and opens the colored output in a read-only terminal window (`AnsiTextWindow`).
 `Files` lists this machine's own scratchpads — `<java.io.tmpdir>/claude/<encoded cwd>/<session>/scratchpad`, `RemoteFiles.listLocal` — and opens the picked file in place, with nothing to download; its "Custom path…" asks for a local path.
-No running dot is claimed for such a task either: the dots come from tmux options an owned process does not publish (`dsn~task-running-indicator~8`), and "the process is up" is not "Claude is waiting for you".
+No running dot is claimed for such a task either: the dots come from tmux options an owned process does not publish (`dsn~task-running-indicator~10`), and "the process is up" is not "Claude is waiting for you".
 A live theme switch leaves an owned session in the old colors — `TerminalPane.retheme` re-attaches a mirror, and re-attaching this would mean killing the Claude it hosts.
 
 What is given up deliberately is **detach**: closing the app ends the process, because no tmux holds it.
@@ -454,7 +454,7 @@ The source is the session transcript, `~/.claude/projects/<encoded claude.cwd>/<
 * A **selection** is copied as rendered at once (copy-on-select and `Ctrl+Shift+C` share JediTermFX's copy handler, which the mirror's widget replaces); when it has at least 20 letters and digits, the transcript is fetched and the reply containing it found by comparing letters and digits only — everything rendering changes is punctuation or whitespace.
   The matched span widens over hugging `*_`~` marks and, when only syntax precedes or follows it on its line, to the whole line (`- item`, `## Heading`), and replaces the clipboard unless the clipboard changed meanwhile.
   No match (a link rendered without its URL, a selection across replies) leaves the rendered text.
-* `AppSettings.autoCopyReplies` (default `false`; only an explicit `true` counts, since it overwrites the clipboard unasked) copies the last reply on a `working` → `waiting`/`done` edge of the **mirrored** window's poll status (`dsn~task-running-indicator~8`) — other tasks' replies never touch the clipboard.
+* `AppSettings.autoCopyReplies` (default `false`; only an explicit `true` counts, since it overwrites the clipboard unasked) copies the last reply on a `working` → `waiting`/`done` edge of the **mirrored** window's poll status (`dsn~task-running-indicator~10`) — other tasks' replies never touch the clipboard.
 
 A task without a recorded session id, and an app-owned session (no side channel), copy the rendered text only.
 
@@ -466,18 +466,24 @@ Covers:
 Needs: impl, utest
 
 ### Conversation lane
-`dsn~conversation-pane~1`
+`dsn~conversation-pane~3`
 
 A **Conversation** lane (a dock tab behind **Terminal**, movable like every lane) shows the chat of the session the terminal shows as bubbles: the user's messages right, in the accent tint, Claude's replies left with their Markdown rendered (`ConversationPane`, a JabRef ChatPane, MADR 0040).
-Nothing is taken off the screen: the source is the session transcript, as for `dsn~terminal-markdown-copy~1`, read over the side channel with `grep` for user and assistant lines minus tool calls, tool results, thinking and logged API requests, and `tail -n 80` (`ClaudeConversation`).
-Consecutive text lines of one assistant message id form one reply; subagent lines, meta lines and slash-command echoes are skipped.
+Nothing is taken off the screen: the source is the session transcript, as for `dsn~terminal-markdown-copy~1`, read over the side channel with `grep` for user and assistant lines minus tool calls, tool results, thinking and logged API requests (`ClaudeConversation`).
+The first read of a session brings the last 500 such lines; `ClaudeConversation` keeps what it read per host and session for the app run, and every later read starts at the transcript line of the last known message (`tail -n +<line>`, the lines numbered by `grep -n`) — that message may have grown, so it is replaced — and so fetches exactly what came since, however much that is.
+Consecutive text lines of one assistant message id form one reply; subagent lines and meta lines are skipped.
+A user line shows what the user typed: the `<system-reminder>` blocks Claude Code appends and the `<pasted_content>` tags around a paste are removed, and a line that is Claude Code's own — it starts with a tag: a background task's notification, a slash or `!` command and its output — or the summary a compaction leaves (`isCompactSummary`) is no message.
+A line of dashes in a user message gets a blank line before it, so Markdown does not turn the text above it into a heading.
 
-* The transcript is read when the shown session changes and on every change of its window's poll status (`dsn~task-running-indicator~8`) — a message taken, a reply finished — and by **Refresh**; not while the lane is hidden behind another tab, then once it shows.
+* The transcript is read when the shown session changes and on every change of its window's poll status (`dsn~task-running-indicator~10`) — a message taken, a reply finished — and by **Refresh**; not while the lane is hidden behind another tab, then once it shows.
   An unchanged answer leaves the view alone, so reading keeps its place.
 * **Reply** on a message puts the message's first line as a Markdown quote (`> …`, cut at 200 characters) into the queue's add box and focuses it, to be queued or sent like any message.
 * Links open through the app's URL opener.
 
 The lane is read-only; a session without a recorded session id shows a hint instead.
+
+`main.css` gives the pane what the app's stylesheets take from it: ChatPane's Modena color lookups mapped to the theme's, and list cells as tall as their content — AtlantaFX fixes them at `3em` and ShellFX's density at `1.8em` with a three-class selector (`.density-s .list-view .list-cell`), which cut every bubble to one line and let long ones run into their neighbours.
+`ConversationInWindowUiTest` checks the bubbles inside the real main window, where alone the ShellFX rule applies.
 
 Tags: windows, linux
 

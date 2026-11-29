@@ -1,6 +1,7 @@
 package com.contextswitcher.android.ui
 
 import com.contextswitcher.tasks.TaskEntry
+import com.contextswitcher.tasks.TaskOrder
 import java.io.File
 import java.time.Duration
 import java.time.Instant
@@ -104,6 +105,28 @@ class TaskListModelTest {
         assertThat(shown(StatusFilter.RECENT)).containsExactlyInAnyOrder("alpha/run", "beta/fresh", "beta/broken")
         assertThat(filterByStatus(groups, StatusFilter.ALL, recent)).isSameAs(groups)
         assertThat(StatusFilter.RECENT.next()).isEqualTo(StatusFilter.ALL)
+    }
+
+    // [utest->dsn~android-task-sort~1]
+    @Test
+    fun `sortTaskList orders by newest commit, by title and by session status`(@TempDir tmp: File) {
+        File(tmp, "g").mkdirs()
+        File(tmp, "g/a.md").writeText(task("A", "active"))
+        File(tmp, "g/b.md").writeText(task("B", "active"))
+        Git.init().setDirectory(tmp).call().use { git ->
+            val old = PersonIdent(PersonIdent("t", "t@example.org"), Instant.now().minus(Duration.ofDays(3)))
+            git.add().addFilepattern(".").call()
+            git.commit().setMessage("both").setAuthor(old).setCommitter(old).call()
+            File(tmp, "g/b.md").appendText("\nnote\n")
+            git.add().addFilepattern(".").call()
+            git.commit().setMessage("b").setAuthor("t", "t@example.org").setCommitter("t", "t@example.org").call()
+        }
+        val groups = buildTaskListModel(tmp.toPath())
+        val times = lastCommitMillis(tmp)
+        fun order(mode: TaskOrder) = sortTaskList(groups, mode, emptyMap(), times).single().entries.map { it.id() }
+        assertThat(order(TaskOrder.LAST_UPDATE)).containsExactly("g/b", "g/a")
+        assertThat(order(TaskOrder.ALPHABETICAL)).containsExactly("g/a", "g/b")
+        assertThat(order(TaskOrder.ACTION_NEEDED)).containsExactly("g/a", "g/b")
     }
 
     private fun failed(name: String) = TaskEntry.Failed(name, "$name.md", "broken")
