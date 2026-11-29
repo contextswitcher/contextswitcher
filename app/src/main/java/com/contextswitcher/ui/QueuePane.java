@@ -3,6 +3,7 @@ package com.contextswitcher.ui;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
@@ -1978,9 +1979,8 @@ public class QueuePane {
     /// Files and folders dragged from the OS onto a text box insert their
     /// paths at the caret when the chat runs on this machine — it reads them
     /// where they are. For a remote chat each file is copied under the
-    /// attachments dir and referenced with a `[file: …]` marker the send
-    /// uploads like a pasted image; folders cannot go that way and are
-    /// skipped. Event **filters**, so the card-reorder drag (string payload,
+    /// attachments dir — a folder as a `.tar` of it — and referenced with a
+    /// `[file: …]` marker the send uploads like a pasted image. Event **filters**, so the card-reorder drag (string payload,
     /// no files) and the TextArea's own text-drag handling stay untouched.
     // [impl->dsn~message-queue-ui~29]
     private void installFileDrop(TextArea area, BooleanSupplier remote) {
@@ -2002,19 +2002,20 @@ public class QueuePane {
                 event.consume();
                 return;
             }
-            for (File file : event.getDragboard().getFiles()) {
-                if (!file.isFile()) {
-                    status.setText("Folders cannot be attached to a remote chat: " + file.getName());
-                    continue;
+            List<File> files = List.copyOf(event.getDragboard().getFiles());
+            // Off the FX thread: tarring a big folder takes a while.
+            Thread.ofVirtual().start(() -> {
+                StringBuilder markers = new StringBuilder();
+                for (File file : files) {
+                    try {
+                        markers.append(Attachments.fileMarker(storeFile(file.toPath())));
+                    } catch (IOException e) {
+                        Logger.warn("Cannot store the dropped file {}: {}", file, e.getMessage());
+                        Platform.runLater(() -> status.setText("Cannot store the dropped file: " + e.getMessage()));
+                    }
                 }
-                try {
-                    Path stored = storeFile(file.toPath());
-                    area.insertText(area.getCaretPosition(), Attachments.fileMarker(stored));
-                } catch (IOException e) {
-                    Logger.warn("Cannot store the dropped file {}: {}", file, e.getMessage());
-                    status.setText("Cannot store the dropped file: " + e.getMessage());
-                }
-            }
+                Platform.runLater(() -> area.insertText(area.getCaretPosition(), markers.toString()));
+            });
             event.setDropCompleted(true);
             event.consume();
         });
@@ -2036,8 +2037,31 @@ public class QueuePane {
         // text, where a space (or quote) would split or mangle the path.
         String safeName = source.getFileName().toString().replaceAll("[^A-Za-z0-9._-]", "_");
         Path file = attachmentsDir.resolve(LocalDateTime.now().format(STAMP) + "-" + safeName);
+        if (Files.isDirectory(source)) {
+            return tar(source, file.resolveSibling(file.getFileName() + ".tar"));
+        }
         Files.copy(source, file);
         return file;
+    }
+
+    /// Packs a dropped folder into `target` with the system `tar` (on
+    /// Windows 10+ too), the folder itself as the archive's top entry.
+    static Path tar(Path folder, Path target) throws IOException {
+        Path parent = folder.toAbsolutePath().getParent();
+        Process process = new ProcessBuilder("tar", "-cf", target.toString(),
+                "-C", parent == null ? "." : parent.toString(), folder.getFileName().toString())
+                .redirectErrorStream(true).start();
+        String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8).strip();
+        try {
+            if (process.waitFor() != 0) {
+                Files.deleteIfExists(target);
+                throw new IOException("tar failed: " + output);
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("tar interrupted", e);
+        }
+        return target;
     }
 
     private Path storeImage(Image image) throws IOException {

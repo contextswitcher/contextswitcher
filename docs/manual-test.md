@@ -940,7 +940,7 @@ Precondition: a task with `remote` + `tmux` pointing at a live Claude window; th
       `<configDir>/attachments/`; send → file exists on the remote, the chat
       message carries the absolute remote path in backticks, Claude can read the file.
       Dragging a card by its ≡ handle still reorders (no file dialog
-      interference); dropping a folder leaves the text alone and names it in the status line.
+      interference); dropping a folder inserts a `[file: …tar]` marker; send → the `.tar` exists on the remote and `tar -tf` lists the folder.
 - [ ] Local task (local tmux or app-hosted session): drag a file and a folder onto a box
       → their absolute paths are inserted, space-separated; nothing is copied to `<configDir>/attachments/`.
 - [ ] Task without `remote`/`tmux` → queue editable, ➤ disabled with tooltip.

@@ -14,7 +14,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 ### Changed
 
-- Dropping files or folders onto a queue box of a local task inserts their paths; only remote tasks get the `[file: …]` attachment that is uploaded on send.
+- Dropping files or folders onto a queue box of a local task inserts their paths; remote tasks get the `[file: …]` attachment uploaded on send, a folder packed as a `.tar`.
 - Android: tapping the version line at the bottom of the task list checks for an update and says so when there is none; the *Update* button moved from the top bar to the right of that line.
 
 ### Fixed
