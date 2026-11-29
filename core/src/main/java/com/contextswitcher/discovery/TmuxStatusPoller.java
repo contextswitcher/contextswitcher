@@ -302,10 +302,12 @@ public class TmuxStatusPoller implements AutoCloseable {
     }
 
     /// tmux format condition: the pane runs the Codex CLI (natively, or as
-    /// the npm package's Node wrapper — a guess, no Codex was at hand).
+    /// the npm package's Node wrapper — a guess, no Codex was at hand) or
+    /// OpenCode (`opencode`, seen with 2.4.2).
     // ponytail: `node` also matches a dev server in a plain-shell task window (it then reads waiting); a Codex notify hook setting @cs_status would be exact.
     private static final String CODEX_PANE =
-            "#{||:#{==:#{pane_current_command},codex},#{==:#{pane_current_command},node}}";
+            "#{||:#{==:#{pane_current_command},codex},#{||:#{==:#{pane_current_command},node},"
+                    + "#{==:#{pane_current_command},opencode}}}";
 
     /// The status column: `@cs_status` when the window publishes one (Claude's
     /// hooks), else derived for the CLIs without hooks — Vibe's tab status
@@ -319,7 +321,8 @@ public class TmuxStatusPoller implements AutoCloseable {
             + "#{?" + CODEX_PANE + ",waiting,}}}";
 
     /// Marker of the pane grep for a Codex turn in progress: its status line
-    /// "Working (12s • esc to interrupt)" (guessed from Codex's TUI).
+    /// "Working (12s • esc to interrupt)" (guessed from Codex's TUI);
+    /// OpenCode's footer reads "esc interrupt" (seen with 2.4.2).
     static final String BUSY = "busy";
 
     /// One remote shell line: snapshot the host clock, then print
@@ -357,7 +360,7 @@ public class TmuxStatusPoller implements AutoCloseable {
                 + "| awk -F'|' -v n=$now 'BEGIN{OFS=FS} {print $1,$2,n-$3,$4,$5,$6,$7}'; "
                 + "for w in $(tmux list-windows -a -F '#{?" + CODEX_PANE + ",#{window_id},}'); do "
                 + "tmux capture-pane -p -J -t $w 2>/dev/null | grep -v '^ *$' | tail -6 "
-                + "| grep -qi 'esc to interrupt' && echo '" + BUSY + "|'$w; "
+                + "| grep -qiE 'esc (to )?interrupt' && echo '" + BUSY + "|'$w; "
                 + "done; "
                 + "for w in $(tmux list-windows -a -F '#{?@cs_status,#{window_id},}'); do "
                 + "tmux capture-pane -p -J -S -12 -t $w 2>/dev/null "

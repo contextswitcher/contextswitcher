@@ -409,7 +409,7 @@ Needs: dsn
 ### Coding agent per category and per task
 `req~task-agent~1`
 
-The user can choose per category, and per task, which coding-agent CLI a task's tmux window runs: Claude Code on the subscription, Claude Code on an API key (a separate limit), Mistral Vibe or OpenAI Codex.
+The user can choose per category, and per task, which coding-agent CLI a task's tmux window runs: Claude Code on the subscription, Claude Code on an API key (a separate limit), Mistral Vibe, OpenAI Codex or OpenCode.
 Claude Code stays the default, so a category that says nothing behaves as before.
 
 Tags: windows, linux
@@ -2073,14 +2073,14 @@ Needs: impl, utest
 ### Agent CLI from `agent:` and `claude.agent:`
 `dsn~task-agent~1`
 
-A category's `CONTEXTSWITCHER.md` names the agent with `agent:` (`claude`, `claude-api`, `vibe`, `codex`); a task's `claude.agent:` wins over it; neither means `claude`; an unknown value counts as unset.
+A category's `CONTEXTSWITCHER.md` names the agent with `agent:` (`claude`, `claude-api`, `vibe`, `codex`, `opencode`); a task's `claude.agent:` wins over it; neither means `claude`; an unknown value counts as unset.
 The agent is resolved when the app types into a window, not recorded at creation: the fresh start of live, PR and fork tasks, *Start Claude* in an existing window, the resurrect on switch and *Restart running tasks…*.
-Per agent (`Agent`): start line, resume line (with the `|| <start>` fallback), fork line, and the `claudeAuto` flag (`--dangerously-skip-permissions`, Vibe's `--auto-approve`, Codex's `--dangerously-bypass-approvals-and-sandbox`).
-Vibe starts with `--trust`, since its folder-trust question would swallow the prompt paste; it cannot fork, so a fork starts it fresh.
-Without a recorded session id, Vibe and Codex continue their last session (`vibe --continue`, `codex resume --last`), since nothing publishes their id yet.
+Per agent (`Agent`): start line, resume line (with the `|| <start>` fallback), fork line, and the `claudeAuto` flag (`--dangerously-skip-permissions`, Vibe's `--auto-approve`, Codex's `--dangerously-bypass-approvals-and-sandbox`, OpenCode's `--auto`).
+Vibe starts with `--trust`, since its folder-trust question would swallow the prompt paste; it cannot fork, so a fork starts it fresh — as for OpenCode, whose interactive start has no fork flag.
+Without a recorded session id, Vibe, Codex and OpenCode continue their last session (`vibe --continue`, `codex resume --last`, `opencode --continue`), since nothing publishes their id yet.
 `claude-api` is Claude Code with `ANTHROPIC_API_KEY=${CS_ANTHROPIC_API_KEY:?<what to do>}` in front: the key comes from the window's shell (direnv, `.bashrc`), a plain `claude` in the same folder keeps the subscription, and an unset variable stops the line with the shell printing how to set it instead of falling back silently — the check runs in the shell the session starts in, so no separate probe of the host is needed.
 The *Add task* dialog's remote hint and the category form's *Agent* description say where the key goes while `claude-api` is picked.
-The *Start Claude* button shows when the pane runs something other than the task's agent (Vibe as `vibe-rs`, Codex as `codex` or `node`).
+The *Start Claude* button shows when the pane runs something other than the task's agent (Vibe as `vibe-rs`, Codex as `codex` or `node`, OpenCode as `opencode`).
 
 Tags: windows, linux
 
@@ -2093,7 +2093,7 @@ Needs: impl, utest
 `dsn~agent-mode-select~1`
 
 *Add task* has an agent picker next to model and effort, preset with the category's agent and reset to it when the category changes; *Fork* and *Open remote window* use the task's agent.
-Each lists that agent's models and efforts (`Agent.models()`/`efforts()`): Claude Code's aliases, Vibe's catalog ids with no effort box (Vibe's thinking level cannot be set from outside), Codex's guessed ids with `minimal` … `xhigh`.
+Each lists that agent's models and efforts (`Agent.models()`/`efforts()`): Claude Code's aliases, Vibe's catalog ids with no effort box (Vibe's thinking level cannot be set from outside), Codex's guessed ids with `minimal` … `xhigh`, and neither box for OpenCode (its model depends on the host's providers and is picked inside it).
 Claude Code gets the picks as `/model`/`/effort` after the start (`dsn~claude-mode-select~3`); Vibe and Codex only take them on the start line — `VIBE_ACTIVE_MODEL=<id>`, `-m <id> -c model_reasoning_effort=<e>` — since their `/model` only opens a picker; a value not in the agent's list is dropped.
 An agent other than the category's is carried in `ClaudeMode.agent` and, for a live task with a working directory, written as `claude.agent` into the new file; a PR task has no `claude:` section yet, so there the pick holds for the first start only.
 The *Add remote*/*Add local* buttons and their hints name the picked agent (`Agent.displayName()`); local sessions start Claude only, so *Add local* is disabled for any other agent.
@@ -2110,6 +2110,7 @@ Needs: impl, utest
 
 A window without `@cs_status` gets its status column from the tmux format itself (`TmuxStatusPoller.STATUS_FORMAT`): a `vibe-rs` pane reads `working` while Vibe's tab status prefixes the pane title with `>> `, else `waiting` (`? ` = asks for a permission) — seen with Vibe 3.1.3.
 A `codex`/`node` pane reads `waiting`, and `working` while the bottom of its pane shows `esc to interrupt` (a `busy|windowId` marker of the pane grep) — guessed, no Codex was at hand.
+An `opencode` pane is read the same way, from its `esc interrupt` footer (seen with 2.4.2).
 Limit and API-error detection stay Claude-only.
 
 Tags: windows, linux

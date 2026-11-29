@@ -1585,6 +1585,8 @@ public class QueuePane {
     public static void fillModes(ComboBox<String> modelBox, ComboBox<String> effortBox, Agent agent) {
         refill(modelBox, agent.models());
         refill(effortBox, agent.efforts());
+        modelBox.setVisible(!agent.models().isEmpty());
+        modelBox.setManaged(!agent.models().isEmpty());
         effortBox.setVisible(!agent.efforts().isEmpty());
         effortBox.setManaged(!agent.efforts().isEmpty());
     }

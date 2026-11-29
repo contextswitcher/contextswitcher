@@ -38,7 +38,7 @@ class TmuxStatusPollerTest {
         assertThat(out).containsEntry("h @1", "working").containsEntry("h @2", "waiting")
                 .containsEntry("h @3", "working");
         assertThat(TmuxStatusPoller.statusCommand()).singleElement().asString()
-                .contains("grep -qi 'esc to interrupt' && echo 'busy|'$w");
+                .contains("grep -qiE 'esc (to )?interrupt' && echo 'busy|'$w");
     }
 
     /// The pane grep only visits windows that publish a status, and the command

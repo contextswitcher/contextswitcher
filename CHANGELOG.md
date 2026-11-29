@@ -8,6 +8,10 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 ## [Unreleased]
 
+### Added
+
+- **OpenCode** as a coding agent (`agent: opencode` for a category, `claude.agent:` per task, or the agent picker in *Add task*): it runs on whatever provider the host has connected, e.g. an Anthropic API key, and shows the running dot.
+
 ### Changed
 
 - Dropping files or folders onto a queue box of a local task inserts their paths; only remote tasks get the `[file: …]` attachment that is uploaded on send.
