@@ -27,21 +27,32 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.contextswitcher.discovery.ClaudeConversation
+import com.contextswitcher.ssh.SshCommandRunner
+import com.mikepenz.markdown.m3.Markdown
+import com.mikepenz.markdown.m3.markdownTypography
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private var shared: Pair<SshCommandRunner, ClaudeConversation>? = null
+
+/// The one reader per SSH runner for the whole app run: it remembers what it
+/// read, so reopening a task fetches only what came since.
+fun conversationOf(ssh: SshCommandRunner): ClaudeConversation =
+    shared?.takeIf { it.first === ssh }?.second ?: ClaudeConversation(ssh).also { shared = ssh to it }
+
 /// The task detail's conversation page: the task's Claude chat as bubbles,
-/// the user's messages on the right and Claude's replies on the left, read
+/// the user's messages on the right and Claude's replies on the left with
+/// their Markdown rendered, read
 /// from the session transcript ([ClaudeConversation]). *Reply* on a message
 /// hands [onReply] the start of an answer ([ClaudeConversation.quote]).
 ///
 /// The transcript is read when the page comes into view ([active]) and on
 /// *Refresh*; a read that fails keeps what is shown.
-// ponytail: Markdown shown as written, no poll while open; a renderer and a
-// refresh on the watch's status edges when reading on the phone becomes daily use
-// [impl->dsn~android-conversation~1]
+// ponytail: no poll while open; a refresh on the watch's status edges when
+// reading on the phone becomes daily use
+// [impl->dsn~android-conversation~2]
 @Composable
 fun ConversationPage(
     fetch: () -> List<ClaudeConversation.Message>,
@@ -103,7 +114,24 @@ fun ConversationPage(
                         ),
                     ) {
                         SelectionContainer {
-                            Text(message.text(), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(10.dp))
+                            Markdown(
+                                message.text(),
+                                // The default headings are display-sized: too big for a bubble.
+                                typography = markdownTypography(
+                                    h1 = MaterialTheme.typography.titleLarge,
+                                    h2 = MaterialTheme.typography.titleMedium,
+                                    h3 = MaterialTheme.typography.titleSmall,
+                                    h4 = MaterialTheme.typography.titleSmall,
+                                    h5 = MaterialTheme.typography.titleSmall,
+                                    h6 = MaterialTheme.typography.titleSmall,
+                                    text = MaterialTheme.typography.bodyMedium,
+                                    paragraph = MaterialTheme.typography.bodyMedium,
+                                    ordered = MaterialTheme.typography.bodyMedium,
+                                    bullet = MaterialTheme.typography.bodyMedium,
+                                    list = MaterialTheme.typography.bodyMedium,
+                                ),
+                                modifier = Modifier.padding(10.dp),
+                            )
                         }
                     }
                     TextButton(onClick = { onReply(ClaudeConversation.quote(message.text())) }) {

@@ -110,6 +110,9 @@ dependencies {
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
 
+    // Renders Claude's Markdown on the conversation page (Apache-2.0, MADR 0041).
+    implementation("com.mikepenz:multiplatform-markdown-renderer-m3:0.41.0")
+
     // The Android Auto head-unit app (car/, Apache-2.0); app-projected is the
     // part that talks to the Android Auto host on the phone.
     implementation("androidx.car.app:app:1.7.0")

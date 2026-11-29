@@ -24,7 +24,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-// [utest->dsn~conversation-pane~2]
+// [utest->dsn~conversation-pane~3]
 @Tag("ui")
 @TestFxApplication(ConversationPaneUiTest.App.class)
 class ConversationPaneUiTest {

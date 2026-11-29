@@ -4,7 +4,9 @@ import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
 import com.contextswitcher.ssh.SshCommandRunner;
@@ -17,17 +19,28 @@ import org.tinylog.Logger;
 /// read from the session transcript
 /// (`~/.claude/projects/<encoded-cwd>/<session>.jsonl`). The terminal shows
 /// both in one stream of rendered text; the transcript names the speaker.
-// [impl->dsn~conversation-pane~2]
-// [impl->dsn~android-conversation~1]
+// [impl->dsn~conversation-pane~3]
+// [impl->dsn~android-conversation~2]
 public class ClaudeConversation {
 
     /// One message; `text` is the Markdown as written.
     public record Message(boolean fromUser, String text, Instant at) {
     }
 
-    /// How many transcript lines the remote hands back.
-    // ponytail: only the recent end of a long chat; a "load earlier" when someone scrolls for more
-    static final int TAIL_LINES = 80;
+    /// How many transcript lines one read hands back at most.
+    // ponytail: a chat longer than this starts in the middle at its first read; a "load earlier" when someone scrolls for more
+    static final int TAIL_LINES = 500;
+
+    /// What earlier reads brought: the messages and the transcript line the
+    /// last of them starts at (0: none).
+    record Chat(List<Message> messages, int lastStart) {
+    }
+
+    private static final Chat EMPTY = new Chat(List.of(), 0);
+
+    /// Per host and session what is known of its chat, so a read fetches only
+    /// what came since. In memory: a restart reads the recent end again.
+    private final Map<String, Chat> known = new ConcurrentHashMap<>();
 
     private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -37,27 +50,45 @@ public class ClaudeConversation {
         this.ssh = ssh;
     }
 
-    /// The transcript's user and assistant lines without the bulk — tool
+    /// The transcript's user and assistant lines after its first `skip` lines, numbered (`<n>:<json>`, counted from there), without the bulk — tool
     /// calls and their results, thinking, the logged API requests — newest
     /// last. `.` stands for the JSON quotes (no double quotes survive Windows
     /// `ssh.exe`); a message quoting such a line has them escaped (`\"`), so
     /// it stays. `~` is left for the remote shell.
-    static List<String> command(String cwd, String sessionId) {
-        return List.of("grep", "-a", "-e", "'role.:.assistant'", "-e", "'role.:.user'",
+    static List<String> command(String cwd, String sessionId, int skip) {
+        return List.of("tail", "-n", "+" + (skip + 1),
                 "~/.claude/projects/" + ClaudeSessionLookup.encodeProjectDir(cwd) + "/" + sessionId + ".jsonl",
+                "|", "grep", "-a", "-n", "-e", "'role.:.assistant'", "-e", "'role.:.user'",
                 "|", "grep", "-a", "-v", "-e", "'{.tool_use_id.:'", "-e", "'{.type.:.tool_'",
                 "-e", "'{.type.:.thinking.'", "-e", "'.type.:.api-request'",
                 "|", "tail", "-n", String.valueOf(TAIL_LINES));
     }
 
-    /// The recent messages of session `sessionId` on `host`, oldest first;
-    /// empty when the transcript cannot be read. Blocking.
+    /// The messages of session `sessionId` on `host`, oldest first: what
+    /// earlier reads brought plus everything since — the read starts at the
+    /// last known message, which may have grown, and replaces it. The first
+    /// read brings the recent end ([#TAIL_LINES]). A transcript that cannot
+    /// be read leaves what is known. Blocking.
     public List<Message> fetch(String host, String cwd, String sessionId) {
-        SshCommandRunner.SshResult result = ssh.run(host, command(cwd, sessionId));
+        String key = host + "\n" + sessionId;
+        Chat before = known.getOrDefault(key, EMPTY);
+        int skip = Math.max(0, before.lastStart() - 1);
+        SshCommandRunner.SshResult result = ssh.run(host, command(cwd, sessionId, skip));
         if (!result.ok()) {
             Logger.debug("Cannot read transcript {} on {}: {}", sessionId, host, result.stderr().strip());
         }
-        return parse(result.stdout());
+        Chat fresh = read(result.stdout(), skip);
+        if (fresh.messages().isEmpty()) {
+            return before.messages();
+        }
+        List<Message> all = new ArrayList<>(before.messages().subList(0, Math.max(0, before.messages().size() - 1)));
+        all.addAll(fresh.messages());
+        known.put(key, new Chat(List.copyOf(all), fresh.lastStart()));
+        return known.get(key).messages();
+    }
+
+    static List<Message> parse(String jsonl) {
+        return read(jsonl, 0).messages();
     }
 
     /// One [Message] per user prompt and per assistant message: Claude Code
@@ -65,16 +96,21 @@ public class ClaudeConversation {
     /// text lines sharing a message id are joined. Skipped: subagent chatter,
     /// what Claude Code itself puts in the user's mouth ([#typed], meta lines,
     /// the summary a compaction leaves), and unparseable lines (a `tail` cut).
-    static List<Message> parse(String jsonl) {
+    /// Lines may carry `grep -n`'s number, counted after `skip` transcript lines.
+    static Chat read(String jsonl, int skip) {
         List<Message> messages = new ArrayList<>();
         @Nullable String lastId = null;
+        int lastStart = 0;
         for (String line : jsonl.split("\n")) {
             if (line.isBlank()) {
                 continue;
             }
+            int brace = line.indexOf('{');
             JsonNode entry;
+            int number;
             try {
-                entry = JSON.readTree(line);
+                number = brace > 1 ? skip + Integer.parseInt(line.substring(0, brace - 1)) : 0;
+                entry = JSON.readTree(line.substring(Math.max(0, brace)));
             } catch (Exception e) {
                 continue;
             }
@@ -106,10 +142,11 @@ public class ClaudeConversation {
                 messages.add(new Message(false, last.text() + "\n\n" + body, last.at()));
             } else {
                 messages.add(new Message(fromUser, body, timestamp(entry)));
+                lastStart = number;
             }
             lastId = id;
         }
-        return messages;
+        return new Chat(messages, lastStart);
     }
 
     private static final Pattern REMINDER = Pattern.compile("(?s)<system-reminder>.*?</system-reminder>");
