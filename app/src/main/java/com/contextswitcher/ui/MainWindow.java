@@ -889,7 +889,7 @@ public class MainWindow {
 
     /// Live `@cs_status` per window (`host windowId -> status`), refreshed by
     /// the status poller; drives the per-row running indicator.
-    // [impl->dsn~task-running-indicator~10]
+    // [impl->dsn~task-running-indicator~11]
     private final Map<String, String> runningStatusByKey = new ConcurrentHashMap<>();
     /// Live `@cs_session_id` per window (`host windowId -> Claude session id`),
     /// from the same status poll. Windows that publish none are absent, so a
@@ -1336,7 +1336,7 @@ public class MainWindow {
                 this::toggleDoneSection,
                 this::addTask,
                 group -> files.exists(groupConfigFileName(group)), this::openGroupConfig,
-                this::runningStatusFor, this::moveTask,
+                this::dotStatusFor, this::moveTask,
                 () -> folders.stream().sorted().toList(),
                 this::groupNoteUrl, this::openGroupNote,
                 this::groupRepoUrl, this::openGroupRepo, this::renameGroup, this::deleteGroup,
@@ -1358,7 +1358,14 @@ public class MainWindow {
                 this::sessionStopped, this::syncLocalSessions, task -> todoLines.apply(task.id())));
         // A session started or ended flips its row's pause/play toggle.
         // [impl->dsn~task-row-hover-actions~7]
-        terminal.setOnOwnedChanged(list::refresh);
+        // A started or exited owned session changes its row's dot, and the
+        // counts the title and the awaits-input button carry.
+        // [impl->dsn~task-running-indicator~11]
+        terminal.setOnOwnedChanged(() -> {
+            updateWindowTitle();
+            updateAwaitsInputButton();
+            list.refresh();
+        });
         list.setPlaceholder(emptyStatePlaceholder());
         installDragAutoScroll(list);
         // Fallback menu for the empty area below the last row (cells with
@@ -1512,7 +1519,7 @@ public class MainWindow {
         });
         // The running dot's legend, left of the messages: a colour alone
         // reads differently to everyone (demo 2026-11-28).
-        // [impl->dsn~task-running-indicator~10]
+        // [impl->dsn~task-running-indicator~11]
         HBox legend = new HBox(8, legendEntry("running-dot-done", "done"),
                 legendEntry("running-dot-working", "working"),
                 legendEntry("running-dot-needs-you", "asks you"),
@@ -2220,14 +2227,46 @@ public class MainWindow {
     /// tmux window id, or the window has not published a status). Keyed the
     /// same way the poller builds its map (`host windowId`). A suspended
     /// task has none: its window was killed, so a window matching a
-    /// lingering id belongs to some other context.
-    // [impl->dsn~task-running-indicator~10]
+    /// lingering id belongs to some other context. An app-owned local
+    /// session (`dsn~terminal-owned-session~6`) reports through its status
+    /// file instead, keyed [OwnedStatus#key] — but only while its process
+    /// runs: the file outlives the session and would keep its last word.
+    // [impl->dsn~task-running-indicator~11]
     private @Nullable String runningStatusFor(Task task) {
-        if (task.status() == TaskStatus.SUSPENDED
-                || task.remote() == null || task.tmux() == null || task.tmux().window() == null) {
+        if (task.status() == TaskStatus.SUSPENDED) {
+            return null;
+        }
+        if (com.contextswitcher.terminal.LocalClaudeLauncher.ownsSession(task)) {
+            return terminal.isOwnedRunning(task.id())
+                    ? runningStatusByKey.get(com.contextswitcher.terminal.OwnedStatus.key(task.id()))
+                    : null;
+        }
+        if (task.remote() == null || task.tmux() == null || task.tmux().window() == null) {
             return null;
         }
         return runningStatusByKey.get(task.remote() + " " + task.tmux().window());
+    }
+
+    /// What a row's dot shows: [#runningStatusFor], except that an active
+    /// task whose Claude is known not to run — its window at a bare shell
+    /// ([#lacksClaude]), or its app-owned session exited since it was
+    /// started in this run — shows [TaskListCell#NOT_RUNNING], whatever
+    /// status the gone session left behind (field report 2026-11-29: a
+    /// Claude that never came up showed the green "done"). A task still
+    /// being created is exempt: its window runs a shell until Claude starts.
+    // [impl->dsn~task-running-indicator~11]
+    private @Nullable String dotStatusFor(Task task) {
+        if (task.status() == TaskStatus.ACTIVE && !creations.containsKey(task.id())
+                && (lacksClaude(task) || ownedSessionExited(task))) {
+            return TaskListCell.NOT_RUNNING;
+        }
+        return runningStatusFor(task);
+    }
+
+    // [impl->dsn~task-running-indicator~11]
+    private boolean ownedSessionExited(Task task) {
+        return com.contextswitcher.terminal.LocalClaudeLauncher.ownsSession(task)
+                && terminal.hasOwnedExited(task.id());
     }
 
     /// Replaces the published-session-id map with the poller's latest snapshot.
@@ -2285,7 +2324,7 @@ public class MainWindow {
         return task.remote() != null ? task.remote() : groupDefaults(groupOf(task.id())).remote();
     }
 
-    // [impl->dsn~terminal-owned-session~5]
+    // [impl->dsn~terminal-owned-session~6]
     private boolean ownedSessionStopped(Task task) {
         return task.status() == TaskStatus.ACTIVE
                 && com.contextswitcher.terminal.LocalClaudeLauncher.ownsSession(task)
@@ -2721,7 +2760,7 @@ public class MainWindow {
     /// repaints the rows — but only when the snapshot actually differs: the
     /// poller ticks every few seconds, and an unconditional refresh() rebuilds
     /// every visible cell, making the rows flicker. Must run on the FX thread.
-    // [impl->dsn~task-running-indicator~10]
+    // [impl->dsn~task-running-indicator~11]
     public void updateRunningStatuses(Map<String, String> fresh) {
         if (runningStatusByKey.equals(fresh)) {
             return;
@@ -5080,7 +5119,7 @@ public class MainWindow {
         }
         // Play on a local task with no session running starts (or resumes)
         // it, rather than leaving the user at the placeholder's button.
-        // [impl->dsn~terminal-owned-session~5]
+        // [impl->dsn~terminal-owned-session~6]
         if (com.contextswitcher.terminal.LocalClaudeLauncher.ownsSession(task)
                 && !terminal.isOwnedRunning(task.id())) {
             terminal.requestOwnedStart(task.id());

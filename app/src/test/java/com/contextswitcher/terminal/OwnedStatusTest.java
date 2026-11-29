@@ -11,7 +11,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-// [utest->dsn~terminal-owned-session~5]
+// [utest->dsn~terminal-owned-session~6]
 class OwnedStatusTest {
 
     @Test

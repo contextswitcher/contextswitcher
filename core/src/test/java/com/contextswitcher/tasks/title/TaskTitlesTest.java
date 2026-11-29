@@ -1,10 +1,12 @@
 package com.contextswitcher.tasks.title;
 
+import java.nio.file.Path;
+
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-// [utest->dsn~task-create-local-title~2]
+// [utest->dsn~task-create-local-title~3]
 class TaskTitlesTest {
 
     @Test
@@ -82,5 +84,25 @@ class TaskTitlesTest {
     @Test
     void aModelAnswerMayStillCompareWithAngleBrackets() {
         assertThat(TaskTitles.fromModelAnswer("Handle a < b in sort")).contains("Handle a < b in sort");
+    }
+
+    @Test
+    void attachmentMarkersAreDropped() {
+        assertThat(TaskTitles.withoutAttachments("[image: C:\\Users\\olive\\.contextswitcher\\attachments\\img-20261129-201857-224.png]  what is this? [file: /tmp/a.log] see log"))
+                .isEqualTo("what is this? see log");
+    }
+
+    @Test
+    void imageDirectoriesAreCollectedOnce() {
+        Path attachments = Path.of("attachments").toAbsolutePath();
+        String text = "[image: " + attachments.resolve("a.png") + "] and [image: " + attachments.resolve("b.png")
+                + "] [file: " + Path.of("logs", "x.log").toAbsolutePath() + "]";
+
+        assertThat(TaskTitles.imageDirectories(text)).containsExactly(attachments);
+    }
+
+    @Test
+    void noImageGivesNoDirectory() {
+        assertThat(TaskTitles.imageDirectories("Fix the login button")).isEmpty();
     }
 }

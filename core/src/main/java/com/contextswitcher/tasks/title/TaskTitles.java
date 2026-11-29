@@ -1,12 +1,18 @@
 package com.contextswitcher.tasks.title;
 
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /// The rules shared by every [TaskTitleSummarizer]: when a text is a
 /// description rather than a title, and what a usable title looks like.
-// [impl->dsn~task-create-local-title~2]
+// [impl->dsn~task-create-local-title~3]
 public final class TaskTitles {
 
     /// The longest title kept — about what a task row shows before it
@@ -26,6 +32,11 @@ public final class TaskTitles {
     /// A markup tag such as `<invoke_tool>`: what a model emits when it tries
     /// to act on a description instead of naming it.
     private static final Pattern TAG = Pattern.compile("</?[A-Za-z_][\\w:-]*[^<>]*>");
+
+    /// An attachment marker the add-task dialog and the queue insert for a
+    /// pasted screenshot or file (`[image: C:\…\img-….png]`, `[file: …]`).
+    /// Its path names the attachment, not the task.
+    private static final Pattern ATTACHMENT = Pattern.compile("\\[(image|file):\\s*([^\\]\\r\\n]+)]");
 
     private TaskTitles() {
     }
@@ -91,5 +102,34 @@ public final class TaskTitles {
 
     private static long wordCount(String text) {
         return text.isEmpty() ? 0 : WHITESPACE.split(text).length;
+    }
+
+    /// `text` without its attachment markers ([#ATTACHMENT]), whitespace
+    /// collapsed where one stood: what is left is what the user wrote.
+    public static String withoutAttachments(String text) {
+        return ATTACHMENT.matcher(Objects.requireNonNull(text, "text")).replaceAll(" ")
+                .replaceAll("[ \\t]+", " ").strip();
+    }
+
+    /// The directories of the `[image: …]` attachments in `text`, in order of
+    /// appearance and without repeats; a marker whose path does not parse is
+    /// skipped.
+    public static List<Path> imageDirectories(String text) {
+        Set<Path> directories = new LinkedHashSet<>();
+        Matcher marker = ATTACHMENT.matcher(Objects.requireNonNull(text, "text"));
+        while (marker.find()) {
+            if (!"image".equals(marker.group(1))) {
+                continue;
+            }
+            try {
+                Path parent = Path.of(marker.group(2).strip()).getParent();
+                if (parent != null) {
+                    directories.add(parent);
+                }
+            } catch (InvalidPathException e) {
+                // Not a path on this system: nothing to grant.
+            }
+        }
+        return List.copyOf(directories);
     }
 }

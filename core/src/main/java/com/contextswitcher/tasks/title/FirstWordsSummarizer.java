@@ -9,8 +9,10 @@ import java.util.stream.Collectors;
 
 /// A title without any model: the description's first sentence, limited to
 /// [TaskTitles#MAX_WORDS] words. Always available, so it is the fallback
-/// when the model-backed summarizer cannot answer.
-// [impl->dsn~task-create-local-title~2]
+/// when the model-backed summarizer cannot answer. Attachment markers are
+/// dropped first: a description that opens with a pasted screenshot would
+/// otherwise be titled after the screenshot's path.
+// [impl->dsn~task-create-local-title~3]
 public final class FirstWordsSummarizer implements TaskTitleSummarizer {
 
     /// A sentence ends at `.`, `!` or `?` followed by whitespace or the end,
@@ -19,7 +21,8 @@ public final class FirstWordsSummarizer implements TaskTitleSummarizer {
 
     @Override
     public Optional<String> summarize(String description) {
-        String text = Objects.requireNonNull(description, "description").strip();
+        // A pasted screenshot's marker is a path, not words of the task.
+        String text = TaskTitles.withoutAttachments(Objects.requireNonNull(description, "description"));
         Matcher end = SENTENCE_END.matcher(text);
         String sentence = end.find() ? text.substring(0, end.start()) : text;
         String words = Arrays.stream(sentence.strip().split("\\s+"))

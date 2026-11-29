@@ -470,7 +470,7 @@ Load per [extension/firefox/README.md](../extension/firefox/README.md)
       **Add plain task** is the default — even when `settings.yaml` configures a
       fallback remote (the remote button stays clickable).
 
-### A local Claude task gets a short title (`dsn~task-create-local-title~2`)
+### A local Claude task gets a short title (`dsn~task-create-local-title~3`)
 
 - [ ] **Windows**, local category: add a local Claude task with a two-sentence description.
       Within about ten seconds the row shows a 3–6 word title, the task file's `# Notes` ends with the description, the file name is unchanged, and the session keeps running in the pane.
@@ -480,7 +480,7 @@ Load per [extension/firefox/README.md](../extension/firefox/README.md)
 - [ ] A long description renamed right away, before the title arrives, keeps your rename.
 - [ ] **Linux** with `claude` off `PATH` and out of `~/.local/bin`: the title becomes the description's first words.
 
-### Windows: the app owns the local Claude session (`dsn~terminal-owned-session~5`)
+### Windows: the app owns the local Claude session (`dsn~terminal-owned-session~6`)
 
 Windows only — ConPTY exists nowhere else, so none of this can be checked on Linux.
 

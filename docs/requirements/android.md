@@ -250,7 +250,7 @@ Needs: impl, utest
 ### Running dot on the task row
 `dsn~android-running-dot~4`
 
-Each task row leads with the desktop's running dot (`dsn~task-running-indicator~10`): yellow while the session works, green when its turn is done, cyan when it asks, dark red when it is blocked (usage limit or `/login`), magenta when its turn was interrupted (`dsn~claude-interrupt-detection~1`), transparent (keeping the slot) when unknown.
+Each task row leads with the desktop's running dot (`dsn~task-running-indicator~11`): yellow while the session works, green when its turn is done, cyan when it asks, dark red when it is blocked (usage limit or `/login`), magenta when its turn was interrupted (`dsn~claude-interrupt-detection~1`), transparent (keeping the slot) when unknown.
 While the list is on screen, `TaskListScreen` polls `TmuxStatusPoller.statusCommand()` once per remote every 10 s (`pollStatuses`, shared with the head unit, `dsn~android-auto-tasks~1`), and again whenever the list is reloaded.
 Ceiling: a window recorded by name instead of id shows no dot.
 

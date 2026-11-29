@@ -15,6 +15,9 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 ### Fixed
 
 - Pasting an image into the *Add task* dialog no longer turns its file path into the suggested Claude folder and task file name; they follow the description's text.
+- A task whose Claude is not running (its window sits at a shell, or a local session exited or never came up) shows a dark red dot instead of the last status the session left, often green.
+- Local tasks on Windows show the status dot (working, done, asks you) like tmux tasks, and count in the window title and the *Awaits input* filter.
+- A local task described by a pasted screenshot gets a title from what the screenshot shows instead of `[image`.
 
 ## [2026-11-29] - 2026-11-29
 
