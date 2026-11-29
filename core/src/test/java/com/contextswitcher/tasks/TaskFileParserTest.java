@@ -325,6 +325,13 @@ class TaskFileParserTest {
         assertThat(TaskFileParser.slug("a".repeat(59) + ".b c")).isEqualTo("a".repeat(59));
     }
 
+    @Test
+    void attachmentMarkersDoNotNameTheTask() {
+        String description = "[image: C:\\Users\\o\\.contextswitcher\\attachments\\img-1.png]\n\nwhat is this?";
+        assertThat(TaskFileParser.slug(description)).isEqualTo("what-is-this");
+        assertThat(TaskFileParser.newTaskFileName("[file: /home/o/x.txt] fix it")).isEqualTo("fix-it");
+    }
+
     // [utest->dsn~claude-title-sync~3]
     @Test
     void adoptedFileNameKeepsGroupAndDateAndSlugsTitle() {

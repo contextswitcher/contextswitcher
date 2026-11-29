@@ -12,6 +12,10 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 - Android: tapping the version line at the bottom of the task list checks for an update and says so when there is none; the *Update* button moved from the top bar to the right of that line.
 
+### Fixed
+
+- Pasting an image into the *Add task* dialog no longer turns its file path into the suggested Claude folder and task file name; they follow the description's text.
+
 ## [2026-11-29] - 2026-11-29
 
 ### Changed
