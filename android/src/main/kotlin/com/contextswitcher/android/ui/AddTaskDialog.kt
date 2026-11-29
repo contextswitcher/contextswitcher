@@ -1,5 +1,6 @@
 package com.contextswitcher.android.ui
 
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -65,6 +66,7 @@ fun AddTaskDialog(
     var category by rememberSaveable { mutableStateOf(initialCategory) }
     var title by rememberSaveable { mutableStateOf("") }
     var notes by rememberSaveable { mutableStateOf("") }
+    var notesField by remember { mutableStateOf(TextFieldValue()) }
     var attachError by remember { mutableStateOf<String?>(null) }
     var picking by remember { mutableStateOf(false) }
     var startClaude by rememberSaveable { mutableStateOf(true) }
@@ -102,8 +104,8 @@ fun AddTaskDialog(
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 )
                 OutlinedTextField(
-                    value = notes,
-                    onValueChange = { notes = it },
+                    value = synced(notesField, notes),
+                    onValueChange = { notesField = it; notes = it.text },
                     label = { Text("Description (optional)") },
                     enabled = !adding,
                     minLines = 2,

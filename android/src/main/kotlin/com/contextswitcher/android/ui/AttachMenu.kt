@@ -1,5 +1,7 @@
 package com.contextswitcher.android.ui
 
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -91,5 +93,10 @@ fun AttachMenu(
     }
 }
 
-/// `text` with `marker` on a line of its own at the end.
-internal fun appendMarker(text: String, marker: String) = if (text.isBlank()) marker else text.trimEnd() + "\n" + marker
+/// `text` with `marker` on a line of its own at the end, followed by a space to type on after.
+internal fun appendMarker(text: String, marker: String) = (if (text.isBlank()) marker else text.trimEnd() + "\n" + marker) + " "
+
+/// `field` while it still shows `text`; otherwise `text` with the cursor at its
+/// end, so typing continues after a marker or draft put into the box from outside.
+internal fun synced(field: TextFieldValue, text: String) =
+    if (field.text == text) field else TextFieldValue(text, TextRange(text.length))
