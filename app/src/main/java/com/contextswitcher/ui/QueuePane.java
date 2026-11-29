@@ -1333,7 +1333,7 @@ public class QueuePane {
         return switch (ChatRoute.of(task)) {
             case ChatRoute.Tmux(String host, Task.TmuxConfig tmux) ->
                     tmux.window() == null ? null : TmuxStatusPoller.key(host, tmux.window());
-            // [impl->dsn~terminal-owned-session~5]
+            // [impl->dsn~terminal-owned-session~6]
             case ChatRoute.Owned(String taskId) -> OwnedStatus.key(taskId);
             case ChatRoute.None() -> null;
         };

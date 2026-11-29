@@ -350,7 +350,7 @@
     -fx-background-radius: 6;
 }
 
-/* The task row's running dot [impl->dsn~task-running-indicator~10]. */
+/* The task row's running dot [impl->dsn~task-running-indicator~11]. */
 .running-dot {
     -fx-text-fill: transparent;
 }

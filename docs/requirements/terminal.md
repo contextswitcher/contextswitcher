@@ -123,9 +123,9 @@ With that in place the local session joins the remote features unchanged:
 - **Focusing** (`dsn~tmux-focus-action~3`): `TmuxFocusAction` likewise, so a switch selects the window in the local session (and resurrects it when the recorded window is gone).
 - **Sending queued messages** (`dsn~message-queue-send~5`): the send buttons are enabled by the tmux host, not by a `remote:`, and the delivery takes the same `load-buffer`/`paste-buffer` route through the local shell.
   Only the attachments differ: a local chat reads the image where it already is, so nothing is uploaded and the marker is rewritten to its own absolute path.
-- **Status polling** (`dsn~task-running-indicator~10`): the pseudo-host is one of the polled hosts, so a local session gets the same running dots, `@cs_title` adoption, `@cs_pr` capture and model report — through a local shell, without an ssh round-trip.
+- **Status polling** (`dsn~task-running-indicator~11`): the pseudo-host is one of the polled hosts, so a local session gets the same running dots, `@cs_title` adoption, `@cs_pr` capture and model report — through a local shell, without an ssh round-trip.
 
-On Windows there is no tmux at all, so a local session is not mirrored but **owned** by the app instead (`dsn~terminal-owned-session~5`).
+On Windows there is no tmux at all, so a local session is not mirrored but **owned** by the app instead (`dsn~terminal-owned-session~6`).
 
 Tags: windows, linux
 
@@ -137,7 +137,7 @@ Covers:
 Needs: impl, utest
 
 ### On Windows the app owns the local Claude session
-`dsn~terminal-owned-session~5`
+`dsn~terminal-owned-session~6`
 
 Windows has no tmux, so there is nothing for the pane to attach to and a local session used to be a dead end there: a Windows Terminal tab the app could not type into, and a pane saying so.
 The app therefore **hosts the session itself** — `cmd /k claude [--model <alias>] [description]` in the pane's own ConPTY (`TerminalPane.startOwned`, pty4j `setUseWinConPty(true)`, working directory the task's `claude.cwd`), the same mechanism that already hosts `ssh.exe` for the mirror.
@@ -159,7 +159,8 @@ The bar below the terminal (`Clear input`, `Jump to bottom`, `Show diff`, `Files
 `Jump to bottom` scrolls that history back to the live output (`TerminalPanel.scrollToShowAllOutput`).
 `Show diff` runs git on this machine in the task's `claude.workspace`, else the session's directory (`LocalDiff`, the same changes-else-last-commit choice as `dsn~terminal-diff-window~2`), and opens the colored output in a read-only terminal window (`AnsiTextWindow`).
 `Files` lists this machine's own scratchpads — `<java.io.tmpdir>/claude/<encoded cwd>/<session>/scratchpad`, `RemoteFiles.listLocal` — and opens the picked file in place, with nothing to download; its "Custom path…" asks for a local path.
-No running dot is claimed for such a task either: the dots come from tmux options an owned process does not publish (`dsn~task-running-indicator~10`), and "the process is up" is not "Claude is waiting for you".
+The task's running dot (`dsn~task-running-indicator~11`) reads the same status file while the process runs — "the process is up" alone is not "Claude is waiting for you" — and turns dark red once a session started in this run has exited.
+`~5`→`~6` (2026-11-29): no dot was claimed for an owned session before; the status file had come later, for the delayed send only.
 A live theme switch leaves an owned session in the old colors — `TerminalPane.retheme` re-attaches a mirror, and re-attaching this would mean killing the Claude it hosts.
 
 What is given up deliberately is **detach**: closing the app ends the process, because no tmux holds it.
@@ -185,7 +186,7 @@ Needs: impl, utest
 ### Leaving the app asks while owned sessions run
 `dsn~owned-session-close-confirm~1`
 
-Since leaving the app ends the owned sessions (`dsn~terminal-owned-session~5`), closing the main window and the update's restart button (`dsn~restart-to-update~12`) first ask `MainWindow.confirmLeave` — silent when no owned process runs (`TerminalPane.runningOwnedKeys`).
+Since leaving the app ends the owned sessions (`dsn~terminal-owned-session~6`), closing the main window and the update's restart button (`dsn~restart-to-update~12`) first ask `MainWindow.confirmLeave` — silent when no owned process runs (`TerminalPane.runningOwnedKeys`).
 Otherwise a confirmation (`CloseConfirmation`) says that leaving ends the sessions, that each can be resumed but a turn in progress is cut off, and lists their tasks by category — the task id's folder, categories alphabetically with the root last as "(no category)", tasks by title — each task a link.
 *Close and end them* leaves; *Cancel* stays; a click on a task stays too and selects that task, which brings its session into the terminal pane, so the user can look whether Claude is mid-turn before deciding (Oliver, 2026-11-12).
 `Main` installs it as a `WINDOW_CLOSE_REQUEST` handler on the main stage that consumes the event unless the answer is to leave.
@@ -201,7 +202,7 @@ Needs: impl, utest
 `dsn~wsl-sessions~1`
 
 On Windows the third place a session can live is a **WSL distribution**: a real Linux with a real tmux, on the user's own machine.
-It is the answer to what `dsn~terminal-owned-session~5` gives up — a session that detaches, survives an app restart and carries the status dots — without a second machine or an sshd to set up.
+It is the answer to what `dsn~terminal-owned-session~6` gives up — a session that detaches, survives an app restart and carries the status dots — without a second machine or an sshd to set up.
 
 A WSL session is a **remote** in every way the app already understands.
 Its task carries a `remote:` line, a `tmux:` section and a mirrored pane, so every `remote() != null` branch — the pollers, the message queue, the attachment drop, the kill on suspend, `Show diff`, `Files` — is reached unchanged.
@@ -359,7 +360,7 @@ The trade-off is that buttons no longer reach the remote at all — a click cann
 JediTermFX 1.1.0 builds the xterm wheel report with Swing's sign convention (`FxMouseWheelEvent`: `deltaY > 0` → button 5), but a JavaFX `deltaY > 0` means wheel **up** — the reported direction was inverted.
 `TerminalPane.installWheelDirectionFix` (capture-phase filter on the outer pane) consumes a scroll that would be reported and re-fires it at the canvas with the Y deltas negated, so JediTermFX's own coordinate and protocol handling emits the correct button; local scrolling (`Shift`+wheel, no reporting) already negates correctly and is left alone. Remove once a jeditermfx release carries the upstream fix ([techsenger/jeditermfx#24](https://github.com/techsenger/jeditermfx/issues/24)).
 
-An **app-owned** local session (`dsn~terminal-owned-session~5`) takes the same wheel route as the mirror: the wheel is reported to the program, direction-corrected, and Claude Code scrolls its own view.
+An **app-owned** local session (`dsn~terminal-owned-session~6`) takes the same wheel route as the mirror: the wheel is reported to the program, direction-corrected, and Claude Code scrolls its own view.
 The pane has no local scrollback worth scrolling there — ConPTY repaints the viewport in place rather than scrolling lines into the terminal's history — so an attempt to make the plain wheel scroll the widget's own scrollbar instead (`~6`) left the wheel doing nothing at all, and was reverted.
 `TerminalSettings.sendArrowKeysInAlternativeMode()` is `false` for both session kinds: JediTermFX sends `Up`/`Down` keys for a wheel in the alternate buffer from a handler with no `Shift` guard and no `else` against the mouse-reporting branch beside it, so a program that asked for the wheel would get the report *and* the keys.
 The keys read the raw sign while the report is direction-corrected, which fits what was seen in an owned session — a wheel down scrolled Claude Code down and moved its prompt cursor **up**, then into the previous message; a mirror, a tmux client, is always in the alternate buffer and would double the same way.
@@ -411,7 +412,7 @@ Needs: impl, utest
 `Ctrl`+wheel over the terminal pane changes its font size by one point per notch, `Ctrl`+`0` puts it back to JediTermFX's 14 points — the gesture every browser and IDE has, and the only way to read the pane on a 4K screen without changing the whole app's font.
 `TerminalZoom` keeps the size (clamped to 6–40 points: below that a line is unreadable, above it a few columns fill the pane, and a mirror would reflow the remote window for nothing) in `Preferences`, one size for every terminal in the app — the size is how the user reads the pane, the same reasoning `dsn~task-sort-modes~2` persists the sort order by.
 `TerminalSettings.getTerminalFontSize` reads it back, so a changed size reaches a widget when it rebuilds its font; JediTermFX only does that on a resize, so `TerminalPane.PanePanel` (its own `TerminalPanel` subclass, which also carries the mirror's Markdown copy handler) exposes the `protected reinitFontAndResize`.
-`TerminalPane.refreshFonts` calls it on **every** widget the pane still holds (a weak registry), not only the one under the pointer: the sessions of other tasks stay alive off-screen (`dsn~terminal-owned-session~5`) and must not come back in the old size.
+`TerminalPane.refreshFonts` calls it on **every** widget the pane still holds (a weak registry), not only the one under the pointer: the sessions of other tasks stay alive off-screen (`dsn~terminal-owned-session~6`) and must not come back in the old size.
 A resize reaches the pty like any window resize, so a mirror's tmux reflows the remote window to the new geometry.
 Zooming in shrinks the grid in both directions at once, and in JediTermFX 1.1.0 (as in JetBrains' jediterm it ports) such a resize can throw: `ChangeWidthOperation` re-wraps the buffer for the new width and starts the new screen at `cursorY - newHeight + 1` to keep the cursor visible, but in Claude Code's alternate-buffer screen the cursor is tracked below the buffer's last non-blank line, so a big enough height cut puts that start past the end of the line list and `subList` throws `IndexOutOfBoundsException`.
 The resize runs as a task on JediTermFX's executor, which swallows the exception — the emulator and the pty kept the old size while the panel already painted the new one: the right and bottom edges were cut off, Claude Code's input box with them, and every later shrink failed the same way (growing never did).
@@ -454,7 +455,7 @@ The source is the session transcript, `~/.claude/projects/<encoded claude.cwd>/<
 * A **selection** is copied as rendered at once (copy-on-select and `Ctrl+Shift+C` share JediTermFX's copy handler, which the mirror's widget replaces); when it has at least 20 letters and digits, the transcript is fetched and the reply containing it found by comparing letters and digits only — everything rendering changes is punctuation or whitespace.
   The matched span widens over hugging `*_`~` marks and, when only syntax precedes or follows it on its line, to the whole line (`- item`, `## Heading`), and replaces the clipboard unless the clipboard changed meanwhile.
   No match (a link rendered without its URL, a selection across replies) leaves the rendered text.
-* `AppSettings.autoCopyReplies` (default `false`; only an explicit `true` counts, since it overwrites the clipboard unasked) copies the last reply on a `working` → `waiting`/`done` edge of the **mirrored** window's poll status (`dsn~task-running-indicator~10`) — other tasks' replies never touch the clipboard.
+* `AppSettings.autoCopyReplies` (default `false`; only an explicit `true` counts, since it overwrites the clipboard unasked) copies the last reply on a `working` → `waiting`/`done` edge of the **mirrored** window's poll status (`dsn~task-running-indicator~11`) — other tasks' replies never touch the clipboard.
 
 A task without a recorded session id, and an app-owned session (no side channel), copy the rendered text only.
 
@@ -475,7 +476,7 @@ Consecutive text lines of one assistant message id form one reply; subagent line
 A user line shows what the user typed: the `<system-reminder>` blocks Claude Code appends and the `<pasted_content>` tags around a paste are removed, and a line that is Claude Code's own — it starts with a tag: a background task's notification, a slash or `!` command and its output — or the summary a compaction leaves (`isCompactSummary`) is no message.
 A line of dashes in a user message gets a blank line before it, so Markdown does not turn the text above it into a heading.
 
-* The transcript is read when the shown session changes and on every change of its window's poll status (`dsn~task-running-indicator~10`) — a message taken, a reply finished — and by **Refresh**; not while the lane is hidden behind another tab, then once it shows.
+* The transcript is read when the shown session changes and on every change of its window's poll status (`dsn~task-running-indicator~11`) — a message taken, a reply finished — and by **Refresh**; not while the lane is hidden behind another tab, then once it shows.
   An unchanged answer leaves the view alone, so reading keeps its place.
 * **Reply** on a message puts the message's first line as a Markdown quote (`> …`, cut at 200 characters) into the queue's add box and focuses it, to be queued or sent like any message.
 * Links open through the app's URL opener.
@@ -708,7 +709,7 @@ It asks for a path, `RemoteFiles.cleanPath` makes it fit for the transport, and 
 Resolving first means a typo is one alert (`No readable file X on Y.`) instead of a failed transfer, and the size limit applies to a typed path exactly as it does to a listed one.
 A pasted path is unwrapped before anything else (`RemoteFiles.unwrap`, `~3`): Claude's TUI prints a long path across two lines with an indented continuation, and copied from the mirror it arrives as `…/3e78ee` + line break + `    4679ad/…` — or, once the single-line field has swallowed the break, as the blanks alone (field report 2026-10-27, a scratchpad PNG path).
 Every line break with its adjacent whitespace and every run of two or more blanks is removed; a single blank stays, since a path may contain one.
-The owned session's local "Custom path…" (`dsn~terminal-owned-session~5`) unwraps the same way.
+The owned session's local "Custom path…" (`dsn~terminal-owned-session~6`) unwraps the same way.
 `cleanPath` strips a leading `~/` and refuses a bare `~`: the path travels single-quoted, so the remote shell would never expand a tilde, and the ssh exec channel already starts in the remote home — `~/x` and the relative `x` are the same file.
 A path containing a single quote is refused with the reason, the same character the listing drops.
 

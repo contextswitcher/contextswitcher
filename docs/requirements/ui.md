@@ -1029,7 +1029,7 @@ A local category — no `remote`, a directory from its `workspacesRoot` (else `w
 A transcript can exceed 100 MB, so it is read in two slices: the title is the last `custom-title` (a `/rename`) in the file's last 512 KiB, else its last `ai-title`, else the first line of the first typed prompt in the first 256 KiB (tool results and `<command-…>` wrappers skipped), cut to 80 characters.
 
 `MainWindow.importLocalSessions` reads them off the FX thread and writes, back on it, one task per session no task claims — a session is claimed by the `claude.sessionId` of any loaded task, in any category, or of a task this window wrote and the watcher has not loaded yet.
-The task is `<category>/<slugged title>.md` (`-2`, … when taken), `status: suspended` with the session's last activity (its transcript's modification time) as the `suspended:` stamp and as the file's modification time — the row's date and the *last update* sort then tell the sessions apart, instead of all reading the import's minute — — no process runs it; on Windows the terminal pane offers to resume it (`dsn~terminal-owned-session~5`) — and a `claude:` section with the directory as `cwd` and the session's id as `sessionId`, so the resume continues exactly that conversation.
+The task is `<category>/<slugged title>.md` (`-2`, … when taken), `status: suspended` with the session's last activity (its transcript's modification time) as the `suspended:` stamp and as the file's modification time — the row's date and the *last update* sort then tell the sessions apart, instead of all reading the import's minute — — no process runs it; on Windows the terminal pane offers to resume it (`dsn~terminal-owned-session~6`) — and a `claude:` section with the directory as `cwd` and the session's id as `sessionId`, so the resume continues exactly that conversation.
 
 It runs at three points:
 - `createConfiguredCategory`, for a category created without a remote (`dsn~category-from-folder~3`, `dsn~category-from-url~5`), reporting the count on the status bar when there was any;
@@ -1312,7 +1312,7 @@ Covers:
 Needs: impl, utest
 
 ### Running indicator via @cs_status polling
-`dsn~task-running-indicator~10`
+`dsn~task-running-indicator~11`
 
 `TmuxStatusPoller` runs, per task host on a fixed interval (single daemon scheduler thread, fixed-*delay* so slow round-trips do not pile up), a one-line remote shell command that snapshots the host clock and prints `windowId|@cs_status|idleSeconds` per window (idle = now − `#{window_activity}`, computed remotely so a Windows/remote clock difference cannot skew it). It builds a `host windowId -> status` map handed to a callback that marshals to the FX thread. As a safety net for a status stuck on `working` (e.g. Claude's `Stop` hook never fired), a `working` window idle for at least `IDLE_SECONDS` (15) is reported as `waiting` — a short threshold so a status stuck on `working` recovers quickly; it only ever downgrades, so it does not fight correct status. `MainWindow` stores the map and, per row, `TaskListCell` draws a small dot coloured by status, in traffic-light semantics: yellow `working`, green `waiting` (the turn is done, Claude waits for the next prompt) and `done`, cyan `attention` (Claude asked a question or waits for a permission, set by the `Notification` hook with the matcher `permission_prompt|elicitation_dialog`), dark red when the session is blocked, `limit` (usage limit or missing `/login`, `dsn~claude-limit-detection~3`), transparent when unknown.
 Without the matcher the hook also fires on Claude's `idle_prompt`, a minute after every finished turn, and turned each idle task into `attention`; the hook installer adds the matcher to an existing matcher-less `@cs_status attention` group, the owned session's settings carry it too (`OwnedStatus`).
@@ -1320,6 +1320,11 @@ The dot carries a style class per state (`running-dot-working`, `running-dot-nee
 `~7`→`~8` (demo 2026-11-28): the colours were claude-semaphore's orange/red with a finished turn red, which read as an error; green now means done, and the status bar's left end carries a legend of the colours.
 `~8`→`~9` (2026-11-29): with `attention` red, most rows were red ("rot nur bei echten Problemen"); it is cyan now.
 `~9`→`~10` (2026-11-29): the idle notification no longer sets `attention`; the blocked states are dark red ("Dunkelrot für usage limit, /login missing").
+A task whose Claude is **known not to run** shows the dark red too, with the tooltip "Claude is not running — it exited or never started" (`TaskListCell.NOT_RUNNING`, decided by `MainWindow.dotStatusFor`): its tmux window sits at a bare shell (`#{pane_current_command}` from the same poll, the evidence the `Claude` button of `dsn~start-claude-button~2` goes by), or its app-owned session (`dsn~terminal-owned-session~6`) was started in this run and has exited since (`TerminalPane.hasOwnedExited`).
+It overrides whatever `@cs_status` the gone session left behind, and only an active task that is not being created qualifies — a fresh window runs a shell until Claude is up.
+An owned session not started since the app came up shows no dot: the app ends its owned processes when it closes, so after a restart every local task would otherwise be red at once.
+While an owned session runs, its dot follows the status file its hooks write (`OwnedStatus`): `Main` hands the status map with those entries merged in to `MainWindow.updateRunningStatuses`, and `runningStatusFor` looks an owned task up by `OwnedStatus.key` — so local tasks on Windows get the same dots, counts and awaits-input filter as tmux ones.
+`~10`→`~11` (field report 2026-11-29): a Claude that never came up showed the green "done" the `SessionStart` hook had left, and local tasks on Windows showed no dot at all ("claude did not start at all — contextswitcher flags that as red, I hope?").
 A **suspended** task never shows a dot: its window was killed, so a window on the host matching a lingering id is some other context's (tmux window ids restart per server). `Main` recomputes the polled host set on the FX thread whenever the task list changes and reads it (volatile) from the poller thread; suspended tasks do not contribute their host, so a host whose tmux tasks are all suspended is not polled at all. Status is state Claude sets for itself with `tmux set -w @cs_status …`, best driven by Claude Code `UserPromptSubmit`/`Stop` hooks.
 
 Tags: windows, linux
@@ -1347,10 +1352,10 @@ Needs: impl
 `dsn~claude-limit-detection~3`
 
 Claude Code publishes no hook when a session runs into its usage limit: the turn simply ends, so the `Stop` hook reports the ordinary `waiting` and the blocked session is indistinguishable from a finished one.
-`TmuxStatusPoller` therefore appends a second pass to its existing per-host round-trip (`dsn~task-running-indicator~10`): for every window that publishes a `@cs_status` (selected on the remote with `#{?@cs_status,#{window_id},}`, so non-Claude windows cost nothing), it greps the pane's visible screen plus twelve lines of scrollback (`capture-pane -p -J -S -12`) for Claude's limit messages — `limit reached` or `reached your <model> limit` — or its login prompt (`Please run /login`, `~2`→`~3`: a missing or expired login blocks the session the same way, and shares the status) and prints a `limit|windowId` marker line per hit.
+`TmuxStatusPoller` therefore appends a second pass to its existing per-host round-trip (`dsn~task-running-indicator~11`): for every window that publishes a `@cs_status` (selected on the remote with `#{?@cs_status,#{window_id},}`, so non-Claude windows cost nothing), it greps the pane's visible screen plus twelve lines of scrollback (`capture-pane -p -J -S -12`) for Claude's limit messages — `limit reached` or `reached your <model> limit` — or its login prompt (`Please run /login`, `~2`→`~3`: a missing or expired login blocks the session the same way, and shares the status) and prints a `limit|windowId` marker line per hit.
 The trailing `true` keeps the command's exit code at 0 when the last window does not match.
 `parseInto` reports the status `limit` for every marked window unless its effective status is `working` — a working window has moved on and the message is stale scrollback.
-`TaskListCell` colours a `limit` dot dark red (`-cs-problem`, `dsn~task-running-indicator~10`) with the tooltip "blocked — usage limit or /login needed"; `TaskOrder.actionRank` ranks it ahead of `attention` in the "Action needed" sort, and `MainWindow.awaitsInput` counts it as awaiting the user (`dsn~awaits-input-filter~1`), since the session cannot continue without the user picking another model or buying credits.
+`TaskListCell` colours a `limit` dot dark red (`-cs-problem`, `dsn~task-running-indicator~11`) with the tooltip "blocked — usage limit or /login needed"; `TaskOrder.actionRank` ranks it ahead of `attention` in the "Action needed" sort, and `MainWindow.awaitsInput` counts it as awaiting the user (`dsn~awaits-input-filter~1`), since the session cannot continue without the user picking another model or buying credits.
 
 Tags: windows, linux
 
@@ -1596,7 +1601,7 @@ Needs: impl, utest
 
 A start can go wrong: the tmux window comes up but Claude never does (a bad `claude` invocation, a remote hiccup), or the session exits later — the terminal mirror then shows a bare shell and the task looks dead without being it.
 A flat `Claude` button sits **left of the `IDEA` button** on the PR header line (`dsn~open-in-intellij~3`), visible only while the previewed task's own window is known to run something other than Claude.
-The evidence is `#{pane_current_command}`, which `TmuxStatusPoller` reads as a seventh field of its existing per-host round-trip (`dsn~task-running-indicator~10`) and hands to `MainWindow.updateWindowCommands` as a `host windowId -> command` map; a window the poll has not seen is simply absent, and absence counts as "has Claude" — the button appears on evidence, never on silence. A suspended task never shows it (its window was killed, so a matching id is some other context's, as for the running dot).
+The evidence is `#{pane_current_command}`, which `TmuxStatusPoller` reads as a seventh field of its existing per-host round-trip (`dsn~task-running-indicator~11`) and hands to `MainWindow.updateWindowCommands` as a `host windowId -> command` map; a window the poll has not seen is simply absent, and absence counts as "has Claude" — the button appears on evidence, never on silence. A suspended task never shows it (its window was killed, so a matching id is some other context's, as for the running dot).
 The pane command is the same test `TmuxTaskImporter` uses on import: `claude` means a session, anything else (`bash`, `zsh`, …) does not.
 Pressing it types `claude --resume <sessionId> || claude` into the recorded window — `TmuxResurrect.startClaude`, the command a resurrect already sends (`dsn~tmux-resurrect~7`), so the conversation is continued where one is recorded and a fresh session started where it is not (or where the id no longer resolves), `--dangerously-skip-permissions` following the `claudeAuto` setting.
 The round-trip runs off the FX thread with the button disabled and the status bar reporting `Starting Claude …` → outcome, the async single-shot button shape.
@@ -1947,16 +1952,16 @@ A group carrying a `remote:` suggests no folder (its directories live on the rem
 
 The task file is the **plain** one (`MainWindow.createTitleTask`, `dsn~task-create-ui~15`): the description as title, `folder:` the Claude folder, selected and opened in the editor lane.
 Off Windows the tmux window the session runs in is then written back into it (`Main.writeLocalWindowBack`: `tmux:` with session `0` and the window id, plus `claude.cwd`) — without a `remote:`, which is exactly what marks the session as local and lets the pane mirror it (`dsn~terminal-local-mirror~2`).
-On Windows the same call writes `claude.cwd` alone: there is no tmux window, and the cwd is what finds the transcript again for a later resume (`dsn~terminal-owned-session~5`).
+On Windows the same call writes `claude.cwd` alone: there is no tmux window, and the cwd is what finds the transcript again for a later resume (`dsn~terminal-owned-session~6`).
 Nothing else is: a local session is not polled, so there is no `@cs_title` to sync and none of the live flow's id bookkeeping.
-The description-as-title is shortened by the app itself instead (`dsn~task-create-local-title~2`).
+The description-as-title is shortened by the app itself instead (`dsn~task-create-local-title~3`).
 
 `Main.startLocalClaude` then runs `LocalClaudeLauncher` off the FX thread, with the status bar's "Starting …"/outcome shape.
 A failure names its **reason** in the status bar (the launcher returns the attempt's stderr, else its exit code) rather than pointing at the log: a packaged app has no console to look at while it is running.
 The argv actually launched is logged at info for the same reason.
 The directory is `Files.createDirectories`d first — a category's workspaces root may not exist yet, and both launchers refuse a missing directory — and the typed description travels as Claude's initial prompt, the model picked in the dialog as `--model <alias>`; the effort has no CLI flag and is not passed (unlike the remote flow, which sends both as slash commands, `dsn~claude-mode-select~3`).
 
-On Windows the session is hosted by the **app itself**, in the terminal pane's ConPTY (`dsn~terminal-owned-session~5`): `cmd /k claude [--model <alias>] [description]` with `claude.cwd` as its working directory, so it can be typed into.
+On Windows the session is hosted by the **app itself**, in the terminal pane's ConPTY (`dsn~terminal-owned-session~6`): `cmd /k claude [--model <alias>] [description]` with `claude.cwd` as its working directory, so it can be typed into.
 
 Elsewhere `wt` does not exist, so the session is created in the **local tmux server** instead — the same place a remote task's Claude lives, and no terminal emulator is opened: `tmux new-window -P -F '#{window_id}' -t 0: -c <dir> -n <last path segment> claude [--model <alias>] [description]`, falling back to `tmux new-session -d -P -F '#{window_id}' -s 0 …` when there is no session `0` yet.
 The prompt is a plain argv element there (no shell re-parses it), so it keeps its quotes, semicolons and newlines.
@@ -1972,7 +1977,7 @@ Covers:
 Needs: impl, utest
 
 ### A local Claude task gets a short title
-`dsn~task-create-local-title~2`
+`dsn~task-create-local-title~3`
 
 A local Claude task (`dsn~task-create-local~5`) starts with the typed description as its `title:`, and a description is routinely a paragraph — far more than a row shows before it ellipsizes.
 Unlike a remote task, nothing replaces it later: the local prompt asks for no `@cs_title`, and the local tmux window is named after its directory, so the title is shortened by the app and no tmux is involved.
@@ -1980,6 +1985,9 @@ Unlike a remote task, nothing replaces it later: the local prompt asks for no `@
 When the title reads as a description — more than one line, more than 60 characters or more than 8 words (`TaskTitles.looksLikeDescription`) — a `TaskTitleSummarizer` derives one off the FX thread.
 `ClaudeCliSummarizer` runs `claude -p --model haiku --tools "" --setting-sources "" --no-session-persistence --output-format text <instruction>` in the temp directory, with the description on stdin, through `cmd /c` on Windows and by resolved path elsewhere (MADR 0035).
 `FirstWordsSummarizer` — the first sentence, at most 8 words — answers when `claude` is missing, fails or times out after 45 s (`FallbackSummarizer`).
+A description with pasted screenshots (`[image: <path>]` markers) gives the model the `Read` tool — the only one, pre-approved with `--allowedTools Read` — and the screenshots' directories with `--add-dir` (`TaskTitles.imageDirectories`), and the instruction tells it to look at them; without that, `[image: …] what is this?` has nothing to name, and haiku answered "I can't see the image".
+`FirstWordsSummarizer` drops attachment markers (`TaskTitles.withoutAttachments`) before taking the first words, so a screenshot's path never becomes the title.
+`~2`→`~3` (field report 2026-11-29): such a description was titled `[image`.
 Every answer is cleaned by `TaskTitles.sanitize`: the first non-blank line, without enclosing quotes or emphasis and trailing punctuation, cut at a word boundary to 60 characters.
 A description is often itself a prompt ("Set up the folder … Write a CLAUDE.md …"), and a model told only to title it may start carrying it out instead: field report 2026-10-31, where haiku — given no tools — answered `<invoke_tool>` and that became the task's name.
 The instruction therefore says the text on stdin is to be named, not carried out, and `TaskTitles.fromModelAnswer` refuses an answer whose first line holds a markup tag or has more than 8 words (a sentence, not a title); `ClaudeCliSummarizer` then has no title and `FirstWordsSummarizer` answers.
@@ -2509,7 +2517,7 @@ Needs: impl, utest
 On the fresh-machine path — the same empty or missing task directory the setup wizard keys on (`dsn~setup-wizard~13`, `dsn~task-git-clone-setup~2`) — `RequiredTools.missing` scans `PATH` for `tmux`, `ssh` and `git`, and a warning alert names those that are not there.
 `tmux` runs local and remote Claude sessions, `ssh` reaches every remote, `git` syncs the task files; a missing one would otherwise only surface at the first click that needs it, as a failure with no obvious cause.
 Once, not on every start: the tools are installed once, and a per-launch check would be a permanent nag for a one-time problem.
-Windows is skipped — `ssh` ships with it and local sessions there are hosted by the app itself (`dsn~terminal-owned-session~5`), so `tmux` is not part of that install.
+Windows is skipped — `ssh` ships with it and local sessions there are hosted by the app itself (`dsn~terminal-owned-session~6`), so `tmux` is not part of that install.
 The scan tests each directory for an executable file of that name, so it costs no child processes; a blank entry — POSIX's "current directory" — is not searched.
 Searched are the `PATH` entries **and** a list of well-known directories (`/usr/bin`, `/bin`, `/usr/local/bin`, `/opt/homebrew/bin`, `/run/current-system/sw/bin`, `~/.nix-profile/bin`, `~/.local/bin`): a GUI-launched app inherits the desktop session's environment rather than the login shell's, so an installed tool can be off the app's own `PATH` — reporting it as missing right after the user installed it is worse than not checking at all.
 `RequiredTools.resolve` returns the absolute path it found (else the bare name), and the local Claude launcher uses it for `tmux` for the same reason: the session must start even when the app's `PATH` is thin.
@@ -2633,7 +2641,7 @@ The app name goes last because a taskbar button or window switcher truncates the
 Selecting a category header, a task, or a corrupt row switches the title's category; a label header leaves it alone (it sits inside the category already shown).
 A virtual-desktop switch under the active-desktop filter (`dsn~active-desktop-filter~6`) switches it too, to the category of the task that desktop re-selects (`dsn~desktop-last-task-selection~6`) — even while that selection waits for the queue box to lose the keyboard.
 A desktop with no task to select names itself: its desktop name stands in for the category, so the title never keeps the previous desktop's category.
-The counts follow the status poller (`dsn~task-running-indicator~10`) and every row rebuild, so the title stays as current as the dots.
+The counts follow the status poller (`dsn~task-running-indicator~11`) and every row rebuild, so the title stays as current as the dots.
 
 Tags: windows, linux
 
@@ -2776,7 +2784,7 @@ Needs: impl, utest
 `dsn~task-sort-modes~2`
 
 `TaskOrder` (an enum: `ALPHABETICAL`, `LAST_UPDATE`, `ACTION_NEEDED`) builds the comparator `MainWindow.rebuildRows` sorts every block with (ungrouped, per group, Done), replacing the fixed `ORDER` of `dsn~main-window~2` (not bumped — the base order is unchanged, the selected mode only refines it).
-Every mode keeps error rows first, sorts by `TaskStatus` ordinal (active, suspended, done) next, and then puts the pinned tasks of each block first (`dsn~pinned-tasks~2`); the mode decides the order within those blocks, with the case-insensitive title as the final tie-breaker: `ALPHABETICAL` adds nothing, `LAST_UPDATE` sorts by the task file's modification time descending (memoized per rebuild, so at most one `Files.getLastModifiedTime` per entry and rebuild; an unreadable file counts as 0 and sorts last), `ACTION_NEEDED` ranks the live `@cs_status` (`dsn~task-running-indicator~10`): `limit`, then `attention`, then `waiting`, then `working`, then status-less.
+Every mode keeps error rows first, sorts by `TaskStatus` ordinal (active, suspended, done) next, and then puts the pinned tasks of each block first (`dsn~pinned-tasks~2`); the mode decides the order within those blocks, with the case-insensitive title as the final tie-breaker: `ALPHABETICAL` adds nothing, `LAST_UPDATE` sorts by the task file's modification time descending (memoized per rebuild, so at most one `Files.getLastModifiedTime` per entry and rebuild; an unreadable file counts as 0 and sorts last), `ACTION_NEEDED` ranks the live `@cs_status` (`dsn~task-running-indicator~11`): `limit`, then `attention`, then `waiting`, then `working`, then status-less.
 The status and file-time lookups are passed in as functions, so the ordering logic stays pure and unit-tested.
 The task-list toolbar (`dsn~task-list-toolbar~3`) carries an icon-only `MenuButton` (`SORT_VARIANT`) with one radio item per mode; the choice is UI state kept across restarts (`Preferences`, like the last import host) — unlike the narrowing filters, a sort order is how the user reads the list, not a transient view.
 While `ACTION_NEEDED` is active, `updateRunningStatuses` rebuilds the rows instead of merely repainting them — a status change reorders rows, just as it changes row membership for the awaits-input filter.
@@ -2980,7 +2988,7 @@ Needs: impl
 
 The task-list toolbar's filter menu (`dsn~task-list-toolbar~3`) leads with an "Awaits input only" `CheckMenuItem`. Ticking it flips an in-memory `awaitsInputOnly` flag (reset off on launch — never persisted) and rebuilds the rows.
 `MainWindow.rebuildRows` treats a set `awaitsInputOnly` like an active search or tag filter — a narrowed view: it force-expands all groups and the Done section, hides empty groups, and drops every entry that is not `awaitsInput`.
-`awaitsInput(entry)` is true only for a `TaskEntry.Loaded` whose task is `ACTIVE` and whose `runningStatusFor(task)` (the live `@cs_status`, `dsn~task-running-indicator~10`) is `waiting`, `attention` or `limit`; so done, suspended, `working`, and status-less rows are all excluded, and the Done section vanishes while the filter is on.
+`awaitsInput(entry)` is true only for a `TaskEntry.Loaded` whose task is `ACTIVE` and whose `runningStatusFor(task)` (the live `@cs_status`, `dsn~task-running-indicator~11`) is `waiting`, `attention` or `limit`; so done, suspended, `working`, and status-less rows are all excluded, and the Done section vanishes while the filter is on.
 The item's text carries the current awaiting count (`Awaits input only (N)`) — of the tasks ticking it would show, so with *Show active desktop only* on only those of the desktop in view, and none of a switched-off host — refreshed from `rebuildRows` and, so it stays live while the filter is off, from `updateRunningStatuses` — which, while the filter is on, calls `rebuildRows` instead of a plain `taskList.refresh()` because a status change alters row membership, not just the dot color. The filter button badges the number of narrowing filters that are active.
 The filter/count logic reuses the running-status map, so no new polling or state is introduced; this UI wiring is not separately unit-tested (house convention, as with the tag filter).
 
@@ -3314,7 +3322,7 @@ Needs: impl, utest
 ### Delayed send when the chat is done working
 `dsn~message-queue-delayed-send~4`
 
-Below each card's ➤ send button (and below the add box's) sits a **delayed next** toggle — a clock icon: instead of pasting the message now, into a chat that is mid-run where it queues behind whatever Claude is doing and is easily missed, it arms the message, and the status poll (`dsn~task-running-indicator~10`) delivers it on the first tick that reports the task's window `waiting` or `done`.
+Below each card's ➤ send button (and below the add box's) sits a **delayed next** toggle — a clock icon: instead of pasting the message now, into a chat that is mid-run where it queues behind whatever Claude is doing and is easily missed, it arms the message, and the status poll (`dsn~task-running-indicator~11`) delivers it on the first tick that reports the task's window `waiting` or `done`.
 The add box's toggle commits what is typed first, like its send button, and keeps the caret in the emptied box.
 Untick to disarm.
 Several messages can be armed at once: they form a **delayed queue** that goes out one message per idle turn, in the order the armed cards' send-order numbers show (`➊` first) rather than the order the clocks were ticked, so a chat that falls idle never gets a burst.
@@ -3471,7 +3479,7 @@ Needs: impl
 A category header's `▾`/`▸` toggles on **`MOUSE_PRESSED`**, not on a click.
 
 JavaFX synthesizes `MOUSE_CLICKED` only when the press and the release land on the same node, and that Label lives inside a `ListCell`'s *graphic* — which `ListView.refresh()` throws away and rebuilds.
-The running-status poll calls `refresh()` on every tick whose snapshot differs (`dsn~task-running-indicator~10`), so with live Claude sessions flipping between `working`, `waiting` and `attention` it fires constantly.
+The running-status poll calls `refresh()` on every tick whose snapshot differs (`dsn~task-running-indicator~11`), so with live Claude sessions flipping between `working`, `waiting` and `attention` it fires constantly.
 A human press and release are a hundred milliseconds apart; when a rebuild lands between them the Label the press hit no longer exists, no click is synthesized, and the arrow ignores the attempt.
 Field report 2026-09-12: "For the expansion icon at categories, I need to click it twice".
 
