@@ -1513,7 +1513,7 @@ Needs the debug APK on a phone, a synced task with a reachable `remote` and `tmu
 - [ ] Tap a draft's **Edit** → it leaves the list, its text is in the box and the keyboard is open; tap **Edit** on a message queued on the desktop → a copy is in the box, the desktop's message stays listed.
 - [ ] Force-stop the app and reopen the task → the drafts are still there.
 
-## Restart to update (`dsn~restart-to-update~12`)
+## Restart to update (`dsn~restart-to-update~13`)
 
 Needs a checkout whose upstream has a commit the local branch does not (push one from another clone, or reset the branch one commit back).
 
@@ -1523,6 +1523,7 @@ Needs a checkout whose upstream has a commit the local branch does not (push one
 - [ ] Push another commit from the other clone between the tick and this click → the window lists that bullet too: the click fetched, it did not reuse the five-minute-old answer.
 - [ ] Cut the network, click it and press **Restart to update** while "Checking remote …" still runs → the app restarts.
 - [ ] Press **Later** instead → the window closes and nothing restarts; the update button is still there and opens it again.
+- [ ] Press **Mark as read and later** instead → the window closes, the badge goes away; the next click lists only changes that landed since.
 - [ ] With the app up to date, click it → after the check the window has no **Restart to update**, and the other button reads **Close**.
 - [ ] Press **Restart to update** → the app closes, the script pulls and rebuilds, and the app comes up again on the new commit; the window is where it was left.
 - [ ] Quit that new instance normally → the script's loop ends, the terminal is back at the prompt.

@@ -7550,7 +7550,7 @@ public class MainWindow {
         this.refreshNowItem = refreshNow;
         ToggleButton energySaver = energySaverButton();
 
-        // [impl->dsn~restart-to-update~12]
+        // [impl->dsn~restart-to-update~13]
         Button update = updateNews.button();
 
         MenuButton add = addButton();

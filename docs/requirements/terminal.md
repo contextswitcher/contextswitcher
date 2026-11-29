@@ -186,7 +186,7 @@ Needs: impl, utest
 ### Leaving the app asks while owned sessions run
 `dsn~owned-session-close-confirm~1`
 
-Since leaving the app ends the owned sessions (`dsn~terminal-owned-session~6`), closing the main window and the update's restart button (`dsn~restart-to-update~12`) first ask `MainWindow.confirmLeave` — silent when no owned process runs (`TerminalPane.runningOwnedKeys`).
+Since leaving the app ends the owned sessions (`dsn~terminal-owned-session~6`), closing the main window and the update's restart button (`dsn~restart-to-update~13`) first ask `MainWindow.confirmLeave` — silent when no owned process runs (`TerminalPane.runningOwnedKeys`).
 Otherwise a confirmation (`CloseConfirmation`) says that leaving ends the sessions, that each can be resumed but a turn in progress is cut off, and lists their tasks by category — the task id's folder, categories alphabetically with the root last as "(no category)", tasks by title — each task a link.
 *Close and end them* leaves; *Cancel* stays; a click on a task stays too and selects that task, which brings its session into the terminal pane, so the user can look whether Claude is mid-turn before deciding (Oliver, 2026-11-12).
 `Main` installs it as a `WINDOW_CLOSE_REQUEST` handler on the main stage that consumes the event unless the answer is to leave.

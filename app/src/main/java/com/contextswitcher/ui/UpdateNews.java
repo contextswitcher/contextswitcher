@@ -37,7 +37,7 @@ import org.jspecify.annotations.Nullable;
 /// opens — with the fetch behind "Checking remote …" and *Restart to update*.
 /// `Main` owns the git calls and feeds the answers in; `MainWindow` only places
 /// the button.
-// [impl->dsn~restart-to-update~12]
+// [impl->dsn~restart-to-update~13]
 // [impl->dsn~whats-new-upstream~8]
 final class UpdateNews {
 
@@ -191,7 +191,8 @@ final class UpdateNews {
     }
 
     /// Makes the bullets on screen old — the announced copy is replaced and
-    /// the tooltip and badge drop them. Runs on *Restart to update*, or once a
+    /// the tooltip and badge drop them. Runs on *Restart to update* and
+    /// *Mark as read and later*, or once a
     /// check finds nothing to restart into; while an update waits, dismissing
     /// the window keeps them (field report 2026-09-13). FX thread.
     private void announceShownNews() {
@@ -210,7 +211,8 @@ final class UpdateNews {
     }
 
     /// A non-modal window with pending changelog bullets (`WhatsNew.view`),
-    /// a *Later* button that closes it and a *Restart to update* one. With
+    /// a *Mark as read and later* button that makes them old and closes it, a
+    /// *Later* button that only closes it and a *Restart to update* one. With
     /// `check` it opens on a fetch: an indeterminate bar says "Checking
     /// remote …" until [#newsChecked] brings the answer. The restart stays
     /// live meanwhile — the run loop pulls on its own, so a slow or hanging
@@ -232,6 +234,14 @@ final class UpdateNews {
         later.getStyleClass().add(Styles.SMALL);
         later.setCancelButton(true);
         later.setOnAction(event -> dialog.close());
+        // Follow along without re-reading: the listed bullets become old now,
+        // the next look shows only what lands after them.
+        Button markRead = new Button("Mark as read and later");
+        markRead.getStyleClass().add(Styles.SMALL);
+        markRead.setOnAction(event -> {
+            announceShownNews();
+            dialog.close();
+        });
         // [impl->dsn~restart-label-by-launch~1]
         boolean looped = AppUpdate.startedByLoop();
         Button restart = new Button(AppUpdate.actionLabel(looped));
@@ -250,6 +260,7 @@ final class UpdateNews {
             restart.disableProperty().unbind();
             restart.setDisable(true);
             later.setDisable(true);
+            markRead.setDisable(true);
             restart.setText("Closing …");
             afterNextFrame(dialog.getScene(), AppUpdate::requestRestart);
         });
@@ -258,7 +269,7 @@ final class UpdateNews {
         HBox checking = new HBox(8, spinner, new Label("Checking remote …"));
         checking.setAlignment(Pos.CENTER_LEFT);
         HBox.setHgrow(checking, Priority.ALWAYS);
-        HBox buttons = new HBox(8, checking, later, restart);
+        HBox buttons = new HBox(8, checking, markRead, later, restart);
         buttons.setAlignment(Pos.CENTER_RIGHT);
         buttons.setPadding(new Insets(8, 16, 12, 16));
         BorderPane root = new BorderPane(newsBody(items));
@@ -268,6 +279,9 @@ final class UpdateNews {
         // Goes with the button: nothing to restart into, nothing to explain.
         hint.visibleProperty().bind(restart.visibleProperty());
         hint.managedProperty().bind(restart.managedProperty());
+        // With nothing to restart into, *Close* already marks them read.
+        markRead.visibleProperty().bind(restart.visibleProperty());
+        markRead.managedProperty().bind(restart.managedProperty());
         root.setBottom(new VBox(hint, buttons));
         dialog.setTitle(title);
         dialog.setScene(new Scene(root));

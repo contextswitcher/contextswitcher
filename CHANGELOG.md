@@ -11,6 +11,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 ### Added
 
 - **OpenCode** as a coding agent (`agent: opencode` for a category, `claude.agent:` per task, or the agent picker in *Add task*): it runs on whatever provider the host has connected, e.g. an Anthropic API key, and shows the running dot.
+- *Mark as read and later* in the *What's new* window: the listed changes stay out of the next look, so only newer ones show up.
 
 ### Changed
 
