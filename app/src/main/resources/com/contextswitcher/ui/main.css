@@ -289,11 +289,12 @@
 .root {
     /* The app mark's blue (Paul Tol's vibrant blue, the extension icon's too). */
     -cs-brand-blue: #0077BB;
-    /* The running dot's traffic light, from Paul Tol's colour-blind-safe
-       "bright" scheme: green done, yellow working, red needs you. */
+    /* The running dot, from Paul Tol's colour-blind-safe schemes: green done,
+       yellow working, cyan asks you (routine), red only for a real problem. */
     -cs-done: #228833;
     -cs-working: #CCBB44;
-    -cs-needs-you: #EE6677;
+    -cs-needs-you: #33BBEE;
+    -cs-problem: #EE6677;
     /* An interrupted turn: needs you too, but told apart from the red at a
        glance (Paul Tol's vibrant magenta). */
     -cs-interrupted: #EE3377;
@@ -348,7 +349,7 @@
     -fx-background-radius: 6;
 }
 
-/* The task row's running dot [impl->dsn~task-running-indicator~8]. */
+/* The task row's running dot [impl->dsn~task-running-indicator~9]. */
 .running-dot {
     -fx-text-fill: transparent;
 }
@@ -357,6 +358,9 @@
 }
 .running-dot.running-dot-needs-you {
     -fx-text-fill: -cs-needs-you;
+}
+.running-dot.running-dot-problem {
+    -fx-text-fill: -cs-problem;
 }
 .running-dot.running-dot-interrupted {
     -fx-text-fill: -cs-interrupted;

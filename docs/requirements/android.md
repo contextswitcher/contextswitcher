@@ -247,9 +247,9 @@ Covers:
 Needs: impl, utest
 
 ### Running dot on the task row
-`dsn~android-running-dot~2`
+`dsn~android-running-dot~3`
 
-Each task row leads with the desktop's running dot (`dsn~task-running-indicator~8`): yellow while the session works, green when its turn is done, red when it asks or hit its usage limit, magenta when its turn was interrupted (`dsn~claude-interrupt-detection~1`), transparent (keeping the slot) when unknown.
+Each task row leads with the desktop's running dot (`dsn~task-running-indicator~9`): yellow while the session works, green when its turn is done, cyan when it asks, red when it hit its usage limit, magenta when its turn was interrupted (`dsn~claude-interrupt-detection~1`), transparent (keeping the slot) when unknown.
 While the list is on screen, `TaskListScreen` polls `TmuxStatusPoller.statusCommand()` once per remote every 10 s (`pollStatuses`, shared with the head unit, `dsn~android-auto-tasks~1`), and again whenever the list is reloaded.
 Ceiling: a window recorded by name instead of id shows no dot.
 
@@ -339,7 +339,7 @@ Needs: impl, utest
 
 The task list's ⋮ menu offers the desktop's three sort modes (`dsn~task-sort-modes~2`) as *Sort: Last update*, *Sort: Alphabetical* and *Sort: Action needed*, the chosen one ticked; the choice is kept across restarts and defaults to *Last update*, as on the desktop.
 `sortTaskList` applies `:core`'s `TaskOrder` comparator to each shown group, so error rows, the status blocks and pinned tasks order the same as on the desktop.
-*Action needed* reads the polled `@cs_status` (`dsn~android-running-dot~2`) and re-sorts on every poll; *Last update* reads each task file's newest commit (`lastCommitMillis`), since the phone's file times are those of the clone or pull.
+*Action needed* reads the polled `@cs_status` (`dsn~android-running-dot~3`) and re-sorts on every poll; *Last update* reads each task file's newest commit (`lastCommitMillis`), since the phone's file times are those of the clone or pull.
 
 Tags: android
 

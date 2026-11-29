@@ -889,7 +889,7 @@ public class MainWindow {
 
     /// Live `@cs_status` per window (`host windowId -> status`), refreshed by
     /// the status poller; drives the per-row running indicator.
-    // [impl->dsn~task-running-indicator~8]
+    // [impl->dsn~task-running-indicator~9]
     private final Map<String, String> runningStatusByKey = new ConcurrentHashMap<>();
     /// Live `@cs_session_id` per window (`host windowId -> Claude session id`),
     /// from the same status poll. Windows that publish none are absent, so a
@@ -1512,10 +1512,11 @@ public class MainWindow {
         });
         // The running dot's legend, left of the messages: a colour alone
         // reads differently to everyone (demo 2026-11-28).
-        // [impl->dsn~task-running-indicator~8]
+        // [impl->dsn~task-running-indicator~9]
         HBox legend = new HBox(8, legendEntry("running-dot-done", "done"),
                 legendEntry("running-dot-working", "working"),
-                legendEntry("running-dot-needs-you", "needs you"));
+                legendEntry("running-dot-needs-you", "asks you"),
+                legendEntry("running-dot-problem", "problem"));
         legend.setAlignment(Pos.CENTER_LEFT);
         legend.setPadding(new Insets(0, 8, 0, 6));
         HBox bottomBar = new HBox(legend, statusBar, profileOverride, commitLabel, openLog);
@@ -2220,7 +2221,7 @@ public class MainWindow {
     /// same way the poller builds its map (`host windowId`). A suspended
     /// task has none: its window was killed, so a window matching a
     /// lingering id belongs to some other context.
-    // [impl->dsn~task-running-indicator~8]
+    // [impl->dsn~task-running-indicator~9]
     private @Nullable String runningStatusFor(Task task) {
         if (task.status() == TaskStatus.SUSPENDED
                 || task.remote() == null || task.tmux() == null || task.tmux().window() == null) {
@@ -2720,7 +2721,7 @@ public class MainWindow {
     /// repaints the rows — but only when the snapshot actually differs: the
     /// poller ticks every few seconds, and an unconditional refresh() rebuilds
     /// every visible cell, making the rows flicker. Must run on the FX thread.
-    // [impl->dsn~task-running-indicator~8]
+    // [impl->dsn~task-running-indicator~9]
     public void updateRunningStatuses(Map<String, String> fresh) {
         if (runningStatusByKey.equals(fresh)) {
             return;

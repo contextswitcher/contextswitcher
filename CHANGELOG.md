@@ -8,6 +8,10 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 ## [Unreleased]
 
+### Changed
+
+- A task waiting for your answer to a question or permission shows a cyan dot instead of red; red is left for real problems such as the usage limit. The status bar legend and the Android app follow.
+
 ### Added
 
 - Android: the ⋮ menu sorts the task list like the desktop — by last update (now the default, as on the desktop), alphabetically or by action needed.
