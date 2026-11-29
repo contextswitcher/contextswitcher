@@ -15,6 +15,7 @@
   Same rationale as MADR 0011: the merge commit keeps each session's state visible; concurrent Claude sessions push to `main`, and rebasing rewrites what another session may already have seen.
 * Changelog: `CHANGELOG.md` in Keep a Changelog format, CalVer date releases (MADR 0017).
   Every user-visible change adds a bullet under `## [Unreleased]` on top (create it if missing, linked `.../compare/v<latest tag>...main`); a released section is never touched (Oliver, 2026-10-27: "DO NOT TOUCH RELEASED THINGS").
+  Within each `### Added/Changed/Fixed` group, Android bullets keep their `Android:` prefix and stay together at the group's end, after the desktop ones (Oliver, 2026-11-29).
   Releasing is automated: `.github/workflows/release.yml` runs every morning (04:00 UTC), merges `experimental` into `main` and, if `[Unreleased]` exists, renames it to the day, tags `v<date>` on `main` and starts the tag's build — sessions do not tag days by hand.
   An extra release in between: *Run workflow* on *Daily release* (`gh workflow run release.yml`).
   The tag's GitHub pre-release takes the day's section as its notes (`build.yml`, `heylogs extract`), so the section must be complete when the tag is pushed.

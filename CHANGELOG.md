@@ -14,6 +14,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 ### Fixed
 
+- The *What's new* tooltip on the update button stays open while the mouse rests on it; before, it closed after five seconds.
 - Pasting an image into the *Add task* dialog no longer turns its file path into the suggested Claude folder and task file name; they follow the description's text.
 
 ## [2026-11-29] - 2026-11-29

@@ -21,6 +21,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
 import javafx.scene.control.Tooltip;
+import javafx.util.Duration;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -173,7 +174,9 @@ final class UpdateNews {
         if (parts.isEmpty()) {
             parts.add("Check for updates — restart to update when one is available.");
         }
-        button.setTooltip(new Tooltip(String.join("\n\n", parts)));
+        Tooltip tooltip = new Tooltip(String.join("\n\n", parts));
+        tooltip.setShowDuration(Duration.INDEFINITE); // a long list takes longer than the default 5 s to read
+        button.setTooltip(tooltip);
     }
 
     /// The heading both the tooltip and the window carry: how many bullets are
