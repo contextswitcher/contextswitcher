@@ -6,11 +6,17 @@ import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 import com.contextswitcher.discovery.TmuxDiscovery.TmuxSession;
 import com.contextswitcher.discovery.TmuxDiscovery.TmuxWindow;
+import com.contextswitcher.tasks.GroupConfig;
+import com.contextswitcher.tasks.TaskFileParser;
+import com.contextswitcher.tasks.TaskRepository;
 import com.contextswitcher.tasks.TextFiles;
+import com.contextswitcher.terminal.TmuxHost;
 import org.tinylog.Logger;
 
 import static com.contextswitcher.tasks.TaskFileParser.yamlScalar;
@@ -32,7 +38,17 @@ import static com.contextswitcher.tasks.TaskFileParser.yamlScalar;
 // [impl->dsn~tmux-task-import~12]
 public class TmuxTaskImporter {
 
-    public record ImportResult(List<String> created, List<String> skipped) {
+    /// One imported window: the category (folder, "" for the root) its task
+    /// file went to, and its `session:index (title)` label.
+    public record Imported(String category, String label) {
+    }
+
+    public record ImportResult(List<Imported> imported, List<String> skipped) {
+
+        /// The labels of the imported windows.
+        public List<String> created() {
+            return imported.stream().map(Imported::label).toList();
+        }
     }
 
     /// Key of a session-level task (covers all windows of the session).
@@ -48,7 +64,16 @@ public class TmuxTaskImporter {
     public static ImportResult write(String host, List<TmuxSession> sessions,
             Set<String> knownKeys, Set<String> knownSessionIds, Path tasksDir, LocalDate date,
             boolean hints) throws IOException {
-        List<String> created = new ArrayList<>();
+        return write(host, sessions, knownKeys, knownSessionIds, tasksDir, date, hints, Map.of());
+    }
+
+    /// [#write] that files each window under the category [#categoryOf] picks
+    /// from `categories` (folder → its `CONTEXTSWITCHER.md`).
+    // [impl->dsn~tmux-import-category~1]
+    public static ImportResult write(String host, List<TmuxSession> sessions,
+            Set<String> knownKeys, Set<String> knownSessionIds, Path tasksDir, LocalDate date,
+            boolean hints, Map<String, GroupConfig> categories) throws IOException {
+        List<Imported> created = new ArrayList<>();
         List<String> skipped = new ArrayList<>();
         for (TmuxSession session : sessions) {
             for (TmuxWindow window : session.windows()) {
@@ -71,14 +96,95 @@ public class TmuxTaskImporter {
                 // An existing file of the same name is NOT coverage — it may
                 // track a long-dead context (renamed task, reused window
                 // index). Never overwrite, but do import: pick a free name.
-                Path file = freeFile(tasksDir, fileName(host, session.name(), window));
+                String category = categoryOf(host, window, categories);
+                Path dir = category.isEmpty() ? tasksDir : tasksDir.resolve(category);
+                Path file = freeFile(dir, fileName(host, session.name(), window));
                 TextFiles.write(file, skeleton(host, session.name(), window, date, hints));
                 Logger.info("Imported tmux window {} on {} as {}", label, host, file.getFileName());
-                created.add(label);
+                created.add(new Imported(category, label));
             }
         }
         Logger.trace("Import on {}: created {}, skipped as covered: {}", host, created.size(), skipped);
         return new ImportResult(List.copyOf(created), List.copyOf(skipped));
+    }
+
+    /// The category an imported window belongs in: among the categories on
+    /// `host` (a local window: those without `remote:`), the one whose
+    /// `workdir`, `mainCheckout` or `workspacesRoot` holds the window's
+    /// workspace (else its cwd) — the deepest such directory wins; with no
+    /// directory match, the only category on the host; else "" (the root).
+    // [impl->dsn~tmux-import-category~1]
+    static String categoryOf(String host, TmuxWindow window, Map<String, GroupConfig> categories) {
+        String path = window.workspace().isBlank() ? window.cwd() : window.workspace();
+        String best = "";
+        int bestLength = -1;
+        List<String> onHost = new ArrayList<>();
+        for (var entry : categories.entrySet().stream().sorted(Map.Entry.comparingByKey()).toList()) {
+            GroupConfig config = entry.getValue();
+            boolean sameHost = TmuxHost.LOCAL.equals(host)
+                    ? config.remote() == null
+                    : host.equals(config.remote());
+            if (!sameHost) {
+                continue;
+            }
+            onHost.add(entry.getKey());
+            for (String dir : java.util.stream.Stream.of(config.workdir(), config.mainCheckout(),
+                    config.workspacesRoot()).filter(Objects::nonNull).toList()) {
+                int length = matchLength(path, dir);
+                if (length > bestLength) {
+                    best = entry.getKey();
+                    bestLength = length;
+                }
+            }
+        }
+        if (bestLength < 0 && onHost.size() == 1) {
+            return onHost.getFirst();
+        }
+        return best;
+    }
+
+    /// The categories under `tasksDir` (folders with a `CONTEXTSWITCHER.md`)
+    /// an import may file into — auto categories excluded, their tasks come
+    /// from a PR search only. An unreadable config is left out.
+    // [impl->dsn~tmux-import-category~1]
+    public static Map<String, GroupConfig> categories(Path tasksDir) {
+        Map<String, GroupConfig> categories = new java.util.TreeMap<>();
+        try (var dirs = Files.list(tasksDir)) {
+            for (Path dir : dirs.filter(Files::isDirectory).toList()) {
+                Path config = dir.resolve(TaskRepository.GROUP_CONFIG_FILE_NAME);
+                if (!Files.isRegularFile(config)) {
+                    continue;
+                }
+                try {
+                    GroupConfig parsed = new TaskFileParser().parseGroupConfig(TextFiles.read(config));
+                    if (parsed.autoPr() == null) {
+                        categories.put(dir.getFileName().toString(), parsed);
+                    }
+                } catch (IOException | RuntimeException e) {
+                    Logger.debug("Import ignores category {}: {}", dir.getFileName(), e.getMessage());
+                }
+            }
+        } catch (IOException e) {
+            Logger.debug("Cannot list the task directory for categories: {}", e.getMessage());
+        }
+        return categories;
+    }
+
+    /// How much of `path` the directory `dir` covers (its length), or -1 when
+    /// `path` is not `dir` or below it. A `~/x` directory matches any `…/x`.
+    // ponytail: the remote's home is unknown here, so `~/x` matches `/any/where/x` too;
+    // resolve `~` per host if that ever picks the wrong category.
+    private static int matchLength(String path, String dir) {
+        String trimmed = dir.endsWith("/") && dir.length() > 1 ? dir.substring(0, dir.length() - 1) : dir;
+        if (path.isBlank() || trimmed.isBlank()) {
+            return -1;
+        }
+        if (trimmed.startsWith("~/")) {
+            String rest = trimmed.substring(1);
+            int at = (path + "/").indexOf(rest + "/");
+            return at < 0 ? -1 : at + rest.length();
+        }
+        return path.equals(trimmed) || path.startsWith(trimmed + "/") ? trimmed.length() : -1;
     }
 
     /// The given name, or with `-2`, `-3`, … appended until unused.

@@ -8286,10 +8286,10 @@ public class MainWindow {
     /// Whether an entry is an active task currently awaiting the user: its live
     /// `@cs_status` is `waiting` (end of turn), `attention` (Claude asked a
     /// question / needs a permission) or `limit` (the session hit its usage
-    /// limit, `dsn~claude-limit-detection~3`). `working`, done, and suspended
+    /// limit, `dsn~claude-limit-detection~4`). `working`, done, and suspended
     /// rows never qualify — they are not what the user must act on next.
     // [impl->dsn~awaits-input-filter~1]
-    // [impl->dsn~claude-limit-detection~3]
+    // [impl->dsn~claude-limit-detection~4]
     // [impl->dsn~claude-interrupt-detection~1]
     private boolean awaitsInput(TaskEntry entry) {
         if (!(entry instanceof TaskEntry.Loaded loaded)
