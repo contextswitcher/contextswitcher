@@ -1752,12 +1752,12 @@ public class TaskListCell extends ListCell<Object> {
     /// `@cs_status` tmux option): yellow while working, green once the turn
     /// is done (waiting for the next prompt), cyan while it asks a question or
     /// a permission (attention), red only when stopped at its usage limit
-    /// (`dsn~claude-limit-detection~3`) or when Claude is known not to run
+    /// (`dsn~claude-limit-detection~4`) or when Claude is known not to run
     /// at all ([#NOT_RUNNING]). The dot keeps
     /// its slot (transparent) when the status is unknown so titles stay
     /// aligned.
     // [impl->dsn~task-running-indicator~11]
-    // [impl->dsn~claude-limit-detection~3]
+    // [impl->dsn~claude-limit-detection~4]
     // [impl->dsn~claude-interrupt-detection~1]
     private static Label runningDot(@Nullable String status) {
         Label dot = new Label("●");

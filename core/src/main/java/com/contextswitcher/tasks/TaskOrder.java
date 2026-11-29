@@ -65,7 +65,7 @@ public enum TaskOrder {
     }
 
     /// Urgency rank of a live `@cs_status`: `limit` (the session is blocked on
-    /// its usage limit, `dsn~claude-limit-detection~3`) before `interrupted`
+    /// its usage limit, `dsn~claude-limit-detection~4`) before `interrupted`
     /// (`dsn~claude-interrupt-detection~1`) before `attention`
     /// (Claude asked a question or waits for a permission) before `waiting`
     /// (turn ended) before `working` before no status at all.
