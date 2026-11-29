@@ -34,7 +34,11 @@ public enum Agent {
     VIBE("vibe", "vibe --trust", "--auto-approve",
             "vibe --trust --resume %s", "vibe --trust --continue", null),
     CODEX("codex", "codex", "--dangerously-bypass-approvals-and-sandbox",
-            "codex resume %s", "codex resume --last", "codex fork %s");
+            "codex resume %s", "codex resume --last", "codex fork %s"),
+    // Flags as of OpenCode 2.4.2 (`opencode --help`); only `opencode run`
+    // can fork or take a model, the interactive start cannot.
+    OPENCODE("opencode", "opencode", "--auto",
+            "opencode --session %s", "opencode --continue", null);
 
     /// Enum constants cannot read the enum's own static fields, hence the holder.
     private static final class Key {
@@ -93,6 +97,7 @@ public enum Agent {
             case CLAUDE, CLAUDE_API -> "Claude";
             case VIBE -> "Vibe";
             case CODEX -> "Codex";
+            case OPENCODE -> "OpenCode";
         };
     }
 
@@ -119,6 +124,8 @@ public enum Agent {
                     "zai-glm-5-3-flash");
             // ponytail: guessed, no Codex at hand; read `codex debug models` (or similar) once one is installed.
             case CODEX -> List.of("gpt-5.5", "gpt-5.5-codex", "gpt-5.5-mini");
+            // Whatever providers the host has connected; picked inside OpenCode.
+            case OPENCODE -> List.of();
         };
     }
 
@@ -128,7 +135,7 @@ public enum Agent {
     public List<String> efforts() {
         return switch (this) {
             case CLAUDE, CLAUDE_API -> ClaudeMode.EFFORTS;
-            case VIBE -> List.of();
+            case VIBE, OPENCODE -> List.of();
             case CODEX -> List.of("minimal", "low", "medium", "high", "xhigh");
         };
     }
@@ -145,7 +152,7 @@ public enum Agent {
         String model = mode.model() != null && models().contains(mode.model()) ? mode.model() : null;
         String effort = mode.effort() != null && efforts().contains(mode.effort()) ? mode.effort() : null;
         return switch (this) {
-            case CLAUDE, CLAUDE_API -> startLine(auto);
+            case CLAUDE, CLAUDE_API, OPENCODE -> startLine(auto);
             case VIBE -> (model == null ? "" : "VIBE_ACTIVE_MODEL=" + model + " ") + startLine(auto);
             case CODEX -> startLine(auto) + (model == null ? "" : " -m " + model)
                     + (effort == null ? "" : " -c model_reasoning_effort=" + effort);
@@ -165,7 +172,7 @@ public enum Agent {
     }
 
     /// The shell line forking `sessionId` into a new session, or a fresh
-    /// start for a CLI that cannot fork (Vibe).
+    /// start for a CLI that cannot fork (Vibe, OpenCode).
     public String forkLine(String sessionId, boolean auto) {
         return fork == null ? startLine(auto) : fork.formatted(sessionId.strip()) + flags(auto);
     }
@@ -182,6 +189,7 @@ public enum Agent {
             case CLAUDE, CLAUDE_API -> paneCommand.equals("claude");
             case VIBE -> paneCommand.startsWith("vibe");
             case CODEX -> paneCommand.equals("codex") || paneCommand.equals("node");
+            case OPENCODE -> paneCommand.equals("opencode");
         };
     }
 

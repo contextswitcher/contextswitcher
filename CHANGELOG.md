@@ -8,6 +8,10 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 ## [Unreleased]
 
+### Added
+
+- **OpenCode** as a coding agent (`agent: opencode` for a category, `claude.agent:` per task, or the agent picker in *Add task*): it runs on whatever provider the host has connected, e.g. an Anthropic API key, and shows the running dot.
+
 ### Changed
 
 - *Sync tmux windows…* files an imported window into its category — the one on the same host whose directory holds the window's workspace, or the host's only category — instead of the tasks root; the summary names the category.
@@ -16,6 +20,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 ### Fixed
 
+- A task whose Claude finished a reply that merely mentions the usage limit or `/login` no longer shows the dark red *blocked* dot; only Claude's own message at the bottom of the screen counts.
 - The *What's new* tooltip on the update button stays open while the mouse rests on it; before, it closed after five seconds.
 - Pasting an image into the *Add task* dialog no longer turns its file path into the suggested Claude folder and task file name; they follow the description's text.
 - A task whose Claude is not running (its window sits at a shell, or a local session exited or never came up) shows a dark red dot instead of the last status the session left, often green.
