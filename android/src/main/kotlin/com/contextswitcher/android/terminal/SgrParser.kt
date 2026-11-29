@@ -2,6 +2,9 @@ package com.contextswitcher.android.terminal
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontWeight
 
@@ -69,6 +72,22 @@ object SgrParser {
                 pen = applySgr(pen, match.groupValues[1])
             }
             index = match.range.last + 1
+        }
+        return builder.toAnnotatedString()
+    }
+
+    private val URL = Regex("https?://[^\\s<>\"'`]+")
+    private val LINK_STYLES = TextLinkStyles(SpanStyle(textDecoration = TextDecoration.Underline))
+
+    /// Makes every `http(s)://` URL in `text` a tappable link; trailing
+    /// sentence punctuation (`….`, `…),`) stays outside it. A URL the pane
+    /// wrapped onto a second line is linked only up to the break.
+    // [impl->dsn~android-terminal-links~1]
+    fun linkify(text: AnnotatedString): AnnotatedString {
+        val builder = AnnotatedString.Builder(text)
+        for (match in URL.findAll(text.text)) {
+            val url = match.value.trimEnd('.', ',', ';', ':', '!', '?', ')', ']', '}')
+            builder.addLink(LinkAnnotation.Url(url, LINK_STYLES), match.range.first, match.range.first + url.length)
         }
         return builder.toAnnotatedString()
     }

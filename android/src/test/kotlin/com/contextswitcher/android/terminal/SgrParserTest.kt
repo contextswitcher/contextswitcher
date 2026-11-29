@@ -91,3 +91,14 @@ class SgrParserTest {
         assertThat(result.spanStyles).isEmpty()
     }
 }
+
+// [utest->dsn~android-terminal-links~1]
+class SgrParserLinkifyTest {
+
+    @Test
+    fun `urls become links without trailing punctuation`() {
+        val text = SgrParser.linkify(SgrParser.parse("page at\nhttps://claude.ai/artifact/65v9d. Each (see http://x.org/a), done"))
+        val links = text.getLinkAnnotations(0, text.length).map { (it.item as androidx.compose.ui.text.LinkAnnotation.Url).url }
+        assertThat(links).containsExactly("https://claude.ai/artifact/65v9d", "http://x.org/a")
+    }
+}
