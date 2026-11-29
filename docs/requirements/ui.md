@@ -283,7 +283,7 @@ Needs: dsn
 
 Each task row shows a live indicator of what its Claude window is doing, so the user can see at a glance which tasks are working, waiting for input, or explicitly asking for something.
 A Claude session publishes its own state as the `@cs_status` tmux window user option (`working`, `waiting`, `attention`, `done`); ContextSwitcher polls it and colours the indicator accordingly.
-A session blocked on its usage limit publishes nothing — no hook fires for it — so ContextSwitcher detects it from the pane and shows a red dot (`dsn~claude-limit-detection~2`).
+A session blocked on its usage limit publishes nothing — no hook fires for it — so ContextSwitcher detects it from the pane and shows a red dot (`dsn~claude-limit-detection~3`).
 A session whose turn was interrupted (Esc, Ctrl+C) fires no hook either; it is detected from the pane too and gets a dot of its own colour (`dsn~claude-interrupt-detection~1`), so it does not pass for an ordinary end of turn.
 A session whose turn was cut short by an API error is detected the same way and simply told to `continue` (`dsn~api-error-auto-continue~1`) — nothing there needs the user.
 A session that has unpacked a Claude Code update is restarted the same way (`dsn~claude-update-restart~7`) when the user opted in, since only a fresh process runs the new version.
@@ -1312,12 +1312,14 @@ Covers:
 Needs: impl, utest
 
 ### Running indicator via @cs_status polling
-`dsn~task-running-indicator~9`
+`dsn~task-running-indicator~10`
 
-`TmuxStatusPoller` runs, per task host on a fixed interval (single daemon scheduler thread, fixed-*delay* so slow round-trips do not pile up), a one-line remote shell command that snapshots the host clock and prints `windowId|@cs_status|idleSeconds` per window (idle = now − `#{window_activity}`, computed remotely so a Windows/remote clock difference cannot skew it). It builds a `host windowId -> status` map handed to a callback that marshals to the FX thread. As a safety net for a status stuck on `working` (e.g. Claude's `Stop` hook never fired), a `working` window idle for at least `IDLE_SECONDS` (15) is reported as `waiting` — a short threshold so a status stuck on `working` recovers quickly; it only ever downgrades, so it does not fight correct status. `MainWindow` stores the map and, per row, `TaskListCell` draws a small dot coloured by status, in traffic-light semantics: yellow `working`, green `waiting` (the turn is done, Claude waits for the next prompt) and `done`, cyan `attention` (Claude asked a question or waits for a permission, set by the `Notification` hook — routine, so not red), red only for a real problem, `limit` (`dsn~claude-limit-detection~2`), transparent when unknown.
-The dot carries a style class per state (`running-dot-working`, `running-dot-needs-you`, `running-dot-problem`, `running-dot-done`); `main.css` names the colours once in `.root` (`-cs-done` `#228833`, `-cs-working` `#CCBB44`, `-cs-problem` `#EE6677` from Paul Tol's colour-blind-safe "bright" scheme, `-cs-needs-you` `#33BBEE` his "vibrant" cyan), so no colour is set from Java.
+`TmuxStatusPoller` runs, per task host on a fixed interval (single daemon scheduler thread, fixed-*delay* so slow round-trips do not pile up), a one-line remote shell command that snapshots the host clock and prints `windowId|@cs_status|idleSeconds` per window (idle = now − `#{window_activity}`, computed remotely so a Windows/remote clock difference cannot skew it). It builds a `host windowId -> status` map handed to a callback that marshals to the FX thread. As a safety net for a status stuck on `working` (e.g. Claude's `Stop` hook never fired), a `working` window idle for at least `IDLE_SECONDS` (15) is reported as `waiting` — a short threshold so a status stuck on `working` recovers quickly; it only ever downgrades, so it does not fight correct status. `MainWindow` stores the map and, per row, `TaskListCell` draws a small dot coloured by status, in traffic-light semantics: yellow `working`, green `waiting` (the turn is done, Claude waits for the next prompt) and `done`, cyan `attention` (Claude asked a question or waits for a permission, set by the `Notification` hook with the matcher `permission_prompt|elicitation_dialog`), dark red when the session is blocked, `limit` (usage limit or missing `/login`, `dsn~claude-limit-detection~3`), transparent when unknown.
+Without the matcher the hook also fires on Claude's `idle_prompt`, a minute after every finished turn, and turned each idle task into `attention`; the hook installer adds the matcher to an existing matcher-less `@cs_status attention` group, the owned session's settings carry it too (`OwnedStatus`).
+The dot carries a style class per state (`running-dot-working`, `running-dot-needs-you`, `running-dot-problem`, `running-dot-done`); `main.css` names the colours once in `.root` (`-cs-done` `#228833`, `-cs-working` `#CCBB44` from Paul Tol's colour-blind-safe "bright" scheme, `-cs-needs-you` `#33BBEE` and `-cs-problem` `#CC3311` his "vibrant" cyan and red), so no colour is set from Java.
 `~7`→`~8` (demo 2026-11-28): the colours were claude-semaphore's orange/red with a finished turn red, which read as an error; green now means done, and the status bar's left end carries a legend of the colours.
 `~8`→`~9` (2026-11-29): with `attention` red, most rows were red ("rot nur bei echten Problemen"); it is cyan now.
+`~9`→`~10` (2026-11-29): the idle notification no longer sets `attention`; the blocked states are dark red ("Dunkelrot für usage limit, /login missing").
 A **suspended** task never shows a dot: its window was killed, so a window on the host matching a lingering id is some other context's (tmux window ids restart per server). `Main` recomputes the polled host set on the FX thread whenever the task list changes and reads it (volatile) from the poller thread; suspended tasks do not contribute their host, so a host whose tmux tasks are all suspended is not polled at all. Status is state Claude sets for itself with `tmux set -w @cs_status …`, best driven by Claude Code `UserPromptSubmit`/`Stop` hooks.
 
 Tags: windows, linux
@@ -1342,13 +1344,13 @@ Covers:
 Needs: impl
 
 ### Usage-limit detection
-`dsn~claude-limit-detection~2`
+`dsn~claude-limit-detection~3`
 
 Claude Code publishes no hook when a session runs into its usage limit: the turn simply ends, so the `Stop` hook reports the ordinary `waiting` and the blocked session is indistinguishable from a finished one.
-`TmuxStatusPoller` therefore appends a second pass to its existing per-host round-trip (`dsn~task-running-indicator~9`): for every window that publishes a `@cs_status` (selected on the remote with `#{?@cs_status,#{window_id},}`, so non-Claude windows cost nothing), it greps the pane's visible screen plus twelve lines of scrollback (`capture-pane -p -J -S -12`) for Claude's limit messages — `limit reached` or `reached your <model> limit` — and prints a `limit|windowId` marker line per hit.
+`TmuxStatusPoller` therefore appends a second pass to its existing per-host round-trip (`dsn~task-running-indicator~10`): for every window that publishes a `@cs_status` (selected on the remote with `#{?@cs_status,#{window_id},}`, so non-Claude windows cost nothing), it greps the pane's visible screen plus twelve lines of scrollback (`capture-pane -p -J -S -12`) for Claude's limit messages — `limit reached` or `reached your <model> limit` — or its login prompt (`Please run /login`, `~2`→`~3`: a missing or expired login blocks the session the same way, and shares the status) and prints a `limit|windowId` marker line per hit.
 The trailing `true` keeps the command's exit code at 0 when the last window does not match.
 `parseInto` reports the status `limit` for every marked window unless its effective status is `working` — a working window has moved on and the message is stale scrollback.
-`TaskListCell` colours a `limit` dot red (`-cs-problem`, the problem red of `dsn~task-running-indicator~9`) with the tooltip "usage limit reached — pay attention"; `TaskOrder.actionRank` ranks it ahead of `attention` in the "Action needed" sort, and `MainWindow.awaitsInput` counts it as awaiting the user (`dsn~awaits-input-filter~1`), since the session cannot continue without the user picking another model or buying credits.
+`TaskListCell` colours a `limit` dot dark red (`-cs-problem`, `dsn~task-running-indicator~10`) with the tooltip "blocked — usage limit or /login needed"; `TaskOrder.actionRank` ranks it ahead of `attention` in the "Action needed" sort, and `MainWindow.awaitsInput` counts it as awaiting the user (`dsn~awaits-input-filter~1`), since the session cannot continue without the user picking another model or buying credits.
 
 Tags: windows, linux
 
@@ -1361,7 +1363,7 @@ Needs: impl, utest
 `dsn~claude-interrupt-detection~1`
 
 An interrupted turn fires no `Stop` hook: `@cs_status` stays `working` until the idle safety net reports `waiting`, so the interrupted session reads like a finished one.
-`TmuxStatusPoller` therefore greps, in the same per-window pane pass as the limit detection (`dsn~claude-limit-detection~2`), the last eight non-blank lines of `capture-pane -p -J` for `Interrupted by user` or `What should Claude do instead` — not a bare `Interrupted`, which a Java session's `InterruptedException` would match — and prints an `interrupted|windowId` marker line per hit.
+`TmuxStatusPoller` therefore greps, in the same per-window pane pass as the limit detection (`dsn~claude-limit-detection~3`), the last eight non-blank lines of `capture-pane -p -J` for `Interrupted by user` or `What should Claude do instead` — not a bare `Interrupted`, which a Java session's `InterruptedException` would match — and prints an `interrupted|windowId` marker line per hit.
 `parseInto` reports the status `interrupted` for a marked window unless its effective status is `working` (the user went on) or the limit matched as well (the limit wins).
 `TaskListCell` colours its dot magenta (`-cs-interrupted`, `#EE3377`) with the tooltip "interrupted — Claude stopped mid-turn"; `TaskOrder.actionRank` ranks it after `limit` and before `attention`, and `MainWindow.awaitsInput` counts it, so *Awaits input only* lists every interrupted task.
 The phone's watched task alerts *Claude was interrupted* (`dsn~android-finish-notification~1`).
@@ -1377,7 +1379,7 @@ Needs: impl, utest
 `dsn~api-error-auto-continue~1`
 
 A transient API error ("API Error: Connection lost mid-response.") ends Claude's turn where it stands; the session then sits idle until someone types `continue`, which is the only sensible answer to it.
-`TmuxStatusPoller` therefore greps, in the same per-window pane pass as the limit detection (`dsn~claude-limit-detection~2`), the **tail** of the visible pane — the last eight non-blank lines of `capture-pane -p -J` — for `API Error`, and prints an `apierror|windowId` marker line per hit.
+`TmuxStatusPoller` therefore greps, in the same per-window pane pass as the limit detection (`dsn~claude-limit-detection~3`), the **tail** of the visible pane — the last eight non-blank lines of `capture-pane -p -J` — for `API Error`, and prints an `apierror|windowId` marker line per hit.
 The tail rather than the twelve-line scrollback window of the limit grep, because the error must be the last thing that happened: an error the session has already moved past is scrollback, and a nudge for it would type `continue` into a chat that is doing something else.
 For every marked window that the same tick does not report `working`, the poller sends `continue` to it (`send-keys -l`, then the submitting `Enter` a second later — Claude's input box absorbs an `Enter` in the same burst, as in `dsn~message-queue-send~5`).
 The nudge is repeated at most every `CONTINUE_COOLDOWN_SECONDS` (300) per window: the error stays on the pane while the session works on the answer, and after a nudge that did not take it stays there for good, so a per-tick retry would be a flood.
@@ -1394,7 +1396,7 @@ Needs: impl, utest
 `dsn~claude-update-restart~7`
 
 Claude Code updates itself in the background and then asks for a restart — "Update installed · Restart to update" in its footer — which every session keeps showing until someone quits and comes back.
-`TmuxStatusPoller` therefore greps, in the same per-window pane pass as the limit detection (`dsn~claude-limit-detection~2`), the **bottom four non-blank lines** of `capture-pane -p -J` — the footer below the input box, with the hint lines under it — for `Restart to update`, and prints an `update|windowId` marker line per hit.
+`TmuxStatusPoller` therefore greps, in the same per-window pane pass as the limit detection (`dsn~claude-limit-detection~3`), the **bottom four non-blank lines** of `capture-pane -p -J` — the footer below the input box, with the hint lines under it — for `Restart to update`, and prints an `update|windowId` marker line per hit.
 It used to grep the whole visible screen (`~4`→`~5`, field report 2026-09-15, with a screenshot): the footer cannot be stale scrollback, but the screen above it can quote the phrase — a JabRef diff of a *Restart to update* button label on screen got its session the `/exit`, which the user read as ContextSwitcher hitting the wrong session on suspend.
 For every marked window whose status is `waiting` or `done` — a turn that is over — the poller types, in one round-trip (`exitCommand`): `Escape` (a draft in the input box would swallow the next keys and submit them as a prompt), `/exit` literally, and the submitting `Enter` a second later (Claude's input box absorbs an `Enter` in the same burst, as in `dsn~message-queue-send~5`).
 The resume, `claude --resume <sessionId> || claude --continue` (`resumeCommand`) — the conversation that just ended, in the same window and directory, now on the new version — is typed in a **later tick**, the first in which the window's `#{pane_current_command}` (parsed anyway for `dsn~start-claude-button~2`) is no longer `claude`.
@@ -1594,7 +1596,7 @@ Needs: impl, utest
 
 A start can go wrong: the tmux window comes up but Claude never does (a bad `claude` invocation, a remote hiccup), or the session exits later — the terminal mirror then shows a bare shell and the task looks dead without being it.
 A flat `Claude` button sits **left of the `IDEA` button** on the PR header line (`dsn~open-in-intellij~3`), visible only while the previewed task's own window is known to run something other than Claude.
-The evidence is `#{pane_current_command}`, which `TmuxStatusPoller` reads as a seventh field of its existing per-host round-trip (`dsn~task-running-indicator~9`) and hands to `MainWindow.updateWindowCommands` as a `host windowId -> command` map; a window the poll has not seen is simply absent, and absence counts as "has Claude" — the button appears on evidence, never on silence. A suspended task never shows it (its window was killed, so a matching id is some other context's, as for the running dot).
+The evidence is `#{pane_current_command}`, which `TmuxStatusPoller` reads as a seventh field of its existing per-host round-trip (`dsn~task-running-indicator~10`) and hands to `MainWindow.updateWindowCommands` as a `host windowId -> command` map; a window the poll has not seen is simply absent, and absence counts as "has Claude" — the button appears on evidence, never on silence. A suspended task never shows it (its window was killed, so a matching id is some other context's, as for the running dot).
 The pane command is the same test `TmuxTaskImporter` uses on import: `claude` means a session, anything else (`bash`, `zsh`, …) does not.
 Pressing it types `claude --resume <sessionId> || claude` into the recorded window — `TmuxResurrect.startClaude`, the command a resurrect already sends (`dsn~tmux-resurrect~7`), so the conversation is continued where one is recorded and a fresh session started where it is not (or where the id no longer resolves), `--dangerously-skip-permissions` following the `claudeAuto` setting.
 The round-trip runs off the FX thread with the button disabled and the status bar reporting `Starting Claude …` → outcome, the async single-shot button shape.
@@ -2630,7 +2632,7 @@ The app name goes last because a taskbar button or window switcher truncates the
 Selecting a category header, a task, or a corrupt row switches the title's category; a label header leaves it alone (it sits inside the category already shown).
 A virtual-desktop switch under the active-desktop filter (`dsn~active-desktop-filter~6`) switches it too, to the category of the task that desktop re-selects (`dsn~desktop-last-task-selection~6`) — even while that selection waits for the queue box to lose the keyboard.
 A desktop with no task to select names itself: its desktop name stands in for the category, so the title never keeps the previous desktop's category.
-The counts follow the status poller (`dsn~task-running-indicator~9`) and every row rebuild, so the title stays as current as the dots.
+The counts follow the status poller (`dsn~task-running-indicator~10`) and every row rebuild, so the title stays as current as the dots.
 
 Tags: windows, linux
 
@@ -2773,7 +2775,7 @@ Needs: impl, utest
 `dsn~task-sort-modes~2`
 
 `TaskOrder` (an enum: `ALPHABETICAL`, `LAST_UPDATE`, `ACTION_NEEDED`) builds the comparator `MainWindow.rebuildRows` sorts every block with (ungrouped, per group, Done), replacing the fixed `ORDER` of `dsn~main-window~2` (not bumped — the base order is unchanged, the selected mode only refines it).
-Every mode keeps error rows first, sorts by `TaskStatus` ordinal (active, suspended, done) next, and then puts the pinned tasks of each block first (`dsn~pinned-tasks~2`); the mode decides the order within those blocks, with the case-insensitive title as the final tie-breaker: `ALPHABETICAL` adds nothing, `LAST_UPDATE` sorts by the task file's modification time descending (memoized per rebuild, so at most one `Files.getLastModifiedTime` per entry and rebuild; an unreadable file counts as 0 and sorts last), `ACTION_NEEDED` ranks the live `@cs_status` (`dsn~task-running-indicator~9`): `limit`, then `attention`, then `waiting`, then `working`, then status-less.
+Every mode keeps error rows first, sorts by `TaskStatus` ordinal (active, suspended, done) next, and then puts the pinned tasks of each block first (`dsn~pinned-tasks~2`); the mode decides the order within those blocks, with the case-insensitive title as the final tie-breaker: `ALPHABETICAL` adds nothing, `LAST_UPDATE` sorts by the task file's modification time descending (memoized per rebuild, so at most one `Files.getLastModifiedTime` per entry and rebuild; an unreadable file counts as 0 and sorts last), `ACTION_NEEDED` ranks the live `@cs_status` (`dsn~task-running-indicator~10`): `limit`, then `attention`, then `waiting`, then `working`, then status-less.
 The status and file-time lookups are passed in as functions, so the ordering logic stays pure and unit-tested.
 The task-list toolbar (`dsn~task-list-toolbar~3`) carries an icon-only `MenuButton` (`SORT_VARIANT`) with one radio item per mode; the choice is UI state kept across restarts (`Preferences`, like the last import host) — unlike the narrowing filters, a sort order is how the user reads the list, not a transient view.
 While `ACTION_NEEDED` is active, `updateRunningStatuses` rebuilds the rows instead of merely repainting them — a status change reorders rows, just as it changes row membership for the awaits-input filter.
@@ -2977,7 +2979,7 @@ Needs: impl
 
 The task-list toolbar's filter menu (`dsn~task-list-toolbar~3`) leads with an "Awaits input only" `CheckMenuItem`. Ticking it flips an in-memory `awaitsInputOnly` flag (reset off on launch — never persisted) and rebuilds the rows.
 `MainWindow.rebuildRows` treats a set `awaitsInputOnly` like an active search or tag filter — a narrowed view: it force-expands all groups and the Done section, hides empty groups, and drops every entry that is not `awaitsInput`.
-`awaitsInput(entry)` is true only for a `TaskEntry.Loaded` whose task is `ACTIVE` and whose `runningStatusFor(task)` (the live `@cs_status`, `dsn~task-running-indicator~9`) is `waiting`, `attention` or `limit`; so done, suspended, `working`, and status-less rows are all excluded, and the Done section vanishes while the filter is on.
+`awaitsInput(entry)` is true only for a `TaskEntry.Loaded` whose task is `ACTIVE` and whose `runningStatusFor(task)` (the live `@cs_status`, `dsn~task-running-indicator~10`) is `waiting`, `attention` or `limit`; so done, suspended, `working`, and status-less rows are all excluded, and the Done section vanishes while the filter is on.
 The item's text carries the current awaiting count (`Awaits input only (N)`) — of the tasks ticking it would show, so with *Show active desktop only* on only those of the desktop in view, and none of a switched-off host — refreshed from `rebuildRows` and, so it stays live while the filter is off, from `updateRunningStatuses` — which, while the filter is on, calls `rebuildRows` instead of a plain `taskList.refresh()` because a status change alters row membership, not just the dot color. The filter button badges the number of narrowing filters that are active.
 The filter/count logic reuses the running-status map, so no new polling or state is introduced; this UI wiring is not separately unit-tested (house convention, as with the tag filter).
 
@@ -3311,7 +3313,7 @@ Needs: impl, utest
 ### Delayed send when the chat is done working
 `dsn~message-queue-delayed-send~4`
 
-Below each card's ➤ send button (and below the add box's) sits a **delayed next** toggle — a clock icon: instead of pasting the message now, into a chat that is mid-run where it queues behind whatever Claude is doing and is easily missed, it arms the message, and the status poll (`dsn~task-running-indicator~9`) delivers it on the first tick that reports the task's window `waiting` or `done`.
+Below each card's ➤ send button (and below the add box's) sits a **delayed next** toggle — a clock icon: instead of pasting the message now, into a chat that is mid-run where it queues behind whatever Claude is doing and is easily missed, it arms the message, and the status poll (`dsn~task-running-indicator~10`) delivers it on the first tick that reports the task's window `waiting` or `done`.
 The add box's toggle commits what is typed first, like its send button, and keeps the caret in the emptied box.
 Untick to disarm.
 Several messages can be armed at once: they form a **delayed queue** that goes out one message per idle turn, in the order the armed cards' send-order numbers show (`➊` first) rather than the order the clocks were ticked, so a chat that falls idle never gets a burst.
@@ -3468,7 +3470,7 @@ Needs: impl
 A category header's `▾`/`▸` toggles on **`MOUSE_PRESSED`**, not on a click.
 
 JavaFX synthesizes `MOUSE_CLICKED` only when the press and the release land on the same node, and that Label lives inside a `ListCell`'s *graphic* — which `ListView.refresh()` throws away and rebuilds.
-The running-status poll calls `refresh()` on every tick whose snapshot differs (`dsn~task-running-indicator~9`), so with live Claude sessions flipping between `working`, `waiting` and `attention` it fires constantly.
+The running-status poll calls `refresh()` on every tick whose snapshot differs (`dsn~task-running-indicator~10`), so with live Claude sessions flipping between `working`, `waiting` and `attention` it fires constantly.
 A human press and release are a hundred milliseconds apart; when a rebuild lands between them the Label the press hit no longer exists, no click is synthesized, and the arrow ignores the attempt.
 Field report 2026-09-12: "For the expansion icon at categories, I need to click it twice".
 

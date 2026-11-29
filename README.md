@@ -462,7 +462,7 @@ The rest of this section is for setting it up by hand, and for the optional part
       {"hooks": [{"type": "command", "command": "[ -n \"$TMUX_PANE\" ] && tmux set -w -t \"$TMUX_PANE\" @cs_status waiting 2>/dev/null || true"}]}
     ],
     "Notification": [
-      {"hooks": [{"type": "command", "command": "[ -n \"$TMUX_PANE\" ] && tmux set -w -t \"$TMUX_PANE\" @cs_status attention 2>/dev/null || true"}]}
+      {"matcher": "permission_prompt|elicitation_dialog", "hooks": [{"type": "command", "command": "[ -n \"$TMUX_PANE\" ] && tmux set -w -t \"$TMUX_PANE\" @cs_status attention 2>/dev/null || true"}]}
     ],
     "SessionStart": [
       {"hooks": [{"type": "command", "command": "[ -n \"$TMUX_PANE\" ] && tmux set -w -t \"$TMUX_PANE\" @cs_session_id \"$(jq -r .session_id)\" 2>/dev/null || true"}]},
@@ -480,8 +480,8 @@ Claude Code run **outside** tmux on the same host — an ordinary ssh shell, an 
 That window is normally ContextSwitcher's own `cs-mirror-<name>` mirror session, whose current window is whatever the terminal pane last selected — so the stray session publishes its id, status, workspace and model onto **the task you are looking at**.
 A stamped `@cs_session_id` then differs from that task's recorded one, `TmuxWindowOwnership` (`dsn~tmux-window-ownership~4`) reads it as a stolen window, and the next switch resurrects a second window for a task whose own session is still running in the first (field report 2026-09-09).
 
-`UserPromptSubmit` → **working**, `Stop` (Claude finished responding) → **waiting**, `Notification` (Claude asks a question or waits for a permission) → **attention**.
-The row's dot follows traffic-light semantics: yellow while working, green once Claude is done and waits for the next prompt, cyan when it asks you a question or a permission, red only for a real problem such as the usage limit. A legend at the left of the status bar names the colours.
+`UserPromptSubmit` → **working**, `Stop` (Claude finished responding) → **waiting**, `Notification` (Claude asks a question or waits for a permission) → **attention**; the matcher keeps out the *idle* notification Claude sends a minute after a finished turn, which would turn every idle task into "attention".
+The row's dot follows traffic-light semantics: yellow while working, green once Claude is done and waits for the next prompt, cyan when it asks you a question or a permission, dark red when it is blocked — the usage limit or a missing `/login`. A legend at the left of the status bar names the colours.
 No hook fires when a session runs into its **usage limit** — the turn just ends, so the `Stop` hook reports the ordinary "waiting".
 The app therefore greps the tail of each Claude pane for Claude Code's limit message and marks those tasks as **limit**, sorted and counted as awaiting your input.
 A turn cut short by an **API error** is detected the same way and simply told to `continue`, retried every five minutes while the error is still on screen.

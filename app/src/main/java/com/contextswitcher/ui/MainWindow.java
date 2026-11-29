@@ -889,7 +889,7 @@ public class MainWindow {
 
     /// Live `@cs_status` per window (`host windowId -> status`), refreshed by
     /// the status poller; drives the per-row running indicator.
-    // [impl->dsn~task-running-indicator~9]
+    // [impl->dsn~task-running-indicator~10]
     private final Map<String, String> runningStatusByKey = new ConcurrentHashMap<>();
     /// Live `@cs_session_id` per window (`host windowId -> Claude session id`),
     /// from the same status poll. Windows that publish none are absent, so a
@@ -1512,11 +1512,11 @@ public class MainWindow {
         });
         // The running dot's legend, left of the messages: a colour alone
         // reads differently to everyone (demo 2026-11-28).
-        // [impl->dsn~task-running-indicator~9]
+        // [impl->dsn~task-running-indicator~10]
         HBox legend = new HBox(8, legendEntry("running-dot-done", "done"),
                 legendEntry("running-dot-working", "working"),
                 legendEntry("running-dot-needs-you", "asks you"),
-                legendEntry("running-dot-problem", "problem"));
+                legendEntry("running-dot-problem", "blocked"));
         legend.setAlignment(Pos.CENTER_LEFT);
         legend.setPadding(new Insets(0, 8, 0, 6));
         HBox bottomBar = new HBox(legend, statusBar, profileOverride, commitLabel, openLog);
@@ -2221,7 +2221,7 @@ public class MainWindow {
     /// same way the poller builds its map (`host windowId`). A suspended
     /// task has none: its window was killed, so a window matching a
     /// lingering id belongs to some other context.
-    // [impl->dsn~task-running-indicator~9]
+    // [impl->dsn~task-running-indicator~10]
     private @Nullable String runningStatusFor(Task task) {
         if (task.status() == TaskStatus.SUSPENDED
                 || task.remote() == null || task.tmux() == null || task.tmux().window() == null) {
@@ -2721,7 +2721,7 @@ public class MainWindow {
     /// repaints the rows — but only when the snapshot actually differs: the
     /// poller ticks every few seconds, and an unconditional refresh() rebuilds
     /// every visible cell, making the rows flicker. Must run on the FX thread.
-    // [impl->dsn~task-running-indicator~9]
+    // [impl->dsn~task-running-indicator~10]
     public void updateRunningStatuses(Map<String, String> fresh) {
         if (runningStatusByKey.equals(fresh)) {
             return;
@@ -8247,10 +8247,10 @@ public class MainWindow {
     /// Whether an entry is an active task currently awaiting the user: its live
     /// `@cs_status` is `waiting` (end of turn), `attention` (Claude asked a
     /// question / needs a permission) or `limit` (the session hit its usage
-    /// limit, `dsn~claude-limit-detection~2`). `working`, done, and suspended
+    /// limit, `dsn~claude-limit-detection~3`). `working`, done, and suspended
     /// rows never qualify — they are not what the user must act on next.
     // [impl->dsn~awaits-input-filter~1]
-    // [impl->dsn~claude-limit-detection~2]
+    // [impl->dsn~claude-limit-detection~3]
     // [impl->dsn~claude-interrupt-detection~1]
     private boolean awaitsInput(TaskEntry entry) {
         if (!(entry instanceof TaskEntry.Loaded loaded)

@@ -55,7 +55,8 @@ public final class OwnedStatus {
                   "SessionStart": [%s]
                 }}
                 """.formatted(hook("working", file), hook("waiting", file),
-                hook("attention", file), hook("waiting", file));
+                hook("attention", file).replace("{\"hooks\"", "{\"matcher\": \"permission_prompt|elicitation_dialog\", \"hooks\""),
+                hook("waiting", file));
     }
 
     private static String hook(String value, String file) {

@@ -10,7 +10,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 ### Changed
 
-- A task waiting for your answer to a question or permission shows a cyan dot instead of red; red is left for real problems such as the usage limit. The status bar legend and the Android app follow.
+- A task waiting for your answer to a question or permission shows a cyan dot instead of red; a blocked task (usage limit, or Claude asking for `/login`) shows dark red. The status bar legend and the Android app follow.
 - The *Conversation* view reaches further back (the last 500 instead of 80 transcript lines at its first read) and afterwards fetches only what came since the last message it knows, so nothing in between is lost and a refresh transfers little.
 - Hovering a PR title above the terminal shows the PR's state (open, draft, merged, closed) above its link.
 - Each task remembers which panes it had in front: opening *Configuration* for one task no longer leaves it in front when switching to another, and switching back brings it back.
@@ -26,6 +26,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 ### Fixed
 
+- A task no longer turns from green to "asks you" a minute after Claude finished: the recommended `Notification` hook now only reacts to permission and question prompts. *Install* in the setup wizard updates an existing hook; a hand-made one needs the `matcher` from the README.
 - Android: after attaching an image, the cursor sits after the marker and a space, so typing continues there.
 - The *Conversation* tab's bubbles are as tall as their text; before, each was cut to one line and long messages ran over their neighbours.
 - The *Conversation* tab shows only what you typed as your messages: no background-task notifications, command output, compaction summaries or the tags around pasted text, and a line of dashes no longer turns the text above it into a heading.

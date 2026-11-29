@@ -290,11 +290,12 @@
     /* The app mark's blue (Paul Tol's vibrant blue, the extension icon's too). */
     -cs-brand-blue: #0077BB;
     /* The running dot, from Paul Tol's colour-blind-safe schemes: green done,
-       yellow working, cyan asks you (routine), red only for a real problem. */
+       yellow working, cyan asks you (question, permission), dark red blocked
+       (usage limit, /login). */
     -cs-done: #228833;
     -cs-working: #CCBB44;
     -cs-needs-you: #33BBEE;
-    -cs-problem: #EE6677;
+    -cs-problem: #CC3311;
     /* An interrupted turn: needs you too, but told apart from the red at a
        glance (Paul Tol's vibrant magenta). */
     -cs-interrupted: #EE3377;
@@ -349,7 +350,7 @@
     -fx-background-radius: 6;
 }
 
-/* The task row's running dot [impl->dsn~task-running-indicator~9]. */
+/* The task row's running dot [impl->dsn~task-running-indicator~10]. */
 .running-dot {
     -fx-text-fill: transparent;
 }

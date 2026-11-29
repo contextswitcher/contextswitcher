@@ -112,7 +112,7 @@ public final class RecommendedTools {
                 {"hooks": [{"type": "command", "command": "[ -n \\"$TMUX_PANE\\" ] && tmux set -w -t \\"$TMUX_PANE\\" @cs_status waiting 2>/dev/null || true"}]}
               ],
               "Notification": [
-                {"hooks": [{"type": "command", "command": "[ -n \\"$TMUX_PANE\\" ] && tmux set -w -t \\"$TMUX_PANE\\" @cs_status attention 2>/dev/null || true"}]}
+                {"matcher": "permission_prompt|elicitation_dialog", "hooks": [{"type": "command", "command": "[ -n \\"$TMUX_PANE\\" ] && tmux set -w -t \\"$TMUX_PANE\\" @cs_status attention 2>/dev/null || true"}]}
               ],
               "SessionStart": [
                 {"hooks": [{"type": "command", "command": "[ -n \\"$TMUX_PANE\\" ] && tmux set -w -t \\"$TMUX_PANE\\" @cs_session_id \\"$(jq -r .session_id)\\" 2>/dev/null || true"}]},
@@ -130,6 +130,9 @@ public final class RecommendedTools {
               reduce ($cs | to_entries[] | .key as $e | .value[] | {e: $e, g: .}) as $x (.;
                 if present($x.e; ($x.g.hooks[0].command | marker)) then .
                 else .hooks[$x.e] = ((.hooks[$x.e] // []) + [$x.g]) end)
+              | if .hooks.Notification then .hooks.Notification |= map(
+                  if .matcher == null and ([(.hooks // [])[] | (.command // "") | contains("@cs_status attention")] | any)
+                  then .matcher = "permission_prompt|elicitation_dialog" else . end) else . end
             ' "$S" > "$S.contextswitcher-new" || { rm -f "$S.contextswitcher-new"; exit 1; }
             if cmp -s "$S" "$S.contextswitcher-new"; then
               rm -f "$S.contextswitcher-new"

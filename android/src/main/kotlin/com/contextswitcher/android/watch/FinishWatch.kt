@@ -6,7 +6,7 @@ import com.contextswitcher.discovery.TmuxStatusPoller
 enum class Alert(val title: String) {
     FINISHED("Claude finished"),
     NEEDS_YOU("Claude needs you"),
-    LIMIT("Claude hit its usage limit"),
+    LIMIT("Claude is blocked: usage limit or /login"),
     INTERRUPTED("Claude was interrupted"),
 }
 

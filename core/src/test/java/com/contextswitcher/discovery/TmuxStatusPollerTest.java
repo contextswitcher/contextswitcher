@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.entry;
 
-// [utest->dsn~task-running-indicator~9]
+// [utest->dsn~task-running-indicator~10]
 class TmuxStatusPollerTest {
 
     @Test
@@ -43,13 +43,13 @@ class TmuxStatusPollerTest {
 
     /// The pane grep only visits windows that publish a status, and the command
     /// still exits 0 when the last of them does not match.
-    // [utest->dsn~claude-limit-detection~2]
+    // [utest->dsn~claude-limit-detection~3]
     @Test
     void statusCommandGrepsClaudeWindowPanesForTheLimitMessage() {
         assertThat(TmuxStatusPoller.statusCommand()).singleElement().asString()
                 .contains("for w in $(tmux list-windows -a -F '#{?@cs_status,#{window_id},}')")
                 .contains("tmux capture-pane -p -J -S -12 -t $w")
-                .contains("grep -qE 'limit reached|reached your .{0,40}limit' && echo 'limit|'$w")
+                .contains("grep -qE 'limit reached|reached your .{0,40}limit|lease run /login' && echo 'limit|'$w")
                 .endsWith("; true");
     }
 
@@ -179,7 +179,7 @@ class TmuxStatusPollerTest {
 
     /// The marker lines override the polled status — except for a window that
     /// is working again, where the message is stale scrollback.
-    // [utest->dsn~claude-limit-detection~2]
+    // [utest->dsn~claude-limit-detection~3]
     @Test
     void limitMarkersOverrideTheStatusUnlessTheWindowWorks() {
         String output = """
