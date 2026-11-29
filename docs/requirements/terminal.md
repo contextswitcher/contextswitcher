@@ -466,10 +466,11 @@ Covers:
 Needs: impl, utest
 
 ### Conversation lane
-`dsn~conversation-pane~2`
+`dsn~conversation-pane~3`
 
 A **Conversation** lane (a dock tab behind **Terminal**, movable like every lane) shows the chat of the session the terminal shows as bubbles: the user's messages right, in the accent tint, Claude's replies left with their Markdown rendered (`ConversationPane`, a JabRef ChatPane, MADR 0040).
-Nothing is taken off the screen: the source is the session transcript, as for `dsn~terminal-markdown-copy~1`, read over the side channel with `grep` for user and assistant lines minus tool calls, tool results, thinking and logged API requests, and `tail -n 80` (`ClaudeConversation`).
+Nothing is taken off the screen: the source is the session transcript, as for `dsn~terminal-markdown-copy~1`, read over the side channel with `grep` for user and assistant lines minus tool calls, tool results, thinking and logged API requests (`ClaudeConversation`).
+The first read of a session brings the last 500 such lines; `ClaudeConversation` keeps what it read per host and session for the app run, and every later read starts at the transcript line of the last known message (`tail -n +<line>`, the lines numbered by `grep -n`) — that message may have grown, so it is replaced — and so fetches exactly what came since, however much that is.
 Consecutive text lines of one assistant message id form one reply; subagent lines and meta lines are skipped.
 A user line shows what the user typed: the `<system-reminder>` blocks Claude Code appends and the `<pasted_content>` tags around a paste are removed, and a line that is Claude Code's own — it starts with a tag: a background task's notification, a slash or `!` command and its output — or the summary a compaction leaves (`isCompactSummary`) is no message.
 A line of dashes in a user message gets a blank line before it, so Markdown does not turn the text above it into a heading.

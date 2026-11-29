@@ -1405,10 +1405,10 @@ Needs the debug APK on a tablet (e.g. Lenovo Idea Tab) with synced tasks.
 - [ ] Tap another task → the right side switches to it; the Queue message box is empty.
 - [ ] Rotate to portrait → the phone layout: the open task full screen with Terminal/Queue tabs; *Back* returns to the list.
 
-## Android conversation page (`dsn~android-conversation~1`)
+## Android conversation page (`dsn~android-conversation~2`)
 
 - [ ] Open a task with a running Claude session, swipe from Terminal to **Conversation** → your messages sit on the right, Claude's replies on the left, the newest at the bottom.
-- [ ] Send a message, wait for the answer, tap **Refresh** → both appear.
+- [ ] Send a message, wait for the answer, tap **Refresh** → both appear below what was there; headings, lists, bold and code in Claude's answer are rendered.
 - [ ] Tap **Reply** under one of Claude's messages → the Queue page opens with `> <first line>` in the box and the keyboard up; what the box held before is under *Drafts on this phone*.
 - [ ] On a tablet in landscape: the left column has *Terminal* / *Conversation* tabs; **Reply** fills the box on the right.
 

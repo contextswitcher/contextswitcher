@@ -12,6 +12,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 - Android: the ⋮ menu sorts the task list like the desktop — by last update (now the default, as on the desktop), alphabetically or by action needed.
 - Android: a *Conversation* page between Terminal and Queue shows the task's Claude chat as bubbles, your messages on the right and Claude's replies on the left; *Reply* under a message starts an answer in the queue's message box.
+- Android: a *Conversation* page between Terminal and Queue shows the task's Claude chat as bubbles, your messages on the right and Claude's replies on the left with their Markdown rendered; *Reply* under a message starts an answer in the queue's message box.
 
 ### Fixed
 
@@ -20,6 +21,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 ### Changed
 
+- The *Conversation* view reaches further back (the last 500 instead of 80 transcript lines at its first read) and afterwards fetches only what came since the last message it knows, so nothing in between is lost and a refresh transfers little.
 - Hovering a PR title above the terminal shows the PR's state (open, draft, merged, closed) above its link.
 - Each task remembers which panes it had in front: opening *Configuration* for one task no longer leaves it in front when switching to another, and switching back brings it back.
 - Text fields in the *Configuration* and *Switch actions* panes have a copy button on their right, e.g. to copy the Claude session id.

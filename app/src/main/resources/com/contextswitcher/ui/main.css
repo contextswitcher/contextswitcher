@@ -579,7 +579,7 @@
     -fx-max-width: -1;
 }
 
-/* The Conversation lane (dsn~conversation-pane~2): ChatPane colors itself from
+/* The Conversation lane (dsn~conversation-pane~3): ChatPane colors itself from
    Modena's lookups, which AtlantaFX does not define — mapped to the theme's.
    The user's bubbles carry the accent tint, Claude's the subtle ground. */
 .chat-pane {

@@ -21,7 +21,7 @@ import org.robolectric.annotation.Config
 
 /// The Conversation tab shows the chat's messages; *Reply* on one starts an
 /// answer in the queue page's box.
-// [utest->dsn~android-conversation~1]
+// [utest->dsn~android-conversation~2]
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w400dp-h800dp")
 class ConversationPageTest {
@@ -31,7 +31,7 @@ class ConversationPageTest {
 
     private val transcript = """
         {"type":"user","timestamp":"2026-11-28T11:50:00Z","message":{"role":"user","content":"Sort the list"}}
-        {"type":"assistant","timestamp":"2026-11-28T11:51:00Z","message":{"id":"m1","role":"assistant","content":[{"type":"text","text":"Sorted by name."}]}}
+        {"type":"assistant","timestamp":"2026-11-28T11:51:00Z","message":{"id":"m1","role":"assistant","content":[{"type":"text","text":"## Result\n\nSorted by **name**."}]}}
     """.trimIndent()
 
     @Test
@@ -55,11 +55,13 @@ class ConversationPageTest {
         composeRule.onNodeWithText("Conversation").performClick()
         composeRule.waitUntil(5_000) { composeRule.onAllNodesWithText("Sorted by name.").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithText("Sort the list").assertExists()
+        // Rendered, not as written: the heading without its marks.
+        composeRule.onNodeWithText("Result").assertExists()
 
         composeRule.onAllNodesWithText("Reply")[1].performClick()
 
         composeRule.waitUntil(5_000) {
-            composeRule.onAllNodesWithText("> Sorted by name.", substring = true).fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("> ## Result", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
     }
 }

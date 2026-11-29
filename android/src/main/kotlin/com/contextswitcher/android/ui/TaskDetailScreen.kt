@@ -54,7 +54,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.contextswitcher.android.queue.DraftStore
 import com.contextswitcher.android.watch.TaskWatchService
-import com.contextswitcher.discovery.ClaudeConversation
 import com.contextswitcher.discovery.TmuxDiscovery
 import com.contextswitcher.discovery.TmuxSync
 import com.contextswitcher.queue.MessageSender
@@ -80,7 +79,7 @@ val EXPANDED_WIDTH: Dp = 840.dp
 // [impl->dsn~android-terminal-snapshot~3]
 // [impl->dsn~android-queue-send~2]
 // [impl->dsn~android-finish-notification~1]
-// [impl->dsn~android-conversation~1]
+// [impl->dsn~android-conversation~2]
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TaskDetailScreen(
@@ -214,7 +213,7 @@ fun TaskDetailScreen(
             ConversationPage(
                 fetch = {
                     if (remote == null || claude == null || sessionId == null) emptyList()
-                    else ClaudeConversation(ssh).fetch(remote, claude.cwd(), sessionId)
+                    else conversationOf(ssh).fetch(remote, claude.cwd(), sessionId)
                 },
                 active = active,
                 onReply = {

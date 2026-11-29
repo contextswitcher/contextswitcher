@@ -690,7 +690,7 @@ public class QueuePane {
 
     /// Starts a message with `text` in the add box (the conversation's
     /// **Reply**): appended, focused, caret at the end. Nothing without a task.
-    // [impl->dsn~conversation-pane~2]
+    // [impl->dsn~conversation-pane~3]
     public void compose(String text) {
         if (task != null) {
             appendTo(addBox, text);
