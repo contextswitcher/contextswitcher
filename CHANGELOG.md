@@ -10,6 +10,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 ### Added
 
+- Android: the ⋮ menu sorts the task list like the desktop — by last update (now the default, as on the desktop), alphabetically or by action needed.
 - Android: a *Conversation* page between Terminal and Queue shows the task's Claude chat as bubbles, your messages on the right and Claude's replies on the left; *Reply* under a message starts an answer in the queue's message box.
 
 ### Fixed

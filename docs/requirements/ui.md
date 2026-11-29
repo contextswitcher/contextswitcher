@@ -149,7 +149,7 @@ The user can choose the order of the tasks within their groups from the task-lis
 Error rows stay first and active tasks stay before suspended ones in every mode; pinned tasks (`req~pinned-tasks~2`) head their block.
 The chosen order is kept across restarts.
 
-Tags: windows, linux
+Tags: windows, linux, android
 
 Covers:
 - feat~task-context-switching~1

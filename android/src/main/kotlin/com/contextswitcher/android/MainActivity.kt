@@ -85,6 +85,8 @@ import com.contextswitcher.android.ui.filterTaskList
 import com.contextswitcher.android.ui.StatusFilter
 import com.contextswitcher.android.ui.filterByStatus
 import com.contextswitcher.android.ui.recentlyChangedIds
+import com.contextswitcher.android.ui.lastCommitMillis
+import com.contextswitcher.android.ui.sortTaskList
 import com.contextswitcher.android.ui.groupAtTop
 import com.contextswitcher.android.ui.buildTaskListModel
 import com.contextswitcher.android.voice.VoiceTour
@@ -96,6 +98,7 @@ import com.contextswitcher.queue.ClaudeMode
 import com.contextswitcher.queue.MessageSender
 import com.contextswitcher.tasks.Task
 import com.contextswitcher.tasks.TaskEntry
+import com.contextswitcher.tasks.TaskOrder
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -463,7 +466,15 @@ internal fun TaskListScreen(
             recentIds = withContext(Dispatchers.IO) { runCatching { recentlyChangedIds(repoDir) }.getOrDefault(emptySet()) }
         }
     }
-    val shownGroups = filterTaskList(filterByStatus(groups, statusFilter, recentIds), searchQuery ?: "")
+    // [impl->dsn~android-task-sort~1]
+    var sortOrder by remember { mutableStateOf(settingsStore.loadSortOrder()) }
+    var lastCommit by remember { mutableStateOf(emptyMap<String, Long>()) }
+    LaunchedEffect(groups, sortOrder) {
+        if (sortOrder == TaskOrder.LAST_UPDATE) {
+            lastCommit = withContext(Dispatchers.IO) { runCatching { lastCommitMillis(repoDir) }.getOrDefault(emptyMap()) }
+        }
+    }
+    val shownGroups = sortTaskList(filterTaskList(filterByStatus(groups, statusFilter, recentIds), searchQuery ?: ""), sortOrder, statuses, lastCommit)
     LaunchedEffect(shownGroups) {
         onShownTasks(shownGroups.flatMap { group -> group.entries.filterIsInstance<TaskEntry.Loaded>().map { it.task() } })
     }
@@ -699,6 +710,14 @@ internal fun TaskListScreen(
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                             if (onStartTour != null && VoiceTour.categories(groups).isNotEmpty()) {
                                 DropdownMenuItem(text = { Text("Tour") }, onClick = { menuOpen = false; pickingTour = true })
+                            }
+                            // [impl->dsn~android-task-sort~1]
+                            TaskOrder.entries.forEach { order ->
+                                DropdownMenuItem(text = { Text((if (order == sortOrder) "✓ " else "    ") + "Sort: " + order.label()) }, onClick = {
+                                    menuOpen = false
+                                    sortOrder = order
+                                    settingsStore.saveSortOrder(order)
+                                })
                             }
                             DropdownMenuItem(text = { Text("Settings") }, onClick = { menuOpen = false; onOpenSettings() })
                         }

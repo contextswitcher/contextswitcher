@@ -2,6 +2,7 @@ package com.contextswitcher.android.settings
 
 import android.content.Context
 import com.contextswitcher.android.ui.StatusFilter
+import com.contextswitcher.tasks.TaskOrder
 
 private const val PREFS_NAME = "contextswitcher_settings"
 private const val KEY_URL = "repo_url"
@@ -11,6 +12,7 @@ private const val KEY_SSH_PRIVATE_KEY = "ssh_private_key"
 private const val KEY_SKIP_PERMISSIONS = "skip_permissions"
 private const val KEY_JUMP_HOSTS = "jump_hosts"
 private const val KEY_STATUS_FILTER = "status_filter"
+private const val KEY_SORT_ORDER = "sort_order"
 private const val KEY_RECENT_CATEGORIES = "recent_categories"
 
 /// The task backup repo's clone URL plus HTTPS credentials
@@ -82,6 +84,15 @@ class SettingsStore(context: Context) {
 
     fun saveStatusFilter(filter: StatusFilter) {
         prefs.edit().putString(KEY_STATUS_FILTER, filter.name).apply()
+    }
+
+    /// The task list's sort order; the desktop's default, last update, until chosen.
+    // [impl->dsn~android-task-sort~1]
+    fun loadSortOrder(): TaskOrder =
+        TaskOrder.entries.firstOrNull { it.name == prefs.getString(KEY_SORT_ORDER, null) } ?: TaskOrder.LAST_UPDATE
+
+    fun saveSortOrder(order: TaskOrder) {
+        prefs.edit().putString(KEY_SORT_ORDER, order.name).apply()
     }
 
     /// The last five categories a task was added to on this phone, newest first,

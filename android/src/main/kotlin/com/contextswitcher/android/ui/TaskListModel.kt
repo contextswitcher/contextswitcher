@@ -9,10 +9,8 @@ import java.io.File
 import java.nio.file.Path
 import java.time.Duration
 import java.time.Instant
-import java.util.Date
 import org.eclipse.jgit.api.Git
 import org.eclipse.jgit.revwalk.RevWalk
-import org.eclipse.jgit.revwalk.filter.CommitTimeRevFilter
 import org.eclipse.jgit.treewalk.EmptyTreeIterator
 import org.eclipse.jgit.treewalk.TreeWalk
 import org.eclipse.jgit.treewalk.filter.TreeFilter
@@ -30,9 +28,9 @@ data class TaskGroupUi(val name: String, val entries: List<TaskEntry>)
 /// returns the tasks grouped by folder.
 ///
 /// Folders sort case-insensitively, the same order the desktop's default
-/// grouped view uses; tasks within a folder use [TaskOrder.ALPHABETICAL] —
-/// the only order that makes sense here, since a phone snapshot carries
-/// neither a live `@cs_status` nor a meaningful file-modification time.
+/// grouped view uses; tasks within a folder use [TaskOrder.ALPHABETICAL],
+/// which the task list re-sorts by the chosen mode ([sortTaskList]) once the
+/// live statuses and commit times are at hand.
 /// Kept as a plain `Path -> List<TaskGroupUi>` function (no Android/Compose
 /// types) so it is unit-testable on the JVM without Robolectric.
 // [impl->dsn~android-task-list~1]
@@ -124,33 +122,51 @@ fun filterByStatus(groups: List<TaskGroupUi>, filter: StatusFilter, recentIds: S
     return groups.mapNotNull { group -> group.entries.filter(::keep).takeIf { it.isNotEmpty() }?.let { TaskGroupUi(group.name, it) } }
 }
 
+/// [groups] with each group's tasks in [order] — the desktop's Sort menu
+/// (`dsn~task-sort-modes~2`): the live `@cs_status` comes from the poll's
+/// [statuses], the "last update" from [lastCommit] (task id -> millis).
+// [impl->dsn~android-task-sort~1]
+fun sortTaskList(groups: List<TaskGroupUi>, order: TaskOrder, statuses: Map<String, String>, lastCommit: Map<String, Long>): List<TaskGroupUi> {
+    val comparator = order.comparator({ sessionStatus(it, statuses) }, { lastCommit[it.id()] ?: 0L })
+    return groups.map { it.copy(entries = it.entries.sortedWith(comparator)) }
+}
+
 /// The ids of the tasks whose file a commit of the last [days] days touched.
-/// The desktop reads the file's modification time; on the phone that is the
-/// clone's or pull's time, so the commit history answers instead (first
-/// parent only: a merge's other side is walked as its own commits).
 // [impl->dsn~android-status-filter~1]
 fun recentlyChangedIds(repoDir: File, days: Long = RECENT_SUSPENDED_DAYS, now: Instant = Instant.now()): Set<String> {
-    val ids = HashSet<String>()
+    val cutoff = now.minus(Duration.ofDays(days)).toEpochMilli()
+    return lastCommitMillis(repoDir).filterValues { it > cutoff }.keys
+}
+
+/// Each task id's newest commit time (millis). The desktop reads the file's
+/// modification time; on the phone that is the clone's or pull's time, so
+/// the commit history answers instead (first parent only: a merge's other
+/// side is walked as its own commits).
+// ponytail: walks the whole history on every list reload; cap the walk if a task repo grows to many thousand commits.
+// [impl->dsn~android-status-filter~1]
+// [impl->dsn~android-task-sort~1]
+fun lastCommitMillis(repoDir: File): Map<String, Long> {
+    val times = HashMap<String, Long>()
     Git.open(repoDir).use { git ->
         val repo = git.repository
-        val head = repo.resolve("HEAD") ?: return ids
+        val head = repo.resolve("HEAD") ?: return times
         RevWalk(repo).use { walk ->
             walk.markStart(walk.parseCommit(head))
-            walk.revFilter = CommitTimeRevFilter.after(Date.from(now.minus(Duration.ofDays(days))))
             TreeWalk(repo).use { tree ->
                 tree.isRecursive = true
                 tree.filter = TreeFilter.ANY_DIFF
                 for (commit in walk) {
+                    val millis = commit.commitTime * 1000L
                     tree.reset()
                     if (commit.parentCount > 0) tree.addTree(commit.getParent(0).also(walk::parseHeaders).tree)
                     else tree.addTree(EmptyTreeIterator())
                     tree.addTree(commit.tree)
                     while (tree.next()) {
-                        tree.pathString.takeIf { it.endsWith(".md") }?.let { ids.add(it.removeSuffix(".md")) }
+                        tree.pathString.takeIf { it.endsWith(".md") }?.let { times.merge(it.removeSuffix(".md"), millis, ::maxOf) }
                     }
                 }
             }
         }
     }
-    return ids
+    return times
 }

@@ -333,6 +333,20 @@ Covers:
 
 Needs: impl, utest
 
+### Sort the task list
+`dsn~android-task-sort~1`
+
+The task list's ⋮ menu offers the desktop's three sort modes (`dsn~task-sort-modes~2`) as *Sort: Last update*, *Sort: Alphabetical* and *Sort: Action needed*, the chosen one ticked; the choice is kept across restarts and defaults to *Last update*, as on the desktop.
+`sortTaskList` applies `:core`'s `TaskOrder` comparator to each shown group, so error rows, the status blocks and pinned tasks order the same as on the desktop.
+*Action needed* reads the polled `@cs_status` (`dsn~android-running-dot~2`) and re-sorts on every poll; *Last update* reads each task file's newest commit (`lastCommitMillis`), since the phone's file times are those of the clone or pull.
+
+Tags: android
+
+Covers:
+- req~task-sort-modes~2
+
+Needs: impl, utest
+
 ### `SshjCommandRunner`
 `dsn~android-ssh-runner~2`
 
