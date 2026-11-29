@@ -3284,11 +3284,12 @@ public class Main extends Application {
                         if (importNew) {
                             var result = TmuxTaskImporter.write(remote, sessions,
                                     TmuxSync.coverageKeys(tasks, remote), knownSessionIds,
-                                    settings.tasksDir(), LocalDate.now(), settings.hints());
-                            created += result.created().size();
-                            // Imports land at the tasks root: no category.
-                            result.created().forEach(label -> imported.append(
-                                    "\n  \u2022 (no category) \u2014 ").append(label)
+                                    settings.tasksDir(), LocalDate.now(), settings.hints(),
+                                    TmuxTaskImporter.categories(settings.tasksDir()));
+                            created += result.imported().size();
+                            result.imported().forEach(entry -> imported.append("\n  \u2022 ")
+                                    .append(entry.category().isEmpty() ? "(no category)" : entry.category())
+                                    .append(" \u2014 ").append(entry.label())
                                     .append(" on ").append(remote));
                         }
                     } catch (Exception e) {

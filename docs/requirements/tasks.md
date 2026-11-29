@@ -558,6 +558,22 @@ Covers:
 
 Needs: impl, utest
 
+### tmux window import into its category
+`dsn~tmux-import-category~1`
+
+An imported window's task file goes into the category it belongs to, not the tasks root.
+Candidates are the top-level folders with a `CONTEXTSWITCHER.md` whose `remote:` is the window's host (for a local window: no `remote:`); auto categories are left out, their tasks come from a PR search only.
+The window's workspace (`@cs_workspace`), else its pane cwd, is matched against each candidate's `workdir`, `mainCheckout` and `workspacesRoot`: the deepest directory holding it wins; `~/x` matches any path ending in `/x` below some home, since the remote's home is not known.
+Without a directory match, the only candidate on the host is taken; otherwise the task lands at the root (no category).
+The sync summary names each imported task's category.
+
+Tags: windows, linux
+
+Covers:
+- req~import-tasks-from-tmux~2
+
+Needs: impl, utest
+
 ### tmux sync: status reconciliation + import
 `dsn~tmux-sync~7`
 
