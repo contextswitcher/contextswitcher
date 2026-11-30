@@ -1066,22 +1066,22 @@ public class TerminalPane {
     /// Opens a Claude window for a task that has none — the recovery button
     /// of [#showMessage]. A no-op until [#setWindowStarter] wires
     /// `Main.startRemoteWindow` up.
-    // [impl->dsn~remote-window-choice~7]
+    // [impl->dsn~remote-window-choice~8]
     private Consumer<Task> windowStarter = task -> { };
 
     /// Hands the pane the window starter its recovery button calls.
-    // [impl->dsn~remote-window-choice~7]
+    // [impl->dsn~remote-window-choice~8]
     public void setWindowStarter(Consumer<Task> starter) {
         this.windowStarter = starter;
     }
 
     /// [#showMessage] with a **Start Claude** button under the text: the Claude
     /// half of the choice play offers for a task that has a remote but no
-    /// window (`dsn~remote-window-choice~7`), offered here as well because the
+    /// window (`dsn~remote-window-choice~8`), offered here as well because the
     /// placeholder is where a creation that died halfway is actually seen.
     /// The button goes dead for the round-trip; the window written back (or
     /// the failure's preview refresh) replaces the placeholder.
-    // [impl->dsn~remote-window-choice~7]
+    // [impl->dsn~remote-window-choice~8]
     public void showStartWindowMessage(String text, Task task) {
         showMessage(text);
         Button start = new Button("Start Claude");

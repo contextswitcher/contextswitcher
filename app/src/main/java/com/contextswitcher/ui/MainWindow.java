@@ -415,7 +415,7 @@ public class MainWindow {
     /// Claude session over a plain shell; both start in the task's workspace
     /// on the remote and write the resulting `tmux:` (and `claude:`) section
     /// back to the file.
-    // [impl->dsn~remote-window-choice~7]
+    // [impl->dsn~remote-window-choice~8]
     public interface RemoteWindowStarter {
         void start(Task task, boolean withClaude, ClaudeMode mode);
     }
@@ -423,7 +423,7 @@ public class MainWindow {
     /// What [#askRemoteWindow] came back with: a Claude session or a plain
     /// tmux shell, and — for the Claude one — the model and effort to start it
     /// with.
-    // [impl->dsn~remote-window-choice~7]
+    // [impl->dsn~remote-window-choice~8]
     public record RemoteWindowChoice(boolean withClaude, ClaudeMode mode) {
     }
 
@@ -2329,7 +2329,7 @@ public class MainWindow {
 
     /// The task's own `remote:`, else its category's — a failed creation in a
     /// category with a `remote:` leaves a task without one of its own.
-    // [impl->dsn~remote-window-choice~7]
+    // [impl->dsn~remote-window-choice~8]
     private @Nullable String taskRemote(Task task) {
         return task.remote() != null ? task.remote() : groupDefaults(groupOf(task.id())).remote();
     }
@@ -5173,7 +5173,7 @@ public class MainWindow {
     /// **claude** session — both started in the task's workspace on the remote.
     /// Once created, the file gains the `tmux:` (and, for claude, `claude:`)
     /// section, so the next play focuses it normally.
-    // [impl->dsn~remote-window-choice~7]
+    // [impl->dsn~remote-window-choice~8]
     private void promptRemoteWindow(Task task) {
         RemoteWindowChoice choice = askRemoteWindow(dialogOwner(), task, taskRemote(task), true,
                 task.agent(groupDefaults(groupOf(task.id()))));
@@ -5198,7 +5198,7 @@ public class MainWindow {
     /// caller already knows it wants Claude (the placeholder's `claude`
     /// button): the dialog is then only there to pick model and effort, and a
     /// **tmux** button next to it would undo the choice just made.
-    // [impl->dsn~remote-window-choice~7]
+    // [impl->dsn~remote-window-choice~8]
     // [impl->dsn~claude-mode-select~3]
     public static @Nullable RemoteWindowChoice askRemoteWindow(@Nullable Window owner,
             Task task, @Nullable String remote, boolean offerTmux) {

@@ -61,7 +61,7 @@ New checklist items for pure-UI behavior (dialogs, key chords, list filtering) s
       written back to the task file. *(2026-07-14; exercised repeatedly via
       the suspend/resume flow, which shares the resurrect path.)*
 
-## Open a window on play for a remote-only task (`dsn~remote-window-choice~7`)
+## Open a window on play for a remote-only task (`dsn~remote-window-choice~8`)
 
 - [ ] A task with only `remote:` set and **no** live `tmux:` section (commented
       template block is fine) → press the **play icon** → a dialog offers
