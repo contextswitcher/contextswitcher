@@ -871,9 +871,9 @@ Needs: dsn
 ## Design
 
 ### Rename via textual title replacement
-`dsn~task-rename-title~2`
+`dsn~task-rename-title~3`
 
-The context menu's rename dialog replaces (or inserts) the frontmatter `title:` line textually — no YAML round-trip; the scalar is serialized by SnakeYAML (`TaskFileParser.yamlScalar`). The directory watcher refreshes the row; an editor lane showing the file is reloaded. After the save, the rename listener runs `tmux rename-window -t <target> '<new title>'` (`TmuxResurrect.renameWindowCommand`, POSIX single-quoting via `SshCommandRunner.quote`) on the task's remote in the background; a failure only logs — the file rename already happened.
+The rename dialog — from the context menu, or F2 on the row under the mouse pointer (also while its context menu is open; elsewhere F2 stays the terminal's) — replaces (or inserts) the frontmatter `title:` line textually — no YAML round-trip; the scalar is serialized by SnakeYAML (`TaskFileParser.yamlScalar`). The directory watcher refreshes the row; an editor lane showing the file is reloaded. After the save, the rename listener runs `tmux rename-window -t <target> '<new title>'` (`TmuxResurrect.renameWindowCommand`, POSIX single-quoting via `SshCommandRunner.quote`) on the task's remote in the background; a failure only logs — the file rename already happened.
 
 Tags: windows, linux
 
@@ -2126,7 +2126,7 @@ Needs: impl, utest
 
 `TmuxTitlePoller` polls the `@cs_title` tmux window user option of every window on the task hosts (same host set, cadence, and single-daemon-scheduler pattern as the `@cs_pr` poller).
 `Main.adoptPublishedTitles` (FX thread) matches each `host windowId -> title` entry to a task by remote + tmux window and replaces the frontmatter `title:` textually (`TaskFileParser.withTitle`) when it differs; the original description keeps living in the task body, written there at creation (`dsn~task-create-live~8`).
-An adopted title also renames: the tmux window (like a manual rename, `dsn~task-rename-title~2`) and the task **file** — the initial name is only a slug of the description, so it becomes `<group>/<date>-<slugged title>` (`TaskFileParser.adoptedFileName`: the group folder and the old name's leading ISO date survive, else the adoption day fills in; `-2`/`-3`… dedupe like creation).
+An adopted title also renames: the tmux window (like a manual rename, `dsn~task-rename-title~3`) and the task **file** — the initial name is only a slug of the description, so it becomes `<group>/<date>-<slugged title>` (`TaskFileParser.adoptedFileName`: the group folder and the old name's leading ISO date survive, else the adoption day fills in; `-2`/`-3`… dedupe like creation).
 The file rename goes through `TaskFileAccess.move` (the message-queue file follows, `dsn~task-move-dnd~6`), and `MainWindow.taskRenamed` keeps a selected (or pending) row selected and an open editor lane on the file under the new id.
 It also swaps the entry in place via `TaskRepository.renamed` (same for the drag'n'drop move): the watcher reports a rename as an unrelated delete plus a create, and applying those in order blinks the task out of the list and back — a visible flicker — while the in-place replacement under the new id makes both watch events no-ops.
 Afterwards the option is unset on the remote (`tmux set -w -u @cs_title`, off the FX thread) whether or not the title differed — a **one-shot mailbox**: a stale option must never fight a later manual rename, and Claude can publish a new title again at any time.

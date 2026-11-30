@@ -231,7 +231,7 @@ class TaskFileParserTest {
                 .hasMessageContaining("someday");
     }
 
-    // [utest->dsn~task-rename-title~2]
+    // [utest->dsn~task-rename-title~3]
     @Test
     void withTitleReplacesOnlyTheTitleLine() throws Exception {
         String content = """
@@ -248,7 +248,7 @@ class TaskFileParserTest {
         assertThat(parser.parse("t", renamed).title()).isEqualTo("New \"quoted\" name");
     }
 
-    // [utest->dsn~task-rename-title~2]
+    // [utest->dsn~task-rename-title~3]
     @Test
     void withTitleInsertsWhenMissing() throws Exception {
         String renamed = TaskFileParser.withTitle("---\nremote: devbox\n---\n", "Fresh");

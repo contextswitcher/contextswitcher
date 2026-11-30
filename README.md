@@ -275,7 +275,7 @@ Switching (play icon on row hover, double-click, or `contextswitcher://switch/<i
 * **Folders** — focuses the local directories in File Explorer; a folder no window shows yet opens as a new tab in an Explorer window on this desktop, a new window only when there is none.
 * **Note and chat** — opens the task's (or its category's) note page and Matrix room.
 
-**Status and suspend.** Click a row's status label (or the hover pause icon) to suspend; the row menu adds **Mark done**, **Rename task** (which also renames the tmux window on the remote), and **Delete task**.
+**Status and suspend.** Click a row's status label (or the hover pause icon) to suspend; the row menu adds **Mark done**, **Rename task** (also F2 on the row under the mouse; it also renames the tmux window on the remote), and **Delete task**.
 Suspending **ends the task's tmux window** — silently in the normal case, with a dialog only while Claude is working (*Force terminate*) or when the task has no `claude:` section — and closes the task's browser tabs; the last screen is kept as the task's snapshot.
 Resuming runs a regular switch: the window is recreated and Claude resumed.
 Deleting is confirmed, tears the live context down first, and offers to clean up the remote leftovers individually (tmux window, Claude transcript, worktree) — or to send the session a canned wrap-up prompt so it tidies up after itself.

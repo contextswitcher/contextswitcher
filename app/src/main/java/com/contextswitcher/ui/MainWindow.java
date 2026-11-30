@@ -1577,7 +1577,17 @@ public class MainWindow {
         // others (the terminal loses ^J, which Enter sends anyway).
         // [impl->dsn~category-jump~3]
         KeyCombination jumpKeys = new KeyCodeCombination(KeyCode.J, KeyCombination.SHORTCUT_DOWN);
+        // F2 renames the task under the mouse pointer; with the pointer
+        // elsewhere, F2 stays the terminal's. Deferred like Ctrl+T.
+        // [impl->dsn~task-rename-title~3]
+        KeyCombination renameKeys = new KeyCodeCombination(KeyCode.F2);
         scene.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+            Task hovered = renameKeys.match(event) ? hoveredTask() : null;
+            if (hovered != null) {
+                Platform.runLater(() -> renameTask(hovered));
+                event.consume();
+                return;
+            }
             if (find.match(event)) {
                 openFind();
                 event.consume();
@@ -3687,7 +3697,20 @@ public class MainWindow {
     /// Renames a task by textually replacing the `title:` line of its file
     /// (comments and formatting survive); the watcher refreshes the row. The
     /// rename listener then brings the task's tmux window name along.
-    // [impl->dsn~task-rename-title~2]
+    /// The task whose row the mouse pointer is over, if any.
+    private @Nullable Task hoveredTask() {
+        if (taskList == null) {
+            return null;
+        }
+        for (javafx.scene.Node node : taskList.lookupAll(".list-cell")) {
+            if (node.isHover() && node instanceof TaskListCell cell && cell.getItem() instanceof TaskEntry.Loaded loaded) {
+                return loaded.task();
+            }
+        }
+        return null;
+    }
+
+    // [impl->dsn~task-rename-title~3]
     private void renameTask(Task task) {
         TextInputDialog dialog = Alerts.owned(dialogOwner(), new TextInputDialog(task.title()));
         dialog.setTitle("Rename task");

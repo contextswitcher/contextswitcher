@@ -781,8 +781,18 @@ public class TaskListCell extends ListCell<Object> {
         });
         menu.getItems().add(copyLink);
 
-        MenuItem rename = new MenuItem("Rename task…");
+        MenuItem rename = new MenuItem("Rename task… (F2)");
         rename.setOnAction(event -> onRename.accept(task));
+        // The open menu has the keyboard, so the main window's F2 cannot fire.
+        // No setAccelerator: every cell would register one on the scene.
+        // [impl->dsn~task-rename-title~3]
+        menu.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, event -> {
+            if (event.getCode() == javafx.scene.input.KeyCode.F2) {
+                event.consume();
+                menu.hide();
+                onRename.accept(task);
+            }
+        });
         MenuItem delete = new MenuItem("Delete task…");
         delete.setOnAction(event -> onDelete.accept(task));
         menu.getItems().addAll(rename, delete);

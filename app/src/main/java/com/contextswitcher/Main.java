@@ -2155,7 +2155,7 @@ public class Main extends Application {
     /// Keeps the tmux window name in sync with a renamed task title (fire and
     /// forget on the action executor; a failure only logs — the rename itself
     /// already happened in the file).
-    // [impl->dsn~task-rename-title~2]
+    // [impl->dsn~task-rename-title~3]
     private void renameTmuxWindow(SshCommandRunner ssh, Task task, String newTitle) {
         Task.TmuxConfig tmux = task.tmux();
         String remote = TmuxHost.of(task);

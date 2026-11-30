@@ -154,7 +154,7 @@ public class TaskFileParser {
 
     /// Replaces (or inserts) the `title:` line textually, preserving every
     /// other byte of the file — no YAML round-trip, comments survive.
-    // [impl->dsn~task-rename-title~2]
+    // [impl->dsn~task-rename-title~3]
     public static String withTitle(String content, String newTitle) {
         String titleLine = "title: " + yamlScalar(newTitle);
         String normalized = content.replace("\r\n", "\n");
