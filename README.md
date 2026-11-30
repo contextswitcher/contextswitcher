@@ -402,7 +402,7 @@ screenProfiles:                         # first rule whose screen is connected w
     profile: desk
 ```
 
-The layers stack per key: `default`, then the screen-chosen profile, then the category's, then the status bar's override.
+The layers stack per key: `default`, then the screen-chosen profile, then the category's. A profile picked in the status bar replaces the screen-chosen and category ones: it applies alone over `default`, and picking it also gathers the windows of a `gatherWhen: docking` profile right away.
 The profile is re-applied once the set of screens has stayed the same for 3 s, and the override button shows it as `Automatic (desk)`.
 Windows only.
 

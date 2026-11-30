@@ -15,6 +15,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 // [utest->dsn~environment-profiles~1]
+// [utest->dsn~environment-profile-override~3]
 class EnvironmentProfilesTest {
 
     private static final String SETTINGS = """
@@ -62,9 +63,11 @@ class EnvironmentProfilesTest {
                 primary(2560, 1440), Displays.EXTEND, Taskbar.VISIBLE, BookmarksBar.VISIBLE));
         assertThat(profiles.effective("lecture", null)).isEqualTo(new EnvironmentProfile(
                 primary(1920, 1080), Displays.CLONE, Taskbar.AUTOHIDE, BookmarksBar.VISIBLE));
-        // The override only hides the bookmarks bar; the category keeps the rest.
+        // An override means that profile alone over the default: the
+        // category's clone and autohide drop out (field report 2026-11-28).
         assertThat(profiles.effective("lecture", "screenshare")).isEqualTo(new EnvironmentProfile(
-                primary(1920, 1080), Displays.CLONE, Taskbar.AUTOHIDE, BookmarksBar.HIDDEN));
+                primary(2560, 1440), Displays.EXTEND, Taskbar.VISIBLE, BookmarksBar.HIDDEN));
+        assertThat(profiles.effective("lecture", "default", null)).isEqualTo(profiles.effective(null, null));
         assertThat(profiles.effective(null, "screenshare").bookmarksBar()).isEqualTo(BookmarksBar.HIDDEN);
     }
 
@@ -81,8 +84,8 @@ class EnvironmentProfilesTest {
 
         assertThat(profiles.effective(null, null).gatherTarget()).isNull();
         assertThat(profiles.effective("lecture", null).gatherTarget()).isEqualTo("internal");
-        // An override without the key keeps the category's gathering.
-        assertThat(profiles.effective("lecture", "share").gatherTarget()).isEqualTo("internal");
+        // An override replaces the category: no gathering unless it gathers.
+        assertThat(profiles.effective("lecture", "share").gatherTarget()).isNull();
         // YAML's `off` reads as false: an explicit "no gathering" over a lower layer.
         assertThat(profiles.effective("lecture", "desk").gatherTarget()).isNull();
         assertThat(profiles.byName().get("desk").gatherWindows()).isEqualTo(EnvironmentProfile.GATHER_OFF);
@@ -101,9 +104,9 @@ class EnvironmentProfilesTest {
 
         assertThat(profiles.effective("lecture", null).gatherMode()).isEqualTo(GatherWhen.ALWAYS);
         assertThat(profiles.effective("desk", null).gatherMode()).isEqualTo(GatherWhen.DOCKING);
-        // The override sets the target only; the category's `docking` stays.
+        // An override replaces the category, its `docking` included.
         assertThat(profiles.effective("desk", "lecture").gatherTarget()).isEqualTo("internal");
-        assertThat(profiles.effective("desk", "lecture").gatherMode()).isEqualTo(GatherWhen.DOCKING);
+        assertThat(profiles.effective("desk", "lecture").gatherMode()).isEqualTo(GatherWhen.ALWAYS);
         assertThat(profiles.effective("typo", null).gatherMode()).isEqualTo(GatherWhen.ALWAYS);
     }
 

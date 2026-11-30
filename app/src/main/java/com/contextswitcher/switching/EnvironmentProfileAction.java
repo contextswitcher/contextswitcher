@@ -72,7 +72,7 @@ public class EnvironmentProfileAction implements SwitchAction {
     /// Reports the automatic layers ([#automatic]) of every apply — what
     /// the override menu's "Automatic (…)" item shows. Called on the
     /// applying thread.
-    // [impl->dsn~environment-profile-override~2]
+    // [impl->dsn~environment-profile-override~3]
     public void onAutomatic(Consumer<@Nullable String> listener) {
         onAutomatic = listener;
     }
@@ -142,7 +142,7 @@ public class EnvironmentProfileAction implements SwitchAction {
 
     /// The layers chosen without an override, bottom up: `desk + lecture`;
     /// null when only `default` applies.
-    // [impl->dsn~environment-profile-override~2]
+    // [impl->dsn~environment-profile-override~3]
     static @Nullable String automatic(@Nullable String screens, @Nullable String category) {
         List<String> layers = new ArrayList<>();
         if (screens != null) {
@@ -154,9 +154,16 @@ public class EnvironmentProfileAction implements SwitchAction {
         return layers.isEmpty() ? null : String.join(" + ", layers);
     }
 
-    /// The layers in effect, bottom up: `desk (screens) + lecture + screenshare`;
-    /// `default` when none but the default applies.
+    /// The layers in effect, bottom up: `desk (screens) + lecture`;
+    /// `default` when none but the default applies; with an override just
+    /// `default + screenshare`, which replaces the others.
+    // [impl->dsn~environment-profile-override~3]
     static String label(@Nullable String screens, @Nullable String category, @Nullable String manual) {
+        if (manual != null) {
+            return manual.equals(EnvironmentProfiles.DEFAULT)
+                    ? EnvironmentProfiles.DEFAULT
+                    : EnvironmentProfiles.DEFAULT + " + " + manual;
+        }
         List<String> layers = new ArrayList<>();
         if (screens != null) {
             layers.add(screens + " (screens)");
@@ -166,9 +173,6 @@ public class EnvironmentProfileAction implements SwitchAction {
         }
         if (layers.isEmpty()) {
             layers.add(EnvironmentProfiles.DEFAULT);
-        }
-        if (manual != null) {
-            layers.add(manual);
         }
         return String.join(" + ", layers);
     }

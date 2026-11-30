@@ -11,8 +11,8 @@ import org.yaml.snakeyaml.constructor.SafeConstructor;
 
 /// The `profiles:` mapping of `settings.yaml` — named [EnvironmentProfile]s,
 /// one of which may be `default`, the system's normal look. A category picks
-/// one with `profile:` in its `CONTEXTSWITCHER.md`; the status bar can lay a
-/// manual override (e.g. `screenshare`) on top.
+/// one with `profile:` in its `CONTEXTSWITCHER.md`; the status bar's manual
+/// override (e.g. `screenshare`) replaces both it and the screen-chosen one.
 ///
 /// Read on its own rather than as an [AppSettings] field: it is consulted
 /// fresh on every switch (an edited profile needs no restart), and the
@@ -62,8 +62,9 @@ public record EnvironmentProfiles(Map<String, EnvironmentProfile> byName) {
         return List.copyOf(byName.keySet());
     }
 
-    /// What a switch to a task of a category applies: `override` over the
-    /// category's `profile` over `default`, layered per key.
+    /// What a switch to a task of a category applies: the category's
+    /// `profile` over `default`, layered per key — or, with an `override`,
+    /// that profile over `default` alone.
     /// A null name means "no such layer" — a category without `profile:` gets
     /// the default alone.
     ///
@@ -76,11 +77,21 @@ public record EnvironmentProfiles(Map<String, EnvironmentProfile> byName) {
 
     /// As [#effective(String, String)], with the profile the connected
     /// screens chose ([ScreenProfiles]) between `default` and the category's.
+    /// An override is picked by hand and means exactly that profile: the
+    /// screen-chosen and category layers drop out, so `default` picked in the
+    /// status bar is the default — not the default with a screen-chosen
+    /// `lecture-present`'s `displays: extend` still showing through, which
+    /// re-extended a duplicated screen on every switch (field report
+    /// 2026-11-28).
     // [impl->dsn~screen-chosen-profile~1]
+    // [impl->dsn~environment-profile-override~3]
     public EnvironmentProfile effective(@Nullable String screenProfile, @Nullable String categoryProfile,
             @Nullable String override) {
         EnvironmentProfile result = byName.getOrDefault(DEFAULT, EnvironmentProfile.EMPTY);
-        for (String name : new String[] {screenProfile, categoryProfile, override}) {
+        String[] layers = override != null && !override.isBlank()
+                ? new String[] {override}
+                : new String[] {screenProfile, categoryProfile};
+        for (String name : layers) {
             if (name == null || name.isBlank()) {
                 continue;
             }

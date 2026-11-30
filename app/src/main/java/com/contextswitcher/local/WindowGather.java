@@ -47,7 +47,8 @@ import org.tinylog.Logger;
 /// laptop or the second monitor stays there (field report 2026-11-22: a new
 /// SumatraPDF on the 27" was pulled onto the 32" and back three times). A
 /// watcher started without a recent screen change (the app starting while
-/// docked, a task switch) does not sweep. The running watcher sweeps once
+/// docked, a task switch) does not sweep; a profile picked by hand in the
+/// status bar does ([#sweepOnNextGather]). The running watcher sweeps once
 /// the changed set has settled for [#SETTLE_MS], and not at all when the
 /// screens are back as before a sleep ([SleepGuard]): waking up at the desk
 /// is not docking.
@@ -279,6 +280,7 @@ public class WindowGather implements AutoCloseable {
     private boolean dockingOnly;
     private volatile long screensChangedAt;
     private volatile boolean screensChangedSeen;
+    private boolean sweepRequested;
 
     public WindowGather() {
         this(command -> new ProcessBuilder(command).redirectErrorStream(true).start(),
@@ -323,6 +325,13 @@ public class WindowGather implements AutoCloseable {
         screensChangedSeen = false;
     }
 
+    /// A profile picked by hand: the next [#gather] sweeps even with
+    /// `gatherWhen: docking` — restarting a running watcher for it — since
+    /// the pick asks for that profile's look now.
+    public synchronized void sweepOnNextGather() {
+        sweepRequested = true;
+    }
+
     private boolean recentScreenChange() {
         return screensChangedSeen && System.nanoTime() - screensChangedAt < RECENT_CHANGE_MS * 1_000_000;
     }
@@ -340,7 +349,10 @@ public class WindowGather implements AutoCloseable {
     public synchronized WindowsEnvironment.ApplyResult gather(@Nullable String target, boolean dockingOnly) {
         Process running = process;
         boolean alive = running != null && running.isAlive();
-        if (alive && Objects.equals(target, selector) && dockingOnly == this.dockingOnly) {
+        boolean sweep = sweepRequested;
+        sweepRequested = false;
+        if (alive && Objects.equals(target, selector) && dockingOnly == this.dockingOnly
+                && !(dockingOnly && sweep)) {
             return new WindowsEnvironment.ApplyResult(true, "");
         }
         stopWatcher();
@@ -352,7 +364,8 @@ public class WindowGather implements AutoCloseable {
         }
         try {
             Process started = launcher.start(PowerShellCommand.of(
-                    script(target, ProcessHandle.current().pid(), dockingOnly, !dockingOnly || recentScreenChange())));
+                    script(target, ProcessHandle.current().pid(), dockingOnly,
+                            !dockingOnly || sweep || recentScreenChange())));
             process = started;
             selector = target;
             this.dockingOnly = dockingOnly;

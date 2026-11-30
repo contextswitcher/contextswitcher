@@ -155,7 +155,7 @@ class EnvironmentProfileActionTest {
         assertThat(machine.getLast().gatherTarget()).isNull();
     }
 
-    // [utest->dsn~environment-profile-override~2]
+    // [utest->dsn~environment-profile-override~3]
     @Test
     void automaticNamesTheLayersWithoutOverride() {
         assertThat(EnvironmentProfileAction.automatic(null, null)).isNull();
@@ -165,11 +165,14 @@ class EnvironmentProfileActionTest {
     }
 
     @Test
+    // [utest->dsn~environment-profile-override~3]
     void labelNamesTheLayersBottomUp() {
         assertThat(EnvironmentProfileAction.label(null, null, null)).isEqualTo("default");
         assertThat(EnvironmentProfileAction.label(null, null, "screenshare")).isEqualTo("default + screenshare");
-        assertThat(EnvironmentProfileAction.label("desk", null, "screenshare"))
-                .isEqualTo("desk (screens) + screenshare");
+        // An override replaces the screen-chosen and category layers.
+        assertThat(EnvironmentProfileAction.label("desk", "lecture", "screenshare"))
+                .isEqualTo("default + screenshare");
+        assertThat(EnvironmentProfileAction.label("lecture-present", null, "default")).isEqualTo("default");
         assertThat(EnvironmentProfileAction.label("desk", "lecture", null)).isEqualTo("desk (screens) + lecture");
     }
 }

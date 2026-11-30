@@ -8,6 +8,11 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 ## [Unreleased]
 
+### Changed
+
+- A profile picked in the status bar's profile menu now applies alone (over `default`) instead of on top of the screen-chosen and category profiles: picking `default` really gives the default, and no longer keeps re-extending a duplicated screen or gathering windows on every task switch.
+- Picking a profile with `gatherWhen: docking` in the status bar gathers the windows right away, as docking does.
+
 ### Fixed
 
 - After a task's window was created (the *Claude* or *tmux* choice), the app no longer switches to the task when you have moved on in the meantime (another task, or another application in front): the terminal no longer jumps to the front half a minute later.

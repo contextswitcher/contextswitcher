@@ -94,9 +94,15 @@ class WindowGatherTest {
         gather.gather("DELL U3223QE", true);
         assertThat(scriptOf(commands.getLast())).contains(", $true, $true, " + WindowGather.DOCK_SWEEP_MS + ", " + WindowGather.SETTLE_MS + ")");
 
+        // A profile picked by hand sweeps, restarting the running watcher.
+        gather.sweepOnNextGather();
+        gather.gather("DELL U3223QE", true);
+        assertThat(started).hasSize(3);
+        assertThat(scriptOf(commands.getLast())).contains(", $true, $true, " + WindowGather.DOCK_SWEEP_MS);
+
         // Switching the mode restarts the watcher; `always` always gathers.
         gather.gather("DELL U3223QE", false);
-        assertThat(started).hasSize(3);
+        assertThat(started).hasSize(4);
         assertThat(scriptOf(commands.getLast())).contains(", $false, $true, " + WindowGather.DOCK_SWEEP_MS + ", " + WindowGather.SETTLE_MS + ")");
     }
 

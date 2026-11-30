@@ -1160,7 +1160,7 @@ public class MainWindow {
     private final SwitchStatusBar statusBar = new SwitchStatusBar();
     /// The environment-profile override (screen share, …) next to the chips;
     /// hidden until [#installProfileOverride] wires it.
-    // [impl->dsn~environment-profile-override~2]
+    // [impl->dsn~environment-profile-override~3]
     private final MenuButton profileOverride = hiddenUntilInstalled(iconMenuButton(MDITechnology.MONITOR_SHARE,
             "Environment profile override — laid over the category's profile until switched back"));
     /// The override chosen in [#profileOverride]'s menu; null: none.
@@ -1237,7 +1237,7 @@ public class MainWindow {
     /// without a restart — and hands the choice (null: none) to `onChoose`.
     /// The button shows the active override's name, so a forgotten
     /// "screenshare" stays in sight.
-    // [impl->dsn~environment-profile-override~2]
+    // [impl->dsn~environment-profile-override~3]
     public void installProfileOverride(Supplier<List<String>> names, Consumer<@Nullable String> onChoose) {
         profileOverride.setVisible(true);
         profileOverride.setOnShowing(event -> {
@@ -1279,7 +1279,7 @@ public class MainWindow {
     /// screens' and the category's, `desk + lecture`; null: only `default` —
     /// on the menu's first item and, while no override is active, on the
     /// button, so the look the machine is in has a visible reason. FX thread.
-    // [impl->dsn~environment-profile-override~2]
+    // [impl->dsn~environment-profile-override~3]
     public void showAutomaticProfile(@Nullable String layers) {
         automaticChoice = layers;
         updateProfileText();
@@ -8604,7 +8604,7 @@ public class MainWindow {
     /// `button`, invisible and taking no room until made visible. Hidden here,
     /// at construction, rather than where the bottom bar is assembled: `Main`
     /// wires (and reveals) the override before [#show] builds that bar.
-    // [impl->dsn~environment-profile-override~2]
+    // [impl->dsn~environment-profile-override~3]
     private static MenuButton hiddenUntilInstalled(MenuButton button) {
         button.setId("profile-override");
         button.setVisible(false);
