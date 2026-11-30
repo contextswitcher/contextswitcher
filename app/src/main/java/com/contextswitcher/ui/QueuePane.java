@@ -3,6 +3,7 @@ package com.contextswitcher.ui;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
@@ -19,8 +20,10 @@ import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiConsumer;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.prefs.Preferences;
 
 import javax.imageio.ImageIO;
@@ -102,13 +105,14 @@ import tools.maran.svgnode.SvgNode;
 /// the chord. Ctrl+V with an image on the clipboard stores it locally and
 /// inserts an `[image: …]` marker that the send rewrites to the uploaded
 /// remote path; files dragged from the OS onto a box are stored the same
-/// way and inserted as `[file: …]` markers.
+/// way and inserted as `[file: …]` markers — for a chat on this machine
+/// they (and folders) go in as their plain paths.
 ///
 /// Below the last-sent box sits the row of **quick message** buttons: one
 /// click copies that text into the add box ("Go" and whatever else one keeps
 /// retyping), ready to be extended before it is queued; `…` opens the editor that adds,
 /// edits and removes them, and a button's right-click menu removes it.
-// [impl->dsn~message-queue-ui~28]
+// [impl->dsn~message-queue-ui~29]
 // [impl->dsn~message-queue-store~2]
 public class QueuePane {
 
@@ -234,7 +238,7 @@ public class QueuePane {
     /// The id the shown task's file was just renamed to ([#taskRenamed]),
     /// consumed by the very next [#showTask] so the rename does not read as a
     /// task switch. Null whenever no rename is in flight.
-    // [impl->dsn~message-queue-ui~28]
+    // [impl->dsn~message-queue-ui~29]
     private @Nullable String renamedTo;
     /// Index 0 = oldest = top box = next to send.
     private List<String> messages = new ArrayList<>();
@@ -314,7 +318,7 @@ public class QueuePane {
         addBox.setPromptText("Queue a message for this chat… (stored when you click elsewhere)");
         addBox.setWrapText(true);
         addBox.setPrefRowCount(2);
-        installAttachments(addBox);
+        installAttachments(addBox, this::chatIsRemote);
         addBox.focusedProperty().addListener((obs, was, focused) -> {
             if (focused) {
                 resumeIfSuspended();
@@ -442,7 +446,7 @@ public class QueuePane {
     /// message for it — committed the half-typed add box to the **old** id and
     /// reloaded the new id's empty queue: the box went empty, no card
     /// appeared, and the message ended up in a queue file no task points at.
-    // [impl->dsn~message-queue-ui~28]
+    // [impl->dsn~message-queue-ui~29]
     public void taskRenamed(String fromId, String toId) {
         // The armed queue is keyed by id too: it follows, or it waits forever
         // for a task that no longer exists under the old id.
@@ -874,7 +878,7 @@ public class QueuePane {
     /// pulse — Tab then started from the toolbar (field report 2026-09-16) —
     /// while one taken out and put back within the same pulse keeps focus,
     /// caret, selection, height and a half-typed edit.
-    // [impl->dsn~message-queue-ui~28]
+    // [impl->dsn~message-queue-ui~29]
     private void rebuild() {
         spare.clear();
         spare.addAll(areas);
@@ -955,7 +959,7 @@ public class QueuePane {
     /// taller (and up shorter, never below one row), what a browser gives
     /// every `<textarea>`. Per box and not persisted — a taller box is for
     /// the message being written right now.
-    // [impl->dsn~message-queue-ui~28]
+    // [impl->dsn~message-queue-ui~29]
     private static Region resizeGrip(TextArea area) {
         Region grip = new Region();
         grip.setPrefHeight(5);
@@ -986,7 +990,7 @@ public class QueuePane {
         TextArea area = new TextArea(message);
         area.setWrapText(true);
         area.setPrefRowCount(5);
-        installAttachments(area);
+        installAttachments(area, this::chatIsRemote);
         // Focus-loss auto-save, like the editor lane: edits persist without
         // an explicit save action.
         area.focusedProperty().addListener((obs, was, focused) -> {
@@ -1333,7 +1337,7 @@ public class QueuePane {
         return switch (ChatRoute.of(task)) {
             case ChatRoute.Tmux(String host, Task.TmuxConfig tmux) ->
                     tmux.window() == null ? null : TmuxStatusPoller.key(host, tmux.window());
-            // [impl->dsn~terminal-owned-session~5]
+            // [impl->dsn~terminal-owned-session~6]
             case ChatRoute.Owned(String taskId) -> OwnedStatus.key(taskId);
             case ChatRoute.None() -> null;
         };
@@ -1400,7 +1404,7 @@ public class QueuePane {
     /// so an in-flight edit or reorder cannot drop the wrong one; false when
     /// it is no longer there (an edited message stays queued).
     // [impl->dsn~message-queue-delayed-send~4]
-    // [impl->dsn~message-queue-ui~28]
+    // [impl->dsn~message-queue-ui~29]
     private boolean dropFromQueue(Task sent, String text) {
         if (task != null && task.id().equals(sent.id())) {
             int at = messages.indexOf(text);
@@ -1582,6 +1586,8 @@ public class QueuePane {
     public static void fillModes(ComboBox<String> modelBox, ComboBox<String> effortBox, Agent agent) {
         refill(modelBox, agent.models());
         refill(effortBox, agent.efforts());
+        modelBox.setVisible(!agent.models().isEmpty());
+        modelBox.setManaged(!agent.models().isEmpty());
         effortBox.setVisible(!agent.efforts().isEmpty());
         effortBox.setManaged(!agent.efforts().isEmpty());
     }
@@ -1618,7 +1624,7 @@ public class QueuePane {
     /// cannot drift apart between them (`req~compose-key-conventions~5`).
     /// A null `commit` leaves the triple-Enter half out — that is what a card
     /// edit box passes, where blank lines are content and must not submit.
-    // [impl->dsn~message-queue-ui~28]
+    // [impl->dsn~message-queue-ui~29]
     // [impl->dsn~task-create-ui~15]
     public static void installComposeKeys(
             TextArea area, @Nullable Runnable commit, Runnable chord) {
@@ -1696,7 +1702,7 @@ public class QueuePane {
     /// the box the scene's focus owner: the message is stored all the same,
     /// but the caret moves along into its new card, so coming back to the
     /// window continues that message instead of starting an empty add box.
-    // [impl->dsn~message-queue-ui~28]
+    // [impl->dsn~message-queue-ui~29]
     private void commitAddBoxKeepingCaret() {
         boolean windowLeft = addBox.getScene() != null && addBox.getScene().getFocusOwner() == addBox;
         String text = addBox.getText();
@@ -1713,7 +1719,7 @@ public class QueuePane {
     /// Makes the add box tall enough for its text (wrapped lines included):
     /// grows it by what its inner scroll pane's content exceeds the viewport,
     /// and drops back to the default two rows once the box is emptied.
-    // [impl->dsn~message-queue-ui~28]
+    // [impl->dsn~message-queue-ui~29]
     private void fitAddBox() {
         if (addBox.getText().isEmpty()) {
             addBox.setPrefHeight(Region.USE_COMPUTED_SIZE);
@@ -1923,8 +1929,14 @@ public class QueuePane {
     /// Add-task dialog's description field takes them too
     /// (`dsn~task-create-ui~15`).
     public void installAttachments(TextArea area) {
+        // The dialog's task does not exist yet, so its host is unknown: the
+        // marker works for both, a local send rewrites it to the copy's path.
+        installAttachments(area, () -> true);
+    }
+
+    private void installAttachments(TextArea area, BooleanSupplier remote) {
         installImagePaste(area);
-        installFileDrop(area);
+        installFileDrop(area, remote);
         // A marker is a path, not a picture: hovering the box shows what it
         // actually attached, the way the editor lane does for its markers.
         // [impl->dsn~attachment-image-hover~2]
@@ -1955,7 +1967,7 @@ public class QueuePane {
     }
 
     /// Whether a paste takes the clipboard's image: only when there is no
-    /// non-blank text beside it (`dsn~message-queue-ui~28`).
+    /// non-blank text beside it (`dsn~message-queue-ui~29`).
     static boolean pastesAsImage(Clipboard clipboard) {
         if (!clipboard.hasImage()) {
             return false;
@@ -1964,12 +1976,14 @@ public class QueuePane {
         return text == null || text.isBlank();
     }
 
-    /// Files dragged from the OS onto a text box are copied under the
-    /// attachments dir and referenced with `[file: …]` markers at the
-    /// caret — the send uploads them like pasted images. Event **filters**,
-    /// so the card-reorder drag (string payload, no files) and the
-    /// TextArea's own text-drag handling stay untouched.
-    private void installFileDrop(TextArea area) {
+    /// Files and folders dragged from the OS onto a text box insert their
+    /// paths at the caret when the chat runs on this machine — it reads them
+    /// where they are. For a remote chat each file is copied under the
+    /// attachments dir — a folder as a `.tar` of it — and referenced with a
+    /// `[file: …]` marker the send uploads like a pasted image. Event **filters**, so the card-reorder drag (string payload,
+    /// no files) and the TextArea's own text-drag handling stay untouched.
+    // [impl->dsn~message-queue-ui~29]
+    private void installFileDrop(TextArea area, BooleanSupplier remote) {
         area.addEventFilter(DragEvent.DRAG_OVER, event -> {
             if (event.getDragboard().hasFiles()) {
                 event.acceptTransferModes(TransferMode.COPY);
@@ -1980,21 +1994,38 @@ public class QueuePane {
             if (!event.getDragboard().hasFiles()) {
                 return;
             }
-            for (File file : event.getDragboard().getFiles()) {
-                if (!file.isFile()) {
-                    continue;
-                }
-                try {
-                    Path stored = storeFile(file.toPath());
-                    area.insertText(area.getCaretPosition(), Attachments.fileMarker(stored));
-                } catch (IOException e) {
-                    Logger.warn("Cannot store the dropped file {}: {}", file, e.getMessage());
-                    status.setText("Cannot store the dropped file: " + e.getMessage());
-                }
+            if (!remote.getAsBoolean()) {
+                area.insertText(area.getCaretPosition(), event.getDragboard().getFiles().stream()
+                        .map(File::getAbsolutePath)
+                        .collect(Collectors.joining(" ")));
+                event.setDropCompleted(true);
+                event.consume();
+                return;
             }
+            List<File> files = List.copyOf(event.getDragboard().getFiles());
+            // Off the FX thread: tarring a big folder takes a while.
+            Thread.ofVirtual().start(() -> {
+                StringBuilder markers = new StringBuilder();
+                for (File file : files) {
+                    try {
+                        markers.append(Attachments.fileMarker(storeFile(file.toPath())));
+                    } catch (IOException e) {
+                        Logger.warn("Cannot store the dropped file {}: {}", file, e.getMessage());
+                        Platform.runLater(() -> status.setText("Cannot store the dropped file: " + e.getMessage()));
+                    }
+                }
+                Platform.runLater(() -> area.insertText(area.getCaretPosition(), markers.toString()));
+            });
             event.setDropCompleted(true);
             event.consume();
         });
+    }
+
+    /// Whether the selected task's chat runs on another machine, so a dropped
+    /// file has to travel there as an uploaded attachment.
+    private boolean chatIsRemote() {
+        return ChatRoute.of(task) instanceof ChatRoute.Tmux(String host, Task.TmuxConfig tmux)
+                && !TmuxHost.isLocal(host);
     }
 
     /// Copies a dropped file under the attachments dir; the timestamp
@@ -2006,8 +2037,31 @@ public class QueuePane {
         // text, where a space (or quote) would split or mangle the path.
         String safeName = source.getFileName().toString().replaceAll("[^A-Za-z0-9._-]", "_");
         Path file = attachmentsDir.resolve(LocalDateTime.now().format(STAMP) + "-" + safeName);
+        if (Files.isDirectory(source)) {
+            return tar(source, file.resolveSibling(file.getFileName() + ".tar"));
+        }
         Files.copy(source, file);
         return file;
+    }
+
+    /// Packs a dropped folder into `target` with the system `tar` (on
+    /// Windows 10+ too), the folder itself as the archive's top entry.
+    static Path tar(Path folder, Path target) throws IOException {
+        Path parent = folder.toAbsolutePath().getParent();
+        Process process = new ProcessBuilder("tar", "-cf", target.toString(),
+                "-C", parent == null ? "." : parent.toString(), folder.getFileName().toString())
+                .redirectErrorStream(true).start();
+        String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8).strip();
+        try {
+            if (process.waitFor() != 0) {
+                Files.deleteIfExists(target);
+                throw new IOException("tar failed: " + output);
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("tar interrupted", e);
+        }
+        return target;
     }
 
     private Path storeImage(Image image) throws IOException {

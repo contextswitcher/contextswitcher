@@ -276,6 +276,13 @@ public class TaskListCell extends ListCell<Object> {
     private final Predicate<String> hasGroupConfig;
     private final Consumer<String> onOpenGroupConfig;
     private final Function<Task, @Nullable String> runningStatus;
+
+    /// The status `MainWindow` reports for a task whose Claude is known not
+    /// to run: its tmux window sits at a bare shell, or the app-owned session
+    /// started in this run has exited. No hook publishes it — a Claude that
+    /// is gone cannot — so it is the app's own word, in the problem red.
+    // [impl->dsn~task-running-indicator~11]
+    public static final String NOT_RUNNING = "not-running";
     /// Invoked with (task id, target group — empty for the root) when a task
     /// row is dropped onto another row or a target is picked from the row
     /// menu's "Move to category" submenu.
@@ -774,8 +781,18 @@ public class TaskListCell extends ListCell<Object> {
         });
         menu.getItems().add(copyLink);
 
-        MenuItem rename = new MenuItem("Rename task…");
+        MenuItem rename = new MenuItem("Rename task… (F2)");
         rename.setOnAction(event -> onRename.accept(task));
+        // The open menu has the keyboard, so the main window's F2 cannot fire.
+        // No setAccelerator: every cell would register one on the scene.
+        // [impl->dsn~task-rename-title~3]
+        menu.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, event -> {
+            if (event.getCode() == javafx.scene.input.KeyCode.F2) {
+                event.consume();
+                menu.hide();
+                onRename.accept(task);
+            }
+        });
         MenuItem delete = new MenuItem("Delete task…");
         delete.setOnAction(event -> onDelete.accept(task));
         menu.getItems().addAll(rename, delete);
@@ -1349,7 +1366,7 @@ public class TaskListCell extends ListCell<Object> {
         // Leading bubble carries the task status: a checkmark once done, a pause
         // glyph while suspended, otherwise the live running dot. This replaces
         // the old status text column — the glyph says it all.
-        // [impl->dsn~task-running-indicator~10]
+        // [impl->dsn~task-running-indicator~11]
         javafx.scene.Node dot = switch (task.status()) {
             case DONE -> statusGlyph(MDIInterface.CHECK, "done");
             // [impl->dsn~suspended-timestamp~1]
@@ -1745,11 +1762,12 @@ public class TaskListCell extends ListCell<Object> {
     /// `@cs_status` tmux option): yellow while working, green once the turn
     /// is done (waiting for the next prompt), cyan while it asks a question or
     /// a permission (attention), red only when stopped at its usage limit
-    /// (`dsn~claude-limit-detection~3`). The dot keeps
+    /// (`dsn~claude-limit-detection~4`) or when Claude is known not to run
+    /// at all ([#NOT_RUNNING]). The dot keeps
     /// its slot (transparent) when the status is unknown so titles stay
     /// aligned.
-    // [impl->dsn~task-running-indicator~10]
-    // [impl->dsn~claude-limit-detection~3]
+    // [impl->dsn~task-running-indicator~11]
+    // [impl->dsn~claude-limit-detection~4]
     // [impl->dsn~claude-interrupt-detection~1]
     private static Label runningDot(@Nullable String status) {
         Label dot = new Label("●");
@@ -1761,7 +1779,7 @@ public class TaskListCell extends ListCell<Object> {
         @Nullable String state = switch (normalized) {
             case "working" -> "running-dot-working";
             case "attention" -> "running-dot-needs-you";
-            case "limit" -> "running-dot-problem";
+            case "limit", NOT_RUNNING -> "running-dot-problem";
             case "interrupted" -> "running-dot-interrupted";
             case "waiting", "done" -> "running-dot-done";
             default -> null;
@@ -1772,6 +1790,7 @@ public class TaskListCell extends ListCell<Object> {
         if (status != null && !status.isBlank()) {
             Tooltip.install(dot, new Tooltip(switch (normalized) {
                 case "limit" -> "blocked — usage limit or /login needed";
+                case NOT_RUNNING -> "Claude is not running — it exited or never started";
                 case "interrupted" -> "interrupted — Claude stopped mid-turn";
                 default -> status;
             }));
@@ -1783,7 +1802,7 @@ public class TaskListCell extends ListCell<Object> {
     /// (pause) or done (check) task, in the same tone the old "done" dot used
     /// and sized to sit in the dot's slot so titles stay aligned with the
     /// running-dot rows — and the pin of a pinned task.
-    // [impl->dsn~task-running-indicator~10]
+    // [impl->dsn~task-running-indicator~11]
     // [impl->dsn~pinned-tasks~2]
     private static javafx.scene.Node statusGlyph(SVG icon, String tooltip) {
         SvgNode svg = new SvgNode(icon.path(), 12);

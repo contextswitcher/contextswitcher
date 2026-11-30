@@ -68,6 +68,11 @@ class AgentTest {
         assertEquals("vibe --trust", Agent.VIBE.forkLine("abc", false));
         assertEquals("codex resume --last || codex", Agent.CODEX.resumeLine(null, false));
         assertEquals("codex fork abc --dangerously-bypass-approvals-and-sandbox", Agent.CODEX.forkLine("abc", true));
+        assertEquals("opencode --continue --auto || opencode --auto", Agent.OPENCODE.resumeLine(null, true));
+        assertEquals("opencode --session ses_1 || opencode", Agent.OPENCODE.resumeLine("ses_1", false));
+        assertEquals("opencode", Agent.OPENCODE.forkLine("ses_1", false));
+        assertTrue(Agent.OPENCODE.runsIn("opencode"));
+        assertEquals(Agent.OPENCODE, Agent.parse("OpenCode"));
     }
 
     @Test

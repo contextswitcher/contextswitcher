@@ -4,7 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-// [utest->dsn~task-create-local-title~2]
+// [utest->dsn~task-create-local-title~3]
 class FirstWordsSummarizerTest {
 
     private final FirstWordsSummarizer summarizer = new FirstWordsSummarizer();
@@ -35,5 +35,12 @@ class FirstWordsSummarizerTest {
     @Test
     void nothingGivesNoTitle() {
         assertThat(summarizer.summarize("  ")).isEmpty();
+    }
+
+    /// Field report 2026-11-29: a description opening with a pasted
+    /// screenshot was titled `[image`.
+    @Test
+    void aScreenshotMarkerIsNoTitle() {
+        assertThat(summarizer.summarize("[image: C:\\Users\\olive\\.contextswitcher\\attachments\\img-20261129-201857-224.png]  what is this?")).contains("what is this");
     }
 }

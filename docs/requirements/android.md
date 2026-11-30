@@ -102,10 +102,11 @@ Covers:
 Needs: dsn
 
 ### Offer the newest build of the app
-`req~android-update-hint~5`
+`req~android-update-hint~6`
 
 Two builds can be newer than the running app: the newest day release, and the newest dev build, made only when Oliver asks for one — not on every push.
-The app's task list offers *Update* when either was committed after the running build, takes the newer of the two, and installs it on a tap; a check that cannot reach either source says why once per start.
+The app's task list offers the update next to its version line when either was committed after the running build, takes the newer of the two, and installs it on a tap; a check that cannot reach either source says why once per start.
+A tap on the version line checks at once, and the line says when there is no update.
 The repository is public, so the check needs no token: an APK installed from a release or a dev build offers its updates without any GitHub setup for them.
 
 Tags: android
@@ -249,7 +250,7 @@ Needs: impl, utest
 ### Running dot on the task row
 `dsn~android-running-dot~4`
 
-Each task row leads with the desktop's running dot (`dsn~task-running-indicator~10`): yellow while the session works, green when its turn is done, cyan when it asks, dark red when it is blocked (usage limit or `/login`), magenta when its turn was interrupted (`dsn~claude-interrupt-detection~1`), transparent (keeping the slot) when unknown.
+Each task row leads with the desktop's running dot (`dsn~task-running-indicator~11`): yellow while the session works, green when its turn is done, cyan when it asks, dark red when it is blocked (usage limit or `/login`), magenta when its turn was interrupted (`dsn~claude-interrupt-detection~1`), transparent (keeping the slot) when unknown.
 While the list is on screen, `TaskListScreen` polls `TmuxStatusPoller.statusCommand()` once per remote every 10 s (`pollStatuses`, shared with the head unit, `dsn~android-auto-tasks~1`), and again whenever the list is reloaded.
 Ceiling: a window recorded by name instead of id shows no dot.
 
@@ -614,7 +615,7 @@ Covers:
 Needs: impl, utest
 
 ### Update hint
-`dsn~android-update-hint~5`
+`dsn~android-update-hint~6`
 
 Day tags get their pre-release with the debug APK as `contextswitcher-<date>.apk` (`build.yml`).
 The `android-dev.yml` workflow, started by hand only (`workflow_dispatch`), uploads the debug APK as `contextswitcher-dev-<short sha>.apk` in the run's `contextswitcher-dev` artifact; no release, no tag.
@@ -622,13 +623,15 @@ The `android-dev.yml` workflow, started by hand only (`workflow_dispatch`), uplo
 `com.contextswitcher.android.update.AppUpdates.check()` reads, without a token, the newest `v*` release with an `.apk` asset (`GET /repos/{repo}/releases`, then `/commits/{tag}` for its commit and time) and the newest successful `android-dev.yml` run (`/actions/workflows/android-dev.yml/runs?status=success`, its `head_sha` and `head_commit.timestamp`).
 Of those with another commit, committed after the running build, the later one is `Available(build)`; none is `UpToDate`; only when both lookups fail is it `Failed(message)`, naming the status; an `unknown` build never offers an update.
 `download(build, …)` fetches the release asset's `browser_download_url`, or the artifact zip through `https://nightly.link/{repo}/actions/runs/{id}/contextswitcher-dev.zip` (GitHub serves artifacts only with a token) and unpacks its `.apk`; both follow the redirect to storage.
-`TaskListScreen` checks after every sync, also when the sync failed, shows *Update* in the top bar for `Available` — disabled while downloading — and reports the first failure of a start in a Snackbar.
+`TaskListScreen` checks after every sync, also when the sync failed, and on a tap on the `BuildCommitLine` in its bottom bar.
+Right of that line it shows the outcome: *Checking for updates…*, *No update available*, *Update check failed*, or for `Available` the button *Update to <name>* — disabled and reading *Updating…* while downloading.
+A Snackbar reports the first failure of a start, and every failure of a check started by a tap.
 `com.contextswitcher.android.update.ApkInstaller` writes the APK into a `PackageInstaller` session with `USER_ACTION_NOT_REQUIRED` (Android 12+); `InstallResultReceiver` starts the installer's confirmation intent when user action is pending and toasts a failure.
 
 Tags: android
 
 Covers:
-- req~android-update-hint~5
+- req~android-update-hint~6
 
 Needs: impl, utest
 
@@ -676,6 +679,7 @@ Needs: impl, utest
 
 `android/build.gradle.kts` bakes `git show --no-patch --date=format:%Y-%m-%d %H:%M --format=%h (%cd) HEAD` — the desktop commit label's command — into `BuildConfig.GIT_COMMIT_LINE`.
 `com.contextswitcher.android.ui.BuildCommitLine` shows it muted at the bottom of the task list (the `Scaffold`'s bottom bar) and of the settings screen, so it is on screen before a repo is configured too; a long press copies the bare sha (the line up to its first space) and toasts it — the phone's counterpart of the desktop's double-click.
+A tap calls the caller's `onClick`; the task list checks for an update with it (`dsn~android-update-hint~6`).
 
 Tags: android
 

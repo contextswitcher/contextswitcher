@@ -135,7 +135,7 @@ class TaskContextFieldsTest {
                 .isEqualTo("---\ntitle: T\nfolders-devbox:\n  - /new\nstatus: active\n---\n");
     }
 
-    // [utest->dsn~task-create-claude-folder~1]
+    // [utest->dsn~task-create-claude-folder~2]
     @Test
     void claudeFolderGivesEachTaskItsOwnSubfolderOfTheWorkspacesRoot() {
         GroupConfig papers = new GroupConfig(null, "C:\\Projects\\publications", null, null);
@@ -146,7 +146,7 @@ class TaskContextFieldsTest {
                 .isEqualTo("/data/ws/fix-it");
     }
 
-    // [utest->dsn~task-create-claude-folder~1]
+    // [utest->dsn~task-create-claude-folder~2]
     @Test
     void claudeFolderTakesAFixedWorkdirAsIsAndNothingFromARemoteCategory() {
         assertThat(TaskContextFields.claudeFolder(new GroupConfig(null, "/ws", "/fixed", null), "Any"))

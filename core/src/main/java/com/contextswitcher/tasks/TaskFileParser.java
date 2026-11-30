@@ -154,7 +154,7 @@ public class TaskFileParser {
 
     /// Replaces (or inserts) the `title:` line textually, preserving every
     /// other byte of the file — no YAML round-trip, comments survive.
-    // [impl->dsn~task-rename-title~2]
+    // [impl->dsn~task-rename-title~3]
     public static String withTitle(String content, String newTitle) {
         String titleLine = "title: " + yamlScalar(newTitle);
         String normalized = content.replace("\r\n", "\n");
@@ -177,7 +177,7 @@ public class TaskFileParser {
     /// Appends `text` as the body's last paragraph, under a `# Notes` heading
     /// added when the body has none — for text that must outlive its place in
     /// the frontmatter, such as a description replaced by a short title.
-    // [impl->dsn~task-create-local-title~2]
+    // [impl->dsn~task-create-local-title~3]
     public static String withNotesAppended(String content, String text) {
         String paragraph = text.strip();
         if (paragraph.isEmpty()) {
@@ -787,7 +787,8 @@ public class TaskFileParser {
     /// (one level, matching the repository's scan depth), each part slugged —
     /// lowercased, whitespace to `-`, anything but `a-z0-9._-` dropped.
     // [impl->dsn~task-create-ui~15]
-    public static String newTaskFileName(String input) {
+    public static String newTaskFileName(String description) {
+        String input = ATTACHMENT_MARKER.matcher(description).replaceAll(" ");
         int slash = input.indexOf('/');
         String folder = slash < 0 ? "" : slug(input.substring(0, slash));
         String name = slug(slash < 0 ? input : input.substring(slash + 1));
@@ -815,15 +816,18 @@ public class TaskFileParser {
         return adopted.equals(taskId) ? null : adopted;
     }
 
+    private static final Pattern ATTACHMENT_MARKER = Pattern.compile("\\[(?:image|file): [^\\]]*]");
+
     /// File/folder-name slug: lowercased, whitespace to `-`, anything but
     /// `a-z0-9._-` dropped, capped at [#MAX_SLUG_LENGTH] chars (cut at a `-`
     /// boundary) — a pasted multi-sentence task description must still yield
     /// a Windows-safe path (MAX_PATH). Also used for new category (group
-    /// folder) names.
+    /// folder) names. Attachment markers (`[image: …]`, `[file: …]`) are
+    /// dropped first: a pasted image's local path is no name.
     // [impl->dsn~category-create-ui~3]
     // [impl->dsn~task-create-ui~15]
     public static String slug(String value) {
-        String slug = value.strip()
+        String slug = ATTACHMENT_MARKER.matcher(value).replaceAll(" ").strip()
                 .toLowerCase(Locale.ROOT)
                 .replaceAll("\\s+", "-")
                 .replaceAll("[^a-z0-9._-]", "")

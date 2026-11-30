@@ -436,13 +436,15 @@ Load per [extension/firefox/README.md](../extension/firefox/README.md)
       `Claude started in <dir>.`
       Watch for the prompt arriving intact — a `"` in the description is the
       risky part (`cmd` re-parses the quotes).
-- [ ] **Claude folder** (`dsn~task-create-claude-folder~1`): in a category with
+- [ ] **Claude folder** (`dsn~task-create-claude-folder~2`): in a category with
       `workspacesRoot:`, type a description → the *Claude folder* field shows
       `<root>\<slugged description>` and follows the typing; create the task →
       Claude starts in that new subfolder, which now exists, and the task's
       `folder:` names it. In a category without any directory (e.g. one with
       only `folders:`), type a folder into *Claude folder* → *Add local Claude*
-      becomes enabled and starts there; clear the field → disabled again.
+      becomes enabled and starts there; clear the field → disabled again. In
+      the `workspacesRoot:` category, clear the field → the suggestion shows
+      greyed and *Add local Claude* stays enabled, using it.
 - [ ] Same on **Linux**: the dialog's hint reads `Local Claude opens a tmux
       window in "<dir>"; attach with tmux attach -t 0.`, no
       window opens, the status bar reports
@@ -470,7 +472,7 @@ Load per [extension/firefox/README.md](../extension/firefox/README.md)
       **Add plain task** is the default — even when `settings.yaml` configures a
       fallback remote (the remote button stays clickable).
 
-### A local Claude task gets a short title (`dsn~task-create-local-title~2`)
+### A local Claude task gets a short title (`dsn~task-create-local-title~3`)
 
 - [ ] **Windows**, local category: add a local Claude task with a two-sentence description.
       Within about ten seconds the row shows a 3–6 word title, the task file's `# Notes` ends with the description, the file name is unchanged, and the session keeps running in the pane.
@@ -480,7 +482,7 @@ Load per [extension/firefox/README.md](../extension/firefox/README.md)
 - [ ] A long description renamed right away, before the title arrives, keeps your rename.
 - [ ] **Linux** with `claude` off `PATH` and out of `~/.local/bin`: the title becomes the description's first words.
 
-### Windows: the app owns the local Claude session (`dsn~terminal-owned-session~5`)
+### Windows: the app owns the local Claude session (`dsn~terminal-owned-session~6`)
 
 Windows only — ConPTY exists nowhere else, so none of this can be checked on Linux.
 
@@ -882,7 +884,7 @@ Precondition: a task with `remote` + `tmux` pointing at a live Claude window; th
 - [ ] Type into the top box, press Enter three times → card appears with the
       trailing blank lines stripped, caret back in the emptied add box;
       pressing Enter three times into an empty box does nothing.
-- [ ] **Ctrl+Enter three times sends** (`dsn~message-queue-ui~28`): type into the
+- [ ] **Ctrl+Enter three times sends** (`dsn~message-queue-ui~29`): type into the
       add box, press Ctrl+Enter three times in a row → the message stays in the
       box for the first two presses (light green, then a shade more), and the
       third queues **and** sends it — it lands in the Claude input, is submitted,
@@ -893,13 +895,13 @@ Precondition: a task with `remote` + `tmux` pointing at a live Claude window; th
       send to."; on a **suspended** task it arms the message instead and says
       the chat is being resumed.
       *(Automated up to the send: `QueueComposeKeysUiTest`, MADR 0014.)*
-- [ ] **The sending box is locked** (`dsn~message-queue-ui~28`): send a card to a
+- [ ] **The sending box is locked** (`dsn~message-queue-ui~29`): send a card to a
       slow remote → while "Sending…" stands, typing into that card does nothing
       and its send button is disabled; on success the card is gone, and after a
       failure the box takes edits again for a retry.
       *(Automated on the after-failure half: `QueueComposeKeysUiTest`, MADR 0014.)*
 - [ ] Edit a middle card, click elsewhere → reopen the task → the edit stuck.
-- [ ] **A send survives a task switch** (`dsn~message-queue-ui~28`): click a
+- [ ] **A send survives a task switch** (`dsn~message-queue-ui~29`): click a
       card's send button and immediately select another task in the list →
       once the send finishes, switch back → the message is gone from the queue
       and shows in the last-sent box (it used to stay queued forever).
@@ -934,13 +936,15 @@ Precondition: a task with `remote` + `tmux` pointing at a live Claude window; th
       inserted, PNG exists under `<configDir>/attachments/`; send → file
       exists on the remote under `~/.contextswitcher/attachments/`, the chat
       message carries the absolute remote path in backticks, Claude can read the image.
-- [ ] Drag a file **whose name contains spaces** (e.g. a PDF) from the file
+- [ ] Remote task: drag a file **whose name contains spaces** (e.g. a PDF) from the file
       manager onto a box → `[file: …]` marker inserted, a timestamp-prefixed
       copy with spaces replaced by `_` exists under
       `<configDir>/attachments/`; send → file exists on the remote, the chat
       message carries the absolute remote path in backticks, Claude can read the file.
       Dragging a card by its ≡ handle still reorders (no file dialog
-      interference); dropping a folder does nothing.
+      interference); dropping a folder inserts a `[file: …tar]` marker; send → the `.tar` exists on the remote and `tar -tf` lists the folder.
+- [ ] Local task (local tmux or app-hosted session): drag a file and a folder onto a box
+      → their absolute paths are inserted, space-separated; nothing is copied to `<configDir>/attachments/`.
 - [ ] Task without `remote`/`tmux` → queue editable, ➤ disabled with tooltip.
 - [ ] Send with the remote unreachable → error in the status line, message
       stays queued.
@@ -1434,17 +1438,18 @@ Needs the debug APK on a phone with synced tasks of a category whose tasks recor
 - [ ] *Call (Android Auto)* with the phone connected to the car → the car shows an ongoing call; the overview and the card come through the car's speakers; saying "next" steps, a sentence is sent as the reply, and the finished turn is read out; the car's hang-up (or *Hang up* on the phone) ends it.
 - [ ] Head unit: *Tour* in the header → category list → the same card as a message screen with *Dictate* and *Next*; *Previous* and *Repeat* in the header. Dictation from the tour sends with the voice-mode hint.
 
-## Android update hint (`dsn~android-update-hint~5`)
+## Android update hint (`dsn~android-update-hint~6`)
 
 Needs the debug APK on a phone, a day release and a finished run of *Publish Android dev build* (`gh workflow run android-dev.yml`) for a newer commit.
 
-- [ ] Open the app on a build older than the dev build → after the sync, **Update** is in the top bar.
-- [ ] Tap it → it reads *Updating…*; the first time, Android asks to allow ContextSwitcher to install apps and to confirm; the app restarts on the dev build and **Update** is gone.
+- [ ] Open the app on a build older than the dev build → after the sync, **Update to dev <sha>** is right of the version line at the bottom.
+- [ ] Tap it → it reads *Updating…*; the first time, Android asks to allow ContextSwitcher to install apps and to confirm; the app restarts on the dev build and the line reads *No update available*.
+- [ ] Tap the version line → *Checking for updates…*, then *No update available* again.
 - [ ] Install an APK older than the newest day release, with no newer dev build → **Update** installs the day release.
 - [ ] Push to `experimental` without starting the workflow → the app offers no update until the next day release.
 - [ ] Update again on Android 12 or later → it installs without a confirmation.
 - [ ] Settings with an empty *Token* → **Update** still appears.
-- [ ] Without network → a Snackbar says the update check failed, once per start; the task list works as before.
+- [ ] Without network → a Snackbar says the update check failed, once per start, and again on every tap on the version line; the task list works as before.
 
 ## Spoken reply to the finished alert in the car (`dsn~android-auto-reply~1`)
 
@@ -1510,7 +1515,7 @@ Needs the debug APK on a phone, a synced task with a reachable `remote` and `tmu
 - [ ] Tap a draft's **Edit** → it leaves the list, its text is in the box and the keyboard is open; tap **Edit** on a message queued on the desktop → a copy is in the box, the desktop's message stays listed.
 - [ ] Force-stop the app and reopen the task → the drafts are still there.
 
-## Restart to update (`dsn~restart-to-update~12`)
+## Restart to update (`dsn~restart-to-update~13`)
 
 Needs a checkout whose upstream has a commit the local branch does not (push one from another clone, or reset the branch one commit back).
 
@@ -1520,6 +1525,7 @@ Needs a checkout whose upstream has a commit the local branch does not (push one
 - [ ] Push another commit from the other clone between the tick and this click → the window lists that bullet too: the click fetched, it did not reuse the five-minute-old answer.
 - [ ] Cut the network, click it and press **Restart to update** while "Checking remote …" still runs → the app restarts.
 - [ ] Press **Later** instead → the window closes and nothing restarts; the update button is still there and opens it again.
+- [ ] Press **Mark as read and later** instead → the window closes, the badge goes away; the next click lists only changes that landed since.
 - [ ] With the app up to date, click it → after the check the window has no **Restart to update**, and the other button reads **Close**.
 - [ ] Press **Restart to update** → the app closes, the script pulls and rebuilds, and the app comes up again on the new commit; the window is where it was left.
 - [ ] Quit that new instance normally → the script's loop ends, the terminal is back at the prompt.

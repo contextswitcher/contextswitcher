@@ -10,7 +10,7 @@ import java.util.stream.Stream;
 import org.tinylog.Logger;
 
 /// The working/waiting status of a Claude session the app hosts itself
-/// (`dsn~terminal-owned-session~5`): no tmux holds such a session, so the
+/// (`dsn~terminal-owned-session~6`): no tmux holds such a session, so the
 /// `@cs_status` hooks have nowhere to write. Each start instead passes Claude
 /// `--settings` with hooks of its own that write the status into a file next
 /// to it, and the status poll reads those files like a tmux report.
@@ -18,7 +18,7 @@ import org.tinylog.Logger;
 /// The hook is `echo <status>>"<file>"`, which bash and `cmd` both run — the
 /// shell Claude Code picks for hooks on Windows is not ours to choose — and
 /// the read strips the line break either one writes.
-// [impl->dsn~terminal-owned-session~5]
+// [impl->dsn~terminal-owned-session~6]
 public final class OwnedStatus {
 
     /// The host part of an owned session's key in the status map — not a host

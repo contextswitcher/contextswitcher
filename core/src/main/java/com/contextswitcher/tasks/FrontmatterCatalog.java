@@ -126,7 +126,7 @@ public final class FrontmatterCatalog {
                     "Enables claude --resume; normally captured by the app itself."),
             // [impl->dsn~task-agent~1]
             new Field("claude.agent", "Agent", "Session", Type.STRING,
-                    "claude, claude-api, vibe or codex; empty uses the category's agent."),
+                    "claude, claude-api, vibe, codex or opencode; empty uses the category's agent."),
             // [impl->dsn~open-in-intellij~3]
             new Field("intellij", "Open in IntelliJ", "Switch actions", Type.BOOLEAN,
                     "Opens the project on every switch to this task."),
@@ -187,7 +187,7 @@ public final class FrontmatterCatalog {
 
             // [impl->dsn~task-agent~1]
             new Field("agent", "Agent", "Category", Type.STRING,
-                    "CLI the tasks' windows run: claude (empty), claude-api, vibe or codex. "
+                    "CLI the tasks' windows run: claude (empty), claude-api, vibe, codex or opencode. "
                             + Agent.API_KEY_HINT),
             // [impl->dsn~category-desktop-focus~4]
             new Field("desktop", "Virtual desktop", "Category", Type.DESKTOP,

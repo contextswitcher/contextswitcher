@@ -184,7 +184,7 @@ fun sessionStatus(task: Task, statuses: Map<String, String>): String? {
     return statuses[TmuxStatusPoller.key(remote, window)]
 }
 
-/// The desktop row's running dot (`dsn~task-running-indicator~10`) in
+/// The desktop row's running dot (`dsn~task-running-indicator~11`) in
 /// Paul Tol's "bright" colours: yellow working, green done (waiting for the
 /// next prompt), cyan when it asks you, dark red when blocked (usage limit, /login), magenta when the turn was
 /// interrupted (`dsn~claude-interrupt-detection~1`). Unknown keeps the slot so titles stay aligned.

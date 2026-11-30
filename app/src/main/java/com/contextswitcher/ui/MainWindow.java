@@ -244,7 +244,7 @@ public class MainWindow {
     /// a pane keyed by task id can re-key instead of reading the new id as a
     /// task switch — the queue pane and its half-typed add box
     /// ([QueuePane#taskRenamed]). No-op until [#setOnTaskRenamed] wires it.
-    // [impl->dsn~message-queue-ui~28]
+    // [impl->dsn~message-queue-ui~29]
     private BiConsumer<String, String> onTaskRenamed = (fromId, toId) -> { };
     private final ObservableSet<String> folders;
     private final Consumer<Task> onSwitch;
@@ -311,7 +311,7 @@ public class MainWindow {
     private final TerminalPane terminal;
     /// The message-queue pane's node (built by `Main`, [QueuePane]), shown
     /// below the editor in the right lane.
-    // [impl->dsn~message-queue-ui~28]
+    // [impl->dsn~message-queue-ui~29]
     private final Node queueNode;
     /// When a character was last typed anywhere in the queue pane
     /// (`System.nanoTime`); [#queueFieldFocused] only counts typing this recent.
@@ -889,7 +889,7 @@ public class MainWindow {
 
     /// Live `@cs_status` per window (`host windowId -> status`), refreshed by
     /// the status poller; drives the per-row running indicator.
-    // [impl->dsn~task-running-indicator~10]
+    // [impl->dsn~task-running-indicator~11]
     private final Map<String, String> runningStatusByKey = new ConcurrentHashMap<>();
     /// Live `@cs_session_id` per window (`host windowId -> Claude session id`),
     /// from the same status poll. Windows that publish none are absent, so a
@@ -1336,7 +1336,7 @@ public class MainWindow {
                 this::toggleDoneSection,
                 this::addTask,
                 group -> files.exists(groupConfigFileName(group)), this::openGroupConfig,
-                this::runningStatusFor, this::moveTask,
+                this::dotStatusFor, this::moveTask,
                 () -> folders.stream().sorted().toList(),
                 this::groupNoteUrl, this::openGroupNote,
                 this::groupRepoUrl, this::openGroupRepo, this::renameGroup, this::deleteGroup,
@@ -1358,7 +1358,14 @@ public class MainWindow {
                 this::sessionStopped, this::syncLocalSessions, task -> todoLines.apply(task.id())));
         // A session started or ended flips its row's pause/play toggle.
         // [impl->dsn~task-row-hover-actions~7]
-        terminal.setOnOwnedChanged(list::refresh);
+        // A started or exited owned session changes its row's dot, and the
+        // counts the title and the awaits-input button carry.
+        // [impl->dsn~task-running-indicator~11]
+        terminal.setOnOwnedChanged(() -> {
+            updateWindowTitle();
+            updateAwaitsInputButton();
+            list.refresh();
+        });
         list.setPlaceholder(emptyStatePlaceholder());
         installDragAutoScroll(list);
         // Fallback menu for the empty area below the last row (cells with
@@ -1428,7 +1435,7 @@ public class MainWindow {
         VBox.setVgrow(listStack, Priority.ALWAYS);
 
         // The notes editor; the task's message queue docks below it by default.
-        // [impl->dsn~message-queue-ui~28]
+        // [impl->dsn~message-queue-ui~29]
         Node editorNode = editorPane();
 
         // Clicking anywhere in a pane that belongs to the previewed task — the
@@ -1512,7 +1519,7 @@ public class MainWindow {
         });
         // The running dot's legend, left of the messages: a colour alone
         // reads differently to everyone (demo 2026-11-28).
-        // [impl->dsn~task-running-indicator~10]
+        // [impl->dsn~task-running-indicator~11]
         HBox legend = new HBox(8, legendEntry("running-dot-done", "done"),
                 legendEntry("running-dot-working", "working"),
                 legendEntry("running-dot-needs-you", "asks you"),
@@ -1570,7 +1577,17 @@ public class MainWindow {
         // others (the terminal loses ^J, which Enter sends anyway).
         // [impl->dsn~category-jump~3]
         KeyCombination jumpKeys = new KeyCodeCombination(KeyCode.J, KeyCombination.SHORTCUT_DOWN);
+        // F2 renames the task under the mouse pointer; with the pointer
+        // elsewhere, F2 stays the terminal's. Deferred like Ctrl+T.
+        // [impl->dsn~task-rename-title~3]
+        KeyCombination renameKeys = new KeyCodeCombination(KeyCode.F2);
         scene.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+            Task hovered = renameKeys.match(event) ? hoveredTask() : null;
+            if (hovered != null) {
+                Platform.runLater(() -> renameTask(hovered));
+                event.consume();
+                return;
+            }
             if (find.match(event)) {
                 openFind();
                 event.consume();
@@ -2220,14 +2237,46 @@ public class MainWindow {
     /// tmux window id, or the window has not published a status). Keyed the
     /// same way the poller builds its map (`host windowId`). A suspended
     /// task has none: its window was killed, so a window matching a
-    /// lingering id belongs to some other context.
-    // [impl->dsn~task-running-indicator~10]
+    /// lingering id belongs to some other context. An app-owned local
+    /// session (`dsn~terminal-owned-session~6`) reports through its status
+    /// file instead, keyed [OwnedStatus#key] — but only while its process
+    /// runs: the file outlives the session and would keep its last word.
+    // [impl->dsn~task-running-indicator~11]
     private @Nullable String runningStatusFor(Task task) {
-        if (task.status() == TaskStatus.SUSPENDED
-                || task.remote() == null || task.tmux() == null || task.tmux().window() == null) {
+        if (task.status() == TaskStatus.SUSPENDED) {
+            return null;
+        }
+        if (com.contextswitcher.terminal.LocalClaudeLauncher.ownsSession(task)) {
+            return terminal.isOwnedRunning(task.id())
+                    ? runningStatusByKey.get(com.contextswitcher.terminal.OwnedStatus.key(task.id()))
+                    : null;
+        }
+        if (task.remote() == null || task.tmux() == null || task.tmux().window() == null) {
             return null;
         }
         return runningStatusByKey.get(task.remote() + " " + task.tmux().window());
+    }
+
+    /// What a row's dot shows: [#runningStatusFor], except that an active
+    /// task whose Claude is known not to run — its window at a bare shell
+    /// ([#lacksClaude]), or its app-owned session exited since it was
+    /// started in this run — shows [TaskListCell#NOT_RUNNING], whatever
+    /// status the gone session left behind (field report 2026-11-29: a
+    /// Claude that never came up showed the green "done"). A task still
+    /// being created is exempt: its window runs a shell until Claude starts.
+    // [impl->dsn~task-running-indicator~11]
+    private @Nullable String dotStatusFor(Task task) {
+        if (task.status() == TaskStatus.ACTIVE && !creations.containsKey(task.id())
+                && (lacksClaude(task) || ownedSessionExited(task))) {
+            return TaskListCell.NOT_RUNNING;
+        }
+        return runningStatusFor(task);
+    }
+
+    // [impl->dsn~task-running-indicator~11]
+    private boolean ownedSessionExited(Task task) {
+        return com.contextswitcher.terminal.LocalClaudeLauncher.ownsSession(task)
+                && terminal.hasOwnedExited(task.id());
     }
 
     /// Replaces the published-session-id map with the poller's latest snapshot.
@@ -2285,7 +2334,7 @@ public class MainWindow {
         return task.remote() != null ? task.remote() : groupDefaults(groupOf(task.id())).remote();
     }
 
-    // [impl->dsn~terminal-owned-session~5]
+    // [impl->dsn~terminal-owned-session~6]
     private boolean ownedSessionStopped(Task task) {
         return task.status() == TaskStatus.ACTIVE
                 && com.contextswitcher.terminal.LocalClaudeLauncher.ownsSession(task)
@@ -2721,7 +2770,7 @@ public class MainWindow {
     /// repaints the rows — but only when the snapshot actually differs: the
     /// poller ticks every few seconds, and an unconditional refresh() rebuilds
     /// every visible cell, making the rows flicker. Must run on the FX thread.
-    // [impl->dsn~task-running-indicator~10]
+    // [impl->dsn~task-running-indicator~11]
     public void updateRunningStatuses(Map<String, String> fresh) {
         if (runningStatusByKey.equals(fresh)) {
             return;
@@ -3648,7 +3697,20 @@ public class MainWindow {
     /// Renames a task by textually replacing the `title:` line of its file
     /// (comments and formatting survive); the watcher refreshes the row. The
     /// rename listener then brings the task's tmux window name along.
-    // [impl->dsn~task-rename-title~2]
+    /// The task whose row the mouse pointer is over, if any.
+    private @Nullable Task hoveredTask() {
+        if (taskList == null) {
+            return null;
+        }
+        for (javafx.scene.Node node : taskList.lookupAll(".list-cell")) {
+            if (node.isHover() && node instanceof TaskListCell cell && cell.getItem() instanceof TaskEntry.Loaded loaded) {
+                return loaded.task();
+            }
+        }
+        return null;
+    }
+
+    // [impl->dsn~task-rename-title~3]
     private void renameTask(Task task) {
         TextInputDialog dialog = Alerts.owned(dialogOwner(), new TextInputDialog(task.title()));
         dialog.setTitle("Rename task");
@@ -3895,25 +3957,34 @@ public class MainWindow {
         // Where `Add local Claude` starts the session — its own field, apart
         // from the Folders above, which are only context. Suggested from the
         // category (a workspaces root gets a subfolder per task, named after
-        // the description) until typed into. [impl->dsn~task-create-claude-folder~1]
+        // the description) until typed into. [impl->dsn~task-create-claude-folder~2]
         TextField claudeFolderField = new TextField();
         claudeFolderField.setId("add-task-claude-folder");
         claudeFolderField.setPromptText("Folder a local Claude starts in");
         boolean[] claudeFolderTyped = {false};
         boolean[] claudeFolderFilling = {false};
+        // Emptied, the field is the category's again: it shows and uses the
+        // suggestion instead of disabling `Add local Claude`.
         claudeFolderField.textProperty().addListener((obs, old, text) -> {
             if (!claudeFolderFilling[0]) {
-                claudeFolderTyped[0] = true;
+                claudeFolderTyped[0] = !text.isBlank();
             }
         });
+        Supplier<String> suggestedClaudeFolder = () -> Objects.requireNonNullElse(
+                TaskContextFields.claudeFolder(groupDefaults(categoryBox.getValue()),
+                        field.getText() == null ? "" : field.getText()), "");
+        Supplier<String> effectiveClaudeFolder = () -> {
+            String typed = claudeFolderField.getText() == null ? "" : claudeFolderField.getText().strip();
+            return typed.isEmpty() ? suggestedClaudeFolder.get() : typed;
+        };
         Runnable suggestClaudeFolder = () -> {
+            String suggested = suggestedClaudeFolder.get();
+            claudeFolderField.setPromptText(suggested.isEmpty() ? "Folder a local Claude starts in" : suggested);
             if (claudeFolderTyped[0]) {
                 return;
             }
-            String suggested = TaskContextFields.claudeFolder(groupDefaults(categoryBox.getValue()),
-                    field.getText() == null ? "" : field.getText());
             claudeFolderFilling[0] = true;
-            claudeFolderField.setText(suggested == null ? "" : suggested);
+            claudeFolderField.setText(suggested);
             claudeFolderFilling[0] = false;
         };
         suggestClaudeFolder.run();
@@ -4008,7 +4079,7 @@ public class MainWindow {
             String remote = target.remote();
             boolean remoteFromGroup = target.defaults().remote() != null;
             String localWorkdir = target.localWorkdir();
-            String claudeFolder = claudeFolderField.getText() == null ? "" : claudeFolderField.getText().strip();
+            String claudeFolder = effectiveClaudeFolder.get();
             // The buttons and hints name the picked agent, not always Claude.
             Agent agent = agentBox.getValue() == null ? Agent.CLAUDE : agentBox.getValue();
             String name = agent.displayName();
@@ -4100,7 +4171,7 @@ public class MainWindow {
         AddTarget target = addTarget(group);
         GroupConfig defaults = target.defaults();
         String remote = target.remote();
-        String claudeFolder = claudeFolderField.getText() == null ? "" : claudeFolderField.getText().strip();
+        String claudeFolder = effectiveClaudeFolder.get();
         // The context fields, applied to whichever file the flow writes.
         // [impl->dsn~task-create-context-fields~1]
         List<String> pickedFolders = TaskContextFields.folders(foldersField.getText());
@@ -4120,7 +4191,7 @@ public class MainWindow {
         } else if (clicked == localType && !claudeFolder.isEmpty()) {
             // The file-only task, its `folder:` the Claude folder
             // (dsn~group-config-apply~2), plus a local Claude in that folder.
-            // [impl->dsn~task-create-claude-folder~1]
+            // [impl->dsn~task-create-claude-folder~2]
             String taskId = createTitleTask(input, group, null, autoRemove.isSelected(), context, claudeFolder);
             if (taskId != null) {
                 onStartLocalClaude.start(taskId, claudeFolder, input, mode);
@@ -4370,7 +4441,7 @@ public class MainWindow {
     }
 
     /// As above; a non-null `localFolder` (the local flow's Claude folder,
-    /// `dsn~task-create-claude-folder~1`) replaces the group's directory as
+    /// `dsn~task-create-claude-folder~2`) replaces the group's directory as
     /// the task's local `folder:`.
     private @Nullable String createTitleTask(String title, String group, @Nullable String notes,
             boolean autoRemove, UnaryOperator<String> context, @Nullable String localFolder) {
@@ -5080,7 +5151,7 @@ public class MainWindow {
         }
         // Play on a local task with no session running starts (or resumes)
         // it, rather than leaving the user at the placeholder's button.
-        // [impl->dsn~terminal-owned-session~5]
+        // [impl->dsn~terminal-owned-session~6]
         if (com.contextswitcher.terminal.LocalClaudeLauncher.ownsSession(task)
                 && !terminal.isOwnedRunning(task.id())) {
             terminal.requestOwnedStart(task.id());
@@ -6495,7 +6566,7 @@ public class MainWindow {
     }
 
     /// Wires the panes that follow a rename (see [#onTaskRenamed]).
-    // [impl->dsn~message-queue-ui~28]
+    // [impl->dsn~message-queue-ui~29]
     public void setOnTaskRenamed(BiConsumer<String, String> listener) {
         this.onTaskRenamed = listener;
     }
@@ -6517,7 +6588,7 @@ public class MainWindow {
         taskRenamer.accept(fromId, toId);
         // Before the selection below: the panes have to know the switch they
         // are about to be handed is this rename, not another task.
-        // [impl->dsn~message-queue-ui~28]
+        // [impl->dsn~message-queue-ui~29]
         onTaskRenamed.accept(fromId, toId);
         // Also before the selection: selecting the renamed task opens it in the
         // editor, and openInEditor first commits the forms and flushes the
@@ -7511,7 +7582,7 @@ public class MainWindow {
         this.refreshNowItem = refreshNow;
         ToggleButton energySaver = energySaverButton();
 
-        // [impl->dsn~restart-to-update~12]
+        // [impl->dsn~restart-to-update~13]
         Button update = updateNews.button();
 
         MenuButton add = addButton();
@@ -8247,10 +8318,10 @@ public class MainWindow {
     /// Whether an entry is an active task currently awaiting the user: its live
     /// `@cs_status` is `waiting` (end of turn), `attention` (Claude asked a
     /// question / needs a permission) or `limit` (the session hit its usage
-    /// limit, `dsn~claude-limit-detection~3`). `working`, done, and suspended
+    /// limit, `dsn~claude-limit-detection~4`). `working`, done, and suspended
     /// rows never qualify — they are not what the user must act on next.
     // [impl->dsn~awaits-input-filter~1]
-    // [impl->dsn~claude-limit-detection~3]
+    // [impl->dsn~claude-limit-detection~4]
     // [impl->dsn~claude-interrupt-detection~1]
     private boolean awaitsInput(TaskEntry entry) {
         if (!(entry instanceof TaskEntry.Loaded loaded)

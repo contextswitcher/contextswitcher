@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-// [utest->dsn~task-create-local-title~2]
+// [utest->dsn~task-create-local-title~3]
 class ClaudeCliSummarizerTest {
 
     private static final Path TEMP = Path.of("tmp");
@@ -96,5 +96,22 @@ class ClaudeCliSummarizerTest {
             this.input = input == null ? "" : new String(input, StandardCharsets.UTF_8);
             return result;
         }
+    }
+
+    @Test
+    void aScreenshotLetsTheModelReadItsDirectoryOnly() {
+        Path attachments = Path.of("attachments").toAbsolutePath();
+        Recording runner = new Recording(new LocalCommandRunner.LocalResult(0, "Explain tmux copy mode", ""));
+
+        new ClaudeCliSummarizer(runner, true, TEMP)
+                .summarize("[image: " + attachments.resolve("img-20261129-201857-224.png") + "]  what is this?");
+
+        assertThat(runner.command)
+                .containsSequence("--tools", "Read", "--allowedTools", "Read")
+                .containsSequence("--add-dir", attachments.toString())
+                .doesNotContainSequence("--tools", "");
+        assertThat(runner.command.getLast())
+                .isEqualTo(ClaudeCliSummarizer.INSTRUCTION + ClaudeCliSummarizer.IMAGE_INSTRUCTION)
+                .doesNotContain("<", ">");
     }
 }

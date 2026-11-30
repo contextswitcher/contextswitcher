@@ -142,12 +142,12 @@ public final class TaskContextFields {
     }
 
     /// The Claude folder the dialog suggests for a local session
-    /// (`dsn~task-create-claude-folder~1`), or null when the category names
+    /// (`dsn~task-create-claude-folder~2`), or null when the category names
     /// none on this machine: a category with a `remote` has its directories
     /// there, not here. A fixed `workdir` is the folder as is; a
     /// `workspacesRoot` gets one subfolder per task, named after the slugged
     /// description (the root itself while the description is empty).
-    // [impl->dsn~task-create-claude-folder~1]
+    // [impl->dsn~task-create-claude-folder~2]
     public static @Nullable String claudeFolder(GroupConfig defaults, String description) {
         if (defaults.remote() != null) {
             return null;

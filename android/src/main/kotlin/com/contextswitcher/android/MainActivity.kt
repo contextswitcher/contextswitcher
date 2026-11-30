@@ -450,6 +450,7 @@ internal fun TaskListScreen(
     }
     var update by remember { mutableStateOf<AppUpdates.Check?>(null) }
     var updating by remember { mutableStateOf(false) }
+    var checkingUpdate by remember { mutableStateOf(false) }
     var updateFailureShown by remember { mutableStateOf(false) }
     val context = LocalContext.current
     var syncing by remember { mutableStateOf(false) }
@@ -484,15 +485,18 @@ internal fun TaskListScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
-    // [impl->dsn~android-update-hint~5]
-    fun checkForUpdate() {
-        if (updates == null) {
+    // [impl->dsn~android-update-hint~6]
+    /// `byHand`: a tap on the version line, whose failure is always reported.
+    fun checkForUpdate(byHand: Boolean = false) {
+        if (updates == null || checkingUpdate) {
             return
         }
+        checkingUpdate = true
         scope.launch {
             val checked = withContext(Dispatchers.IO) { updates.check() }
             update = checked
-            if (checked is AppUpdates.Check.Failed && !updateFailureShown) {
+            checkingUpdate = false
+            if (checked is AppUpdates.Check.Failed && (byHand || !updateFailureShown)) {
                 updateFailureShown = true
                 snackbarHostState.showSnackbar("Update check failed: ${checked.message}")
             }
@@ -660,7 +664,24 @@ internal fun TaskListScreen(
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) { Snackbar(it) } },
-        bottomBar = { BuildCommitLine(modifier = Modifier.navigationBarsPadding()) },
+        bottomBar = {
+            // [impl->dsn~android-update-hint~6]
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.navigationBarsPadding()) {
+                BuildCommitLine(onClick = { checkForUpdate(byHand = true) })
+                val available = (update as? AppUpdates.Check.Available)?.build
+                if (available != null && !checkingUpdate) {
+                    TextButton(onClick = { installUpdate() }, enabled = !updating) { Text(if (updating) "Updating…" else "Update to ${available.name}") }
+                } else {
+                    val status = when {
+                        checkingUpdate -> "Checking for updates…"
+                        update is AppUpdates.Check.UpToDate -> "No update available"
+                        update is AppUpdates.Check.Failed -> "Update check failed"
+                        else -> ""
+                    }
+                    Text(status, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        },
         floatingActionButton = {
             if (File(repoDir, ".git").isDirectory) {
                 FloatingActionButton(onClick = {
@@ -700,9 +721,6 @@ internal fun TaskListScreen(
                             statusFilter = statusFilter.next()
                             settingsStore.saveStatusFilter(statusFilter)
                         }) { Text(statusFilter.label) }
-                        if (update is AppUpdates.Check.Available) {
-                            TextButton(onClick = { installUpdate() }, enabled = !updating) { Text(if (updating) "Updating…" else "Update") }
-                        }
                         TextButton(onClick = { sync() }, enabled = !syncing) { Text(if (syncing) "Syncing…" else "Sync") }
                         // Tour and Settings behind ⋮: six buttons left the title no width.
                         var menuOpen by remember { mutableStateOf(false) }

@@ -41,7 +41,7 @@ public class TmuxResurrect {
     /// The remote argv renaming the config's window to `name`: renaming a task
     /// renames its window, so the tmux status line shows the same name as the
     /// task list.
-    // [impl->dsn~task-rename-title~2]
+    // [impl->dsn~task-rename-title~3]
     public static List<String> renameWindowCommand(Task.TmuxConfig tmux, String name) {
         return List.of("tmux", "rename-window", "-t", SshCommandRunner.quote(tmux.target()),
                 SshCommandRunner.quote(name));

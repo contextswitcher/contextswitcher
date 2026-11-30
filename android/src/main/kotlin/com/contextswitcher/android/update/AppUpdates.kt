@@ -16,7 +16,7 @@ import java.util.zip.ZipInputStream
 /// only with a token). The newer of the two by commit time wins; "newer" means
 /// another commit, committed after the running one. The repository is public:
 /// no call needs a token.
-// [impl->dsn~android-update-hint~5]
+// [impl->dsn~android-update-hint~6]
 class AppUpdates(
     private val runningCommit: String,
     /// Commit time of the running build, epoch seconds.

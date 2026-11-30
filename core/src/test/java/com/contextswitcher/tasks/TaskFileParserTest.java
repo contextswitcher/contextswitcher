@@ -231,7 +231,7 @@ class TaskFileParserTest {
                 .hasMessageContaining("someday");
     }
 
-    // [utest->dsn~task-rename-title~2]
+    // [utest->dsn~task-rename-title~3]
     @Test
     void withTitleReplacesOnlyTheTitleLine() throws Exception {
         String content = """
@@ -248,7 +248,7 @@ class TaskFileParserTest {
         assertThat(parser.parse("t", renamed).title()).isEqualTo("New \"quoted\" name");
     }
 
-    // [utest->dsn~task-rename-title~2]
+    // [utest->dsn~task-rename-title~3]
     @Test
     void withTitleInsertsWhenMissing() throws Exception {
         String renamed = TaskFileParser.withTitle("---\nremote: devbox\n---\n", "Fresh");
@@ -323,6 +323,13 @@ class TaskFileParserTest {
                 .isEqualTo("contextswitcher/i-think-i-would-like-to-assign-a-desktop-to-each-category");
         assertThat(TaskFileParser.slug("x".repeat(200))).hasSize(60);
         assertThat(TaskFileParser.slug("a".repeat(59) + ".b c")).isEqualTo("a".repeat(59));
+    }
+
+    @Test
+    void attachmentMarkersDoNotNameTheTask() {
+        String description = "[image: C:\\Users\\o\\.contextswitcher\\attachments\\img-1.png]\n\nwhat is this?";
+        assertThat(TaskFileParser.slug(description)).isEqualTo("what-is-this");
+        assertThat(TaskFileParser.newTaskFileName("[file: /home/o/x.txt] fix it")).isEqualTo("fix-it");
     }
 
     // [utest->dsn~claude-title-sync~3]
