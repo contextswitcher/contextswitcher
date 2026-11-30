@@ -328,8 +328,8 @@ class AddTaskDialogUiTest {
     /// A category with a workspaces root suggests a Claude folder of its own
     /// per task — a subfolder named after the description — and enables
     /// `Add local Claude`; a typed folder wins over the suggestion, and an
-    /// emptied one disables the button again.
-    // [utest->dsn~task-create-claude-folder~1]
+    /// emptied one falls back to it.
+    // [utest->dsn~task-create-claude-folder~2]
     @Test
     void claudeFolderFollowsTheDescriptionUntilTyped() throws Exception {
         Path dir = UiTestSupport.tasksDir;
@@ -352,12 +352,20 @@ class AddTaskDialogUiTest {
                 .filter(root.resolve("revise-the-intro").toString()::equals), "the suggested subfolder");
         assertThat(local.isDisabled()).isFalse();
         assertThat(local.isDefaultButton()).isTrue();
-        Platform.runLater(() -> folder.setText(""));
-        awaitPresent(() -> Optional.of(local).filter(Button::isDisabled), "the local button disabled");
-        // Typed into once, the field no longer follows the description.
+        Platform.runLater(() -> folder.setText(root.resolve("mine").toString()));
+        waitForFx();
+        // Typed into, the field no longer follows the description.
         Platform.runLater(() -> title.setText("Something else"));
         waitForFx();
-        assertThat(folder.getText()).isEmpty();
+        assertThat(folder.getText()).isEqualTo(root.resolve("mine").toString());
+        // Emptied, it falls back to the suggestion and follows again.
+        Platform.runLater(() -> folder.setText(""));
+        waitForFx();
+        assertThat(local.isDisabled()).isFalse();
+        assertThat(folder.getPromptText()).isEqualTo(root.resolve("something-else").toString());
+        Platform.runLater(() -> title.setText("Third one"));
+        awaitPresent(() -> Optional.of(folder.getText())
+                .filter(root.resolve("third-one").toString()::equals), "the suggestion back");
         FX_ROBOT.keyboard().type(KeyCode.ESCAPE);
     }
 

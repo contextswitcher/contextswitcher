@@ -3934,25 +3934,34 @@ public class MainWindow {
         // Where `Add local Claude` starts the session — its own field, apart
         // from the Folders above, which are only context. Suggested from the
         // category (a workspaces root gets a subfolder per task, named after
-        // the description) until typed into. [impl->dsn~task-create-claude-folder~1]
+        // the description) until typed into. [impl->dsn~task-create-claude-folder~2]
         TextField claudeFolderField = new TextField();
         claudeFolderField.setId("add-task-claude-folder");
         claudeFolderField.setPromptText("Folder a local Claude starts in");
         boolean[] claudeFolderTyped = {false};
         boolean[] claudeFolderFilling = {false};
+        // Emptied, the field is the category's again: it shows and uses the
+        // suggestion instead of disabling `Add local Claude`.
         claudeFolderField.textProperty().addListener((obs, old, text) -> {
             if (!claudeFolderFilling[0]) {
-                claudeFolderTyped[0] = true;
+                claudeFolderTyped[0] = !text.isBlank();
             }
         });
+        Supplier<String> suggestedClaudeFolder = () -> Objects.requireNonNullElse(
+                TaskContextFields.claudeFolder(groupDefaults(categoryBox.getValue()),
+                        field.getText() == null ? "" : field.getText()), "");
+        Supplier<String> effectiveClaudeFolder = () -> {
+            String typed = claudeFolderField.getText() == null ? "" : claudeFolderField.getText().strip();
+            return typed.isEmpty() ? suggestedClaudeFolder.get() : typed;
+        };
         Runnable suggestClaudeFolder = () -> {
+            String suggested = suggestedClaudeFolder.get();
+            claudeFolderField.setPromptText(suggested.isEmpty() ? "Folder a local Claude starts in" : suggested);
             if (claudeFolderTyped[0]) {
                 return;
             }
-            String suggested = TaskContextFields.claudeFolder(groupDefaults(categoryBox.getValue()),
-                    field.getText() == null ? "" : field.getText());
             claudeFolderFilling[0] = true;
-            claudeFolderField.setText(suggested == null ? "" : suggested);
+            claudeFolderField.setText(suggested);
             claudeFolderFilling[0] = false;
         };
         suggestClaudeFolder.run();
@@ -4047,7 +4056,7 @@ public class MainWindow {
             String remote = target.remote();
             boolean remoteFromGroup = target.defaults().remote() != null;
             String localWorkdir = target.localWorkdir();
-            String claudeFolder = claudeFolderField.getText() == null ? "" : claudeFolderField.getText().strip();
+            String claudeFolder = effectiveClaudeFolder.get();
             // The buttons and hints name the picked agent, not always Claude.
             Agent agent = agentBox.getValue() == null ? Agent.CLAUDE : agentBox.getValue();
             String name = agent.displayName();
@@ -4139,7 +4148,7 @@ public class MainWindow {
         AddTarget target = addTarget(group);
         GroupConfig defaults = target.defaults();
         String remote = target.remote();
-        String claudeFolder = claudeFolderField.getText() == null ? "" : claudeFolderField.getText().strip();
+        String claudeFolder = effectiveClaudeFolder.get();
         // The context fields, applied to whichever file the flow writes.
         // [impl->dsn~task-create-context-fields~1]
         List<String> pickedFolders = TaskContextFields.folders(foldersField.getText());
@@ -4159,7 +4168,7 @@ public class MainWindow {
         } else if (clicked == localType && !claudeFolder.isEmpty()) {
             // The file-only task, its `folder:` the Claude folder
             // (dsn~group-config-apply~2), plus a local Claude in that folder.
-            // [impl->dsn~task-create-claude-folder~1]
+            // [impl->dsn~task-create-claude-folder~2]
             String taskId = createTitleTask(input, group, null, autoRemove.isSelected(), context, claudeFolder);
             if (taskId != null) {
                 onStartLocalClaude.start(taskId, claudeFolder, input, mode);
@@ -4409,7 +4418,7 @@ public class MainWindow {
     }
 
     /// As above; a non-null `localFolder` (the local flow's Claude folder,
-    /// `dsn~task-create-claude-folder~1`) replaces the group's directory as
+    /// `dsn~task-create-claude-folder~2`) replaces the group's directory as
     /// the task's local `folder:`.
     private @Nullable String createTitleTask(String title, String group, @Nullable String notes,
             boolean autoRemove, UnaryOperator<String> context, @Nullable String localFolder) {

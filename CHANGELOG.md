@@ -22,6 +22,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 ### Fixed
 
+- *Add task*: an emptied *Claude folder* falls back to the category's suggested folder instead of disabling *Add local Claude*.
 - A task whose Claude finished a reply that merely mentions the usage limit or `/login` no longer shows the dark red *blocked* dot; only Claude's own message at the bottom of the screen counts.
 - The *What's new* tooltip on the update button stays open while the mouse rests on it; before, it closed after five seconds.
 - Pasting an image into the *Add task* dialog no longer turns its file path into the suggested Claude folder and task file name; they follow the description's text.
