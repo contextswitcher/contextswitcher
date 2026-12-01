@@ -850,14 +850,26 @@ public class TaskListCell extends ListCell<Object> {
             have.add(tag.toLowerCase(Locale.ROOT));
         }
         javafx.scene.control.Menu tagsMenu = new javafx.scene.control.Menu("Tags");
-        for (String name : names) {
-            // The item shows the tag as its palette-colored chip (the same
-            // rendering as the row chips), not as plain text.
-            javafx.scene.control.CheckMenuItem item = new javafx.scene.control.CheckMenuItem(
-                    null, TagChips.chip(name, tagColor.apply(name)));
-            item.setSelected(have.contains(name.toLowerCase(Locale.ROOT)));
-            item.setOnAction(event -> onToggle.accept(name));
-            tagsMenu.getItems().add(item);
+        // Checked tags first, then a separator, then the unchecked ones, so a
+        // long list does not hide what is already set.
+        // [impl->dsn~tags-submenu-checked-first~1]
+        for (boolean checked : new boolean[] {true, false}) {
+            int before = tagsMenu.getItems().size();
+            for (String name : names) {
+                if (have.contains(name.toLowerCase(Locale.ROOT)) != checked) {
+                    continue;
+                }
+                // The item shows the tag as its palette-colored chip (the same
+                // rendering as the row chips), not as plain text.
+                javafx.scene.control.CheckMenuItem item = new javafx.scene.control.CheckMenuItem(
+                        null, TagChips.chip(name, tagColor.apply(name)));
+                item.setSelected(checked);
+                item.setOnAction(event -> onToggle.accept(name));
+                tagsMenu.getItems().add(item);
+            }
+            if (!checked && before > 0 && tagsMenu.getItems().size() > before) {
+                tagsMenu.getItems().add(before, new SeparatorMenuItem());
+            }
         }
         // A tag not offered yet: asked for by name and added straight away.
         // [impl->dsn~tag-add-new~1]

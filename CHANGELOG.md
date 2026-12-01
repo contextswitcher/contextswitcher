@@ -14,6 +14,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 ### Changed
 
+- A task's or category's *Tags* submenu lists its set tags on top.
 - A category's tags show only on its header, no longer as chips on every task of it; they still apply to its tasks (filter, label grouping).
 - The *Conversation* lane also shows the chat of a Claude session the app runs itself on Windows; it used to say "No Claude session recorded for this window". *Copy reply* and the automatic reply copy work there too.
 - A profile picked in the status bar's profile menu now applies alone (over `default`) instead of on top of the screen-chosen and category profiles: picking `default` really gives the default, and no longer keeps re-extending a duplicated screen or gathering windows on every task switch.

@@ -3194,6 +3194,19 @@ Covers:
 
 Needs: impl
 
+### Checked tags lead the Tags submenu
+`dsn~tags-submenu-checked-first~1`
+
+The row and group "Tags" submenus (`dsn~task-tag-filter~2`) list the tags the task (or group) already carries first, then a separator, then the remaining selectable tags, each block in the usual order (`dsn~tag-selection-union~2`), so a long list does not hide what is set.
+The separator appears only when both blocks are non-empty.
+
+Tags: windows, linux
+
+Covers:
+- req~task-tags~3
+
+Needs: impl
+
 ### Add a new tag from the Tags submenu
 `dsn~tag-add-new~1`
 
