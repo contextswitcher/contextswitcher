@@ -3180,6 +3180,20 @@ Covers:
 
 Needs: impl, utest
 
+### Add a new tag from the Tags submenu
+`dsn~tag-add-new~1`
+
+The row and group "Tags" submenus (`dsn~task-tag-filter~2`) end, after a separator, with "Add new…": it asks for a tag name in an owned `TextInputDialog` and toggles the stripped name on through the same path as a checkmark, so the new tag is added to the task (or group) right away and is selectable everywhere from then on (`dsn~tag-selection-union~2`).
+A blank name or one the task already carries (case-insensitive) changes nothing.
+The submenu is therefore always shown, also before any tag exists.
+
+Tags: windows, linux
+
+Covers:
+- req~task-tags~3
+
+Needs: impl
+
 ### Recently used tags lead the tag filter
 `dsn~tag-filter-recent~1`
 

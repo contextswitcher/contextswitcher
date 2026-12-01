@@ -827,29 +827,24 @@ public class TaskListCell extends ListCell<Object> {
         }
 
         // "Tags" submenu — toggle any selectable tag (configured or already in
-        // use) on the task without hand-editing YAML. Shown only when at least
-        // one tag exists anywhere.
+        // use) on the task without hand-editing YAML, or add a new one.
         // [impl->dsn~task-tag-filter~2]
-        javafx.scene.control.@Nullable Menu tagsMenu =
-                tagsSubmenu(task.tags(), name -> onToggleTag.accept(task, name));
-        if (tagsMenu != null) {
-            menu.getItems().addAll(new SeparatorMenuItem(), tagsMenu);
-        }
+        menu.getItems().addAll(new SeparatorMenuItem(),
+                tagsSubmenu(task.tags(), name -> onToggleTag.accept(task, name)));
         return menu;
     }
 
     /// A "Tags" submenu of `CheckMenuItem`s — one per selectable tag (configured
     /// palette plus tags already in use), checked when `current` already carries
-    /// it (case-insensitive), toggling via `onToggle`. Null when no tag exists
-    /// anywhere (no submenu shown). Shared by the task row and the group header.
+    /// it (case-insensitive), toggling via `onToggle`, followed by "Add new…",
+    /// which asks for a name and toggles it on. Shared by the task row and the
+    /// group header.
     // [impl->dsn~task-tag-filter~2]
     // [impl->dsn~tag-selection-union~2]
-    private javafx.scene.control.@Nullable Menu tagsSubmenu(List<String> current,
+    // [impl->dsn~tag-add-new~1]
+    private javafx.scene.control.Menu tagsSubmenu(List<String> current,
             Consumer<String> onToggle) {
         List<String> names = selectableTagNames.get();
-        if (names.isEmpty()) {
-            return null;
-        }
         java.util.Set<String> have = new java.util.HashSet<>();
         for (String tag : current) {
             have.add(tag.toLowerCase(Locale.ROOT));
@@ -864,6 +859,23 @@ public class TaskListCell extends ListCell<Object> {
             item.setOnAction(event -> onToggle.accept(name));
             tagsMenu.getItems().add(item);
         }
+        // A tag not offered yet: asked for by name and added straight away.
+        // [impl->dsn~tag-add-new~1]
+        MenuItem addNew = new MenuItem("Add new…");
+        addNew.setOnAction(event -> {
+            javafx.scene.control.TextInputDialog dialog = Alerts.owned(
+                    Alerts.windowOf(getListView()), new javafx.scene.control.TextInputDialog());
+            dialog.setTitle("Add tag");
+            dialog.setHeaderText(null);
+            dialog.setContentText("Tag:");
+            dialog.showAndWait().map(String::strip).filter(name -> !name.isEmpty())
+                    .filter(name -> !have.contains(name.toLowerCase(Locale.ROOT)))
+                    .ifPresent(onToggle);
+        });
+        if (!names.isEmpty()) {
+            tagsMenu.getItems().add(new SeparatorMenuItem());
+        }
+        tagsMenu.getItems().add(addNew);
         return tagsMenu;
     }
 
@@ -920,13 +932,10 @@ public class TaskListCell extends ListCell<Object> {
         menu.getItems().add(deleteGroup);
 
         // "Tags" submenu — toggle the group's own tags (inherited by every task
-        // in it), written to its CONTEXTSWITCHER.md. Shown only with a palette.
+        // in it), written to its CONTEXTSWITCHER.md.
         // [impl->dsn~task-tag-filter~2]
-        javafx.scene.control.@Nullable Menu tagsMenu =
-                tagsSubmenu(groupTagsOf.apply(group), name -> onToggleGroupTag.accept(group, name));
-        if (tagsMenu != null) {
-            menu.getItems().addAll(new SeparatorMenuItem(), tagsMenu);
-        }
+        menu.getItems().addAll(new SeparatorMenuItem(),
+                tagsSubmenu(groupTagsOf.apply(group), name -> onToggleGroupTag.accept(group, name)));
         return menu;
     }
 

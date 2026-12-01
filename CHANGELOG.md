@@ -8,6 +8,10 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 ## [Unreleased]
 
+### Added
+
+- A task's or category's *Tags* submenu has *Add new…*: type a tag name and it is added to that task or category right away.
+
 ### Changed
 
 - A profile picked in the status bar's profile menu now applies alone (over `default`) instead of on top of the screen-chosen and category profiles: picking `default` really gives the default, and no longer keeps re-extending a duplicated screen or gathering windows on every task switch.
