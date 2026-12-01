@@ -3180,6 +3180,20 @@ Covers:
 
 Needs: impl, utest
 
+### Rows show only their own tags
+`dsn~row-tags-own-only~1`
+
+A task row's chips are the task's own tags only, `TaskTags.visible(task.tags(), activeTags)`: a category's tags (`GroupConfig.tags`) show once, on the category header, instead of on every row of the category.
+They stay effective for the task as before — the tag filter, label grouping and the selectable tags still use `effectiveTags(task)` (`dsn~task-tag-filter~2`).
+This deliberately overrides the "(effective) tags" of the row chips described in `dsn~task-tag-filter~2` without bumping it (like `dsn~tag-auto-color~2`).
+
+Tags: windows, linux
+
+Covers:
+- req~task-tags~3
+
+Needs: impl
+
 ### Add a new tag from the Tags submenu
 `dsn~tag-add-new~1`
 

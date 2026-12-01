@@ -1341,7 +1341,10 @@ public class MainWindow {
                 this::groupNoteUrl, this::openGroupNote,
                 this::groupRepoUrl, this::openGroupRepo, this::renameGroup, this::deleteGroup,
                 prInfoByUrl::get, this::focusPr, statusBar::hover,
-                task -> TaskTags.visible(effectiveTags(task), activeTags),
+                // Own tags only: the category's tags sit on its header once,
+                // not repeated on every row (still effective for the filter).
+                // [impl->dsn~row-tags-own-only~1]
+                task -> TaskTags.visible(task.tags(), activeTags),
                 name -> tagColors.get(name.toLowerCase(Locale.ROOT)),
                 this::selectableTagNames, this::toggleTag, this::toggleTaskPinned,
                 this::autoRemoveIdleFlag, this::toggleAutoRemoveIdle,
