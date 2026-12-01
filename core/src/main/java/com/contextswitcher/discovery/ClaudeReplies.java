@@ -27,6 +27,10 @@ public class ClaudeReplies {
     /// a double-clicked word would match too many places to mean one.
     static final int MIN_MATCH = 20;
 
+    /// How much of a local transcript's end is read: recent replies are there,
+    /// and a long session's transcript runs to hundreds of megabytes.
+    static final long LOCAL_TAIL_BYTES = 8L << 20;
+
     private static final ObjectMapper JSON = new ObjectMapper();
 
     private final SshCommandRunner ssh;
@@ -47,8 +51,8 @@ public class ClaudeReplies {
 
     /// What [#command] prints, read from a transcript on this machine.
     static String local(java.nio.file.Path file) {
-        return LocalTranscript.lines(file, 0, LocalTranscript.matching("role.:.assistant")
-                .and(LocalTranscript.matching("type.:.text")), false, TAIL_LINES);
+        return LocalTranscript.lastLines(file, LocalTranscript.matching("role.:.assistant")
+                .and(LocalTranscript.matching("type.:.text")), TAIL_LINES, LOCAL_TAIL_BYTES);
     }
 
     /// The recent replies of session `sessionId` on `host`, newest last; empty

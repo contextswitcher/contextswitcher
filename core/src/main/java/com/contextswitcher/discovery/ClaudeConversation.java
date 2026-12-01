@@ -32,6 +32,10 @@ public class ClaudeConversation {
     // ponytail: a chat longer than this starts in the middle at its first read; a "load earlier" when someone scrolls for more
     static final int TAIL_LINES = 500;
 
+    /// How much of a local transcript's end the first read looks at: a long
+    /// session's transcript runs to hundreds of megabytes, mostly tool output.
+    static final long LOCAL_FIRST_BYTES = 32L << 20;
+
     /// What earlier reads brought: the messages and the transcript line the
     /// last of them starts at (0: none).
     record Chat(List<Message> messages, int lastStart) {
@@ -73,7 +77,7 @@ public class ClaudeConversation {
                 .or(LocalTranscript.matching("{.type.:.tool_"))
                 .or(LocalTranscript.matching("{.type.:.thinking."))
                 .or(LocalTranscript.matching(".type.:.api-request"));
-        return LocalTranscript.lines(file, skip, role.and(bulk.negate()), true, TAIL_LINES);
+        return LocalTranscript.lines(file, skip, role.and(bulk.negate()), true, TAIL_LINES, LOCAL_FIRST_BYTES);
     }
 
     /// The messages of session `sessionId` on `host`, oldest first: what

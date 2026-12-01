@@ -51,6 +51,27 @@ class LocalTranscriptTest {
         assertThat(LocalTranscript.lines(file, 0, LocalTranscript.matching("a."), true, 2)).isEqualTo("3:a2\n4:a3\n");
     }
 
+    /// A later read starts at a line an earlier one kept: it seeks there, and
+    /// sees what was appended since, numbered from there as `tail -n +` would.
+    @Test
+    void aLaterReadSeeksToALineAnEarlierOneKept(@TempDir Path dir) throws Exception {
+        Path file = write(dir, "x", "a1", "x", "a2");
+        assertThat(LocalTranscript.lines(file, 0, LocalTranscript.matching("a."), true, 10)).isEqualTo("2:a1\n4:a2\n");
+
+        Files.writeString(file, "a3\r\nx\n", StandardCharsets.UTF_8, java.nio.file.StandardOpenOption.APPEND);
+
+        assertThat(LocalTranscript.lines(file, 3, LocalTranscript.matching("a."), true, 10)).isEqualTo("1:a2\n2:a3\n");
+    }
+
+    @Test
+    void lastLinesReadOnlyTheEndAndDropTheCutLine(@TempDir Path dir) throws Exception {
+        Path file = write(dir, "a-first", "a-second", "a-third");
+
+        assertThat(LocalTranscript.lastLines(file, LocalTranscript.matching("a-"), 10, 12)).isEqualTo("a-third\n");
+        assertThat(LocalTranscript.lastLines(file, LocalTranscript.matching("a-"), 10, 1000))
+                .isEqualTo("a-first\na-second\na-third\n");
+    }
+
     @Test
     void aMissingTranscriptIsNothing(@TempDir Path dir) {
         assertThat(ClaudeConversation.local(dir.resolve("gone.jsonl"), 0)).isEmpty();

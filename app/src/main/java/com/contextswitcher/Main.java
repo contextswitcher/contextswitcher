@@ -940,6 +940,7 @@ public class Main extends Application {
                     mirroredTaskId = null;
                     terminalPane.blankThen(() ->
                             terminalPane.showMessage("Select a task to show its terminal."));
+                    terminalPane.setTaskSource(null, null);
                     queuePane.showTask(null);
                 },
                 terminalPane::focusTerminal,
@@ -5421,6 +5422,13 @@ public class Main extends Application {
         // line names a window id, and nothing says whose window it is.
         Logger.debug("Mirror -> {} ({})", task.id(),
                 task.tmux() == null ? "no tmux" : task.tmux().window());
+        // A task on this machine shows its recorded transcript in the
+        // conversation lane, wherever its Claude runs.
+        // [impl->dsn~conversation-pane~4]
+        Task.ClaudeConfig claude = task.claude();
+        boolean here = task.remote() == null && taskRemote(files, task) == null;
+        terminal.setTaskSource(here && claude != null ? claude.cwd() : null,
+                here && claude != null ? claude.sessionId() : null);
         // On Windows a task with no host runs in the app's own ConPTY, so the
         // owned branch answers *before* the remote offers below — those two
         // buttons open a window on a remote, which such a task does not have.

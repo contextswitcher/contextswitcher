@@ -30,6 +30,7 @@ import com.contextswitcher.ssh.RemoteFiles;
 import com.contextswitcher.ssh.ProcessSshRunner;
 import com.contextswitcher.ssh.SshCommandRunner;
 import com.contextswitcher.tasks.Task;
+import com.contextswitcher.terminal.TmuxHost;
 import com.contextswitcher.terminal.FileHyperlinkFilter;
 import com.contextswitcher.terminal.HoverLinkFilter;
 import com.contextswitcher.terminal.IssueHyperlinkFilter;
@@ -300,6 +301,9 @@ public class TerminalPane {
     /// window — a reply finishes on a `working` → idle edge of one window, not
     /// on a switch to a window that happens to be idle.
     private @Nullable String lastStatusKey;
+    /// The selected task's own transcript on this machine, for a session the
+    /// pane does not show — one running in a terminal of its own.
+    private TerminalSession.@Nullable ReplySource taskSource;
     private @Nullable String lastStatus;
 
     /// Every category's repository, for the mirror's qualified issue links
@@ -885,7 +889,19 @@ public class TerminalPane {
     /// or no Claude session is recorded for it.
     private TerminalSession.@Nullable ReplySource replySource() {
         TerminalSession shown = session;
-        return shown == null ? null : shown.replySource();
+        TerminalSession.ReplySource own = shown == null ? null : shown.replySource();
+        return own != null ? own : taskSource;
+    }
+
+    /// The selected task's recorded local transcript (null: none, or not on
+    /// this machine): what the conversation lane and the reply copies read
+    /// when the shown session names none — a Claude the task runs outside the
+    /// app, say in Windows Terminal. FX thread.
+    // [impl->dsn~conversation-pane~4]
+    public void setTaskSource(@Nullable String cwd, @Nullable String sessionId) {
+        taskSource = cwd == null || sessionId == null ? null
+                : new TerminalSession.ReplySource(TmuxHost.LOCAL, new Task.ClaudeConfig(cwd, sessionId, null, null), sessionId);
+        conversation.show(replySource(), lastStatus);
     }
 
     /// Puts the shown chat's last reply on the clipboard as Markdown.
