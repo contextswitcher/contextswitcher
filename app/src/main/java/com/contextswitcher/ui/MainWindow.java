@@ -1848,7 +1848,7 @@ public class MainWindow {
     /// `full` jumps (desktop and switch actions); otherwise — a press on a
     /// header's name — a single click only goes to the category in the list.
     // [impl->dsn~category-jump~3]
-    // [impl->dsn~category-go-to~1]
+    // [impl->dsn~category-go-to~2]
     private void openCategoryJump(boolean full) {
         ListView<Object> list = taskList;
         if (list == null || list.getScene() == null) {
@@ -1962,9 +1962,10 @@ public class MainWindow {
     /// Closes the popup, remembers the pick as recent, switches to the
     /// category's virtual desktop, selects its header in the list and then
     /// switches to the category, as the header's switch button does — unless
-    /// not `full`: then it only selects the header.
+    /// not `full`: then it only switches the desktop when the category lives
+    /// on another one, and selects the header.
     // [impl->dsn~category-jump~3]
-    // [impl->dsn~category-go-to~1]
+    // [impl->dsn~category-go-to~2]
     private void jumpToCategory(Popup popup, CategoryJump.@Nullable Row row, boolean full) {
         if (row == null || row.header()) {
             return;
@@ -1975,21 +1976,25 @@ public class MainWindow {
         if (scopeCategory != null && !scopeCategory.equals(group)) {
             scopeToCategory(null);
         }
-        if (!full) {
-            Platform.runLater(() -> selectJumpedCategory(group));
-            return;
-        }
-        saveEditorIfDirty();
-        // Like the header's switch button: the category's own switch actions.
+        // Like the header's switch button: the category's own switch actions —
+        // only for the full jump; Go to only selects.
         // [impl->dsn~category-switch~1]
-        Task task = Task.forCategory(group, groupDefaults(group).remote());
-        String desktop = groupDesktop(group);
-        if (desktop == null) {
-            // After the scope's deferred rebuild.
-            Platform.runLater(() -> {
+        Runnable arrive;
+        if (full) {
+            saveEditorIfDirty();
+            Task task = Task.forCategory(group, groupDefaults(group).remote());
+            arrive = () -> {
                 selectJumpedCategory(group);
                 onSwitch.accept(task);
-            });
+            };
+        } else {
+            arrive = () -> selectJumpedCategory(group);
+        }
+        String desktop = groupDesktop(group);
+        // Go to stays on this desktop when the category is already there.
+        if (desktop == null || (!full && desktop.equals(activeDesktop))) {
+            // After the scope's deferred rebuild.
+            Platform.runLater(arrive);
             return;
         }
         // Read the new desktop before selecting: the poller reporting it later
@@ -2001,8 +2006,7 @@ public class MainWindow {
                     if (active.read()) {
                         updateActiveDesktop(active.name());
                     }
-                    selectJumpedCategory(group);
-                    onSwitch.accept(task);
+                    arrive.run();
                 })));
     }
 

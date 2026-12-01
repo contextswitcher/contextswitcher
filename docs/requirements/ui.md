@@ -2881,7 +2881,7 @@ Needs: impl, utest
 `dsn~category-search~4`
 
 There is one filter field, the list's find bar (`dsn~task-find~9`); a category is searched by scoping that field to it (`~3`, Carl, 2026-09-16 — `~2` put a second search field in a row under a selected category header).
-The selected category's *Find task…* row (`dsn~category-action-rows~1`) calls `MainWindow.scopeToCategory`; `~3` also scoped on a press on the header's name, which now opens the go-to popup (`dsn~category-go-to~1`). The name appears as a chip inside the find field, between the magnifier and the text, the prompt becomes "Find in <name>…", and the keyboard moves into the field, so typing searches that category. The rest of the header still opens the category config (`dsn~group-config-create~9`); the press is consumed, and acts on press rather than click for the arrow's reason (`dsn~collapse-on-press~1`).
+The selected category's *Find task…* row (`dsn~category-action-rows~1`) calls `MainWindow.scopeToCategory`; `~3` also scoped on a press on the header's name, which now opens the go-to popup (`dsn~category-go-to~2`). The name appears as a chip inside the find field, between the magnifier and the text, the prompt becomes "Find in <name>…", and the keyboard moves into the field, so typing searches that category. The rest of the header still opens the category config (`dsn~group-config-create~9`); the press is consumed, and acts on press rather than click for the arrow's reason (`dsn~collapse-on-press~1`).
 While scoped, `rebuildRows` keeps only the category's entries (ungrouped tasks, other categories and other categories' done tasks leave the list) and force-expands it; the scoped category stays even when nothing in it matches. A query then narrows it like any find — the same `TaskSearch` matching on the search worker, the queue-message fallback included — and the find bar's match count counts its hits.
 The chip's × (`find-scope-remove`, tooltip "Search all categories"), or Backspace at the start of the field, removes the scope; the typed query stays and searches every category again. Escape clears the query as before and keeps the scope.
 Nothing about the scope appears or moves on hover. GemsFX's `TagsField` was considered for the chip, but it commits typed text into tags on Enter, while here Enter selects the first match and the typed text is always the query — so the chip is a plain `HBox` (`find-scope-chip`) inside the existing search box.
@@ -2916,10 +2916,11 @@ Covers:
 Needs: impl, utest
 
 ### Go to category from the header name
-`dsn~category-go-to~1`
+`dsn~category-go-to~2`
 
 Pressing a category header's **name** (`TaskListCell` label `group-name-label`, hand cursor, tooltip "Go to category… (recent first)") opens the `Ctrl+J` popup (`dsn~category-jump~3`) in a light form, like Android's *Go to category* (`dsn~android-recent-categories~2`): prompt "Go to category…", the same rows with the recent five on top, a single click or Enter (or *Go*) goes.
-Going only selects the category's header, expanding it and lifting a find scope to another category, and records the pick as recent — no virtual-desktop switch and no switch actions, so a quick look or a message to another task does not leave the current context (Oliver, 2026-12-01: the airplane's jump is "too strong … dauert zu lange … nur kurz was an einen anderen Task senden").
+Going selects the category's header, expanding it and lifting a find scope to another category, and records the pick as recent — no switch actions, so a quick look or a message to another task does not leave the current context (Oliver, 2026-12-01: the airplane's jump is "too strong … dauert zu lange … nur kurz was an einen anderen Task senden").
+A category on another virtual desktop (one under "Other desktops") focuses that desktop first, as the full jump does; one on the active desktop, or with none, stays put. `~1` never switched the desktop (Oliver, 2026-12-01: "If I click on a category of another desktop, desktop needs to be switched, too").
 The airplane button and `Ctrl+J` keep the full jump.
 The press is consumed and acts on press, for the arrow's reason (`dsn~collapse-on-press~1`).
 

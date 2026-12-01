@@ -92,7 +92,7 @@ class CategoryJumpUiTest {
 
     /// A press on a header's name opens the light go-to popup; one click on a
     /// name selects that category.
-    // [utest->dsn~category-go-to~1]
+    // [utest->dsn~category-go-to~2]
     @Test
     void headerNameOpensGoToAndOneClickSelects() throws Exception {
         Path dir = UiTestSupport.tasksDir;

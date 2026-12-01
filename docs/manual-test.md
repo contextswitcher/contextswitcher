@@ -1588,6 +1588,7 @@ Needs a real remote with a Claude worktree task, a locally authenticated `gh`, a
 ## Task list redesign (2026-09-16: `dsn~category-search~4`, `dsn~task-row-hover-actions~7`, `dsn~pr-state-indicator~3`, `dsn~running-task-accent~1`, `dsn~category-header-path~1`, `dsn~task-create-ui~15`)
 
 - [ ] Select a category header, click its **Find task…** row → the name appears as a chip in the find field, only that category stays in the list, and typing searches it; the rest of the header still opens the config.
+- [ ] Windows: press a category header's **name**, click a category under *Other desktops* → that virtual desktop comes to the front and the category is selected, its switch actions do not run (`dsn~category-go-to~2`); one under *This desktop* stays on the current desktop.
 - [ ] The chip's × (or Backspace at the start of the field) → every category is back, the typed query still applies.
 - [ ] Hover a task row → the gutter (toggle · link · [refactorings] | delete) appears at the right end, over the title's end; the title does not move or re-truncate, and the link/note icons right of it stay clickable.
 - [ ] The toggle is an accent-coloured pause on an active task (suspends, confirmed) and play on a suspended one (resumes and switches).
