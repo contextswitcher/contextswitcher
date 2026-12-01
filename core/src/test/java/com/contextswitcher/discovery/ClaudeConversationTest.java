@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-// [utest->dsn~conversation-pane~3]
+// [utest->dsn~conversation-pane~4]
 // [utest->dsn~android-conversation~2]
 class ClaudeConversationTest {
 

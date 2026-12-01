@@ -10,6 +10,9 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
 import com.contextswitcher.queue.SendResult;
+import com.contextswitcher.tasks.Task;
+import com.contextswitcher.terminal.OwnedStatus;
+import com.contextswitcher.terminal.TmuxHost;
 import com.contextswitcher.terminal.LocalClaudeLauncher;
 import com.contextswitcher.terminal.PtyTtyConnector;
 import com.contextswitcher.terminal.TmuxMirrorCommands;
@@ -39,12 +42,28 @@ final class OwnedSession implements TerminalSession {
     private final PtyProcess process;
     private final JediTermFxWidget widget;
     private final View view;
+    private final String cwd;
+    private final @Nullable String sessionId;
 
-    private OwnedSession(String taskId, PtyProcess process, JediTermFxWidget widget, View view) {
+    private OwnedSession(String taskId, PtyProcess process, JediTermFxWidget widget, View view,
+            String cwd, @Nullable String sessionId) {
         this.taskId = taskId;
         this.process = process;
         this.widget = widget;
         this.view = view;
+        this.cwd = cwd;
+        this.sessionId = sessionId;
+    }
+
+    /// The session id `command` pins (`--session-id`) or continues
+    /// (`--resume`); null when it names none.
+    static @Nullable String sessionIdOf(List<String> command) {
+        for (int i = 0; i + 1 < command.size(); i++) {
+            if (command.get(i).equals("--session-id") || command.get(i).equals("--resume")) {
+                return command.get(i + 1);
+            }
+        }
+        return null;
     }
 
     /// Starts `command` in a ConPTY rooted at `cwd`, shown in a terminal `view`
@@ -66,7 +85,7 @@ final class OwnedSession implements TerminalSession {
                 .setUseWinConPty(true)
                 .start();
         JediTermFxWidget widget = view.liveWidget(new PtyTtyConnector(process, command), false);
-        return new OwnedSession(taskId, process, widget, view);
+        return new OwnedSession(taskId, process, widget, view, cwd, sessionIdOf(command));
     }
 
     boolean isAlive() {
@@ -171,15 +190,21 @@ final class OwnedSession implements TerminalSession {
         return true;
     }
 
-    /// An owned session publishes no tmux options.
+    /// The key its hooks report under ([OwnedStatus]): a finished reply
+    /// reads the conversation again, as for a tmux window.
+    // [impl->dsn~conversation-pane~4]
     @Override
     public @Nullable String statusKey() {
-        return null;
+        return OwnedStatus.key(taskId);
     }
 
+    /// The transcript the command pinned, on this machine: the conversation
+    /// lane and the reply copies read it directly.
+    // [impl->dsn~conversation-pane~4]
     @Override
     public @Nullable ReplySource replySource() {
-        return null;
+        String id = sessionId;
+        return id == null ? null : new ReplySource(TmuxHost.LOCAL, new Task.ClaudeConfig(cwd, id, null, null), id);
     }
 
     /// Its files are on this machine already.
