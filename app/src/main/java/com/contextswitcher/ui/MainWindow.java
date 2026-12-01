@@ -624,6 +624,19 @@ public class MainWindow {
     /// [impl->dsn~extension-connection-indicator~2]
     private Consumer<Task> onBrowserSwitch = task -> { };
 
+    /// What a switch of a task would run, and the run of single actions —
+    /// the row menu's `Switch` submenu; set by `Main`, empty until then.
+    // [impl->dsn~switch-submenu~1]
+    private Function<Task, SwitchMenu.Targets> switchTargets = task -> new SwitchMenu.Targets(task, List.of());
+    private BiConsumer<Task, Set<String>> onSwitchOnly = (task, only) -> { };
+
+    /// Installs the `Switch` submenu's handlers (see [#switchTargets]).
+    // [impl->dsn~switch-submenu~1]
+    public void setSwitchActions(Function<Task, SwitchMenu.Targets> targets, BiConsumer<Task, Set<String>> run) {
+        this.switchTargets = targets;
+        this.onSwitchOnly = run;
+    }
+
     /// Installs the browser-only switch handler (see [#onBrowserSwitch]).
     // [impl->dsn~extension-connection-indicator~2]
     public void setOnBrowserSwitch(Consumer<Task> handler) {
@@ -1358,7 +1371,8 @@ public class MainWindow {
                 task -> creations.get(task.id()),
                 this::groupAutoQuery, this::openAutoSearch,
                 group -> openCategoryJump(false), this::scopeToCategory, this::groupPath, this::isCurrentGroup, this::syncGroupsMenu,
-                this::sessionStopped, this::syncLocalSessions, task -> todoLines.apply(task.id())));
+                this::sessionStopped, this::syncLocalSessions, task -> todoLines.apply(task.id()),
+                task -> switchTargets.apply(freshTask(task)), (task, only) -> onSwitchOnly.accept(task, only)));
         // A session started or ended flips its row's pause/play toggle.
         // [impl->dsn~task-row-hover-actions~7]
         // A started or exited owned session changes its row's dot, and the

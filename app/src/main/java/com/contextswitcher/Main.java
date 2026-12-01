@@ -1016,6 +1016,12 @@ public class Main extends Application {
         // The toolbar globe: the browser action alone, otherwise a plain play.
         // [impl->dsn~extension-connection-indicator~2]
         window.setOnBrowserSwitch(task -> switchTo(orchestrator, files, task, Set.of("browser")));
+        // The row menu's Switch submenu: each action, folder and URL alone.
+        // [impl->dsn~switch-submenu~1]
+        window.setSwitchActions(task -> {
+            Task effective = withCategoryDefaults(files, task);
+            return new com.contextswitcher.ui.SwitchMenu.Targets(effective, orchestrator.configuredActions(effective));
+        }, (task, only) -> switchTo(orchestrator, files, task, only));
         // A resume the browser triggered: everything but the browser action.
         // [impl->dsn~browser-tab-selects-task~7]
         window.setOnTabResume(task -> switchToExceptBrowser(orchestrator, files, task));

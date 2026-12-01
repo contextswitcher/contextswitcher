@@ -423,6 +423,12 @@ public class TaskListCell extends ListCell<Object> {
     /// tasks; the `Runnable` re-enables the header's sync button.
     // [impl->dsn~local-category-session-import~1]
     private final BiConsumer<String, Runnable> onSyncLocalSessions;
+    /// What the row menu's `Switch` submenu ([SwitchMenu]) offers, asked as
+    /// the menu opens so the category is read on right-click only; and the
+    /// run of single actions from it.
+    // [impl->dsn~switch-submenu~1]
+    private final Function<Task, SwitchMenu.Targets> switchTargets;
+    private final BiConsumer<Task, java.util.Set<String>> onSwitchOnly;
 
     public TaskListCell(Consumer<Task> onSwitch, Consumer<Task> onOpenInIntellij,
             Consumer<Task> onRename, Consumer<Task> onDelete,
@@ -463,8 +469,12 @@ public class TaskListCell extends ListCell<Object> {
             Function<Task, javafx.scene.control.@Nullable Menu> syncGroupsMenu,
             Predicate<Task> sessionStopped,
             BiConsumer<String, Runnable> onSyncLocalSessions,
-            Function<Task, List<TodoTxt.Line>> todoLines) {
+            Function<Task, List<TodoTxt.Line>> todoLines,
+            Function<Task, SwitchMenu.Targets> switchTargets,
+            BiConsumer<Task, java.util.Set<String>> onSwitchOnly) {
         this.todoLines = todoLines;
+        this.switchTargets = switchTargets;
+        this.onSwitchOnly = onSwitchOnly;
         this.onSyncLocalSessions = onSyncLocalSessions;
         this.syncGroupsMenu = syncGroupsMenu;
         this.sessionStopped = sessionStopped;
@@ -736,8 +746,11 @@ public class TaskListCell extends ListCell<Object> {
         ContextMenu menu = new ContextMenu();
         // The keyboard-reachable counterpart of the hover play button.
         // [impl->dsn~task-row-hover-actions~7]
-        MenuItem switchItem = new MenuItem("Switch");
-        switchItem.setOnAction(event -> switchTask(task));
+        // [impl->dsn~switch-submenu~1]
+        javafx.scene.control.Menu switchItem = new javafx.scene.control.Menu("Switch");
+        menu.addEventHandler(javafx.stage.WindowEvent.WINDOW_SHOWING,
+                event -> SwitchMenu.fill(switchItem, switchTargets.apply(task),
+                        () -> switchTask(task), onSwitchOnly));
         // Adds a bare `intellij:` section if the task lacks one, then switches —
         // opening the project in IntelliJ just as pressing play would.
         // [impl->dsn~open-in-intellij~3]
