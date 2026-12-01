@@ -10,6 +10,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
 import com.contextswitcher.ssh.SshCommandRunner;
+import com.contextswitcher.terminal.TmuxHost;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.jspecify.annotations.Nullable;
@@ -19,7 +20,7 @@ import org.tinylog.Logger;
 /// read from the session transcript
 /// (`~/.claude/projects/<encoded-cwd>/<session>.jsonl`). The terminal shows
 /// both in one stream of rendered text; the transcript names the speaker.
-// [impl->dsn~conversation-pane~3]
+// [impl->dsn~conversation-pane~4]
 // [impl->dsn~android-conversation~2]
 public class ClaudeConversation {
 
@@ -64,20 +65,38 @@ public class ClaudeConversation {
                 "|", "tail", "-n", String.valueOf(TAIL_LINES));
     }
 
+    /// What [#command] prints, read from a transcript on this machine.
+    static String local(java.nio.file.Path file, int skip) {
+        java.util.function.Predicate<String> role = LocalTranscript.matching("role.:.assistant")
+                .or(LocalTranscript.matching("role.:.user"));
+        java.util.function.Predicate<String> bulk = LocalTranscript.matching("{.tool_use_id.:")
+                .or(LocalTranscript.matching("{.type.:.tool_"))
+                .or(LocalTranscript.matching("{.type.:.thinking."))
+                .or(LocalTranscript.matching(".type.:.api-request"));
+        return LocalTranscript.lines(file, skip, role.and(bulk.negate()), true, TAIL_LINES);
+    }
+
     /// The messages of session `sessionId` on `host`, oldest first: what
     /// earlier reads brought plus everything since — the read starts at the
     /// last known message, which may have grown, and replaces it. The first
     /// read brings the recent end ([#TAIL_LINES]). A transcript that cannot
-    /// be read leaves what is known. Blocking.
+    /// be read leaves what is known. On [TmuxHost#LOCAL] — this machine —
+    /// the transcript is read directly ([LocalTranscript]). Blocking.
     public List<Message> fetch(String host, String cwd, String sessionId) {
         String key = host + "\n" + sessionId;
         Chat before = known.getOrDefault(key, EMPTY);
         int skip = Math.max(0, before.lastStart() - 1);
-        SshCommandRunner.SshResult result = ssh.run(host, command(cwd, sessionId, skip));
-        if (!result.ok()) {
-            Logger.debug("Cannot read transcript {} on {}: {}", sessionId, host, result.stderr().strip());
+        String output;
+        if (TmuxHost.isLocal(host)) {
+            output = local(LocalTranscript.file(cwd, sessionId), skip);
+        } else {
+            SshCommandRunner.SshResult result = ssh.run(host, command(cwd, sessionId, skip));
+            if (!result.ok()) {
+                Logger.debug("Cannot read transcript {} on {}: {}", sessionId, host, result.stderr().strip());
+            }
+            output = result.stdout();
         }
-        Chat fresh = read(result.stdout(), skip);
+        Chat fresh = read(output, skip);
         if (fresh.messages().isEmpty()) {
             return before.messages();
         }
