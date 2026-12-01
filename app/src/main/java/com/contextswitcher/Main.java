@@ -892,7 +892,7 @@ public class Main extends Application {
                         .filter(entry -> entry instanceof TaskEntry.Loaded loaded && loaded.id().equals(id))
                         .map(entry -> ((TaskEntry.Loaded) entry).task())
                         .findFirst().orElse(null));
-        // [impl->dsn~conversation-pane~3]
+        // [impl->dsn~conversation-pane~4]
         terminalPane.setConversationActions(this::openUrl, queuePane::compose);
         MainWindow window = new MainWindow(taskEntries, taskFolders,
                 task -> switchTo(orchestrator, files, task),
@@ -1251,7 +1251,8 @@ public class Main extends Application {
                         // [impl->dsn~message-queue-delayed-send~4]
                         queuePane.sendDelayed(withOwned);
                         // [impl->dsn~terminal-markdown-copy~1]
-                        terminalPane.showStatuses(statuses);
+                        // App-hosted sessions included: their finished replies refresh too.
+                        terminalPane.showStatuses(withOwned);
                     });
                 },
                 // [impl->dsn~claude-mode-report~2]

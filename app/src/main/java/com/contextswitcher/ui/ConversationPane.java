@@ -27,7 +27,7 @@ import org.jspecify.annotations.Nullable;
 /// messages on one side, Claude's replies — Markdown rendered — on the other,
 /// read from the transcript rather than off the screen. Read-only; **Reply**
 /// on a message starts an answer in the queue's add box.
-// [impl->dsn~conversation-pane~3]
+// [impl->dsn~conversation-pane~4]
 final class ConversationPane {
 
     /// Reads a session's recent messages; blocking ([ClaudeConversation#fetch]).

@@ -289,7 +289,7 @@ public class TerminalPane {
 
     // [impl->dsn~terminal-markdown-copy~1]
     private final ClaudeReplies replies;
-    // [impl->dsn~conversation-pane~3]
+    // [impl->dsn~conversation-pane~4]
     private final ConversationPane conversation;
 
     /// `autoCopyReplies`: copy each finished reply of the mirrored chat.
@@ -874,7 +874,7 @@ public class TerminalPane {
                 && ("waiting".equals(status) || "done".equals(status));
         lastStatusKey = key;
         lastStatus = status;
-        // [impl->dsn~conversation-pane~3]
+        // [impl->dsn~conversation-pane~4]
         conversation.show(replySource(), status);
         if (finished && autoCopyReplies) {
             copyLastReply(null);
@@ -997,14 +997,14 @@ public class TerminalPane {
     }
 
     /// The **Conversation** lane: the shown session's chat as who said what.
-    // [impl->dsn~conversation-pane~3]
+    // [impl->dsn~conversation-pane~4]
     public Node conversation() {
         return conversation.getRoot();
     }
 
     /// Where a link clicked in the conversation goes, and where **Reply** on
     /// a message puts its quote (called by `Main`).
-    // [impl->dsn~conversation-pane~3]
+    // [impl->dsn~conversation-pane~4]
     public void setConversationActions(Consumer<String> openUrl, Consumer<String> replyComposer) {
         conversation.setActions(openUrl, replyComposer);
     }

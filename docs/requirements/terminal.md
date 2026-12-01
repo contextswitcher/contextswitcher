@@ -467,7 +467,7 @@ Covers:
 Needs: impl, utest
 
 ### Conversation lane
-`dsn~conversation-pane~3`
+`dsn~conversation-pane~4`
 
 A **Conversation** lane (a dock tab behind **Terminal**, movable like every lane) shows the chat of the session the terminal shows as bubbles: the user's messages right, in the accent tint, Claude's replies left with their Markdown rendered (`ConversationPane`, a JabRef ChatPane, MADR 0040).
 Nothing is taken off the screen: the source is the session transcript, as for `dsn~terminal-markdown-copy~1`, read over the side channel with `grep` for user and assistant lines minus tool calls, tool results, thinking and logged API requests (`ClaudeConversation`).
@@ -482,6 +482,9 @@ A line of dashes in a user message gets a blank line before it, so Markdown does
 * Links open through the app's URL opener.
 
 The lane is read-only; a session without a recorded session id shows a hint instead.
+
+An app-owned session (`dsn~terminal-owned-session~6`) has its transcript on this machine: its session id is the one its command pins (`--session-id`) or resumes (`--resume`), its host `TmuxHost.LOCAL`, and `ClaudeConversation` and `ClaudeReplies` read the file directly (`LocalTranscript`) — Windows has no `sh` or `grep` to run the pipelines — with the same filtering, numbering and tail, so the parsers see the text a remote would have sent.
+Its status hooks (`OwnedStatus`) reach `TerminalPane.showStatuses` under its key like a tmux window's status, so a finished reply reads the conversation again and the automatic reply copy works there too.
 
 `main.css` gives the pane what the app's stylesheets take from it: ChatPane's Modena color lookups mapped to the theme's, and list cells as tall as their content — AtlantaFX fixes them at `3em` and ShellFX's density at `1.8em` with a three-class selector (`.density-s .list-view .list-cell`), which cut every bubble to one line and let long ones run into their neighbours.
 `ConversationInWindowUiTest` checks the bubbles inside the real main window, where alone the ShellFX rule applies.
