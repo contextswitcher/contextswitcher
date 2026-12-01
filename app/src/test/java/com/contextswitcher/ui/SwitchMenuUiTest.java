@@ -1,0 +1,53 @@
+package com.contextswitcher.ui;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.contextswitcher.tasks.Task;
+import com.contextswitcher.tasks.TaskStatus;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import javafx.scene.control.Menu;
+import javafx.scene.control.MenuItem;
+import io.gitlab.fxlabs.testfx.junit.jupiter.TestFxApplication;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+
+/// The row menu's `Switch` submenu (`dsn~switch-submenu~1`): one folder alone,
+/// unconfigured actions greyed. Menus need the toolkit, hence a UI test.
+@Tag("ui")
+@TestFxApplication(UiTestSupport.TestApp.class)
+class SwitchMenuUiTest {
+
+    // [utest->dsn~switch-submenu~1]
+    @Test
+    void folderElementRunsAloneAndUnconfiguredActionsAreGreyed() {
+        Task task = new Task("t", "T", TaskStatus.ACTIVE, null, null, null, null, null, null, null,
+                List.of("C:\\a", "C:\\b"), List.of(), List.of("https://stored"), null, null, "", false);
+        List<Task> ran = new ArrayList<>();
+        List<Set<String>> only = new ArrayList<>();
+        Menu menu = new Menu("Switch");
+        SwitchMenu.fill(menu, new SwitchMenu.Targets(task, List.of("folder")), () -> { },
+                (narrowed, actions) -> {
+                    ran.add(narrowed);
+                    only.add(actions);
+                });
+
+        assertEquals("All actions", menu.getItems().getFirst().getText());
+        Menu folders = (Menu) item(menu, "Folders");
+        assertFalse(folders.isDisable());
+        assertTrue(item(menu, "Browser URLs").isDisable());
+        assertTrue(item(menu, "tmux window").isDisable());
+
+        folders.getItems().get(1).fire();
+        assertEquals(List.of("C:\\b"), ran.getFirst().folders());
+        assertEquals(List.of(), ran.getFirst().storedTabs());
+        assertEquals(Set.of("folder"), only.getFirst());
+    }
+
+    private static MenuItem item(Menu menu, String text) {
+        return menu.getItems().stream().filter(i -> text.equals(i.getText())).findFirst().orElseThrow();
+    }
+}

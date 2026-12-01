@@ -255,9 +255,9 @@ public class TaskListCell extends ListCell<Object> {
     // [impl->dsn~auto-category-placeholder-row~2]
     private final Consumer<String> onOpenAutoSearch;
 
-    /// Scopes the find field to a category by name — a press on the header's
-    /// name drops it into the field as a chip. [impl->dsn~category-search~3]
-    private final Consumer<String> onScopeCategory;
+    /// A press on the header's name: opens the go-to-category popup.
+    /// [impl->dsn~category-go-to~2]
+    private final Consumer<String> onCategoryName;
     /// Scopes the find field to a category (never lifts the scope) — the
     /// "Find task…" row. [impl->dsn~category-action-rows~1]
     private final Consumer<String> onFindInCategory;
@@ -423,6 +423,12 @@ public class TaskListCell extends ListCell<Object> {
     /// tasks; the `Runnable` re-enables the header's sync button.
     // [impl->dsn~local-category-session-import~1]
     private final BiConsumer<String, Runnable> onSyncLocalSessions;
+    /// What the row menu's `Switch` submenu ([SwitchMenu]) offers, asked as
+    /// the menu opens so the category is read on right-click only; and the
+    /// run of single actions from it.
+    // [impl->dsn~switch-submenu~1]
+    private final Function<Task, SwitchMenu.Targets> switchTargets;
+    private final BiConsumer<Task, java.util.Set<String>> onSwitchOnly;
 
     public TaskListCell(Consumer<Task> onSwitch, Consumer<Task> onOpenInIntellij,
             Consumer<Task> onRename, Consumer<Task> onDelete,
@@ -457,21 +463,25 @@ public class TaskListCell extends ListCell<Object> {
             Function<Task, @Nullable Creation> creationOf,
             Function<String, @Nullable String> groupAutoQuery,
             Consumer<String> onOpenAutoSearch,
-            Consumer<String> onScopeCategory, Consumer<String> onFindInCategory,
+            Consumer<String> onCategoryName, Consumer<String> onFindInCategory,
             Function<String, @Nullable String> groupPath,
             Predicate<String> groupCurrent,
             Function<Task, javafx.scene.control.@Nullable Menu> syncGroupsMenu,
             Predicate<Task> sessionStopped,
             BiConsumer<String, Runnable> onSyncLocalSessions,
-            Function<Task, List<TodoTxt.Line>> todoLines) {
+            Function<Task, List<TodoTxt.Line>> todoLines,
+            Function<Task, SwitchMenu.Targets> switchTargets,
+            BiConsumer<Task, java.util.Set<String>> onSwitchOnly) {
         this.todoLines = todoLines;
+        this.switchTargets = switchTargets;
+        this.onSwitchOnly = onSwitchOnly;
         this.onSyncLocalSessions = onSyncLocalSessions;
         this.syncGroupsMenu = syncGroupsMenu;
         this.sessionStopped = sessionStopped;
         this.creationOf = creationOf;
         this.groupAutoQuery = groupAutoQuery;
         this.onOpenAutoSearch = onOpenAutoSearch;
-        this.onScopeCategory = onScopeCategory;
+        this.onCategoryName = onCategoryName;
         this.onFindInCategory = onFindInCategory;
         this.groupPath = groupPath;
         this.groupCurrent = groupCurrent;
@@ -736,8 +746,11 @@ public class TaskListCell extends ListCell<Object> {
         ContextMenu menu = new ContextMenu();
         // The keyboard-reachable counterpart of the hover play button.
         // [impl->dsn~task-row-hover-actions~7]
-        MenuItem switchItem = new MenuItem("Switch");
-        switchItem.setOnAction(event -> switchTask(task));
+        // [impl->dsn~switch-submenu~1]
+        javafx.scene.control.Menu switchItem = new javafx.scene.control.Menu("Switch");
+        menu.addEventHandler(javafx.stage.WindowEvent.WINDOW_SHOWING,
+                event -> SwitchMenu.fill(switchItem, switchTargets.apply(task),
+                        () -> switchTask(task), onSwitchOnly));
         // Adds a bare `intellij:` section if the task lacks one, then switches —
         // opening the project in IntelliJ just as pressing play would.
         // [impl->dsn~open-in-intellij~3]
@@ -827,43 +840,67 @@ public class TaskListCell extends ListCell<Object> {
         }
 
         // "Tags" submenu — toggle any selectable tag (configured or already in
-        // use) on the task without hand-editing YAML. Shown only when at least
-        // one tag exists anywhere.
+        // use) on the task without hand-editing YAML, or add a new one.
         // [impl->dsn~task-tag-filter~2]
-        javafx.scene.control.@Nullable Menu tagsMenu =
-                tagsSubmenu(task.tags(), name -> onToggleTag.accept(task, name));
-        if (tagsMenu != null) {
-            menu.getItems().addAll(new SeparatorMenuItem(), tagsMenu);
-        }
+        menu.getItems().addAll(new SeparatorMenuItem(),
+                tagsSubmenu(task.tags(), name -> onToggleTag.accept(task, name)));
         return menu;
     }
 
     /// A "Tags" submenu of `CheckMenuItem`s — one per selectable tag (configured
     /// palette plus tags already in use), checked when `current` already carries
-    /// it (case-insensitive), toggling via `onToggle`. Null when no tag exists
-    /// anywhere (no submenu shown). Shared by the task row and the group header.
+    /// it (case-insensitive), toggling via `onToggle`, followed by "Add new…",
+    /// which asks for a name and toggles it on. Shared by the task row and the
+    /// group header.
     // [impl->dsn~task-tag-filter~2]
     // [impl->dsn~tag-selection-union~2]
-    private javafx.scene.control.@Nullable Menu tagsSubmenu(List<String> current,
+    // [impl->dsn~tag-add-new~1]
+    private javafx.scene.control.Menu tagsSubmenu(List<String> current,
             Consumer<String> onToggle) {
         List<String> names = selectableTagNames.get();
-        if (names.isEmpty()) {
-            return null;
-        }
         java.util.Set<String> have = new java.util.HashSet<>();
         for (String tag : current) {
             have.add(tag.toLowerCase(Locale.ROOT));
         }
         javafx.scene.control.Menu tagsMenu = new javafx.scene.control.Menu("Tags");
-        for (String name : names) {
-            // The item shows the tag as its palette-colored chip (the same
-            // rendering as the row chips), not as plain text.
-            javafx.scene.control.CheckMenuItem item = new javafx.scene.control.CheckMenuItem(
-                    null, TagChips.chip(name, tagColor.apply(name)));
-            item.setSelected(have.contains(name.toLowerCase(Locale.ROOT)));
-            item.setOnAction(event -> onToggle.accept(name));
-            tagsMenu.getItems().add(item);
+        // Checked tags first, then a separator, then the unchecked ones, so a
+        // long list does not hide what is already set.
+        // [impl->dsn~tags-submenu-checked-first~1]
+        for (boolean checked : new boolean[] {true, false}) {
+            int before = tagsMenu.getItems().size();
+            for (String name : names) {
+                if (have.contains(name.toLowerCase(Locale.ROOT)) != checked) {
+                    continue;
+                }
+                // The item shows the tag as its palette-colored chip (the same
+                // rendering as the row chips), not as plain text.
+                javafx.scene.control.CheckMenuItem item = new javafx.scene.control.CheckMenuItem(
+                        null, TagChips.chip(name, tagColor.apply(name)));
+                item.setSelected(checked);
+                item.setOnAction(event -> onToggle.accept(name));
+                tagsMenu.getItems().add(item);
+            }
+            if (!checked && before > 0 && tagsMenu.getItems().size() > before) {
+                tagsMenu.getItems().add(before, new SeparatorMenuItem());
+            }
         }
+        // A tag not offered yet: asked for by name and added straight away.
+        // [impl->dsn~tag-add-new~1]
+        MenuItem addNew = new MenuItem("Add new…");
+        addNew.setOnAction(event -> {
+            javafx.scene.control.TextInputDialog dialog = Alerts.owned(
+                    Alerts.windowOf(getListView()), new javafx.scene.control.TextInputDialog());
+            dialog.setTitle("Add tag");
+            dialog.setHeaderText(null);
+            dialog.setContentText("Tag:");
+            dialog.showAndWait().map(String::strip).filter(name -> !name.isEmpty())
+                    .filter(name -> !have.contains(name.toLowerCase(Locale.ROOT)))
+                    .ifPresent(onToggle);
+        });
+        if (!names.isEmpty()) {
+            tagsMenu.getItems().add(new SeparatorMenuItem());
+        }
+        tagsMenu.getItems().add(addNew);
         return tagsMenu;
     }
 
@@ -920,13 +957,10 @@ public class TaskListCell extends ListCell<Object> {
         menu.getItems().add(deleteGroup);
 
         // "Tags" submenu — toggle the group's own tags (inherited by every task
-        // in it), written to its CONTEXTSWITCHER.md. Shown only with a palette.
+        // in it), written to its CONTEXTSWITCHER.md.
         // [impl->dsn~task-tag-filter~2]
-        javafx.scene.control.@Nullable Menu tagsMenu =
-                tagsSubmenu(groupTagsOf.apply(group), name -> onToggleGroupTag.accept(group, name));
-        if (tagsMenu != null) {
-            menu.getItems().addAll(new SeparatorMenuItem(), tagsMenu);
-        }
+        menu.getItems().addAll(new SeparatorMenuItem(),
+                tagsSubmenu(groupTagsOf.apply(group), name -> onToggleGroupTag.accept(group, name)));
         return menu;
     }
 
@@ -964,11 +998,10 @@ public class TaskListCell extends ListCell<Object> {
         arrow.setOnMouseClicked(javafx.event.Event::consume);
         arrow.setOnMouseReleased(javafx.event.Event::consume);
 
-        // The name scopes the find field to this category (a chip in the
-        // field), and a second press lifts the scope again; the rest of the
-        // header still opens the config. Pressed, not clicked, for the arrow's
-        // reason above.
-        // [impl->dsn~category-search~3]
+        // The name opens the go-to-category popup (recent first, one click
+        // goes); the rest of the header still opens the config. Pressed, not
+        // clicked, for the arrow's reason above.
+        // [impl->dsn~category-go-to~2]
         Label label = new Label(header.name());
         label.setId("group-name-label");
         label.setMinWidth(0);
@@ -978,10 +1011,10 @@ public class TaskListCell extends ListCell<Object> {
         // [impl->dsn~current-category-highlight~3]
         label.getStyleClass().addAll(Styles.TEXT_BOLD, "group-name");
         label.setCursor(Cursor.HAND);
-        Tooltip.install(label, new Tooltip("Search in " + header.name() + " (click again: all categories)"));
+        Tooltip.install(label, new Tooltip("Go to category… (recent first)"));
         label.setOnMousePressed(event -> {
             if (event.getButton() == MouseButton.PRIMARY) {
-                onScopeCategory.accept(header.name());
+                onCategoryName.accept(header.name());
                 event.consume();
             }
         });

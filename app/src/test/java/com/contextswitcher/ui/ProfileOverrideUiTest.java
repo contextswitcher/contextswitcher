@@ -23,7 +23,7 @@ import static io.gitlab.fxlabs.testfx.util.FxRobotService.FX_ROBOT;
 /// — `Main` wires it before the window builds its bottom bar, which once hid
 /// it again — and offers the profiles `settings.yaml` defines at the moment
 /// the menu opens.
-// [utest->dsn~environment-profile-override~2]
+// [utest->dsn~environment-profile-override~3]
 @Tag("ui")
 @TestFxApplication(UiTestSupport.TestApp.class)
 class ProfileOverrideUiTest {

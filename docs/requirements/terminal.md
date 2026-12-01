@@ -171,7 +171,7 @@ Without it a task recorded only its `cwd`, and two tasks in one folder both fell
 The encoding replaces every character but an ASCII letter or digit with `-` — separators, dots, the drive colon, the backslashes and spaces: `C:\git-repositories\github.com\contextswitcher\contextswitcher` → `C--git-repositories-github-com-contextswitcher-contextswitcher`.
 With no unclaimed transcript the same placeholder offers a plain **start**.
 `Main.ownsSession` is the whole marker: on Windows, a task with no `remote:` and no `tmux:`.
-It is checked **before** the remote-window offer of `dsn~remote-window-choice~7`, and it is deliberately not gated on a `claude:` section — such a task has no host for that button to open a window on, and a local one whose creation died before the write-back would otherwise sit in the remote flow's placeholder with nothing to click.
+It is checked **before** the remote-window offer of `dsn~remote-window-choice~8`, and it is deliberately not gated on a `claude:` section — such a task has no host for that button to open a window on, and a local one whose creation died before the write-back would otherwise sit in the remote flow's placeholder with nothing to click.
 The directory is the `claude.cwd` a started session recorded, else the task's own `folder:` (seeded from the group defaults at creation, `dsn~group-config-apply~2`); a task naming neither has nowhere to run and keeps the plain "No tmux configured for this task." placeholder.
 
 Linux and macOS are untouched: they have a real tmux, and the mirror of `dsn~terminal-local-mirror~2` is the better answer — it detaches, survives an app restart, and carries the status dots.
@@ -467,7 +467,7 @@ Covers:
 Needs: impl, utest
 
 ### Conversation lane
-`dsn~conversation-pane~3`
+`dsn~conversation-pane~4`
 
 A **Conversation** lane (a dock tab behind **Terminal**, movable like every lane) shows the chat of the session the terminal shows as bubbles: the user's messages right, in the accent tint, Claude's replies left with their Markdown rendered (`ConversationPane`, a JabRef ChatPane, MADR 0040).
 Nothing is taken off the screen: the source is the session transcript, as for `dsn~terminal-markdown-copy~1`, read over the side channel with `grep` for user and assistant lines minus tool calls, tool results, thinking and logged API requests (`ClaudeConversation`).
@@ -482,6 +482,11 @@ A line of dashes in a user message gets a blank line before it, so Markdown does
 * Links open through the app's URL opener.
 
 The lane is read-only; a session without a recorded session id shows a hint instead.
+
+An app-owned session (`dsn~terminal-owned-session~6`) has its transcript on this machine: its session id is the one its command pins (`--session-id`) or resumes (`--resume`), its host `TmuxHost.LOCAL`, and `ClaudeConversation` and `ClaudeReplies` read the file directly (`LocalTranscript`) — Windows has no `sh` or `grep` to run the pipelines — with the same filtering, numbering and tail, so the parsers see the text a remote would have sent.
+A task on this machine (no `remote:` of its own or its category's) whose Claude runs outside the app — in Windows Terminal, say — has no shown session to name its transcript; the lane then reads the one the task file records (`claude.cwd`, `claude.sessionId`, `TerminalPane.setTaskSource`), and so do the reply copies.
+A long session's transcript runs to hundreds of megabytes, mostly tool output: the first local read looks only at its last 32 MB (the reply copies at the last 8 MB), and `LocalTranscript` remembers the byte offset of every line it kept, so a later read seeks to the last known message instead of reading the file again.
+Its status hooks (`OwnedStatus`) reach `TerminalPane.showStatuses` under its key like a tmux window's status, so a finished reply reads the conversation again and the automatic reply copy works there too.
 
 `main.css` gives the pane what the app's stylesheets take from it: ChatPane's Modena color lookups mapped to the theme's, and list cells as tall as their content — AtlantaFX fixes them at `3em` and ShellFX's density at `1.8em` with a three-class selector (`.density-s .list-view .list-cell`), which cut every bubble to one line and let long ones run into their neighbours.
 `ConversationInWindowUiTest` checks the bubbles inside the real main window, where alone the ShellFX rule applies.
@@ -790,7 +795,7 @@ Both commands change the **session**, not one turn: Claude keeps the picked mode
 Each sent half is remembered (`MainWindow.lastMode`/`rememberMode`, `java.util.prefs`; a null half never erases the other) and pre-selects the dialog's pickers, so the model the user keeps choosing is one Ctrl+Enter away.
 The dialog deliberately does **not** use the reported `@cs_model` (`dsn~claude-mode-report~2`) for this: a task being created has no session to report one.
 
-Two `QueuePane.modeBox` combos (first entry "as is" = null, read back by `QueuePane.modeValue`) carry the choice in every dialog that starts a chat: the `Add task…` dialog, where the pick reaches the fresh session through `ClaudeWindowLauncher.launch(…, mode)` — ahead of the context prompt — for both the live-task and the PR flow (`dsn~task-create-live~8`, `dsn~task-from-pr~6`) — and, as the last pick, the setup wizard's category setup session (`dsn~category-from-url~5`) — and the remote-window choice play and the terminal placeholder share (`dsn~remote-window-choice~7`). `Add plain task` writes only a file, so the pick is ignored there.
+Two `QueuePane.modeBox` combos (first entry "as is" = null, read back by `QueuePane.modeValue`) carry the choice in every dialog that starts a chat: the `Add task…` dialog, where the pick reaches the fresh session through `ClaudeWindowLauncher.launch(…, mode)` — ahead of the context prompt — for both the live-task and the PR flow (`dsn~task-create-live~8`, `dsn~task-from-pr~6`) — and, as the last pick, the setup wizard's category setup session (`dsn~category-from-url~5`) — and the remote-window choice play and the terminal placeholder share (`dsn~remote-window-choice~8`). `Add plain task` writes only a file, so the pick is ignored there.
 A window started without asking ran whatever the remote CLI defaults to, which is the wrong default for a choice that "differs from task to task" (field report 2026-09-12).
 Resuming an existing session (`dsn~start-claude-button~2`) asks nothing — that session already has a model and an effort, and the repair is about getting it back, not re-configuring it.
 

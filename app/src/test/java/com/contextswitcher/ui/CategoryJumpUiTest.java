@@ -4,7 +4,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Optional;
 
+import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.TextField;
 import javafx.application.Platform;
@@ -85,5 +88,44 @@ class CategoryJumpUiTest {
         awaitPresent(() -> list.getSelectionModel().getSelectedItem() instanceof TaskListCell.GroupHeader header
                 && header.name().equals("epsilon") ? Optional.of(true) : Optional.empty(),
                 "the epsilon header to be selected");
+    }
+
+    /// A press on a header's name opens the light go-to popup; one click on a
+    /// name selects that category.
+    // [utest->dsn~category-go-to~2]
+    @Test
+    void headerNameOpensGoToAndOneClickSelects() throws Exception {
+        Path dir = UiTestSupport.tasksDir;
+        Files.createDirectories(dir.resolve("zeta"));
+        Files.createDirectories(dir.resolve("eta"));
+        Files.writeString(dir.resolve("zeta").resolve("four.md"), "---\ntitle: four\nstatus: active\n---\n");
+        Files.writeString(dir.resolve("eta").resolve("five.md"), "---\ntitle: five\nstatus: active\n---\n");
+
+        ListView<Object> list = awaitPresent(() -> FX_ROBOT.selectNodes(ListView.class).fromAll()
+                .<ListView<Object>>map(view -> (ListView<Object>) view).findFirst(), "the task ListView");
+        awaitPresent(() -> list.getItems().stream()
+                .anyMatch(row -> row instanceof TaskEntry.Loaded loaded && loaded.id().equals("eta/five"))
+                ? Optional.of(true) : Optional.empty(), "the tasks to load");
+
+        Label name = awaitPresent(() -> FX_ROBOT.selectNodes(Label.class).fromAll()
+                .filter(node -> "group-name-label".equals(node.getId()) && "zeta".equals(node.getText())
+                        && node.isVisible())
+                .findFirst(), "the zeta header's name");
+        FX_ROBOT.mouse().moveTo(name).click();
+        TextField field = awaitPresent(() -> FX_ROBOT.selectNodes(TextField.class).fromAll()
+                .filter(node -> "category-jump-field".equals(node.getId())
+                        && "Go to category…".equals(node.getPromptText()))
+                .findFirst(), "the go-to popup");
+        Platform.runLater(() -> field.setText("eta"));
+        ListView<?> choices = awaitPresent(() -> FX_ROBOT.selectNodes(ListView.class).fromAll()
+                .filter(node -> "category-jump-list".equals(node.getId())).findFirst(), "the go-to list");
+        Node row = awaitPresent(() -> choices.lookupAll(".list-cell").stream()
+                .filter(cell -> cell instanceof ListCell<?> c && "eta".equals(c.getText())).findFirst(),
+                "the eta row");
+        FX_ROBOT.mouse().moveTo(row).click();
+
+        awaitPresent(() -> list.getSelectionModel().getSelectedItem() instanceof TaskListCell.GroupHeader header
+                && header.name().equals("eta") ? Optional.of(true) : Optional.empty(),
+                "the eta header to be selected");
     }
 }

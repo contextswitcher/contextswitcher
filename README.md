@@ -306,7 +306,7 @@ Recommended on the remote: `tmux set -g mouse on` (wheel scrolls inside tmux) an
 * **Colors** follow the app theme: Everforest under an Everforest theme, plain black or white otherwise. The mirror can only recolour ANSI 0–15, so a remote program emitting 24-bit colour keeps its own — see [Theme](#theme) for making Claude Code match.
 * **Scrollback, copy, Jump to bottom, Clear input** — the ordinary terminal affordances, plus a button that clears a half-typed prompt.
   `Ctrl`+wheel zooms the terminal font (`Ctrl`+`0` resets it); the size is remembered across restarts and applies to every task's terminal.
-* **Conversation** — a tab behind the terminal shows the same chat as bubbles, your messages on the right and Claude's replies on the left with their Markdown rendered; **Reply** on a message starts an answer in the queue ([`dsn~conversation-pane~3`](docs/requirements/terminal.md)).
+* **Conversation** — a tab behind the terminal shows the same chat as bubbles, your messages on the right and Claude's replies on the left with their Markdown rendered; **Reply** on a message starts an answer in the queue ([`dsn~conversation-pane~4`](docs/requirements/terminal.md)).
 * **Markdown copy** — a selection of Claude's text is copied as the Markdown Claude wrote, and **Copy reply** copies the whole last reply; `autoCopyReplies: true` copies each reply as it finishes.
 * **Links** — URLs are clickable, and so are issue numbers: `#17038` or `PR 17038` opens that issue or PR of the category's `repo:` (guessed from the checkout's git remote when the category names none). Hovering any link spells out its target in the status bar.
 * **Show diff** — pages the task workspace's uncommitted changes, or the last commit when the worktree is clean, through the remote's own git pager in a throwaway tmux window. With `@cs_commit` published and the category's `mainCheckout:` set, it still works after the session deleted its worktree — [see below](#let-claude-report-its-state-remote-setup).
@@ -402,7 +402,7 @@ screenProfiles:                         # first rule whose screen is connected w
     profile: desk
 ```
 
-The layers stack per key: `default`, then the screen-chosen profile, then the category's, then the status bar's override.
+The layers stack per key: `default`, then the screen-chosen profile, then the category's. A profile picked in the status bar replaces the screen-chosen and category ones: it applies alone over `default`, and picking it also gathers the windows of a `gatherWhen: docking` profile right away.
 The profile is re-applied once the set of screens has stayed the same for 3 s, and the override button shows it as `Automatic (desk)`.
 Windows only.
 

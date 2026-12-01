@@ -320,6 +320,10 @@ public class Main extends Application {
     // [impl->dsn~window-position-per-desktop~2]
     private @Nullable String positionDesktop;
     private @Nullable Stage stage;
+
+    /// Task switches run so far (FX thread) — a creation compares it before
+    /// and after its round-trips to tell whether the user switched elsewhere.
+    private long switches;
     private @Nullable WindowPositions windowPositions;
     private @Nullable TmuxStatusPoller statusPoller;
     private @Nullable PrStatePoller prStatePoller;
@@ -364,7 +368,7 @@ public class Main extends Application {
     /// The status bar's environment-profile override (null: none), laid over
     /// the category's profile on every switch. Session-only on purpose: a
     /// restart starts in the plain category look.
-    // [impl->dsn~environment-profile-override~2]
+    // [impl->dsn~environment-profile-override~3]
     private volatile @Nullable String profileOverride;
     /// What ContextSwitcher last told koppter, or took from it: the project of
     /// the category switched to and the context of the profile in effect.
@@ -888,7 +892,7 @@ public class Main extends Application {
                         .filter(entry -> entry instanceof TaskEntry.Loaded loaded && loaded.id().equals(id))
                         .map(entry -> ((TaskEntry.Loaded) entry).task())
                         .findFirst().orElse(null));
-        // [impl->dsn~conversation-pane~3]
+        // [impl->dsn~conversation-pane~4]
         terminalPane.setConversationActions(this::openUrl, queuePane::compose);
         MainWindow window = new MainWindow(taskEntries, taskFolders,
                 task -> switchTo(orchestrator, files, task),
@@ -936,6 +940,7 @@ public class Main extends Application {
                     mirroredTaskId = null;
                     terminalPane.blankThen(() ->
                             terminalPane.showMessage("Select a task to show its terminal."));
+                    terminalPane.setTaskSource(null, null);
                     queuePane.showTask(null);
                 },
                 terminalPane::focusTerminal,
@@ -1012,6 +1017,12 @@ public class Main extends Application {
         // The toolbar globe: the browser action alone, otherwise a plain play.
         // [impl->dsn~extension-connection-indicator~2]
         window.setOnBrowserSwitch(task -> switchTo(orchestrator, files, task, Set.of("browser")));
+        // The row menu's Switch submenu: each action, folder and URL alone.
+        // [impl->dsn~switch-submenu~1]
+        window.setSwitchActions(task -> {
+            Task effective = withCategoryDefaults(files, task);
+            return new com.contextswitcher.ui.SwitchMenu.Targets(effective, orchestrator.configuredActions(effective));
+        }, (task, only) -> switchTo(orchestrator, files, task, only));
         // A resume the browser triggered: everything but the browser action.
         // [impl->dsn~browser-tab-selects-task~7]
         window.setOnTabResume(task -> switchToExceptBrowser(orchestrator, files, task));
@@ -1091,7 +1102,7 @@ public class Main extends Application {
         // a task that borrows its category's `remote:` read "Open one on
         // null?". A cancelled dialog re-draws the placeholder, whose button
         // went dead for the round-trip that never started.
-        // [impl->dsn~remote-window-choice~7]
+        // [impl->dsn~remote-window-choice~8]
         // [impl->dsn~claude-mode-select~3]
         terminalPane.setWindowStarter(task -> {
             MainWindow.RemoteWindowChoice choice =
@@ -1108,12 +1119,15 @@ public class Main extends Application {
         // started breaks that start. [impl->dsn~busy-while-creating~2]
         terminalPane.disableBarWhile(creationsInFlight.greaterThan(0));
         window.disableRestartWhile(creationsInFlight.greaterThan(0));
-        // [impl->dsn~environment-profile-override~2]
+        // [impl->dsn~environment-profile-override~3]
         environmentProfile.onAutomatic(layers -> Platform.runLater(() -> window.showAutomaticProfile(layers)));
         window.installProfileOverride(
                 () -> EnvironmentProfiles.parse(readSettingsFile(configDir())).names(),
                 choice -> {
                     profileOverride = choice;
+                    // a pick asks for the look now: `gatherWhen: docking` sweeps too
+                    // [impl->dsn~environment-profile-gather-windows~4]
+                    windowGather.sweepOnNextGather();
                     // [impl->dsn~koppter-sync~1]
                     contextChanged(window);
                     window.statusBar().message("Applying "
@@ -1244,7 +1258,8 @@ public class Main extends Application {
                         // [impl->dsn~message-queue-delayed-send~4]
                         queuePane.sendDelayed(withOwned);
                         // [impl->dsn~terminal-markdown-copy~1]
-                        terminalPane.showStatuses(statuses);
+                        // App-hosted sessions included: their finished replies refresh too.
+                        terminalPane.showStatuses(withOwned);
                     });
                 },
                 // [impl->dsn~claude-mode-report~2]
@@ -2459,8 +2474,8 @@ public class Main extends Application {
     /// deliberately moved to another host must not be pulled back by the
     /// category it sits in — and the category's is what makes "claude" mean
     /// "tmux + claude" for a task that never recorded a host of its own
-    /// (`dsn~remote-window-choice~7`).
-    // [impl->dsn~remote-window-choice~7]
+    /// (`dsn~remote-window-choice~8`).
+    // [impl->dsn~remote-window-choice~8]
     static @Nullable String taskRemote(MainWindow.TaskFileAccess files, Task task) {
         return task.remote() != null ? task.remote()
                 : groupLink(files, taskGroup(task),
@@ -4377,11 +4392,11 @@ public class Main extends Application {
     /// new window id is written back as a real `tmux:` section (and, for Claude,
     /// a `claude:` cwd section) so the next play focuses it; then the task is
     /// selected and switched to, focusing the window and attaching the mirror.
-    // [impl->dsn~remote-window-choice~7]
+    // [impl->dsn~remote-window-choice~8]
     private void startRemoteWindow(SwitchOrchestrator orchestrator, TaskRepository repository,
             MainWindow.TaskFileAccess files, SshCommandRunner ssh, MessageSender sender,
             AppSettings settings, Task task, boolean withClaude, ClaudeMode mode) {
-        // The category's host when the task names none (`dsn~remote-window-choice~7`).
+        // The category's host when the task names none (`dsn~remote-window-choice~8`).
         String remote = taskRemote(files, task);
         ExecutorService executor = this.actionExecutor;
         MainWindow window = this.window;
@@ -4418,6 +4433,7 @@ public class Main extends Application {
         String repo = groupConfig.repo();
         String session = usualSession(repository, remote);
         boolean claudeAuto = settings.claudeAuto();
+        long switchesAtStart = switches;
         // The progress bar the Add-task flow puts on the row
         // (`dsn~task-create-progress~6`). This path does the very work that
         // one does — an ssh round-trip per step, ten seconds and more — and
@@ -4425,7 +4441,7 @@ public class Main extends Application {
         // 2026-09-12: "I clicked 'Claude' on this task and it just stalled. I
         // was expecting the 'usual' progress bar" — on a creation that had in
         // fact succeeded while the screenshot was being taken.
-        // [impl->dsn~remote-window-choice~7]
+        // [impl->dsn~remote-window-choice~8]
         // Counted in, because the shared `finishCreation` below counts out:
         // without this the in-flight counter went negative and the *next*
         // Add-task creation announced "Creating 0 tasks …".
@@ -4461,16 +4477,16 @@ public class Main extends Application {
             Platform.runLater(() -> {
                 // Clears the bar and reports the outcome exactly as the
                 // Add-task flow does, the failure alert included.
-                // [impl->dsn~remote-window-choice~7]
+                // [impl->dsn~remote-window-choice~8]
                 // A failure re-draws the placeholder (in `finishCreation`), so
                 // its buttons — dead for the round-trip — can be pressed again.
-                // [impl->dsn~remote-window-choice~7]
+                // [impl->dsn~remote-window-choice~8]
                 finishCreation(window, task.id(), created, remote, reason);
                 if (created == null) {
                     return;
                 }
                 writeRemoteWindowBack(orchestrator, repository, settings, files,
-                        task.id(), session, created, withClaude ? cwd : null, adoptedRemote);
+                        task.id(), session, created, withClaude ? cwd : null, adoptedRemote, switchesAtStart);
             });
         });
     }
@@ -4883,13 +4899,25 @@ public class Main extends Application {
         });
     }
 
+    /// Whether a creation that has just got its window switches to the task:
+    /// only while the user is still there — the task still selected, the app
+    /// still in front, and no switch run since the creation started. A Claude
+    /// creation takes half a minute and more; switching after the user moved
+    /// on pulled the terminal to the front out of nowhere (field report
+    /// 2026-11-30).
+    // [impl->dsn~remote-window-choice~8]
+    static boolean switchAfterCreation(String taskId, @Nullable String selectedTaskId, boolean appFocused,
+            long switchesAtStart, long switchesNow) {
+        return taskId.equals(selectedTaskId) && appFocused && switchesAtStart == switchesNow;
+    }
+
     /// Writes the freshly created window's `tmux:` (and, for Claude, `claude:`
     /// cwd) section back into the task file, then selects and switches to the
     /// task so the window is focused and the mirror attaches. FX thread.
-    // [impl->dsn~remote-window-choice~7]
+    // [impl->dsn~remote-window-choice~8]
     private void writeRemoteWindowBack(SwitchOrchestrator orchestrator, TaskRepository repository,
             AppSettings settings, MainWindow.TaskFileAccess files, String taskId, String session,
-            String windowId, @Nullable String claudeCwd, @Nullable String adoptedRemote) {
+            String windowId, @Nullable String claudeCwd, @Nullable String adoptedRemote, long switchesAtStart) {
         MainWindow window = this.window;
         if (window == null) {
             return;
@@ -4911,7 +4939,7 @@ public class Main extends Application {
         // A host borrowed from the category becomes the task's own: the window
         // now really is there, and every later action (mirror, focus, queue)
         // addresses a task by its `remote:`.
-        // [impl->dsn~remote-window-choice~7]
+        // [impl->dsn~remote-window-choice~8]
         if (adoptedRemote != null) {
             updated = TaskFileParser.withScalar(updated, "remote", adoptedRemote);
         }
@@ -4925,11 +4953,19 @@ public class Main extends Application {
         // section — which would leave the new window unmatched and a later
         // "Sync tmux windows" would import it as a duplicate task.
         window.reloadEditorIfShowing(fileName);
-        window.selectTask(taskId);
-        try {
-            switchTo(orchestrator, files, new TaskFileParser().parse(taskId, updated));
-        } catch (com.contextswitcher.tasks.TaskParseException e) {
-            Logger.warn("Cannot re-parse {} after window creation: {}", fileName, e.getMessage());
+        Stage currentStage = this.stage;
+        if (switchAfterCreation(taskId, window.selectedTaskId(), currentStage != null && currentStage.isFocused(),
+                switchesAtStart, switches)) {
+            window.selectTask(taskId);
+            try {
+                switchTo(orchestrator, files, new TaskFileParser().parse(taskId, updated));
+            } catch (com.contextswitcher.tasks.TaskParseException e) {
+                Logger.warn("Cannot re-parse {} after window creation: {}", fileName, e.getMessage());
+            }
+        } else {
+            Logger.info("Window {} for {} is up; not switching to it, the user moved on", windowId, taskId);
+            window.refreshPreview(taskId);
+            window.statusBar().message("Window ready for " + taskId + " — play switches to it.");
         }
         if (claudeCwd != null) {
             schedulePostCreateSync(repository, settings, files, taskId);
@@ -5386,6 +5422,13 @@ public class Main extends Application {
         // line names a window id, and nothing says whose window it is.
         Logger.debug("Mirror -> {} ({})", task.id(),
                 task.tmux() == null ? "no tmux" : task.tmux().window());
+        // A task on this machine shows its recorded transcript in the
+        // conversation lane, wherever its Claude runs.
+        // [impl->dsn~conversation-pane~4]
+        Task.ClaudeConfig claude = task.claude();
+        boolean here = task.remote() == null && taskRemote(files, task) == null;
+        terminal.setTaskSource(here && claude != null ? claude.cwd() : null,
+                here && claude != null ? claude.sessionId() : null);
         // On Windows a task with no host runs in the app's own ConPTY, so the
         // owned branch answers *before* the remote offers below — those two
         // buttons open a window on a remote, which such a task does not have.
@@ -5409,7 +5452,7 @@ public class Main extends Application {
                 // one whose creation died before it recorded a host) has none
                 // of its own, and asking the user to add a line to the file
                 // first is the dead end this placeholder exists to remove.
-                // [impl->dsn~remote-window-choice~7]
+                // [impl->dsn~remote-window-choice~8]
                 // A failed creation's cause stands in for the placeholder text.
                 // [impl->dsn~task-create-progress~6]
                 terminal.showStartWindowMessage(failure != null ? failure : "No tmux configured for this task.", task);
@@ -5751,6 +5794,7 @@ public class Main extends Application {
         if (window == null) {
             return;
         }
+        switches++;
         Task effective = withCategoryDefaults(files, task);
         window.statusBar().beginSwitch(effective.title());
         List<String> configured = orchestrator.configuredActions(effective).stream()

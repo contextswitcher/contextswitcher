@@ -21,11 +21,11 @@ import static com.contextswitcher.ui.UiTestSupport.awaitPresent;
 import static io.gitlab.fxlabs.testfx.util.FxRobotService.FX_ROBOT;
 import static org.assertj.core.api.Assertions.assertThat;
 
-/// Pressing a category header's name drops the category into the find field
+/// A selected category's *Find task…* row drops the category into the find field
 /// as a chip: the list narrows to that category, typing searches only there —
 /// finding a task by a queued chat message too, and counting its matches —
 /// and the chip's × brings every category back.
-// [utest->dsn~category-search~3]
+// [utest->dsn~category-search~4]
 @Tag("ui")
 @TestFxApplication(UiTestSupport.TestApp.class)
 class CategoryScopeChipUiTest {
@@ -49,11 +49,14 @@ class CategoryScopeChipUiTest {
 
         // Inside the list itself: the pinned sticky header is a second, often
         // hidden, rendering of the same header outside it.
-        Label name = awaitPresent(() -> FX_ROBOT.selectNodes(Label.class).fromAll()
-                .filter(node -> "group-name-label".equals(node.getId()) && "alpha".equals(node.getText())
-                        && isInside(node, list))
-                .findFirst(), "the alpha header's name");
-        FX_ROBOT.mouse().moveTo(name).click();
+        // The selected category offers its Find task… row.
+        javafx.application.Platform.runLater(() -> list.getSelectionModel().select(list.getItems().stream()
+                .filter(row -> row instanceof TaskListCell.GroupHeader header && header.name().equals("alpha"))
+                .findFirst().orElseThrow()));
+        Button find = awaitPresent(() -> FX_ROBOT.selectNodes(Button.class).fromAll()
+                .filter(node -> "group-find-task-button".equals(node.getId()) && isInside(node, list))
+                .findFirst(), "the alpha category's Find task… row");
+        FX_ROBOT.mouse().moveTo(find).click();
 
         Node chip = awaitPresent(() -> FX_ROBOT.selectNodes(Node.class).fromAll()
                 .filter(node -> "find-scope-chip".equals(node.getId()) && node.isVisible())
@@ -62,7 +65,7 @@ class CategoryScopeChipUiTest {
                 "the other category to leave the list");
         assertThat(hasTask(list, "alpha/parser")).isTrue();
 
-        // The press put the keyboard in the find field.
+        // The click put the keyboard in the find field.
         FX_ROBOT.keyboard().print("renamer");
         awaitPresent(() -> hasTask(list, "alpha/parser") ? Optional.empty() : Optional.of(true),
                 "the non-matching task of the scoped category to go");

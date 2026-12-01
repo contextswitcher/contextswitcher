@@ -32,7 +32,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /// The terminal pane's "No tmux configured" placeholder carries a **Start
 /// Claude** button — the Claude half of the window choice play offers
-/// (`dsn~remote-window-choice~7`) — so a task creation that died before it got
+/// (`dsn~remote-window-choice~8`) — so a task creation that died before it got
 /// a window can be finished from where it is seen.
 ///
 /// Drives [TerminalPane] directly — the button is fired rather than clicked,
@@ -40,7 +40,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /// remote.
 ///
 /// Needs a display: `gradlew :app:uiTest` on a desktop, `just uitest` headless.
-// [utest->dsn~remote-window-choice~7]
+// [utest->dsn~remote-window-choice~8]
 @Tag("ui")
 @TestFxApplication(StartWindowButtonsUiTest.TestApp.class)
 class StartWindowButtonsUiTest {

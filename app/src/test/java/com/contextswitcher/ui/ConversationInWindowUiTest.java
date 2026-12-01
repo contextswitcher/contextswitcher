@@ -27,7 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /// stylesheet fixes every list cell at 1.8em there, which left each bubble
 /// one line tall with its text running over the neighbours (Oliver's
 /// screenshots, 2026-11-28) — invisible to a test of the pane on its own.
-// [utest->dsn~conversation-pane~3]
+// [utest->dsn~conversation-pane~4]
 @Tag("ui")
 @TestFxApplication(ConversationInWindowUiTest.App.class)
 class ConversationInWindowUiTest {

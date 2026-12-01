@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Objects;
 
 import com.contextswitcher.ssh.SshCommandRunner;
+import com.contextswitcher.terminal.TmuxHost;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.jspecify.annotations.Nullable;
@@ -26,6 +27,10 @@ public class ClaudeReplies {
     /// a double-clicked word would match too many places to mean one.
     static final int MIN_MATCH = 20;
 
+    /// How much of a local transcript's end is read: recent replies are there,
+    /// and a long session's transcript runs to hundreds of megabytes.
+    static final long LOCAL_TAIL_BYTES = 8L << 20;
+
     private static final ObjectMapper JSON = new ObjectMapper();
 
     private final SshCommandRunner ssh;
@@ -44,9 +49,20 @@ public class ClaudeReplies {
                 "|", "grep", "-a", "'type.:.text'", "|", "tail", "-n", String.valueOf(TAIL_LINES));
     }
 
+    /// What [#command] prints, read from a transcript on this machine.
+    static String local(java.nio.file.Path file) {
+        return LocalTranscript.lastLines(file, LocalTranscript.matching("role.:.assistant")
+                .and(LocalTranscript.matching("type.:.text")), TAIL_LINES, LOCAL_TAIL_BYTES);
+    }
+
     /// The recent replies of session `sessionId` on `host`, newest last; empty
-    /// when the transcript cannot be read. Blocking.
+    /// when the transcript cannot be read. On [TmuxHost#LOCAL] the transcript
+    /// is read directly ([LocalTranscript]). Blocking.
+    // [impl->dsn~conversation-pane~4]
     public List<String> fetch(String host, String cwd, String sessionId) {
+        if (TmuxHost.isLocal(host)) {
+            return parse(local(LocalTranscript.file(cwd, sessionId)));
+        }
         SshCommandRunner.SshResult result = ssh.run(host, command(cwd, sessionId));
         if (!result.ok()) {
             Logger.debug("Cannot read transcript {} on {}: {}", sessionId, host, result.stderr().strip());

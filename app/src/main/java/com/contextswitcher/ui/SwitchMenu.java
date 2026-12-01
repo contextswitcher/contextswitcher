@@ -1,0 +1,82 @@
+package com.contextswitcher.ui;
+
+import com.contextswitcher.tasks.Task;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.BiConsumer;
+import javafx.scene.control.Menu;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.SeparatorMenuItem;
+
+/// The task row menu's `Switch` submenu: the whole switch, then each switch
+/// action on its own — folders and browser URLs one element at a time.
+/// An action the task (with its category's defaults) does not configure is
+/// greyed out.
+// [impl->dsn~switch-submenu~1]
+public final class SwitchMenu {
+
+    /// What a switch of the task would run: the task with its category's
+    /// defaults applied, and the names of the configured actions.
+    public record Targets(Task task, List<String> configured) {
+    }
+
+    /// Action names ([com.contextswitcher.switching.SwitchAction#name]) in menu order.
+    private static final Map<String, String> LABELS = new java.util.LinkedHashMap<>();
+
+    static {
+        LABELS.put("tmux", "tmux window");
+        LABELS.put("terminal", "Windows Terminal");
+        LABELS.put("folder", "Folders");
+        LABELS.put("intellij", "IntelliJ");
+        LABELS.put("vscode", "VS Code");
+        LABELS.put("browser", "Browser URLs");
+        LABELS.put("note", "OneNote");
+        LABELS.put("chat", "Chat room");
+        LABELS.put("profile", "Environment profile");
+    }
+
+    private SwitchMenu() {
+    }
+
+    /// Replaces `menu`'s items: `All actions` runs `all`; every other item
+    /// hands a (possibly narrowed) task and the one action name to `run`.
+    static void fill(Menu menu, Targets targets, Runnable all, BiConsumer<Task, Set<String>> run) {
+        MenuItem allItem = new MenuItem("All actions");
+        allItem.setOnAction(event -> all.run());
+        menu.getItems().setAll(allItem, new SeparatorMenuItem());
+        Task task = targets.task();
+        LABELS.forEach((action, label) -> {
+            boolean configured = targets.configured().contains(action);
+            MenuItem item = switch (action) {
+                case "folder" -> elements(label, configured ? task.folders() : List.of(),
+                        folder -> folder, folder -> run.accept(task.withOnly(List.of(folder), task.browser()),
+                                Set.of(action)));
+                case "browser" -> elements(label,
+                        configured && task.browser() != null ? task.browser().entries() : List.of(),
+                        entry -> entry.title() == null ? entry.url() : entry.title() + " — " + entry.url(),
+                        entry -> run.accept(task.withOnly(task.folders(), new Task.BrowserConfig(List.of(entry))),
+                                Set.of(action)));
+                default -> {
+                    MenuItem single = new MenuItem(label);
+                    single.setOnAction(event -> run.accept(task, Set.of(action)));
+                    yield single;
+                }
+            };
+            item.setDisable(!configured || item instanceof Menu sub && sub.getItems().isEmpty());
+            menu.getItems().add(item);
+        });
+    }
+
+    private static <T> Menu elements(String label, List<T> elements,
+            java.util.function.Function<T, String> text, java.util.function.Consumer<T> open) {
+        Menu sub = new Menu(label);
+        for (T element : elements) {
+            MenuItem item = new MenuItem(text.apply(element));
+            item.setMnemonicParsing(false);
+            item.setOnAction(event -> open.accept(element));
+            sub.getItems().add(item);
+        }
+        return sub;
+    }
+}

@@ -61,7 +61,7 @@ New checklist items for pure-UI behavior (dialogs, key chords, list filtering) s
       written back to the task file. *(2026-07-14; exercised repeatedly via
       the suspend/resume flow, which shares the resurrect path.)*
 
-## Open a window on play for a remote-only task (`dsn~remote-window-choice~7`)
+## Open a window on play for a remote-only task (`dsn~remote-window-choice~8`)
 
 - [ ] A task with only `remote:` set and **no** live `tmux:` section (commented
       template block is fine) → press the **play icon** → a dialog offers
@@ -436,7 +436,7 @@ Load per [extension/firefox/README.md](../extension/firefox/README.md)
       `Claude started in <dir>.`
       Watch for the prompt arriving intact — a `"` in the description is the
       risky part (`cmd` re-parses the quotes).
-- [ ] **Claude folder** (`dsn~task-create-claude-folder~2`): in a category with
+- [ ] **Claude folder** (`dsn~task-create-claude-folder~3`): in a category with
       `workspacesRoot:`, type a description → the *Claude folder* field shows
       `<root>\<slugged description>` and follows the typing; create the task →
       Claude starts in that new subfolder, which now exists, and the task's
@@ -1585,9 +1585,10 @@ Needs a real remote with a Claude worktree task, a locally authenticated `gh`, a
 - [ ] Select the row of a task with a merged PR and leave it selected → it is not removed while it is the selected row.
 - [ ] Merge the PR of a task whose window is `working` → it is left alone until the session goes idle.
 
-## Task list redesign (2026-09-16: `dsn~category-search~3`, `dsn~task-row-hover-actions~7`, `dsn~pr-state-indicator~3`, `dsn~running-task-accent~1`, `dsn~category-header-path~1`, `dsn~task-create-ui~15`)
+## Task list redesign (2026-09-16: `dsn~category-search~4`, `dsn~task-row-hover-actions~7`, `dsn~pr-state-indicator~3`, `dsn~running-task-accent~1`, `dsn~category-header-path~1`, `dsn~task-create-ui~15`)
 
-- [ ] Press a category header's **name** → the name appears as a chip in the find field, only that category stays in the list, and typing searches it; the rest of the header still opens the config.
+- [ ] Select a category header, click its **Find task…** row → the name appears as a chip in the find field, only that category stays in the list, and typing searches it; the rest of the header still opens the config.
+- [ ] Windows: press a category header's **name**, click a category under *Other desktops* → that virtual desktop comes to the front and the category is selected, its switch actions do not run (`dsn~category-go-to~2`); one under *This desktop* stays on the current desktop.
 - [ ] The chip's × (or Backspace at the start of the field) → every category is back, the typed query still applies.
 - [ ] Hover a task row → the gutter (toggle · link · [refactorings] | delete) appears at the right end, over the title's end; the title does not move or re-truncate, and the link/note icons right of it stay clickable.
 - [ ] The toggle is an accent-coloured pause on an active task (suspends, confirmed) and play on a suspended one (resumes and switches).

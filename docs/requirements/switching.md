@@ -614,7 +614,7 @@ A maximized window covers its screen too where no taskbar takes room, and is mov
 A window still on its old screen after 3 moves within one grace (an elevated Task Manager refuses them) is logged once as `did not stay` and left alone until it is closed; with one screen, or none matching the selector, nothing moves.
 `gatherWhen: docking` (default `always`, layered per key) leaves new windows alone: the watcher sweeps every window over only for 10 s after a screen change — one it sees itself, or one `Main.screensChanged` reported to `WindowGather.screensChanged` within the last 20 s before the watcher started — so docking brings the laptop's windows to the big screen, and a window opened later on the laptop or a second monitor stays there (field report 2026-11-22: a new SumatraPDF on the 27" was pulled onto the 32").
 A change the running watcher sees itself counts once the new set has stayed unchanged for 3 s, and not when the screens are back as before a sleep (`dsn~screens-sleep-round-trip~1`); such a round trip reported by `ScreenWatch` also clears the change `Main.screensChanged` reported before the sleep.
-A docking watcher started without such a change (the app starting while docked, a task switch to a profile with the key) does not sweep; switching between `always` and `docking` restarts the watcher.
+A docking watcher started without such a change (the app starting while docked, a task switch to a profile with the key) does not sweep; a profile picked by hand in the status bar does (`WindowGather.sweepOnNextGather`, restarting a running watcher for it); switching between `always` and `docking` restarts the watcher.
 Moves are logged with the window handle (`Window gather: moved notepad++ 0x1A2B from \\.\DISPLAY2 to \\.\DISPLAY1`); the chip reports starting and stopping.
 
 Tags: windows
@@ -641,13 +641,15 @@ Covers:
 Needs: impl, utest
 
 ### Environment profile override
-`dsn~environment-profile-override~2`
+`dsn~environment-profile-override~3`
 
 The bottom bar carries a flat `MenuButton` (MDI `monitor-share`) right of the switch chips, shown once `Main` wires it (`MainWindow.installProfileOverride`).
 Opening it lists "Automatic" (no override) and every profile name from `settings.yaml`, read at that moment, as radio items; the button shows the active override's name, so a forgotten `screenshare` stays in sight.
 "Automatic" names the profiles chosen without an override, screen-chosen then category, in parentheses — `Automatic (desk + lecture)`; bare `Automatic` when only `default` applies — and so does the button while no override is active.
 `EnvironmentProfileAction.onAutomatic` reports those layers on every apply, and `MainWindow.showAutomaticProfile` shows them.
-A choice is kept in `Main.profileOverride` (session-only: a restart starts without override), is laid over every later switch, and takes effect right away through `EnvironmentProfileAction.reapply` — the profile of the category last switched to — with the outcome as a status-bar message.
+A choice is kept in `Main.profileOverride` (session-only: a restart starts without override) and **replaces** the screen-chosen and category layers on every later switch — `EnvironmentProfiles.effective` lays only the override over `default`, and the chip reads `default + screenshare`.
+A pick means that profile: laid over the others, `default` picked by hand left a screen-chosen `lecture-present`'s `displays: extend` and `gatherWindows` in effect, which re-extended a duplicated screen and pulled windows to the laptop on every task switch (field report 2026-11-28).
+It takes effect right away through `EnvironmentProfileAction.reapply` — the profile of the category last switched to — with the outcome as a status-bar message.
 The button starts hidden from its construction on (`hiddenUntilInstalled`), not where the bottom bar is assembled: `Main` wires the override before `show` builds that bar, and hiding it there hid it for good.
 `ProfileOverrideUiTest` boots the real `Main` and checks the button is visible and lists the profiles; it opens the menu with `MenuButton.show`, since the robot's click did not open it in the test window.
 
@@ -1135,6 +1137,22 @@ Tags: windows, linux
 
 Covers:
 - req~task-suspend-resume~2
+
+Needs: impl, utest
+
+### Switch submenu runs one action or element
+`dsn~switch-submenu~1`
+
+The task row's right-click menu has a `Switch` submenu instead of a plain `Switch` item (Oliver, 2026-12-01).
+Its first item, `All actions`, is the former item: the full switch, resuming a suspended task.
+Below it, one item per switch action — tmux window, Windows Terminal, Folders, IntelliJ, VS Code, Browser URLs, OneNote, Chat room, Environment profile — each running that action alone through the orchestrator's narrowed run (`dsn~switch-orchestrator~3`); `Folders` and `Browser URLs` are submenus listing each folder and URL, a click opening that one element only (stored tabs left alone).
+What is offered is the task with its category's defaults (`dsn~category-action-defaults~2`), read when the menu opens; an action without configuration is greyed out.
+A single action does not change the task's status.
+
+Tags: windows, linux
+
+Covers:
+- req~switch-runs-configured-actions~1
 
 Needs: impl, utest
 

@@ -6,6 +6,27 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions are release dates ([CalVer](https://calver.org/), `YYYY-MM-DD`), tagged `v<date>` on GitHub.
 Changes collect under *Unreleased* until the next morning's automatic release turns them into that day's version.
 
+## [2026-12-01] - 2026-12-01
+
+### Added
+
+- A task's or category's *Tags* submenu has *Add new…*: type a tag name and it is added to that task or category right away.
+
+### Changed
+
+- A task's or category's *Tags* submenu lists its set tags on top.
+- A task's right-click *Switch* is now a submenu: *All actions* switches as before; below it each switch action runs alone, and *Folders* and *Browser URLs* list each folder and URL to open just that one. Actions the task does not configure are greyed out.
+- A category's tags show only on its header, no longer as chips on every task of it; they still apply to its tasks (filter, label grouping).
+- The *Conversation* lane also shows the chat of a local task's Claude session — one the app runs itself on Windows, or one in a terminal of its own, read from the session id the task records; it used to say "No Claude session recorded for this window". *Copy reply* and the automatic reply copy work there too.
+- A profile picked in the status bar's profile menu now applies alone (over `default`) instead of on top of the screen-chosen and category profiles: picking `default` really gives the default, and no longer keeps re-extending a duplicated screen or gathering windows on every task switch.
+- Picking a profile with `gatherWhen: docking` in the status bar gathers the windows right away, as docking does.
+- Clicking a category header's name opens a light *Go to category* menu (recent five on top): one click selects that category in the list, switching the virtual desktop only for a category on another one and without running its switch actions — for a quick look or message. The airplane button and `Ctrl+J` keep the full jump; searching inside a category moves to the category's *Find task…* row.
+
+### Fixed
+
+- Add task: in a local folder category (its folder is its `workspacesRoot`, no repository) the Claude folder stays that folder; the description no longer adds a subfolder such as `…\koppter\why`.
+- After a task's window was created (the *Claude* or *tmux* choice), the app no longer switches to the task when you have moved on in the meantime (another task, or another application in front): the terminal no longer jumps to the front half a minute later.
+
 ## [2026-11-30] - 2026-11-30
 
 ### Added
@@ -590,6 +611,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 - *Restart to update* in the "What's new" window works while "Checking remote …" is still running.
 - "Review comments sync" no longer queues qodo findings with a stack of repeated "The issue below was found during a code review…" lines: the preamble is stripped again now that qodo writes its headings without `##`.
 
+[2026-12-01]: https://github.com/contextswitcher/contextswitcher/compare/v2026-11-30...v2026-12-01
 [2026-11-30]: https://github.com/contextswitcher/contextswitcher/compare/v2026-11-29...v2026-11-30
 [2026-11-29]: https://github.com/contextswitcher/contextswitcher/compare/v2026-11-28...v2026-11-29
 [2026-11-28]: https://github.com/contextswitcher/contextswitcher/compare/v2026-11-27...v2026-11-28

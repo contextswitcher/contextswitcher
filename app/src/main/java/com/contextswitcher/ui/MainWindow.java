@@ -415,7 +415,7 @@ public class MainWindow {
     /// Claude session over a plain shell; both start in the task's workspace
     /// on the remote and write the resulting `tmux:` (and `claude:`) section
     /// back to the file.
-    // [impl->dsn~remote-window-choice~7]
+    // [impl->dsn~remote-window-choice~8]
     public interface RemoteWindowStarter {
         void start(Task task, boolean withClaude, ClaudeMode mode);
     }
@@ -423,7 +423,7 @@ public class MainWindow {
     /// What [#askRemoteWindow] came back with: a Claude session or a plain
     /// tmux shell, and — for the Claude one — the model and effort to start it
     /// with.
-    // [impl->dsn~remote-window-choice~7]
+    // [impl->dsn~remote-window-choice~8]
     public record RemoteWindowChoice(boolean withClaude, ClaudeMode mode) {
     }
 
@@ -624,6 +624,19 @@ public class MainWindow {
     /// [impl->dsn~extension-connection-indicator~2]
     private Consumer<Task> onBrowserSwitch = task -> { };
 
+    /// What a switch of a task would run, and the run of single actions —
+    /// the row menu's `Switch` submenu; set by `Main`, empty until then.
+    // [impl->dsn~switch-submenu~1]
+    private Function<Task, SwitchMenu.Targets> switchTargets = task -> new SwitchMenu.Targets(task, List.of());
+    private BiConsumer<Task, Set<String>> onSwitchOnly = (task, only) -> { };
+
+    /// Installs the `Switch` submenu's handlers (see [#switchTargets]).
+    // [impl->dsn~switch-submenu~1]
+    public void setSwitchActions(Function<Task, SwitchMenu.Targets> targets, BiConsumer<Task, Set<String>> run) {
+        this.switchTargets = targets;
+        this.onSwitchOnly = run;
+    }
+
     /// Installs the browser-only switch handler (see [#onBrowserSwitch]).
     // [impl->dsn~extension-connection-indicator~2]
     public void setOnBrowserSwitch(Consumer<Task> handler) {
@@ -778,7 +791,7 @@ public class MainWindow {
 
     /// The category the find field is scoped to — shown as a chip inside the
     /// field — or null while the find covers the whole list.
-    // [impl->dsn~category-search~3]
+    // [impl->dsn~category-search~4]
     private @Nullable String scopeCategory;
     /// The scope chip (its name label and ×), hidden while nothing is scoped.
     private final Label scopeChipLabel = new Label();
@@ -1160,7 +1173,7 @@ public class MainWindow {
     private final SwitchStatusBar statusBar = new SwitchStatusBar();
     /// The environment-profile override (screen share, …) next to the chips;
     /// hidden until [#installProfileOverride] wires it.
-    // [impl->dsn~environment-profile-override~2]
+    // [impl->dsn~environment-profile-override~3]
     private final MenuButton profileOverride = hiddenUntilInstalled(iconMenuButton(MDITechnology.MONITOR_SHARE,
             "Environment profile override — laid over the category's profile until switched back"));
     /// The override chosen in [#profileOverride]'s menu; null: none.
@@ -1237,7 +1250,7 @@ public class MainWindow {
     /// without a restart — and hands the choice (null: none) to `onChoose`.
     /// The button shows the active override's name, so a forgotten
     /// "screenshare" stays in sight.
-    // [impl->dsn~environment-profile-override~2]
+    // [impl->dsn~environment-profile-override~3]
     public void installProfileOverride(Supplier<List<String>> names, Consumer<@Nullable String> onChoose) {
         profileOverride.setVisible(true);
         profileOverride.setOnShowing(event -> {
@@ -1279,7 +1292,7 @@ public class MainWindow {
     /// screens' and the category's, `desk + lecture`; null: only `default` —
     /// on the menu's first item and, while no override is active, on the
     /// button, so the look the machine is in has a visible reason. FX thread.
-    // [impl->dsn~environment-profile-override~2]
+    // [impl->dsn~environment-profile-override~3]
     public void showAutomaticProfile(@Nullable String layers) {
         automaticChoice = layers;
         updateProfileText();
@@ -1341,7 +1354,10 @@ public class MainWindow {
                 this::groupNoteUrl, this::openGroupNote,
                 this::groupRepoUrl, this::openGroupRepo, this::renameGroup, this::deleteGroup,
                 prInfoByUrl::get, this::focusPr, statusBar::hover,
-                task -> TaskTags.visible(effectiveTags(task), activeTags),
+                // Own tags only: the category's tags sit on its header once,
+                // not repeated on every row (still effective for the filter).
+                // [impl->dsn~row-tags-own-only~1]
+                task -> TaskTags.visible(task.tags(), activeTags),
                 name -> tagColors.get(name.toLowerCase(Locale.ROOT)),
                 this::selectableTagNames, this::toggleTag, this::toggleTaskPinned,
                 this::autoRemoveIdleFlag, this::toggleAutoRemoveIdle,
@@ -1354,8 +1370,9 @@ public class MainWindow {
                 this::refactoringSummaryFor, this::showRefactorings,
                 task -> creations.get(task.id()),
                 this::groupAutoQuery, this::openAutoSearch,
-                this::toggleCategoryScope, this::scopeToCategory, this::groupPath, this::isCurrentGroup, this::syncGroupsMenu,
-                this::sessionStopped, this::syncLocalSessions, task -> todoLines.apply(task.id())));
+                group -> openCategoryJump(false), this::scopeToCategory, this::groupPath, this::isCurrentGroup, this::syncGroupsMenu,
+                this::sessionStopped, this::syncLocalSessions, task -> todoLines.apply(task.id()),
+                task -> switchTargets.apply(freshTask(task)), (task, only) -> onSwitchOnly.accept(task, only)));
         // A session started or ended flips its row's pause/play toggle.
         // [impl->dsn~task-row-hover-actions~7]
         // A started or exited owned session changes its row's dot, and the
@@ -1601,7 +1618,7 @@ public class MainWindow {
                 Platform.runLater(() -> addTask(selectedGroup()));
                 event.consume();
             } else if (jumpKeys.match(event)) {
-                openCategoryJump();
+                openCategoryJump(true);
                 event.consume();
             }
         });
@@ -1723,7 +1740,7 @@ public class MainWindow {
             } else if (event.getCode() == KeyCode.BACK_SPACE && scopeCategory != null
                     && field.getCaretPosition() == 0 && field.getSelection().getLength() == 0) {
                 // Backspace at the start of the field takes the chip before it,
-                // as in any chip input. [impl->dsn~category-search~3]
+                // as in any chip input. [impl->dsn~category-search~4]
                 scopeToCategory(null);
                 event.consume();
             }
@@ -1753,7 +1770,7 @@ public class MainWindow {
 
         // The category scope chip, between the magnifier and the text: a press
         // on a category header's name puts it there, its × takes it away.
-        // [impl->dsn~category-search~3]
+        // [impl->dsn~category-search~4]
         scopeChipLabel.setId("find-scope-label");
         SvgNode removeGlyph = new SvgNode(MDIInterface.CLOSE.path());
         removeGlyph.sizeProperty().bind(Bindings.createDoubleBinding(
@@ -1819,7 +1836,7 @@ public class MainWindow {
     /// the keyboard in the field so typing searches the category. The rebuild
     /// is deferred: this runs from a mouse press inside a cell, which the
     /// rebuild would replace under the event.
-    // [impl->dsn~category-search~3]
+    // [impl->dsn~category-search~4]
     private void scopeToCategory(@Nullable String group) {
         TextField field = searchField;
         if (!Objects.equals(scopeCategory, group)) {
@@ -1845,15 +1862,18 @@ public class MainWindow {
     /// (expanding it, lifting a scope to another category); Escape closes.
     /// The active desktop is read afresh in the background — `activeDesktop`
     /// is only kept current while a desktop watch runs — and regroups the rows.
+    /// `full` jumps (desktop and switch actions); otherwise — a press on a
+    /// header's name — a single click only goes to the category in the list.
     // [impl->dsn~category-jump~3]
-    private void openCategoryJump() {
+    // [impl->dsn~category-go-to~2]
+    private void openCategoryJump(boolean full) {
         ListView<Object> list = taskList;
         if (list == null || list.getScene() == null) {
             return;
         }
         TextField field = new TextField();
         field.setId("category-jump-field");
-        field.setPromptText("Jump to category…");
+        field.setPromptText(full ? "Jump to category…" : "Go to category…");
         ListView<CategoryJump.Row> choices = new ListView<>();
         choices.setId("category-jump-list");
         choices.setPrefHeight(320);
@@ -1870,7 +1890,7 @@ public class MainWindow {
                 }
             }
         });
-        Button jump = new Button("Jump");
+        Button jump = new Button(full ? "Jump" : "Go");
         jump.getStyleClass().addAll(Styles.SMALL, Styles.ACCENT);
         jump.setId("category-jump-button");
         jump.disableProperty().bind(choices.getSelectionModel().selectedItemProperty().isNull());
@@ -1902,7 +1922,7 @@ public class MainWindow {
             switch (event.getCode()) {
                 case DOWN -> selectJumpRow(choices, at + 1, 1);
                 case UP -> selectJumpRow(choices, at - 1, -1);
-                case ENTER -> jumpToCategory(popup, choices.getSelectionModel().getSelectedItem());
+                case ENTER -> jumpToCategory(popup, choices.getSelectionModel().getSelectedItem(), full);
                 case ESCAPE -> popup.hide();
                 default -> {
                     return;
@@ -1911,12 +1931,13 @@ public class MainWindow {
             event.consume();
         });
         // A single click only picks; Jump (or a double click) goes there.
+        // Go to is light enough to go on the first click, as on Android.
         choices.setOnMouseClicked(event -> {
-            if (event.getClickCount() == 2) {
-                jumpToCategory(popup, choices.getSelectionModel().getSelectedItem());
+            if (event.getClickCount() == (full ? 2 : 1)) {
+                jumpToCategory(popup, choices.getSelectionModel().getSelectedItem(), full);
             }
         });
-        jump.setOnAction(event -> jumpToCategory(popup, choices.getSelectionModel().getSelectedItem()));
+        jump.setOnAction(event -> jumpToCategory(popup, choices.getSelectionModel().getSelectedItem(), full));
         cancel.setOnAction(event -> popup.hide());
         refill.run();
 
@@ -1957,9 +1978,12 @@ public class MainWindow {
 
     /// Closes the popup, remembers the pick as recent, switches to the
     /// category's virtual desktop, selects its header in the list and then
-    /// switches to the category, as the header's switch button does.
+    /// switches to the category, as the header's switch button does — unless
+    /// not `full`: then it only switches the desktop when the category lives
+    /// on another one, and selects the header.
     // [impl->dsn~category-jump~3]
-    private void jumpToCategory(Popup popup, CategoryJump.@Nullable Row row) {
+    // [impl->dsn~category-go-to~2]
+    private void jumpToCategory(Popup popup, CategoryJump.@Nullable Row row, boolean full) {
         if (row == null || row.header()) {
             return;
         }
@@ -1969,17 +1993,25 @@ public class MainWindow {
         if (scopeCategory != null && !scopeCategory.equals(group)) {
             scopeToCategory(null);
         }
-        saveEditorIfDirty();
-        // Like the header's switch button: the category's own switch actions.
+        // Like the header's switch button: the category's own switch actions —
+        // only for the full jump; Go to only selects.
         // [impl->dsn~category-switch~1]
-        Task task = Task.forCategory(group, groupDefaults(group).remote());
-        String desktop = groupDesktop(group);
-        if (desktop == null) {
-            // After the scope's deferred rebuild.
-            Platform.runLater(() -> {
+        Runnable arrive;
+        if (full) {
+            saveEditorIfDirty();
+            Task task = Task.forCategory(group, groupDefaults(group).remote());
+            arrive = () -> {
                 selectJumpedCategory(group);
                 onSwitch.accept(task);
-            });
+            };
+        } else {
+            arrive = () -> selectJumpedCategory(group);
+        }
+        String desktop = groupDesktop(group);
+        // Go to stays on this desktop when the category is already there.
+        if (desktop == null || (!full && desktop.equals(activeDesktop))) {
+            // After the scope's deferred rebuild.
+            Platform.runLater(arrive);
             return;
         }
         // Read the new desktop before selecting: the poller reporting it later
@@ -1991,8 +2023,7 @@ public class MainWindow {
                     if (active.read()) {
                         updateActiveDesktop(active.name());
                     }
-                    selectJumpedCategory(group);
-                    onSwitch.accept(task);
+                    arrive.run();
                 })));
     }
 
@@ -2018,13 +2049,6 @@ public class MainWindow {
             case TaskListCell.AddTaskRow add -> add.group();
             case null, default -> null;
         };
-    }
-
-    /// A press on a category header's name: scopes the find field to that
-    /// category, or — when it is already the scope — back to every category.
-    // [impl->dsn~category-search~3]
-    private void toggleCategoryScope(String group) {
-        scopeToCategory(group.equals(scopeCategory) ? null : group);
     }
 
     /// The directory a category's task workspaces live under — its
@@ -2329,7 +2353,7 @@ public class MainWindow {
 
     /// The task's own `remote:`, else its category's — a failed creation in a
     /// category with a `remote:` leaves a task without one of its own.
-    // [impl->dsn~remote-window-choice~7]
+    // [impl->dsn~remote-window-choice~8]
     private @Nullable String taskRemote(Task task) {
         return task.remote() != null ? task.remote() : groupDefaults(groupOf(task.id())).remote();
     }
@@ -2930,7 +2954,7 @@ public class MainWindow {
         List<TaskEntry> offDesktop = new ArrayList<>();
         hitsOffDesktop = offDesktop;
         // The find field's category chip narrows the list to that category.
-        // [impl->dsn~category-search~3]
+        // [impl->dsn~category-search~4]
         String scope = scopeCategory;
         boolean narrowed = searching || filtering || awaiting || running || !projectContext.isEmpty()
                 || activeDesktopFilter != null || scope != null || !inactiveHosts.isEmpty();
@@ -2985,7 +3009,7 @@ public class MainWindow {
             if (searching && !searchHits.contains(entry.id())) {
                 continue;
             }
-            // [impl->dsn~category-search~3]
+            // [impl->dsn~category-search~4]
             if (scope != null && !entry.group().equals(scope)) {
                 continue;
             }
@@ -3089,7 +3113,7 @@ public class MainWindow {
                 if (searching) {
                     continue;
                 }
-                // [impl->dsn~category-search~3]
+                // [impl->dsn~category-search~4]
                 if (scope != null && !folder.equals(scope)) {
                     continue;
                 }
@@ -3141,7 +3165,7 @@ public class MainWindow {
                 continue;
             }
             // A scoped category shows its tasks even when it was collapsed.
-            // [impl->dsn~category-search~3]
+            // [impl->dsn~category-search~4]
             boolean expanded = name.equals(scope) || !collapsed.contains(name);
             // A label bucket renders as a plain chip header — no config file,
             // folder actions, or drop target behind it.
@@ -3957,7 +3981,7 @@ public class MainWindow {
         // Where `Add local Claude` starts the session — its own field, apart
         // from the Folders above, which are only context. Suggested from the
         // category (a workspaces root gets a subfolder per task, named after
-        // the description) until typed into. [impl->dsn~task-create-claude-folder~2]
+        // the description) until typed into. [impl->dsn~task-create-claude-folder~3]
         TextField claudeFolderField = new TextField();
         claudeFolderField.setId("add-task-claude-folder");
         claudeFolderField.setPromptText("Folder a local Claude starts in");
@@ -4191,7 +4215,7 @@ public class MainWindow {
         } else if (clicked == localType && !claudeFolder.isEmpty()) {
             // The file-only task, its `folder:` the Claude folder
             // (dsn~group-config-apply~2), plus a local Claude in that folder.
-            // [impl->dsn~task-create-claude-folder~2]
+            // [impl->dsn~task-create-claude-folder~3]
             String taskId = createTitleTask(input, group, null, autoRemove.isSelected(), context, claudeFolder);
             if (taskId != null) {
                 onStartLocalClaude.start(taskId, claudeFolder, input, mode);
@@ -4441,7 +4465,7 @@ public class MainWindow {
     }
 
     /// As above; a non-null `localFolder` (the local flow's Claude folder,
-    /// `dsn~task-create-claude-folder~2`) replaces the group's directory as
+    /// `dsn~task-create-claude-folder~3`) replaces the group's directory as
     /// the task's local `folder:`.
     private @Nullable String createTitleTask(String title, String group, @Nullable String notes,
             boolean autoRemove, UnaryOperator<String> context, @Nullable String localFolder) {
@@ -5173,7 +5197,7 @@ public class MainWindow {
     /// **claude** session — both started in the task's workspace on the remote.
     /// Once created, the file gains the `tmux:` (and, for claude, `claude:`)
     /// section, so the next play focuses it normally.
-    // [impl->dsn~remote-window-choice~7]
+    // [impl->dsn~remote-window-choice~8]
     private void promptRemoteWindow(Task task) {
         RemoteWindowChoice choice = askRemoteWindow(dialogOwner(), task, taskRemote(task), true,
                 task.agent(groupDefaults(groupOf(task.id()))));
@@ -5198,7 +5222,7 @@ public class MainWindow {
     /// caller already knows it wants Claude (the placeholder's `claude`
     /// button): the dialog is then only there to pick model and effort, and a
     /// **tmux** button next to it would undo the choice just made.
-    // [impl->dsn~remote-window-choice~7]
+    // [impl->dsn~remote-window-choice~8]
     // [impl->dsn~claude-mode-select~3]
     public static @Nullable RemoteWindowChoice askRemoteWindow(@Nullable Window owner,
             Task task, @Nullable String remote, boolean offerTmux) {
@@ -7536,7 +7560,7 @@ public class MainWindow {
         // [impl->dsn~category-jump~3]
         Button jump = iconButton(MDIWorld.AIRPLANE, "Jump to category (Ctrl+J)");
         jump.setId("category-jump-open");
-        jump.setOnAction(event -> openCategoryJump());
+        jump.setOnAction(event -> openCategoryJump(true));
         this.backButton = back;
         this.forwardButton = forward;
         updateHistoryButtons();
@@ -8604,7 +8628,7 @@ public class MainWindow {
     /// `button`, invisible and taking no room until made visible. Hidden here,
     /// at construction, rather than where the bottom bar is assembled: `Main`
     /// wires (and reveals) the override before [#show] builds that bar.
-    // [impl->dsn~environment-profile-override~2]
+    // [impl->dsn~environment-profile-override~3]
     private static MenuButton hiddenUntilInstalled(MenuButton button) {
         button.setId("profile-override");
         button.setVisible(false);

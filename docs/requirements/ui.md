@@ -1642,7 +1642,7 @@ Needs: impl
 
 A task row's actions sit in an **action gutter** at its right end, shown only while the mouse is on the row (`visibleProperty` bound to the cell's `hoverProperty`) — there is no separate Switch button.
 The gutter is laid over the row rather than into it (`~7`, Carl, 2026-09-16): an unmanaged `HBox` the row's `layoutChildren` places just left of the row's always-visible trailing icons (refactoring count, links, note), so hovering never reflows or re-truncates the title; it spans the row's full height and has no frame: its background (`task-action-gutter`) fades from transparent into the row's own colour over 24 px and stays that colour behind the buttons, so the title and second line fade out under it instead of being cut; a hovered task row takes `-color-accent-subtle` across its whole width (a selected one keeps its selection colour), named `-cs-row-bg` on the cell so the fade matches it.
-Left to right: **one toggle** — pause on an active task (suspend, with its confirmation), play on a suspended or done task (tooltip "Resume and switch"; the regular switch resurrects), and also on an active task whose Claude is known not to run — including one with no tmux window recorded, where the mirror says "Switch resurrects it", and a remote task (its own `remote:` or its category's) with no `tmux:` section and no creation in flight (a creation that failed before its window came up), where play opens the window-choice dialog the mirror's `Start Claude` button opens (`dsn~remote-window-choice~7`) — its glyph in the accent colour as the row's main action; `Add link…`; the refactoring view (`dsn~refactoring-web-view~1`, only when the task has a remote and a Claude section); a thin vertical divider; and delete (confirmed) at the far right, away from the toggle a row is reached for.
+Left to right: **one toggle** — pause on an active task (suspend, with its confirmation), play on a suspended or done task (tooltip "Resume and switch"; the regular switch resurrects), and also on an active task whose Claude is known not to run — including one with no tmux window recorded, where the mirror says "Switch resurrects it", and a remote task (its own `remote:` or its category's) with no `tmux:` section and no creation in flight (a creation that failed before its window came up), where play opens the window-choice dialog the mirror's `Start Claude` button opens (`dsn~remote-window-choice~8`) — its glyph in the accent colour as the row's main action; `Add link…`; the refactoring view (`dsn~refactoring-web-view~1`, only when the task has a remote and a Claude section); a thin vertical divider; and delete (confirmed) at the far right, away from the toggle a row is reached for.
 Until `~6` play and pause were two buttons in a strip that pushed the title aside; an active task is now switched to by double-click or the context menu's `Switch`, which remain the keyboard and mouse paths for that.
 Icons are Material Design SVG paths rendered by `SvgNode` (MADR 0010) — unicode symbol glyphs render as empty boxes in JavaFX on Windows. An invisible button is unreachable — becoming visible requires the very hover that reaches it.
 They reuse the exact handlers of the status-label toggle (`dsn~task-status-cycle~2`, including the suspend confirmation) and the context menu's delete (`dsn~task-delete~6`, including its confirmation). The buttons are not focus-traversable — the context menu remains the keyboard path; double-clicking the row still switches.
@@ -1740,12 +1740,12 @@ Any http(s) URL **mentioned inside** the description (rather than pasted alone, 
 Under the field sit the model and effort pickers (`dsn~claude-mode-select~3`), pre-selected with the last pick (a fresh install starts on "as is"): they reach the fresh chat as `/model`/`/effort` ahead of the context prompt, for the live-task and the PR flow alike (`Add plain task` starts no chat, so they are ignored).
 The dialog offers an explicit choice of four buttons, in this order: `Add plain task`, `Add remote Claude`, `Add local Claude`, and `Cancel`.
 `Add remote Claude` is enabled whenever a remote resolves: the group's `CONTEXTSWITCHER.md` `remote`, else the app's first configured remote (settings `remotes`), the same fallback `openGroupConfig` uses to pre-fill a new CS config — so a folder without a CS config still offers it.
-`Add local Claude` is enabled whenever the dialog's **Claude folder** is filled (`dsn~task-create-claude-folder~2`) — which a **local category**, a group whose CS config sets a `workspacesRoot`/`workdir` but **no** `remote` (the lightweight, no-tmux half of a local/remote group pair, `dsn~task-create-local~5`), fills by itself.
+`Add local Claude` is enabled whenever the dialog's **Claude folder** is filled (`dsn~task-create-claude-folder~3`) — which a **local category**, a group whose CS config sets a `workspacesRoot`/`workdir` but **no** `remote` (the lightweight, no-tmux half of a local/remote group pair, `dsn~task-create-local~5`), fills by itself.
 The default (Ctrl+Enter) button follows the category the task lands in: a local category defaults to `Add local Claude`, a group with its own `remote:` to `Add remote Claude`, and a group with neither (including the root) to `Add plain task` — the settings.yaml fallback remote keeps the remote button enabled but no longer makes it the default, since it is a fallback, not a statement about this category.
 A hint under the field states the remote and its source (group default vs configured remote) and where the local session runs, or why either button is disabled. The editor is flushed first, so a `remote:` just typed into an open CS config counts.
 A PR URL always routes to the PR flow (`dsn~task-from-pr~6`) regardless of the button. Otherwise `Add remote Claude` creates a live task (`dsn~task-create-live~8`), `Add local Claude` a file-only title task plus a local Claude session (`dsn~task-create-local~5`), and `Add plain task` a file-only title task in `group` (empty = root): `TaskFileParser.newTaskFileName` slugs `group/title` into the relative file path, `MainWindow` de-duplicates with `-2`/`-3`…, `newTaskContent` renders minimal frontmatter (seeded from the group defaults, `dsn~group-config-apply~2`) plus a Notes body, `TaskFileAccess.save` creates the group subfolder when needed, and the new row is selected once the watcher delivers it and opened in the editor lane.
 Each slug is capped at 60 chars, cut at a `-` word boundary (trailing `-`/`.` stripped): a live task's input is a free-form multi-sentence **description** (`dsn~task-create-live~8` derives the short title from it later), and an uncapped slug blows the Windows 260-char MAX_PATH under `%USERPROFILE%\.contextswitcher\tasks\` — the file name is only the task id, not the displayed title.
-Attachment markers (`[image: …]`, `[file: …]`) are dropped before slugging, so a description that starts with a pasted image is named — and its Claude folder suggested (`dsn~task-create-claude-folder~2`) — after its text, not the image's local path.
+Attachment markers (`[image: …]`, `[file: …]`) are dropped before slugging, so a description that starts with a pasted image is named — and its Claude folder suggested (`dsn~task-create-claude-folder~3`) — after its text, not the image's local path.
 Submitting the dialog (any of the three add buttons) moves the keyboard focus to the task list on the left, so the arrow keys and the switch chord act on the new task instead of on the toolbar button or `Add task…` row the dialog was opened from — the same move the row's play button makes (`dsn~task-row-hover-actions~7`). The focus request is deferred to the next pulse: the PR flow opens its host dialog from within this one, and the owner window claims the focus back as that closes.
 `TaskRepository` publishes the observable set of subfolder names — including empty folders — so an empty folder still renders as a group.
 Every hand-filled category offers it twice (`~14`, Carl, 2026-09-16): a plus icon at the right end of its header's hover gutter (`dsn~category-header-hover-actions~1`; always visible until 2026-11-28), and a slim, muted `Add task…` row (`TaskListCell.AddTaskRow`, a flat button with a plus icon, indented to the task titles) right under its header while the category is selected (`dsn~category-action-rows~1`) — both open the dialog for that group so the task lands in it (its per-group workdir defaults then apply).
@@ -1763,7 +1763,7 @@ Needs: impl, utest
 `dsn~category-action-rows~1`
 
 A category's `Find task…` and `Add task…` rows show only while the category itself is selected — its header row, or one of these two rows — directly under its header, `Find task…` first (Oliver, 2026-11-26); `~14` of `dsn~task-create-ui~15` closed every expanded category with an `Add task…` row.
-`Find task…` (`TaskListCell.FindTaskRow`, magnifier icon, styled like the add row) scopes the find field to the category (`MainWindow.scopeToCategory`, `dsn~category-search~3`), unlike the header name's press it never lifts the scope; `Add task…` opens the dialog for the category as before.
+`Find task…` (`TaskListCell.FindTaskRow`, magnifier icon, styled like the add row) scopes the find field to the category (`MainWindow.scopeToCategory`, `dsn~category-search~4`), it never lifts the scope; `Add task…` opens the dialog for the category as before.
 An auto category gets the `Find task…` row only; its synced-from placeholder stays its last row (`dsn~auto-category-placeholder-row~2`).
 The rows appear and go 400 ms after the selection settles, restarted by every press in the list: they shift the rows below them, and a shift between a double-click's two clicks would switch the task that moved under the mouse.
 A rebuild keeps the selected header selected, so the rows do not vanish with the next task-file write.
@@ -1806,7 +1806,7 @@ The category's values show as each field's prompt text and follow the category p
   A web link alone is kept as it is — neither form can be derived from the other (the web link lacks the notebook's folder path, the `onenote:` link the `resid`) — and a muted hint under the field says that it opens the browser and how to get the desktop link.
 - **Chat** takes any link as is: Matrix permalinks are rewritten when the task is switched to, Teams links pass through.
 
-The Folders are context only — a local Claude session starts in the separate **Claude folder** field below them (`dsn~task-create-claude-folder~2`).
+The Folders are context only — a local Claude session starts in the separate **Claude folder** field below them (`dsn~task-create-claude-folder~3`).
 
 The clipboard pre-fills them like the description: a folder of this machine (one absolute path to an existing directory, optionally quoted, or the folder itself copied in Explorer — `TaskContextFields.clipboardFolder`, shared with the setup wizard, `dsn~category-from-folder~3`) fills Folders, and a clipboard of nothing but links that holds OneNote's (`TaskContextFields.clipboardNote`) fills Note; either one then leaves the description empty instead of making the path or link the title.
 
@@ -1818,13 +1818,14 @@ Covers:
 Needs: impl, utest
 
 ### The Add-task dialog names the folder a local Claude starts in
-`dsn~task-create-claude-folder~2`
+`dsn~task-create-claude-folder~3`
 
 The Folders field (`dsn~task-create-context-fields~1`) looked like the place to say where a local session runs, but it is only the task's context; the session started in the category's directory, and without one `Add local Claude` stayed disabled however many folders were typed (Oliver, 2026-11-28).
 The dialog therefore has its own **Claude folder** field (`add-task-claude-folder`) under the context fields: `Add local Claude` (`dsn~task-create-local~5`) is enabled exactly while it holds a folder (and the agent is Claude), starts the session there and writes it as the new task's `folder:`.
 `Files.createDirectories` makes a folder that does not exist yet, as before.
 
 The field suggests a folder from the category (`TaskContextFields.claudeFolder`) until it is typed into: a fixed `workdir` as is; a `workspacesRoot` plus a subfolder named after the slugged description (`TaskFileParser.slug`), so each task gets a directory of its own instead of all of them sharing the root — the root itself while the description is empty; nothing for a category with a `remote:`, whose directories are on the remote.
+A folder category (`~2`→`~3`; Oliver, 2026-12-01: a task "why" in `koppter-local` was to start in `…\koppter\why`) is the exception: its `workspacesRoot` is the folder itself — listed under its `folders:`, with no `repo:`/`mainCheckout:`, as `dsn~category-from-folder~3` writes it — so its tasks share that folder and the suggestion is the root, whatever the description.
 The suggestion follows the category picked and the description typed; once the user edits the field, it is theirs.
 Emptied, the field is the category's again (Oliver, 2026-11-30: clearing it disabled `Add local Claude` instead of falling back): it shows the suggestion as its prompt, `Add local Claude` uses that suggestion, and the next change of category or description fills it in again.
 Remote and plain tasks ignore it; without Claude (`dsn~contexts-only~1`) it is hidden.
@@ -1870,7 +1871,7 @@ From that moment the creation is in `Main.windowedCreations` and its remaining s
 `Main.finishCreation` then only clears the row's progress and reports the outcome.
 A failed creation ends on the failure alert, and the terminal lane would be left on the last step ("Creating the tmux window …") as if still running.
 So the failure goes there too, with its **cause**: `ClaudeWindowLauncher.failure()` (and `TmuxResurrect.failure()` for the plain-shell choice) hands over the remote's error output that the log line carries, `Main.windowFailure` makes it "Cannot create a tmux window on &lt;remote&gt;:" plus that output ("(see log)" only when the remote said nothing), and `Main.creationFailures` holds it per task.
-`finishCreation` puts it into the alert and re-draws the preview, where `previewTask` shows it in place of "No tmux configured for this task." — above the **Start Claude** retry button (`dsn~remote-window-choice~7`) — until a later creation of the task gets its window; a failed fork stores it the same way, for when its row is selected.
+`finishCreation` puts it into the alert and re-draws the preview, where `previewTask` shows it in place of "No tmux configured for this task." — above the **Start Claude** retry button (`dsn~remote-window-choice~8`) — until a later creation of the task gets its window; a failed fork stores it the same way, for when its row is selected.
 The lane's message label wraps, as the remote's output can run longer than the lane is wide.
 
 While the remote half runs, the row's second line is a `ProgressBar` plus the step currently running: "Preparing the workspace …" (the `mkdir -p` of a group's workspaces root), then "Creating the tmux window …", "Starting Claude …", then "Switching the model …" and "Switching the effort …" (each only when picked — one step per slash command, so the row names the round-trip that is slow), "Sending the prompt …" — reported by `ClaudeWindowLauncher.launch`'s `onStep` consumer, held in `MainWindow.creations` (`creationProgress`/`creationDone`, FX thread), and rendered by `TaskListCell.Creation`.
@@ -1948,7 +1949,7 @@ Needs: impl, utest
 
 The `Add task…` dialog's `Add local Claude` button is the local counterpart of `Add remote Claude` (`dsn~task-create-live~8`) for a **local category**: a group whose `CONTEXTSWITCHER.md` sets a `workspacesRoot`/`workdir` but no `remote` — the lightweight, no-tmux half of a local/remote group pair, the shape `TaskFileParser.newTaskContent` already writes as the task's local `folder:` (`dsn~group-config-apply~2`).
 Such a group makes it the dialog's default button.
-The session runs in the dialog's **Claude folder** (`dsn~task-create-claude-folder~2`), which such a group pre-fills — its `workdir`, or a subfolder per task under its `workspacesRoot` — and which any category takes typed in by hand; the button is enabled exactly while that field holds a folder.
+The session runs in the dialog's **Claude folder** (`dsn~task-create-claude-folder~3`), which such a group pre-fills — its `workdir`, or a subfolder per task under its `workspacesRoot` — and which any category takes typed in by hand; the button is enabled exactly while that field holds a folder.
 A group carrying a `remote:` suggests no folder (its directories live on the remote, not on this machine).
 
 The task file is the **plain** one (`MainWindow.createTitleTask`, `dsn~task-create-ui~15`): the description as title, `folder:` the Claude folder, selected and opened in the editor lane.
@@ -2022,7 +2023,7 @@ Covers:
 Needs: impl, utest
 
 ### Open a window on play for a remote-only task
-`dsn~remote-window-choice~7`
+`dsn~remote-window-choice~8`
 
 Pressing play on a task that carries a `remote:` but no `tmux:` section has nothing to focus yet, so `MainWindow.switchTask` intercepts it (`task.remote() != null && task.tmux() == null`) and asks — a confirmation alert with **tmux** and **claude** buttons (plus Cancel) — whether to open a plain shell or a Claude session on the remote.
 That alert also carries the **model and effort pickers** (`dsn~claude-mode-select~3`), pre-filled from the last pick and remembered on a **claude** choice, so the session starts at the model the task needs instead of whatever the remote CLI defaults to — "I always want to set model and effort, because it differs from task to task" (field report 2026-09-12).
@@ -2048,7 +2049,7 @@ A host borrowed this way is written into the task file alongside the new window 
 Only a task whose category names no host either keeps the bare message: `Main.startRemoteWindow` still needs one.
 On a choice, `Main.startRemoteWindow` runs off the FX thread. The working directory resolves from the **task's own** frontmatter first — an explicit `workdir:` (a fixed checkout, plain prompt) wins over a `workspacesRoot:` (Claude bootstraps its own worktree under it) — and falls back to the group's `CONTEXTSWITCHER.md` defaults (`GroupConfig.resolveWorkdir`/`bootstrapWorktree`); it is `mkdir -p`ed so a fresh root exists. The window joins the remote's usual session (`usualSession` — the session of the remote's first tmux task, else `0`).
 The **claude** choice launches Claude with the live-task context prompt (`liveTaskPrompt` — the task's `# Notes` body, else its title, as the description; the worktree clause when a `workspacesRoot` resolves) via `ClaudeWindowLauncher.launch(…, cwd, mode)` — the picked model and effort reach the fresh session as `/model`/`/effort` ahead of that prompt; the **tmux** choice creates a plain window via `TmuxResurrect.createWindow(…, cwd)`.
-`Main.writeRemoteWindowBack` (FX thread) then writes the new window id back — a fresh `tmux:` section (`TaskFileParser.withTmuxSection`; an existing `window:` line is rewritten instead) and, for the Claude choice, a `claude:` `cwd` section (`withClaudeSection`, never overwriting an existing one) — selects the task, and switches to it so the window is focused and the mirror attaches; the Claude choice also schedules the post-create sync so the published `sessionId` is backfilled. The next play sees a `tmux:` section and focuses normally.
+`Main.writeRemoteWindowBack` (FX thread) then writes the new window id back — a fresh `tmux:` section (`TaskFileParser.withTmuxSection`; an existing `window:` line is rewritten instead) and, for the Claude choice, a `claude:` `cwd` section (`withClaudeSection`, never overwriting an existing one) — and, only while the user is still there (`Main.switchAfterCreation`: the task still selected, the app's window still focused, no task switch run since the creation started), selects the task and switches to it so the window is focused and the mirror attaches; otherwise it only re-draws the preview and says in the status bar that the window is ready. A Claude creation takes half a minute and more, and a switch after the user had moved on pulled the terminal to the front out of nowhere (field report 2026-11-30). The Claude choice also schedules the post-create sync so the published `sessionId` is backfilled. The next play sees a `tmux:` section and focuses normally.
 
 Tags: windows, linux
 
@@ -2877,10 +2878,10 @@ Covers:
 Needs: impl, utest
 
 ### Category scope chip in the find field
-`dsn~category-search~3`
+`dsn~category-search~4`
 
 There is one filter field, the list's find bar (`dsn~task-find~9`); a category is searched by scoping that field to it (`~3`, Carl, 2026-09-16 — `~2` put a second search field in a row under a selected category header).
-Pressing a category header's **name** (`TaskListCell` label `group-name-label`, hand cursor, tooltip "Search in <name>") calls `MainWindow.scopeToCategory`: the name appears as a chip inside the find field, between the magnifier and the text, the prompt becomes "Find in <name>…", and the keyboard moves into the field, so typing searches that category. The rest of the header still opens the category config (`dsn~group-config-create~9`); the press is consumed, and acts on press rather than click for the arrow's reason (`dsn~collapse-on-press~1`).
+The selected category's *Find task…* row (`dsn~category-action-rows~1`) calls `MainWindow.scopeToCategory`; `~3` also scoped on a press on the header's name, which now opens the go-to popup (`dsn~category-go-to~2`). The name appears as a chip inside the find field, between the magnifier and the text, the prompt becomes "Find in <name>…", and the keyboard moves into the field, so typing searches that category. The rest of the header still opens the category config (`dsn~group-config-create~9`); the press is consumed, and acts on press rather than click for the arrow's reason (`dsn~collapse-on-press~1`).
 While scoped, `rebuildRows` keeps only the category's entries (ungrouped tasks, other categories and other categories' done tasks leave the list) and force-expands it; the scoped category stays even when nothing in it matches. A query then narrows it like any find — the same `TaskSearch` matching on the search worker, the queue-message fallback included — and the find bar's match count counts its hits.
 The chip's × (`find-scope-remove`, tooltip "Search all categories"), or Backspace at the start of the field, removes the scope; the typed query stays and searches every category again. Escape clears the query as before and keeps the scope.
 Nothing about the scope appears or moves on hover. GemsFX's `TagsField` was considered for the chip, but it commits typed text into tags on Enter, while here Enter selects the first match and the typed text is always the query — so the chip is a plain `HBox` (`find-scope-chip`) inside the existing search box.
@@ -2900,12 +2901,28 @@ Needs: impl, utest
 The last five categories jumped to (newest first, kept across restarts in Java Preferences, gone ones left out) come first under "Recent", like Android's `dsn~android-recent-categories~2`; they stay at their usual place below as well.
 Then the categories on the active virtual desktop (`desktop:`, or the fallback desktop, `dsn~fallback-desktop~2`) under "This desktop (<name>)", the rest under "Other desktops"; while the active desktop is unknown (non-Windows, unnamed) those names come without headings ("All categories" below "Recent").
 The popup reads the active desktop afresh in the background and regroups when the read arrives, since the window only keeps it current while a desktop watch runs.
-Up/Down move over the names (headings are skipped); a click only picks a name. Enter, *Jump* or a double click jumps: the category's virtual desktop is focused (as the header's desktop button does, `dsn~category-desktop-focus~4`), the active desktop is read again, and only then the category's header row is selected, expanding it (`MainWindow.selectCategory`) and lifting a find scope to another category (`dsn~category-search~3`) — reading first keeps the desktop's last-task selection (`dsn~desktop-last-task-selection~6`) from taking the selection away afterwards.
+Up/Down move over the names (headings are skipped); a click only picks a name. Enter, *Jump* or a double click jumps: the category's virtual desktop is focused (as the header's desktop button does, `dsn~category-desktop-focus~4`), the active desktop is read again, and only then the category's header row is selected, expanding it (`MainWindow.selectCategory`) and lifting a find scope to another category (`dsn~category-search~4`) — reading first keeps the desktop's last-task selection (`dsn~desktop-last-task-selection~6`) from taking the selection away afterwards.
 Then the category itself is switched to, as the header's switch button does (`dsn~category-switch~1`): the category's own switch actions run.
 `~2` stopped at the selection (Oliver, 2026-11-22: "und dann wechselt man in die kategorie").
 Escape, *Cancel* or a click outside closes it.
 `~1` had neither the button, the recent list nor the desktop switch (Oliver, 2026-11-20: "jump-to-category … evtl. ein Flieger … die top 5 oben … Jump und nicht Cancel … sprint man dann zu dem Desktop").
 A category a list filter hides is not selected; the status bar says so.
+
+Tags: windows, linux
+
+Covers:
+- req~task-find~3
+
+Needs: impl, utest
+
+### Go to category from the header name
+`dsn~category-go-to~2`
+
+Pressing a category header's **name** (`TaskListCell` label `group-name-label`, hand cursor, tooltip "Go to category… (recent first)") opens the `Ctrl+J` popup (`dsn~category-jump~3`) in a light form, like Android's *Go to category* (`dsn~android-recent-categories~2`): prompt "Go to category…", the same rows with the recent five on top, a single click or Enter (or *Go*) goes.
+Going selects the category's header, expanding it and lifting a find scope to another category, and records the pick as recent — no switch actions, so a quick look or a message to another task does not leave the current context (Oliver, 2026-12-01: the airplane's jump is "too strong … dauert zu lange … nur kurz was an einen anderen Task senden").
+A category on another virtual desktop (one under "Other desktops") focuses that desktop first, as the full jump does; one on the active desktop, or with none, stays put. `~1` never switched the desktop (Oliver, 2026-12-01: "If I click on a category of another desktop, desktop needs to be switched, too").
+The airplane button and `Ctrl+J` keep the full jump.
+The press is consumed and acts on press, for the arrow's reason (`dsn~collapse-on-press~1`).
 
 Tags: windows, linux
 
@@ -3162,6 +3179,47 @@ Covers:
 - req~task-tags~3
 
 Needs: impl, utest
+
+### Rows show only their own tags
+`dsn~row-tags-own-only~1`
+
+A task row's chips are the task's own tags only, `TaskTags.visible(task.tags(), activeTags)`: a category's tags (`GroupConfig.tags`) show once, on the category header, instead of on every row of the category.
+They stay effective for the task as before — the tag filter, label grouping and the selectable tags still use `effectiveTags(task)` (`dsn~task-tag-filter~2`).
+This deliberately overrides the "(effective) tags" of the row chips described in `dsn~task-tag-filter~2` without bumping it (like `dsn~tag-auto-color~2`).
+
+Tags: windows, linux
+
+Covers:
+- req~task-tags~3
+
+Needs: impl
+
+### Checked tags lead the Tags submenu
+`dsn~tags-submenu-checked-first~1`
+
+The row and group "Tags" submenus (`dsn~task-tag-filter~2`) list the tags the task (or group) already carries first, then a separator, then the remaining selectable tags, each block in the usual order (`dsn~tag-selection-union~2`), so a long list does not hide what is set.
+The separator appears only when both blocks are non-empty.
+
+Tags: windows, linux
+
+Covers:
+- req~task-tags~3
+
+Needs: impl
+
+### Add a new tag from the Tags submenu
+`dsn~tag-add-new~1`
+
+The row and group "Tags" submenus (`dsn~task-tag-filter~2`) end, after a separator, with "Add new…": it asks for a tag name in an owned `TextInputDialog` and toggles the stripped name on through the same path as a checkmark, so the new tag is added to the task (or group) right away and is selectable everywhere from then on (`dsn~tag-selection-union~2`).
+A blank name or one the task already carries (case-insensitive) changes nothing.
+The submenu is therefore always shown, also before any tag exists.
+
+Tags: windows, linux
+
+Covers:
+- req~task-tags~3
+
+Needs: impl
 
 ### Recently used tags lead the tag filter
 `dsn~tag-filter-recent~1`
