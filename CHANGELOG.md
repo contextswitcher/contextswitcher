@@ -12,6 +12,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 - A profile picked in the status bar's profile menu now applies alone (over `default`) instead of on top of the screen-chosen and category profiles: picking `default` really gives the default, and no longer keeps re-extending a duplicated screen or gathering windows on every task switch.
 - Picking a profile with `gatherWhen: docking` in the status bar gathers the windows right away, as docking does.
+- Clicking a category header's name opens a light *Go to category* menu (recent five on top): one click selects that category in the list, without switching the virtual desktop or running its switch actions — for a quick look or message. The airplane button and `Ctrl+J` keep the full jump; searching inside a category moves to the category's *Find task…* row.
 
 ### Fixed
 

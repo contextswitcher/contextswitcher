@@ -778,7 +778,7 @@ public class MainWindow {
 
     /// The category the find field is scoped to — shown as a chip inside the
     /// field — or null while the find covers the whole list.
-    // [impl->dsn~category-search~3]
+    // [impl->dsn~category-search~4]
     private @Nullable String scopeCategory;
     /// The scope chip (its name label and ×), hidden while nothing is scoped.
     private final Label scopeChipLabel = new Label();
@@ -1354,7 +1354,7 @@ public class MainWindow {
                 this::refactoringSummaryFor, this::showRefactorings,
                 task -> creations.get(task.id()),
                 this::groupAutoQuery, this::openAutoSearch,
-                this::toggleCategoryScope, this::scopeToCategory, this::groupPath, this::isCurrentGroup, this::syncGroupsMenu,
+                group -> openCategoryJump(false), this::scopeToCategory, this::groupPath, this::isCurrentGroup, this::syncGroupsMenu,
                 this::sessionStopped, this::syncLocalSessions, task -> todoLines.apply(task.id())));
         // A session started or ended flips its row's pause/play toggle.
         // [impl->dsn~task-row-hover-actions~7]
@@ -1601,7 +1601,7 @@ public class MainWindow {
                 Platform.runLater(() -> addTask(selectedGroup()));
                 event.consume();
             } else if (jumpKeys.match(event)) {
-                openCategoryJump();
+                openCategoryJump(true);
                 event.consume();
             }
         });
@@ -1723,7 +1723,7 @@ public class MainWindow {
             } else if (event.getCode() == KeyCode.BACK_SPACE && scopeCategory != null
                     && field.getCaretPosition() == 0 && field.getSelection().getLength() == 0) {
                 // Backspace at the start of the field takes the chip before it,
-                // as in any chip input. [impl->dsn~category-search~3]
+                // as in any chip input. [impl->dsn~category-search~4]
                 scopeToCategory(null);
                 event.consume();
             }
@@ -1753,7 +1753,7 @@ public class MainWindow {
 
         // The category scope chip, between the magnifier and the text: a press
         // on a category header's name puts it there, its × takes it away.
-        // [impl->dsn~category-search~3]
+        // [impl->dsn~category-search~4]
         scopeChipLabel.setId("find-scope-label");
         SvgNode removeGlyph = new SvgNode(MDIInterface.CLOSE.path());
         removeGlyph.sizeProperty().bind(Bindings.createDoubleBinding(
@@ -1819,7 +1819,7 @@ public class MainWindow {
     /// the keyboard in the field so typing searches the category. The rebuild
     /// is deferred: this runs from a mouse press inside a cell, which the
     /// rebuild would replace under the event.
-    // [impl->dsn~category-search~3]
+    // [impl->dsn~category-search~4]
     private void scopeToCategory(@Nullable String group) {
         TextField field = searchField;
         if (!Objects.equals(scopeCategory, group)) {
@@ -1845,15 +1845,18 @@ public class MainWindow {
     /// (expanding it, lifting a scope to another category); Escape closes.
     /// The active desktop is read afresh in the background — `activeDesktop`
     /// is only kept current while a desktop watch runs — and regroups the rows.
+    /// `full` jumps (desktop and switch actions); otherwise — a press on a
+    /// header's name — a single click only goes to the category in the list.
     // [impl->dsn~category-jump~3]
-    private void openCategoryJump() {
+    // [impl->dsn~category-go-to~1]
+    private void openCategoryJump(boolean full) {
         ListView<Object> list = taskList;
         if (list == null || list.getScene() == null) {
             return;
         }
         TextField field = new TextField();
         field.setId("category-jump-field");
-        field.setPromptText("Jump to category…");
+        field.setPromptText(full ? "Jump to category…" : "Go to category…");
         ListView<CategoryJump.Row> choices = new ListView<>();
         choices.setId("category-jump-list");
         choices.setPrefHeight(320);
@@ -1870,7 +1873,7 @@ public class MainWindow {
                 }
             }
         });
-        Button jump = new Button("Jump");
+        Button jump = new Button(full ? "Jump" : "Go");
         jump.getStyleClass().addAll(Styles.SMALL, Styles.ACCENT);
         jump.setId("category-jump-button");
         jump.disableProperty().bind(choices.getSelectionModel().selectedItemProperty().isNull());
@@ -1902,7 +1905,7 @@ public class MainWindow {
             switch (event.getCode()) {
                 case DOWN -> selectJumpRow(choices, at + 1, 1);
                 case UP -> selectJumpRow(choices, at - 1, -1);
-                case ENTER -> jumpToCategory(popup, choices.getSelectionModel().getSelectedItem());
+                case ENTER -> jumpToCategory(popup, choices.getSelectionModel().getSelectedItem(), full);
                 case ESCAPE -> popup.hide();
                 default -> {
                     return;
@@ -1911,12 +1914,13 @@ public class MainWindow {
             event.consume();
         });
         // A single click only picks; Jump (or a double click) goes there.
+        // Go to is light enough to go on the first click, as on Android.
         choices.setOnMouseClicked(event -> {
-            if (event.getClickCount() == 2) {
-                jumpToCategory(popup, choices.getSelectionModel().getSelectedItem());
+            if (event.getClickCount() == (full ? 2 : 1)) {
+                jumpToCategory(popup, choices.getSelectionModel().getSelectedItem(), full);
             }
         });
-        jump.setOnAction(event -> jumpToCategory(popup, choices.getSelectionModel().getSelectedItem()));
+        jump.setOnAction(event -> jumpToCategory(popup, choices.getSelectionModel().getSelectedItem(), full));
         cancel.setOnAction(event -> popup.hide());
         refill.run();
 
@@ -1957,9 +1961,11 @@ public class MainWindow {
 
     /// Closes the popup, remembers the pick as recent, switches to the
     /// category's virtual desktop, selects its header in the list and then
-    /// switches to the category, as the header's switch button does.
+    /// switches to the category, as the header's switch button does — unless
+    /// not `full`: then it only selects the header.
     // [impl->dsn~category-jump~3]
-    private void jumpToCategory(Popup popup, CategoryJump.@Nullable Row row) {
+    // [impl->dsn~category-go-to~1]
+    private void jumpToCategory(Popup popup, CategoryJump.@Nullable Row row, boolean full) {
         if (row == null || row.header()) {
             return;
         }
@@ -1968,6 +1974,10 @@ public class MainWindow {
         PREFERENCES.put(RECENT_JUMPS, String.join("\n", CategoryJump.remember(recentJumps(), group)));
         if (scopeCategory != null && !scopeCategory.equals(group)) {
             scopeToCategory(null);
+        }
+        if (!full) {
+            Platform.runLater(() -> selectJumpedCategory(group));
+            return;
         }
         saveEditorIfDirty();
         // Like the header's switch button: the category's own switch actions.
@@ -2018,13 +2028,6 @@ public class MainWindow {
             case TaskListCell.AddTaskRow add -> add.group();
             case null, default -> null;
         };
-    }
-
-    /// A press on a category header's name: scopes the find field to that
-    /// category, or — when it is already the scope — back to every category.
-    // [impl->dsn~category-search~3]
-    private void toggleCategoryScope(String group) {
-        scopeToCategory(group.equals(scopeCategory) ? null : group);
     }
 
     /// The directory a category's task workspaces live under — its
@@ -2930,7 +2933,7 @@ public class MainWindow {
         List<TaskEntry> offDesktop = new ArrayList<>();
         hitsOffDesktop = offDesktop;
         // The find field's category chip narrows the list to that category.
-        // [impl->dsn~category-search~3]
+        // [impl->dsn~category-search~4]
         String scope = scopeCategory;
         boolean narrowed = searching || filtering || awaiting || running || !projectContext.isEmpty()
                 || activeDesktopFilter != null || scope != null || !inactiveHosts.isEmpty();
@@ -2985,7 +2988,7 @@ public class MainWindow {
             if (searching && !searchHits.contains(entry.id())) {
                 continue;
             }
-            // [impl->dsn~category-search~3]
+            // [impl->dsn~category-search~4]
             if (scope != null && !entry.group().equals(scope)) {
                 continue;
             }
@@ -3089,7 +3092,7 @@ public class MainWindow {
                 if (searching) {
                     continue;
                 }
-                // [impl->dsn~category-search~3]
+                // [impl->dsn~category-search~4]
                 if (scope != null && !folder.equals(scope)) {
                     continue;
                 }
@@ -3141,7 +3144,7 @@ public class MainWindow {
                 continue;
             }
             // A scoped category shows its tasks even when it was collapsed.
-            // [impl->dsn~category-search~3]
+            // [impl->dsn~category-search~4]
             boolean expanded = name.equals(scope) || !collapsed.contains(name);
             // A label bucket renders as a plain chip header — no config file,
             // folder actions, or drop target behind it.
@@ -7536,7 +7539,7 @@ public class MainWindow {
         // [impl->dsn~category-jump~3]
         Button jump = iconButton(MDIWorld.AIRPLANE, "Jump to category (Ctrl+J)");
         jump.setId("category-jump-open");
-        jump.setOnAction(event -> openCategoryJump());
+        jump.setOnAction(event -> openCategoryJump(true));
         this.backButton = back;
         this.forwardButton = forward;
         updateHistoryButtons();

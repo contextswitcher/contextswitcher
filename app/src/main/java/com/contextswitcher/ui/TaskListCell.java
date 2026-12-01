@@ -255,9 +255,9 @@ public class TaskListCell extends ListCell<Object> {
     // [impl->dsn~auto-category-placeholder-row~2]
     private final Consumer<String> onOpenAutoSearch;
 
-    /// Scopes the find field to a category by name — a press on the header's
-    /// name drops it into the field as a chip. [impl->dsn~category-search~3]
-    private final Consumer<String> onScopeCategory;
+    /// A press on the header's name: opens the go-to-category popup.
+    /// [impl->dsn~category-go-to~1]
+    private final Consumer<String> onCategoryName;
     /// Scopes the find field to a category (never lifts the scope) — the
     /// "Find task…" row. [impl->dsn~category-action-rows~1]
     private final Consumer<String> onFindInCategory;
@@ -457,7 +457,7 @@ public class TaskListCell extends ListCell<Object> {
             Function<Task, @Nullable Creation> creationOf,
             Function<String, @Nullable String> groupAutoQuery,
             Consumer<String> onOpenAutoSearch,
-            Consumer<String> onScopeCategory, Consumer<String> onFindInCategory,
+            Consumer<String> onCategoryName, Consumer<String> onFindInCategory,
             Function<String, @Nullable String> groupPath,
             Predicate<String> groupCurrent,
             Function<Task, javafx.scene.control.@Nullable Menu> syncGroupsMenu,
@@ -471,7 +471,7 @@ public class TaskListCell extends ListCell<Object> {
         this.creationOf = creationOf;
         this.groupAutoQuery = groupAutoQuery;
         this.onOpenAutoSearch = onOpenAutoSearch;
-        this.onScopeCategory = onScopeCategory;
+        this.onCategoryName = onCategoryName;
         this.onFindInCategory = onFindInCategory;
         this.groupPath = groupPath;
         this.groupCurrent = groupCurrent;
@@ -964,11 +964,10 @@ public class TaskListCell extends ListCell<Object> {
         arrow.setOnMouseClicked(javafx.event.Event::consume);
         arrow.setOnMouseReleased(javafx.event.Event::consume);
 
-        // The name scopes the find field to this category (a chip in the
-        // field), and a second press lifts the scope again; the rest of the
-        // header still opens the config. Pressed, not clicked, for the arrow's
-        // reason above.
-        // [impl->dsn~category-search~3]
+        // The name opens the go-to-category popup (recent first, one click
+        // goes); the rest of the header still opens the config. Pressed, not
+        // clicked, for the arrow's reason above.
+        // [impl->dsn~category-go-to~1]
         Label label = new Label(header.name());
         label.setId("group-name-label");
         label.setMinWidth(0);
@@ -978,10 +977,10 @@ public class TaskListCell extends ListCell<Object> {
         // [impl->dsn~current-category-highlight~3]
         label.getStyleClass().addAll(Styles.TEXT_BOLD, "group-name");
         label.setCursor(Cursor.HAND);
-        Tooltip.install(label, new Tooltip("Search in " + header.name() + " (click again: all categories)"));
+        Tooltip.install(label, new Tooltip("Go to category… (recent first)"));
         label.setOnMousePressed(event -> {
             if (event.getButton() == MouseButton.PRIMARY) {
-                onScopeCategory.accept(header.name());
+                onCategoryName.accept(header.name());
                 event.consume();
             }
         });

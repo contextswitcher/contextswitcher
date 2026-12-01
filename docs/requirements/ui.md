@@ -1763,7 +1763,7 @@ Needs: impl, utest
 `dsn~category-action-rows~1`
 
 A category's `Find task…` and `Add task…` rows show only while the category itself is selected — its header row, or one of these two rows — directly under its header, `Find task…` first (Oliver, 2026-11-26); `~14` of `dsn~task-create-ui~15` closed every expanded category with an `Add task…` row.
-`Find task…` (`TaskListCell.FindTaskRow`, magnifier icon, styled like the add row) scopes the find field to the category (`MainWindow.scopeToCategory`, `dsn~category-search~3`), unlike the header name's press it never lifts the scope; `Add task…` opens the dialog for the category as before.
+`Find task…` (`TaskListCell.FindTaskRow`, magnifier icon, styled like the add row) scopes the find field to the category (`MainWindow.scopeToCategory`, `dsn~category-search~4`), it never lifts the scope; `Add task…` opens the dialog for the category as before.
 An auto category gets the `Find task…` row only; its synced-from placeholder stays its last row (`dsn~auto-category-placeholder-row~2`).
 The rows appear and go 400 ms after the selection settles, restarted by every press in the list: they shift the rows below them, and a shift between a double-click's two clicks would switch the task that moved under the mouse.
 A rebuild keeps the selected header selected, so the rows do not vanish with the next task-file write.
@@ -2878,10 +2878,10 @@ Covers:
 Needs: impl, utest
 
 ### Category scope chip in the find field
-`dsn~category-search~3`
+`dsn~category-search~4`
 
 There is one filter field, the list's find bar (`dsn~task-find~9`); a category is searched by scoping that field to it (`~3`, Carl, 2026-09-16 — `~2` put a second search field in a row under a selected category header).
-Pressing a category header's **name** (`TaskListCell` label `group-name-label`, hand cursor, tooltip "Search in <name>") calls `MainWindow.scopeToCategory`: the name appears as a chip inside the find field, between the magnifier and the text, the prompt becomes "Find in <name>…", and the keyboard moves into the field, so typing searches that category. The rest of the header still opens the category config (`dsn~group-config-create~9`); the press is consumed, and acts on press rather than click for the arrow's reason (`dsn~collapse-on-press~1`).
+The selected category's *Find task…* row (`dsn~category-action-rows~1`) calls `MainWindow.scopeToCategory`; `~3` also scoped on a press on the header's name, which now opens the go-to popup (`dsn~category-go-to~1`). The name appears as a chip inside the find field, between the magnifier and the text, the prompt becomes "Find in <name>…", and the keyboard moves into the field, so typing searches that category. The rest of the header still opens the category config (`dsn~group-config-create~9`); the press is consumed, and acts on press rather than click for the arrow's reason (`dsn~collapse-on-press~1`).
 While scoped, `rebuildRows` keeps only the category's entries (ungrouped tasks, other categories and other categories' done tasks leave the list) and force-expands it; the scoped category stays even when nothing in it matches. A query then narrows it like any find — the same `TaskSearch` matching on the search worker, the queue-message fallback included — and the find bar's match count counts its hits.
 The chip's × (`find-scope-remove`, tooltip "Search all categories"), or Backspace at the start of the field, removes the scope; the typed query stays and searches every category again. Escape clears the query as before and keeps the scope.
 Nothing about the scope appears or moves on hover. GemsFX's `TagsField` was considered for the chip, but it commits typed text into tags on Enter, while here Enter selects the first match and the typed text is always the query — so the chip is a plain `HBox` (`find-scope-chip`) inside the existing search box.
@@ -2901,12 +2901,27 @@ Needs: impl, utest
 The last five categories jumped to (newest first, kept across restarts in Java Preferences, gone ones left out) come first under "Recent", like Android's `dsn~android-recent-categories~2`; they stay at their usual place below as well.
 Then the categories on the active virtual desktop (`desktop:`, or the fallback desktop, `dsn~fallback-desktop~2`) under "This desktop (<name>)", the rest under "Other desktops"; while the active desktop is unknown (non-Windows, unnamed) those names come without headings ("All categories" below "Recent").
 The popup reads the active desktop afresh in the background and regroups when the read arrives, since the window only keeps it current while a desktop watch runs.
-Up/Down move over the names (headings are skipped); a click only picks a name. Enter, *Jump* or a double click jumps: the category's virtual desktop is focused (as the header's desktop button does, `dsn~category-desktop-focus~4`), the active desktop is read again, and only then the category's header row is selected, expanding it (`MainWindow.selectCategory`) and lifting a find scope to another category (`dsn~category-search~3`) — reading first keeps the desktop's last-task selection (`dsn~desktop-last-task-selection~6`) from taking the selection away afterwards.
+Up/Down move over the names (headings are skipped); a click only picks a name. Enter, *Jump* or a double click jumps: the category's virtual desktop is focused (as the header's desktop button does, `dsn~category-desktop-focus~4`), the active desktop is read again, and only then the category's header row is selected, expanding it (`MainWindow.selectCategory`) and lifting a find scope to another category (`dsn~category-search~4`) — reading first keeps the desktop's last-task selection (`dsn~desktop-last-task-selection~6`) from taking the selection away afterwards.
 Then the category itself is switched to, as the header's switch button does (`dsn~category-switch~1`): the category's own switch actions run.
 `~2` stopped at the selection (Oliver, 2026-11-22: "und dann wechselt man in die kategorie").
 Escape, *Cancel* or a click outside closes it.
 `~1` had neither the button, the recent list nor the desktop switch (Oliver, 2026-11-20: "jump-to-category … evtl. ein Flieger … die top 5 oben … Jump und nicht Cancel … sprint man dann zu dem Desktop").
 A category a list filter hides is not selected; the status bar says so.
+
+Tags: windows, linux
+
+Covers:
+- req~task-find~3
+
+Needs: impl, utest
+
+### Go to category from the header name
+`dsn~category-go-to~1`
+
+Pressing a category header's **name** (`TaskListCell` label `group-name-label`, hand cursor, tooltip "Go to category… (recent first)") opens the `Ctrl+J` popup (`dsn~category-jump~3`) in a light form, like Android's *Go to category* (`dsn~android-recent-categories~2`): prompt "Go to category…", the same rows with the recent five on top, a single click or Enter (or *Go*) goes.
+Going only selects the category's header, expanding it and lifting a find scope to another category, and records the pick as recent — no virtual-desktop switch and no switch actions, so a quick look or a message to another task does not leave the current context (Oliver, 2026-12-01: the airplane's jump is "too strong … dauert zu lange … nur kurz was an einen anderen Task senden").
+The airplane button and `Ctrl+J` keep the full jump.
+The press is consumed and acts on press, for the arrow's reason (`dsn~collapse-on-press~1`).
 
 Tags: windows, linux
 
