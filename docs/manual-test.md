@@ -436,7 +436,7 @@ Load per [extension/firefox/README.md](../extension/firefox/README.md)
       `Claude started in <dir>.`
       Watch for the prompt arriving intact — a `"` in the description is the
       risky part (`cmd` re-parses the quotes).
-- [ ] **Claude folder** (`dsn~task-create-claude-folder~2`): in a category with
+- [ ] **Claude folder** (`dsn~task-create-claude-folder~3`): in a category with
       `workspacesRoot:`, type a description → the *Claude folder* field shows
       `<root>\<slugged description>` and follows the typing; create the task →
       Claude starts in that new subfolder, which now exists, and the task's

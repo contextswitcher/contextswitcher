@@ -329,7 +329,7 @@ class AddTaskDialogUiTest {
     /// per task — a subfolder named after the description — and enables
     /// `Add local Claude`; a typed folder wins over the suggestion, and an
     /// emptied one falls back to it.
-    // [utest->dsn~task-create-claude-folder~2]
+    // [utest->dsn~task-create-claude-folder~3]
     @Test
     void claudeFolderFollowsTheDescriptionUntilTyped() throws Exception {
         Path dir = UiTestSupport.tasksDir;

@@ -142,12 +142,16 @@ public final class TaskContextFields {
     }
 
     /// The Claude folder the dialog suggests for a local session
-    /// (`dsn~task-create-claude-folder~2`), or null when the category names
+    /// (`dsn~task-create-claude-folder~3`), or null when the category names
     /// none on this machine: a category with a `remote` has its directories
     /// there, not here. A fixed `workdir` is the folder as is; a
     /// `workspacesRoot` gets one subfolder per task, named after the slugged
-    /// description (the root itself while the description is empty).
-    // [impl->dsn~task-create-claude-folder~2]
+    /// description (the root itself while the description is empty) —
+    /// unless the root is the category's own folder: a folder category
+    /// (`dsn~category-from-folder~3`) lists it under `folders:` and has no
+    /// `repo`/`mainCheckout`, its tasks share that folder, and a subfolder
+    /// named after the description would be a stray directory inside it.
+    // [impl->dsn~task-create-claude-folder~3]
     public static @Nullable String claudeFolder(GroupConfig defaults, String description) {
         if (defaults.remote() != null) {
             return null;
@@ -159,6 +163,9 @@ public final class TaskContextFields {
         if (root == null) {
             return null;
         }
+        if (isFolderItself(defaults, root)) {
+            return root;
+        }
         String name = TaskFileParser.slug(description);
         if (name.isEmpty()) {
             return root;
@@ -167,6 +174,19 @@ public final class TaskContextFields {
             return root + name;
         }
         return root + (root.contains("\\") ? "\\" : "/") + name;
+    }
+
+    /// Whether `root` is the folder the category works in rather than a
+    /// parent of per-task directories: no repository to make worktrees of,
+    /// and the root among the category's `folders`.
+    private static boolean isFolderItself(GroupConfig defaults, String root) {
+        if (defaults.repo() != null || defaults.mainCheckout() != null) {
+            return false;
+        }
+        String bare = root.replaceAll("[/\\\\]+$", "");
+        return defaults.folders().stream()
+                .map(folder -> folder.strip().replaceAll("[/\\\\]+$", ""))
+                .anyMatch(bare::equalsIgnoreCase);
     }
 
     /// The frontmatter key a task's local folders go under on the machine

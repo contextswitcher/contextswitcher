@@ -15,6 +15,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 ### Fixed
 
+- Add task: in a local folder category (its folder is its `workspacesRoot`, no repository) the Claude folder stays that folder; the description no longer adds a subfolder such as `…\koppter\why`.
 - After a task's window was created (the *Claude* or *tmux* choice), the app no longer switches to the task when you have moved on in the meantime (another task, or another application in front): the terminal no longer jumps to the front half a minute later.
 
 ## [2026-11-30] - 2026-11-30
