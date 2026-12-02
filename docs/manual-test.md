@@ -1429,7 +1429,7 @@ Needs the debug APK on a tablet (e.g. Lenovo Idea Tab) with synced tasks.
 - [ ] Hold `Ctrl` and turn the wheel over the chat → the text grows or shrinks, tables still fit their bubble and the gaps grow along; `Ctrl`+`0` (after a click into the chat) puts the size back; restart the app → the size is kept.
 - [ ] Select another task → the Conversation tab shows that task's chat at once (its earlier content if it was open before, else *Reading the conversation …*), never the previous task's for seconds.
 
-## Android conversation page (`dsn~android-conversation~2`)
+## Android conversation page (`dsn~android-conversation~3`)
 
 - [ ] Open a task with a running Claude session, swipe from Terminal to **Conversation** → your messages sit on the right, Claude's replies on the left, the newest at the bottom.
 - [ ] Send a message, wait for the answer, tap **Refresh** → both appear below what was there; headings, lists, bold and code in Claude's answer are rendered.

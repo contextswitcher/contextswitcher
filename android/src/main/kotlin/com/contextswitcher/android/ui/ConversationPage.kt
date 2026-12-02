@@ -57,7 +57,7 @@ fun conversationOf(ssh: SshCommandRunner): ClaudeConversation =
 /// *Refresh*; a read that fails keeps what is shown.
 // ponytail: no poll while open; a refresh on the watch's status edges when
 // reading on the phone becomes daily use
-// [impl->dsn~android-conversation~2]
+// [impl->dsn~android-conversation~3]
 @Composable
 fun ConversationPage(
     fetch: () -> List<ClaudeConversation.Message>,

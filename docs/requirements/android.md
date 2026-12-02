@@ -277,10 +277,11 @@ Covers:
 Needs: impl, utest
 
 ### Conversation page
-`dsn~android-conversation~2`
+`dsn~android-conversation~3`
 
 `TaskDetailScreen` has a *Conversation* page between Terminal and Queue: `ConversationPage` shows what `ClaudeConversation` reads from the task's session transcript (the reader and its filtering are the desktop's, `dsn~conversation-pane~5`) as bubbles, the user's messages on the right in the primary container colour and Claude's replies on the left.
-The session is the one the synced task file records (`claude.cwd`, `claude.sessionId`); without one the page says *No conversation to show*.
+The session is the one the task's live window publishes (`@cs_session_id`, read by the window lookup when the task opens, `TmuxSync.sessionIdBackfills`), else the one the synced task file records (`claude.cwd`, `claude.sessionId`): a task the desktop just created has none in its file until the desktop backfilled and pushed it, and a `/clear` or resume changes it.
+Without either the page says *No conversation to show*.
 The transcript is read when the page comes into view and on *Refresh* — not while the page is only kept composed beside the terminal, and not on a timer, so mobile data pays for it only when it is looked at; a failed read keeps what is shown.
 *Reply* under a message puts `ClaudeConversation.quote` of it into the queue page's message box (whatever the box held is kept as a draft, as for *Edit*) and moves there.
 In the tablet layout the conversation shares the terminal's column behind a two-tab row.

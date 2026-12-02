@@ -28,6 +28,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 - Saving a task (for example when a queued message is sent) no longer moves the selection to the task below it on Windows when the list re-sorts.
 - The mouse wheel scrolls the *Conversation* tab a few lines per notch; on Windows a notch jumped a whole reply.
 - A switch while the ssh connection drops no longer opens a second, empty tmux window for the task and points the task at it; the task keeps its window and the switch reports that the host could not be reached.
+- Android: the *Conversation* page of a task the desktop just started shows its chat; it said *No conversation to show* until the desktop had pushed the session.
 
 ## [2026-12-01] - 2026-12-01
 

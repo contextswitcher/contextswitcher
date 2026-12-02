@@ -79,7 +79,7 @@ val EXPANDED_WIDTH: Dp = 840.dp
 // [impl->dsn~android-terminal-snapshot~3]
 // [impl->dsn~android-queue-send~2]
 // [impl->dsn~android-finish-notification~1]
-// [impl->dsn~android-conversation~2]
+// [impl->dsn~android-conversation~3]
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TaskDetailScreen(
@@ -133,11 +133,19 @@ fun TaskDetailScreen(
         if (synced == null || !synced.startsWith("@") || host == null) {
             return@LaunchedEffect
         }
-        val current = withContext(Dispatchers.IO) {
-            runCatching { TmuxSync.currentWindowId(task, TmuxDiscovery(ssh).listSessions(host)) }.getOrNull()
+        val sessions = withContext(Dispatchers.IO) {
+            runCatching { TmuxDiscovery(ssh).listSessions(host) }.getOrNull()
+        } ?: return@LaunchedEffect
+        val current = TmuxSync.currentWindowId(task, sessions)
+        var live = if (current != null && current != synced) task.withTmuxWindow(current) else task
+        // The session the window publishes now: a fresh task's file has none
+        // until the desktop backfilled and pushed it; a /clear or resume changed it.
+        // [impl->dsn~android-conversation~3]
+        TmuxSync.sessionIdBackfills(listOf(live), host, sessions).firstOrNull()?.let {
+            live = live.withClaudeSession(it.sessionId(), it.cwd())
         }
-        if (current != null && current != synced) {
-            liveTask = task.withTmuxWindow(current)
+        liveTask = live
+        if (live.tmux()?.window() != synced) {
             snackbarHostState.showSnackbar("Window $synced is gone; using $current (the desktop has not pushed it yet)")
         }
     }
@@ -210,7 +218,8 @@ fun TaskDetailScreen(
         val conversation: @Composable (Modifier, Boolean) -> Unit = { modifier, active ->
             val claude = liveTask.claude()
             val sessionId = claude?.sessionId()
-            ConversationPage(
+            // A session id the window lookup brought later reads again.
+            key(sessionId) { ConversationPage(
                 fetch = {
                     if (remote == null || claude == null || sessionId == null) emptyList()
                     else conversationOf(ssh).fetch(remote, claude.cwd(), sessionId)
@@ -221,7 +230,7 @@ fun TaskDetailScreen(
                     scope.launch { pagerState.animateScrollToPage(firstPage + titles.lastIndex) }
                 },
                 modifier = modifier,
-            )
+            ) }
         }
         val queue: @Composable (Modifier) -> Unit = { modifier ->
             QueuePage(
