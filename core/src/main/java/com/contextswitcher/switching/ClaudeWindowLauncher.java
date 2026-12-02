@@ -97,7 +97,7 @@ public class ClaudeWindowLauncher {
     /// `claude-api` start line ([Agent#CLAUDE_API]) — empty without a usable
     /// key. Set before the start line, in the same call, so it is never
     /// typed where the terminal shows it.
-    // [impl->dsn~task-api-key~1]
+    // [impl->dsn~task-api-key~2]
     public static List<String> apiKeyOption(String windowId, @Nullable String apiKey) {
         String key = com.contextswitcher.config.ApiKeys.valid(apiKey);
         return key == null ? List.of()

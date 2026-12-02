@@ -22,6 +22,10 @@ public final class ApiKeys {
     /// What a key may contain: it travels inside single quotes through tmux.
     private static final Pattern VALID = Pattern.compile("[A-Za-z0-9_-]+");
 
+    /// Not a task id (those never start with `@`): the key stored last, the
+    /// Add-task dialog's default.
+    private static final String LAST = "@last";
+
     private ApiKeys() {
     }
 
@@ -39,7 +43,13 @@ public final class ApiKeys {
         return valid(load(file()).getProperty(taskId));
     }
 
-    /// Stores `key` for `taskId`; a null or invalid key changes nothing.
+    /// The key stored last for any task, or null — the Add-task dialog's default.
+    // [impl->dsn~task-api-key~2]
+    public static @Nullable String last() {
+        return valid(load(file()).getProperty(LAST));
+    }
+
+    /// Stores `key` for `taskId` (and as [#last()]); a null or invalid key changes nothing.
     public static synchronized void put(String taskId, @Nullable String key) {
         String usable = valid(key);
         if (usable == null) {
@@ -48,6 +58,7 @@ public final class ApiKeys {
         Path file = file();
         Properties keys = load(file);
         keys.setProperty(taskId, usable);
+        keys.setProperty(LAST, usable);
         try {
             Files.createDirectories(file.getParent());
             if (!Files.exists(file)) {

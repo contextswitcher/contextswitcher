@@ -138,7 +138,7 @@ class ClaudeWindowLauncherTest {
     }
 
     @Test
-    // [utest->dsn~task-api-key~1]
+    // [utest->dsn~task-api-key~2]
     void apiKeyIsSetOnTheWindowBeforeTheStartLineAndNeverTyped() {
         java.util.List<String> command = ClaudeWindowLauncher.startClaudeCommand("@7", false, null,
                 com.contextswitcher.tasks.Agent.CLAUDE_API,

@@ -4350,7 +4350,7 @@ public class Main extends Application {
             return;
         }
         QueueFile.saveSent(settings.tasksDir().resolve(".queues"), taskId, prompt);
-        // A fork bills to the same key as its source. [impl->dsn~task-api-key~1]
+        // A fork bills to the same key as its source. [impl->dsn~task-api-key~2]
         String sourceKey = ApiKeys.get(source.id());
         ApiKeys.put(taskId, sourceKey);
         // The status line names the fork, not the whole (possibly

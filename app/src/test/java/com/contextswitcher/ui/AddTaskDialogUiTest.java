@@ -223,7 +223,7 @@ class AddTaskDialogUiTest {
     }
 
     /// The API key field shows only while `claude-api` is picked.
-    // [utest->dsn~task-api-key~1]
+    // [utest->dsn~task-api-key~2]
     @Test
     @SuppressWarnings("unchecked")
     void apiKeyFieldShowsOnlyForClaudeApi() {

@@ -125,7 +125,7 @@ public class TmuxResurrect {
 
     /// As [#resurrect(String, Task.TmuxConfig, Task.ClaudeConfig, String)],
     /// handing the new window the task's `apiKey` first (`ApiKeys`).
-    // [impl->dsn~task-api-key~1]
+    // [impl->dsn~task-api-key~2]
     public @Nullable Resurrected resurrect(String remote, Task.TmuxConfig tmux,
             Task.@Nullable ClaudeConfig claude, String windowName, @Nullable String apiKey) {
         String cwd = claude == null ? null : claude.cwd();

@@ -53,7 +53,7 @@ class AgentTest {
     }
 
     @Test
-    // [utest->dsn~task-api-key~1]
+    // [utest->dsn~task-api-key~2]
     void apiKeyComesFromTheTaskOrTheShellAndMustBeSet() {
         String key = "CS_TASK_KEY=$(tmux show -wqv -t $TMUX_PANE @cs_api_key) "
                 + "ANTHROPIC_API_KEY=${CS_TASK_KEY:-${CS_ANTHROPIC_API_KEY:?"

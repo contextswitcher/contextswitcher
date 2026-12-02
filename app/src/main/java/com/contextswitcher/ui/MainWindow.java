@@ -4087,10 +4087,16 @@ public class MainWindow {
         HBox modeRow = new HBox(6, agentBox, modelBox, effortBox);
         // A claude-api session's own key, kept on this machine for the task
         // (ApiKeys); empty falls back to the host's CS_ANTHROPIC_API_KEY.
-        // [impl->dsn~task-api-key~1]
+        // [impl->dsn~task-api-key~2]
         PasswordField apiKeyField = new PasswordField();
         apiKeyField.setId("add-task-api-key");
         apiKeyField.setPromptText("Anthropic API key for this task (empty: CS_ANTHROPIC_API_KEY of the host)");
+        // The key used last, so the usual one needs no retyping.
+        // [impl->dsn~task-api-key~2]
+        String lastKey = ApiKeys.last();
+        if (lastKey != null) {
+            apiKeyField.setText(lastKey);
+        }
         HBox.setHgrow(apiKeyField, Priority.ALWAYS);
         Runnable showApiKey = () -> {
             boolean api = agentBox.getValue() == Agent.CLAUDE_API;
