@@ -1409,6 +1409,12 @@ Needs the debug APK on a tablet (e.g. Lenovo Idea Tab) with synced tasks.
 - [ ] Tap another task → the right side switches to it; the Queue message box is empty.
 - [ ] Rotate to portrait → the phone layout: the open task full screen with Terminal/Queue tabs; *Back* returns to the list.
 
+## Conversation rendering (`dsn~conversation-rendering~1`)
+
+- [ ] Open the **Conversation** tab on a chat where Claude answered with headings and a table → the table shows as aligned columns under a bold header, not as `|` source; a wide one wraps inside its cells.
+- [ ] Headings stand clear of the paragraph above; paragraphs and lists have air between them.
+- [ ] The text is in a serif font (Cambria on Windows), code and tables monospace; switch the theme → colors follow.
+
 ## Android conversation page (`dsn~android-conversation~2`)
 
 - [ ] Open a task with a running Claude session, swipe from Terminal to **Conversation** → your messages sit on the right, Claude's replies on the left, the newest at the bottom.

@@ -610,3 +610,19 @@
 .chat-pane .list-view .list-cell.message-cell:continued {
     -fx-padding: 0.083em 0.833em 0 0.833em;
 }
+/* Room to read: wider bubble margins, and the empty lines ConversationMarkdown
+   puts between blocks, sized here (a line is as tall as its font). */
+.chat-pane .message-bubble {
+    -fx-padding: 0.75em 1.1em 0.5em 1.1em;
+}
+.chat-pane .token-gap {
+    -fx-font-size: 0.35em;
+}
+.chat-pane .token-gap-heading {
+    -fx-font-size: 0.9em;
+}
+/* The chat's reading font (ConversationPane) is not for code and tables. */
+.chat-pane .span-code,
+.chat-pane .line-code-block {
+    -fx-font-family: monospace;
+}

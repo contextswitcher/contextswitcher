@@ -498,6 +498,27 @@ Covers:
 
 Needs: impl, utest
 
+### Conversation rendering
+`dsn~conversation-rendering~1`
+
+The conversation lane's messages are rendered by `ConversationMarkdown`, ChatPane's Markdown renderer plus three things for reading Claude's replies.
+
+* **Tables.** A pipe table (a row with `|` above a delimiter row, outside a code fence) becomes monospace lines: the header bold above a rule, columns parted by `│`, inline `**` and backticks dropped.
+  ChatPane's text model has lines only, so there is no table layout to use.
+  A row may take as many characters as a bubble holds in one line — `ConversationPane.tableWidth` estimates that from the chat's width (ChatPane's bubbles take 70 %), and a changed width renders the messages anew; beyond that the widest columns shrink, their cells wrap at spaces, and a rule parts every row so wrapped rows stay apart.
+* **Air between blocks.** ChatPane spaces blocks by a fixed few pixels.
+  The renderer puts an empty line before every block but the first, a larger one before a heading; each carries a token class (`token-gap`, `token-gap-heading`) by which `main.css` sets its font size and thereby its height.
+  The bubble's padding is widened in `main.css`.
+* **Reading font.** The chat is set in a quiet serif: the first installed of Source Serif, Charter, Cambria, Constantia, Georgia, Noto Serif, DejaVu Serif, Liberation Serif (`ConversationPane.serifFamily`), else the app's font; code and tables stay monospace.
+  No font is bundled.
+
+Tags: windows, linux
+
+Covers:
+- req~conversation-view~1
+
+Needs: impl, utest
+
 ### Clear input
 `dsn~terminal-clear-input~3`
 
