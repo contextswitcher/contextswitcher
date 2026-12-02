@@ -1386,6 +1386,16 @@ Do this in both browsers.
 - [ ] Quit the app and click the icon → "ContextSwitcher is not running.", not an empty task list.
 - [ ] With the popup open, add the page's URL to a task and save → the list picks the new task up on the next open (the count comes from the app, not the popup).
 
+## A browser window goes into the selected task (`dsn~browser-window-to-task~1`)
+
+Extension 0.9.3 installed.
+
+- [ ] Select a task in ContextSwitcher, open a Firefox window with three pages (one of them already in the task's *Browser URLs*) and a new-tab page, click the icon → the popup offers *Move this window (4 tabs) to "<task>"*.
+- [ ] Click it → the window closes; the task's *Browser URLs* list the two new pages once each, the existing entry once, with its title unchanged.
+- [ ] Repeat with a window that also holds a `file:` PDF → the web pages close, the PDF tab stays, and the popup says one tab was kept open.
+- [ ] Quit ContextSwitcher with the popup open and click the button → "Nothing moved", every tab still open.
+- [ ] Same in Chrome with the Chrome extension.
+
 ## Android companion app (P4) (`dsn~android-task-repo-sync~1` / `dsn~android-task-list~1`)
 
 Needs an Android device or emulator — no KVM on the dev box, so this never ran locally; a real device install is the first verification.

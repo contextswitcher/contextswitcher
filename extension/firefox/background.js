@@ -135,6 +135,12 @@ async function connect() {
     // says "not running" rather than showing what was true a moment ago.
     answered.url = null;
     answered.tasks = [];
+    answered.selected = null;
+    // A move in flight has no answer coming any more; its tabs stay open.
+    for (const [id, resolve] of pendingMoves) {
+      resolve({ ok: false, detail: "connection to ContextSwitcher lost", stored: [] });
+      pendingMoves.delete(id);
+    }
     if (tabCountListener) {
       tabCountListener();
     }
@@ -176,7 +182,16 @@ async function handleCommand(message) {
   }
   if (message.type === "tab-count") {
     // Unsolicited answer to a tab report: no correlation id, no reply.
-    showTabCount(message.url, message.tasks);
+    showTabCount(message.url, message.tasks, message.selected);
+    return null;
+  }
+  if (message.type === "add-window-urls-result") {
+    // The app's answer to a request of ours: no reply. [impl->dsn~browser-window-to-task~1]
+    const resolve = pendingMoves.get(message.id);
+    if (resolve) {
+      pendingMoves.delete(message.id);
+      resolve(message);
+    }
     return null;
   }
   console.warn("ContextSwitcher: unknown command", message.type);
@@ -599,7 +614,7 @@ browser.tabs.onActivated.addListener(({ tabId }) => reportTab(tabId));
 // so the icon says whether the page in view belongs to a task and to how
 // many; the popup lists the tasks themselves.
 // [impl->dsn~browser-tab-context-count~2]
-const answered = { url: null, tasks: [] };
+const answered = { url: null, tasks: [], selected: null };
 
 // The popup, while it is open, so a late answer reaches the list on screen.
 // Set through a function rather than assigned: a top-level `let` is no
@@ -611,9 +626,10 @@ function setTabCountListener(listener) {
   tabCountListener = listener;
 }
 
-async function showTabCount(url, tasks) {
+async function showTabCount(url, tasks, selected) {
   answered.url = url;
   answered.tasks = tasks || [];
+  answered.selected = selected || null;
   const count = answered.tasks.length;
   const tabs = await browser.tabs.query({});
   // Applied by URL, not by tab id: the report carries no id, and two tabs on
@@ -639,6 +655,51 @@ async function showTabCount(url, tasks) {
 // [impl->dsn~browser-tab-task-popup~2]
 function tasksForUrl(url) {
   return url && url === answered.url ? answered.tasks : null;
+}
+
+// The task selected in the app as of the answer for `url` — the popup's
+// target for moving the window — or null. [impl->dsn~browser-window-to-task~1]
+function selectedForUrl(url) {
+  return url && url === answered.url ? answered.selected : null;
+}
+
+// Moves a whole window into a task: every tab's address goes to the app,
+// which adds them to the task (none twice) and answers with the ones the task
+// lists now; only those tabs close, together with empty new-tab pages, so a
+// tab the task cannot hold (about:, file:) stays open rather than being lost.
+// All of them closable: the window itself goes.
+// [impl->dsn~browser-window-to-task~1]
+const pendingMoves = new Map();
+const MOVE_TIMEOUT_MS = 10000;
+const BLANK_PAGES = new Set(["about:blank", "about:newtab", "about:home", "about:privatebrowsing"]);
+
+async function moveWindowToTask(windowId, taskId) {
+  if (!isConnected()) {
+    return { ok: false, detail: "not connected to ContextSwitcher" };
+  }
+  const tabs = await browser.tabs.query({ windowId });
+  const id = crypto.randomUUID();
+  const answer = await new Promise((resolve) => {
+    pendingMoves.set(id, resolve);
+    setTimeout(() => {
+      if (pendingMoves.delete(id)) {
+        resolve({ ok: false, detail: "ContextSwitcher did not answer", stored: [] });
+      }
+    }, MOVE_TIMEOUT_MS);
+    socket.send(JSON.stringify({ type: "add-window-urls", id, taskId, urls: tabs.map((tab) => tab.url || "") }));
+  });
+  if (!answer.ok) {
+    return { ok: false, detail: answer.detail };
+  }
+  const stored = new Set(answer.stored || []);
+  const closable = tabs.filter((tab) => stored.has(tab.url) || BLANK_PAGES.has(tab.url));
+  const kept = tabs.length - closable.length;
+  if (kept === 0) {
+    await browser.windows.remove(windowId);
+  } else if (closable.length > 0) {
+    await browser.tabs.remove(closable.map((tab) => tab.id));
+  }
+  return { ok: true, detail: answer.detail, kept };
 }
 
 function isConnected() {

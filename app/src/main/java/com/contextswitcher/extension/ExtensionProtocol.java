@@ -61,7 +61,7 @@ public final class ExtensionProtocol {
     }
 
     /// A message a client sends to the app.
-    public sealed interface Incoming permits Hello, Result, Deeplink, TabActivated, OpenLink {
+    public sealed interface Incoming permits Hello, Result, Deeplink, TabActivated, OpenLink, AddWindowUrls {
     }
 
     /// First message after connecting; authenticates the extension.
@@ -85,6 +85,44 @@ public final class ExtensionProtocol {
     /// (so no token, and no close: the extension keeps its socket).
     // [impl->dsn~browser-tab-task-popup~2]
     public record OpenLink(String url) implements Incoming {
+    }
+
+    /// The popup's *Move this window here*: the tab URLs of one browser window,
+    /// to be added to task `taskId` — the task the popup named, which the app
+    /// had reported as selected. A request of the extension's own, correlated
+    /// by `id` and answered with `add-window-urls-result`; the extension
+    /// closes only what that answer says is stored.
+    // [impl->dsn~browser-window-to-task~1]
+    public record AddWindowUrls(String id, String taskId, List<String> urls) implements Incoming {
+        public AddWindowUrls {
+            urls = List.copyOf(urls);
+        }
+    }
+
+    /// The app's answer to [AddWindowUrls]: `stored` are the URLs, as the
+    /// extension sent them, that the task now lists — newly added or already
+    /// there; the extension may close their tabs. Empty on failure.
+    // [impl->dsn~browser-window-to-task~1]
+    public record AddWindowUrlsResult(boolean ok, String detail, List<String> stored) {
+        public AddWindowUrlsResult {
+            stored = List.copyOf(stored);
+        }
+
+        public static AddWindowUrlsResult failure(String detail) {
+            return new AddWindowUrlsResult(false, detail, List.of());
+        }
+    }
+
+    // [impl->dsn~browser-window-to-task~1]
+    public static String encodeAddWindowUrlsResult(String id, AddWindowUrlsResult result) {
+        ObjectNode node = MAPPER.createObjectNode();
+        node.put("type", "add-window-urls-result");
+        node.put("id", id);
+        node.put("ok", result.ok());
+        node.put("detail", result.detail());
+        var array = node.putArray("stored");
+        result.stored().forEach(array::add);
+        return node.toString();
     }
 
     /// One Firefox window in a `list-tabs` result: the extension's window id
@@ -200,17 +238,31 @@ public final class ExtensionProtocol {
     /// its popup.
     // [impl->dsn~browser-tab-context-count~2]
     public static String encodeTabCount(String url, List<TabTask> tasks) {
+        return encodeTabCount(url, tasks, null);
+    }
+
+    /// As [#encodeTabCount(String, List)], additionally naming the task
+    /// selected in the app — the target the popup offers to move the window
+    /// into (`dsn~browser-window-to-task~1`); omitted when none is.
+    // [impl->dsn~browser-window-to-task~1]
+    public static String encodeTabCount(String url, List<TabTask> tasks, @Nullable TabTask selected) {
         ObjectNode node = MAPPER.createObjectNode();
         node.put("type", "tab-count");
         node.put("url", url);
         var array = node.putArray("tasks");
         for (TabTask task : tasks) {
-            ObjectNode entry = array.addObject();
-            entry.put("id", task.id());
-            entry.put("title", task.title());
-            entry.put("status", task.status());
+            putTask(array.addObject(), task);
+        }
+        if (selected != null) {
+            putTask(node.putObject("selected"), selected);
         }
         return node.toString();
+    }
+
+    private static void putTask(ObjectNode entry, TabTask task) {
+        entry.put("id", task.id());
+        entry.put("title", task.title());
+        entry.put("status", task.status());
     }
 
     public static String encodeCloseUrl(String id, String url) {
@@ -293,6 +345,10 @@ public final class ExtensionProtocol {
                     requiredText(node, "deeplink", "url"));
             case "tab-activated" -> new TabActivated(requiredText(node, "tab-activated", "url"));
             case "open-link" -> new OpenLink(requiredText(node, "open-link", "url"));
+            case "add-window-urls" -> new AddWindowUrls(
+                    requiredText(node, "add-window-urls", "id"),
+                    requiredText(node, "add-window-urls", "taskId"),
+                    textArray(node.path("urls")));
             case "result" -> new Result(
                     requiredText(node, "result", "id"),
                     node.path("ok").asBoolean(false),
@@ -324,6 +380,16 @@ public final class ExtensionProtocol {
                     titles));
         }
         return List.copyOf(parsed);
+    }
+
+    private static List<String> textArray(JsonNode array) {
+        List<String> values = new java.util.ArrayList<>();
+        array.forEach(value -> {
+            if (value.isTextual()) {
+                values.add(value.asText());
+            }
+        });
+        return values;
     }
 
     private static String requiredText(JsonNode node, String type, String field) {

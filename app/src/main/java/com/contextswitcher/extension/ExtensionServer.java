@@ -10,11 +10,13 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 import org.java_websocket.WebSocket;
 import org.java_websocket.handshake.ClientHandshake;
@@ -68,6 +70,13 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
 
     /// Receives the URL of a tab activated in the browser (unsolicited).
     private volatile @Nullable Consumer<String> tabActivatedHandler;
+
+    /// Adds a browser window's URLs to a task (the popup's *Move this window*)
+    /// and completes with what is stored; set by the app once its window
+    /// exists. Called on the WebSocket thread, so it must not block on the UI.
+    // [impl->dsn~browser-window-to-task~1]
+    private volatile @Nullable Function<ExtensionProtocol.AddWindowUrls,
+            CompletionStage<ExtensionProtocol.AddWindowUrlsResult>> addWindowUrlsHandler;
 
     /// Told which browser holds the client role whenever that changes — null
     /// when nothing is connected any more. Set by the app for its toolbar
@@ -143,6 +152,12 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
     // [impl->dsn~browser-tab-selects-task~7]
     public void setTabActivatedHandler(Consumer<String> handler) {
         this.tabActivatedHandler = handler;
+    }
+
+    // [impl->dsn~browser-window-to-task~1]
+    public void setAddWindowUrlsHandler(Function<ExtensionProtocol.AddWindowUrls,
+            CompletionStage<ExtensionProtocol.AddWindowUrlsResult>> handler) {
+        this.addWindowUrlsHandler = handler;
     }
 
     /// Sets the listener for connect/disconnect, and reports the current state
@@ -279,12 +294,20 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
     /// tell — the badge is cosmetic and must never fail a caller.
     // [impl->dsn~browser-tab-context-count~2]
     public void sendTabCount(String url, List<ExtensionProtocol.TabTask> tasks) {
+        sendTabCount(url, tasks, null);
+    }
+
+    /// As [#sendTabCount(String, List)], also naming the task selected in the
+    /// app, the popup's target for moving a window's tabs.
+    // [impl->dsn~browser-window-to-task~1]
+    public void sendTabCount(String url, List<ExtensionProtocol.TabTask> tasks,
+            ExtensionProtocol.@Nullable TabTask selected) {
         WebSocket target = client;
         if (target == null || !target.isOpen()) {
             return;
         }
         try {
-            target.send(ExtensionProtocol.encodeTabCount(url, tasks));
+            target.send(ExtensionProtocol.encodeTabCount(url, tasks, selected));
         } catch (RuntimeException e) {
             Logger.debug("Could not send tab count for {}: {}", url, e.toString());
         }
@@ -404,6 +427,22 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
                 Logger.info("Extension asks to open {}", open.url());
                 handler.accept(open.url());
             }
+            case ExtensionProtocol.AddWindowUrls add -> {
+                // Writes into a task file, so only the authenticated client
+                // may ask; anything else is answered with a refusal rather
+                // than silence, which the popup would read as a hang.
+                // [impl->dsn~browser-window-to-task~1]
+                var handler = addWindowUrlsHandler;
+                if (conn != client || handler == null) {
+                    reply(conn, add.id(), ExtensionProtocol.AddWindowUrlsResult.failure(
+                            handler == null ? "ContextSwitcher is still starting" : "not the connected extension"));
+                    return;
+                }
+                Logger.info("Extension adds {} window URL(s) to {}", add.urls().size(), add.taskId());
+                handler.apply(add).whenComplete((result, error) -> reply(conn, add.id(), error == null
+                        ? result
+                        : ExtensionProtocol.AddWindowUrlsResult.failure(String.valueOf(error.getMessage()))));
+            }
             case ExtensionProtocol.Result result -> {
                 CompletableFuture<ExtensionProtocol.Result> future = pending.remove(result.id());
                 if (future != null) {
@@ -412,6 +451,16 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
                     Logger.debug("Dropping result for unknown or timed-out request {}", result.id());
                 }
             }
+        }
+    }
+
+    private static void reply(WebSocket conn, String id, ExtensionProtocol.AddWindowUrlsResult result) {
+        try {
+            conn.send(ExtensionProtocol.encodeAddWindowUrlsResult(id, result));
+        } catch (RuntimeException e) {
+            // The popup gave up waiting, or the browser went away: nothing
+            // was closed, so nothing is lost.
+            Logger.debug("Could not answer add-window-urls {}: {}", id, e.toString());
         }
     }
 
