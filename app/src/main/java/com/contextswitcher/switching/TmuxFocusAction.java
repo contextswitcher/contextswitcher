@@ -175,7 +175,8 @@ public class TmuxFocusAction implements SwitchAction {
     // [impl->dsn~tmux-resurrect~7]
     private ActionResult resurrect(Task task, String remote, Task.TmuxConfig tmux,
             Task.@Nullable ClaudeConfig claude) {
-        TmuxResurrect.Resurrected resurrected = resurrect.resurrect(remote, tmux, claude, task.title());
+        TmuxResurrect.Resurrected resurrected = resurrect.resurrect(remote, tmux, claude, task.title(),
+                com.contextswitcher.config.ApiKeys.get(task.id()));
         if (resurrected == null) {
             return ActionResult.failure("window gone; resurrect failed (see log)");
         }

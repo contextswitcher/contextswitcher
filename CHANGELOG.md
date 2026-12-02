@@ -8,6 +8,10 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 ## [Unreleased]
 
+### Added
+
+- *Add task* with the `claude-api` agent takes an API key for that task; it is kept on this machine and used for every start, resume and resurrect of the task's session.
+
 ### Changed
 
 - *Add task*: the *Claude folder* no longer grows a subfolder named after the description while typing; a local Claude starts in the category's workspaces folder.

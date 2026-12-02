@@ -222,6 +222,23 @@ class AddTaskDialogUiTest {
         FX_ROBOT.keyboard().type(KeyCode.ESCAPE);
     }
 
+    /// The API key field shows only while `claude-api` is picked.
+    // [utest->dsn~task-api-key~1]
+    @Test
+    @SuppressWarnings("unchecked")
+    void apiKeyFieldShowsOnlyForClaudeApi() {
+        openAddTask();
+        Button plain = awaitButton("Add plain task");
+        ComboBox<Agent> agent = (ComboBox<Agent>) plain.getScene().lookup("#add-task-agent");
+        javafx.scene.Node key = plain.getScene().lookup("#add-task-api-key");
+        assertThat(key.isVisible()).isFalse();
+        Platform.runLater(() -> agent.setValue(Agent.CLAUDE_API));
+        awaitPresent(() -> Optional.of(key).filter(javafx.scene.Node::isVisible), "the API key field shown");
+        Platform.runLater(() -> agent.setValue(Agent.CLAUDE));
+        awaitPresent(() -> Optional.of(key).filter(node -> !node.isVisible()), "the API key field hidden");
+        FX_ROBOT.keyboard().type(KeyCode.ESCAPE);
+    }
+
     /// Ctrl+T opens the dialog from the main window, its category combo
     /// pre-selected with the selection's group (the root in a fresh config).
     @Test

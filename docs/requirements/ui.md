@@ -2080,9 +2080,25 @@ The agent is resolved when the app types into a window, not recorded at creation
 Per agent (`Agent`): start line, resume line (with the `|| <start>` fallback), fork line, and the `claudeAuto` flag (`--dangerously-skip-permissions`, Vibe's `--auto-approve`, Codex's `--dangerously-bypass-approvals-and-sandbox`, OpenCode's `--auto`).
 Vibe starts with `--trust`, since its folder-trust question would swallow the prompt paste; it cannot fork, so a fork starts it fresh — as for OpenCode, whose interactive start has no fork flag.
 Without a recorded session id, Vibe, Codex and OpenCode continue their last session (`vibe --continue`, `codex resume --last`, `opencode --continue`), since nothing publishes their id yet.
-`claude-api` is Claude Code with `ANTHROPIC_API_KEY=${CS_ANTHROPIC_API_KEY:?<what to do>}` in front: the key comes from the window's shell (direnv, `.bashrc`), a plain `claude` in the same folder keeps the subscription, and an unset variable stops the line with the shell printing how to set it instead of falling back silently — the check runs in the shell the session starts in, so no separate probe of the host is needed.
+`claude-api` is Claude Code with `ANTHROPIC_API_KEY=${CS_TASK_KEY:-${CS_ANTHROPIC_API_KEY:?<what to do>}}` in front: the key is the task's own (`dsn~task-api-key~1`), else comes from the window's shell (direnv, `.bashrc`), a plain `claude` in the same folder keeps the subscription, and an unset variable stops the line with the shell printing how to set it instead of falling back silently — the check runs in the shell the session starts in, so no separate probe of the host is needed.
 The *Add task* dialog's remote hint and the category form's *Agent* description say where the key goes while `claude-api` is picked.
 The *Start Claude* button shows when the pane runs something other than the task's agent (Vibe as `vibe-rs`, Codex as `codex` or `node`, OpenCode as `opencode`).
+
+Tags: windows, linux
+
+Covers:
+- req~task-agent~1
+
+Needs: impl, utest
+
+### API key typed per `claude-api` task
+`dsn~task-api-key~1`
+
+While `claude-api` is picked, *Add task* shows a password field for the task's Anthropic API key.
+A typed key is kept on this machine in `~/.contextswitcher/api-keys.properties` (owner-only, keyed by task id), not in the git-synced task file; a fork inherits its source's key.
+Whenever the app creates a window for the task — live, PR, fork, *Open remote window*, resurrect on switch, *Restart running tasks…* — it first sets the key as the window's `@cs_api_key` option in the same tmux call, so the key is never typed where the terminal shows it.
+The `claude-api` start line reads `@cs_api_key` first and falls back to `$CS_ANTHROPIC_API_KEY` (`dsn~task-agent~1`); a restart inside the same window keeps the option.
+Only `[A-Za-z0-9_-]` keys are accepted: the key travels inside single quotes through tmux.
 
 Tags: windows, linux
 

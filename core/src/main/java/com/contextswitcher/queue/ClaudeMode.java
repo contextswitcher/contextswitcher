@@ -20,8 +20,27 @@ import org.jspecify.annotations.Nullable;
 ///
 /// `agent` is the CLI a *new* session starts with when the Add-task dialog
 /// picked one other than the category's; null keeps the category's (and is
-/// all a running session ever gets).
-public record ClaudeMode(@Nullable String model, @Nullable String effort, @Nullable Agent agent) {
+/// all a running session ever gets). `apiKey` is the task's own key for a
+/// `claude-api` session (`ApiKeys`), handed to the new window.
+public record ClaudeMode(@Nullable String model, @Nullable String effort, @Nullable Agent agent,
+        @Nullable String apiKey) {
+
+    /// Without a key of its own.
+    public ClaudeMode(@Nullable String model, @Nullable String effort, @Nullable Agent agent) {
+        this(model, effort, agent, null);
+    }
+
+    /// This mode carrying `key` (null: none).
+    public ClaudeMode withApiKey(@Nullable String key) {
+        return new ClaudeMode(model, effort, agent, key);
+    }
+
+    /// The key never reaches a log line.
+    @Override
+    public String toString() {
+        return "ClaudeMode[model=%s, effort=%s, agent=%s, apiKey=%s]"
+                .formatted(model, effort, agent, apiKey == null ? null : "***");
+    }
 
     /// Leave the session's model and effort untouched.
     public static final ClaudeMode DEFAULT = new ClaudeMode(null, null);

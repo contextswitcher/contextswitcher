@@ -85,9 +85,23 @@ public class ClaudeWindowLauncher {
             ClaudeMode mode) {
         String target = "'" + windowId + "'";
         String claude = "'" + (forkFrom == null ? agent.startLine(auto, mode) : agent.forkLine(forkFrom, auto)) + "'";
-        return List.of("tmux",
-                "send-keys", "-t", target, claude, "Enter", "\\;",
-                "run-shell", "'sleep 5'");
+        List<String> command = new ArrayList<>(List.of("tmux"));
+        command.addAll(apiKeyOption(windowId, mode.apiKey()));
+        command.addAll(List.of("send-keys", "-t", target, claude, "Enter", "\\;",
+                "run-shell", "'sleep 5'"));
+        return List.copyOf(command);
+    }
+
+    /// The tmux arguments (after `tmux`, ending in `\;`) giving window
+    /// `windowId` the task's API key as `@cs_api_key`, read by the
+    /// `claude-api` start line ([Agent#CLAUDE_API]) — empty without a usable
+    /// key. Set before the start line, in the same call, so it is never
+    /// typed where the terminal shows it.
+    // [impl->dsn~task-api-key~1]
+    public static List<String> apiKeyOption(String windowId, @Nullable String apiKey) {
+        String key = com.contextswitcher.config.ApiKeys.valid(apiKey);
+        return key == null ? List.of()
+                : List.of("set-option", "-w", "-t", "'" + windowId + "'", "@cs_api_key", "'" + key + "'", "\\;");
     }
 
     /// Creates the window (new session when the base session is gone) and

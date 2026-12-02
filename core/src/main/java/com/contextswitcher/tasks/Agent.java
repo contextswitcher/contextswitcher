@@ -14,8 +14,9 @@ import org.jspecify.annotations.Nullable;
 /// knows only for these.
 ///
 /// [#CLAUDE_API] is Claude Code billed to an API key instead of the
-/// subscription (another limit pool): the key is taken from
-/// `$CS_ANTHROPIC_API_KEY` in the window's shell — set by direnv, `.bashrc` or
+/// subscription (another limit pool): the key is the task's own, typed into
+/// the Add-task dialog and kept by the app (`ApiKeys`, handed to the window as
+/// its `@cs_api_key`), else `$CS_ANTHROPIC_API_KEY` in the window's shell — set by direnv, `.bashrc` or
 /// anything else — so a plain [#CLAUDE] in the same folder keeps the
 /// subscription. An unset variable stops the command with the shell printing
 /// what to do ([Key#PREFIX]) instead of silently falling back — the check
@@ -44,13 +45,18 @@ public enum Agent {
     private static final class Key {
         /// No quotes or parentheses in the message: the line travels inside
         /// single quotes through `tmux send-keys`.
-        static final String PREFIX = "ANTHROPIC_API_KEY=${CS_ANTHROPIC_API_KEY:?"
-                + "not set, export it in .bashrc or in .envrc with direnv allow} ";
+        /// A key typed into the Add-task dialog (the window's `@cs_api_key`,
+        /// set by the app) wins over the shell's; bash expands the
+        /// assignments left to right, so the second sees the first.
+        static final String PREFIX = "CS_TASK_KEY=$(tmux show -wqv -t $TMUX_PANE @cs_api_key) "
+                + "ANTHROPIC_API_KEY=${CS_TASK_KEY:-${CS_ANTHROPIC_API_KEY:?"
+                + "not set, type a key in the Add-task dialog or export it in .bashrc or .envrc}} ";
     }
 
     /// What `claude-api` needs on the host, for the dialogs offering it.
-    public static final String API_KEY_HINT = "claude-api reads the API key from CS_ANTHROPIC_API_KEY"
-            + " in that host's shell: export it in ~/.bashrc, or in the folder's .envrc with direnv."
+    public static final String API_KEY_HINT = "claude-api uses the API key typed into the Add-task dialog,"
+            + " kept on this machine per task; left empty, CS_ANTHROPIC_API_KEY from that host's shell"
+            + " (~/.bashrc, or the folder's .envrc with direnv)."
             + " Without it the window shows what is missing instead of starting Claude.";
 
     private final String id;

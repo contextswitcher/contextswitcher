@@ -52,6 +52,7 @@ import com.dlsc.gemsfx.infocenter.Notification;
 import com.dlsc.gemsfx.infocenter.NotificationGroup;
 import com.contextswitcher.extension.ExtensionProtocol;
 import com.contextswitcher.analysis.RefactoringSummary;
+import com.contextswitcher.config.ApiKeys;
 import com.contextswitcher.config.AppSettings;
 import com.contextswitcher.config.Browser;
 import com.contextswitcher.config.EnergySaver;
@@ -135,6 +136,7 @@ import javafx.scene.control.ScrollBar;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.TextArea;
+import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TextFormatter;
 import javafx.scene.control.ListCell;
@@ -4069,6 +4071,20 @@ public class MainWindow {
         categoryBox.valueProperty().addListener((obs, old, value) ->
                 agentBox.setValue(groupDefaults(value).agentOrDefault()));
         HBox modeRow = new HBox(6, agentBox, modelBox, effortBox);
+        // A claude-api session's own key, kept on this machine for the task
+        // (ApiKeys); empty falls back to the host's CS_ANTHROPIC_API_KEY.
+        // [impl->dsn~task-api-key~1]
+        PasswordField apiKeyField = new PasswordField();
+        apiKeyField.setId("add-task-api-key");
+        apiKeyField.setPromptText("Anthropic API key for this task (empty: CS_ANTHROPIC_API_KEY of the host)");
+        HBox.setHgrow(apiKeyField, Priority.ALWAYS);
+        Runnable showApiKey = () -> {
+            boolean api = agentBox.getValue() == Agent.CLAUDE_API;
+            apiKeyField.setVisible(api);
+            apiKeyField.setManaged(api);
+        };
+        showApiKey.run();
+        agentBox.valueProperty().addListener((obs, old, agent) -> showApiKey.run());
         // For a quick task: the app removes session and worktree once it has
         // been quiet a day. [impl->dsn~idle-task-removal~3]
         CheckBox autoRemove = new CheckBox(
@@ -4080,7 +4096,7 @@ public class MainWindow {
         // [impl->dsn~quick-message-buttons~7]
         Node quickMessages = quickRow.apply(field);
         VBox content = new VBox(6, categoryRow, quickMessages, field, modeLabel, contextGrid, modeRow,
-                autoRemove, keysHint, remoteHint, localHint);
+                apiKeyField, autoRemove, keysHint, remoteHint, localHint);
         // Enlarging the dialog grows the description field, not the hints.
         VBox.setVgrow(field, Priority.ALWAYS);
         content.setPadding(new Insets(8));
@@ -4149,7 +4165,7 @@ public class MainWindow {
         updateTarget.run();
         if (contextsOnly) {
             for (Node claudeOnly : List.of(remoteButton, localButton, onLabel, hostBox, quickMessages,
-                    modeRow, autoRemove, remoteHint, localHint, claudeFolderLabel, claudeFolderField)) {
+                    modeRow, apiKeyField, autoRemove, remoteHint, localHint, claudeFolderLabel, claudeFolderField)) {
                 claudeOnly.setVisible(false);
                 claudeOnly.setManaged(false);
             }
@@ -4190,6 +4206,9 @@ public class MainWindow {
                 QueuePane.modeValue(modelBox), QueuePane.modeValue(effortBox),
                 pickedAgent == null || pickedAgent == groupDefaults(group).agentOrDefault() ? null : pickedAgent);
         rememberMode(new ClaudeMode(mode.model(), mode.effort()));
+        if (pickedAgent == Agent.CLAUDE_API) {
+            mode = mode.withApiKey(ApiKeys.valid(apiKeyField.getText()));
+        }
         AddTarget target = addTarget(group);
         GroupConfig defaults = target.defaults();
         String remote = target.remote();

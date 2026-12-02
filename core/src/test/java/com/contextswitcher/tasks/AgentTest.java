@@ -53,9 +53,11 @@ class AgentTest {
     }
 
     @Test
-    void apiKeyComesFromTheShellAndMustBeSet() {
-        String key = "ANTHROPIC_API_KEY=${CS_ANTHROPIC_API_KEY:?"
-                + "not set, export it in .bashrc or in .envrc with direnv allow} ";
+    // [utest->dsn~task-api-key~1]
+    void apiKeyComesFromTheTaskOrTheShellAndMustBeSet() {
+        String key = "CS_TASK_KEY=$(tmux show -wqv -t $TMUX_PANE @cs_api_key) "
+                + "ANTHROPIC_API_KEY=${CS_TASK_KEY:-${CS_ANTHROPIC_API_KEY:?"
+                + "not set, type a key in the Add-task dialog or export it in .bashrc or .envrc}} ";
         assertEquals(key + "claude --resume abc || " + key + "claude", Agent.CLAUDE_API.resumeLine("abc", false));
         // The line is typed inside single quotes (tmux send-keys).
         assertFalse(key.contains("'"));

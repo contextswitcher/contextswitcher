@@ -136,4 +136,19 @@ class ClaudeWindowLauncherTest {
         assertThat(ClaudeWindowLauncher.liveTaskContent("Plain", "devbox", null))
                 .endsWith("# Notes\n\nPlain\n");
     }
+
+    @Test
+    // [utest->dsn~task-api-key~1]
+    void apiKeyIsSetOnTheWindowBeforeTheStartLineAndNeverTyped() {
+        java.util.List<String> command = ClaudeWindowLauncher.startClaudeCommand("@7", false, null,
+                com.contextswitcher.tasks.Agent.CLAUDE_API,
+                new ClaudeMode(null, null, null, "sk-ant-api03-a_b"));
+        assertThat(command.subList(0, 8)).containsExactly("tmux", "set-option", "-w", "-t", "'@7'",
+                "@cs_api_key", "'sk-ant-api03-a_b'", "\\;");
+        assertThat(command.get(11)).doesNotContain("sk-ant");
+        // Anything that could leave the single quotes is refused.
+        assertThat(ClaudeWindowLauncher.apiKeyOption("@7", "a'; rm -rf ~")).isEmpty();
+        assertThat(new ClaudeMode(null, null, null, "secret").toString())
+                .doesNotContain("secret");
+    }
 }

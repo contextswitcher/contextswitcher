@@ -44,6 +44,7 @@ import com.contextswitcher.analysis.RefactoringLookup;
 import com.contextswitcher.analysis.RefactoringMinerCommands;
 import com.contextswitcher.analysis.RefactoringMinerPoller;
 import com.contextswitcher.analysis.RefactoringMinerView;
+import com.contextswitcher.config.ApiKeys;
 import com.contextswitcher.config.AppSettings;
 import com.contextswitcher.config.EnvironmentProfiles;
 import com.contextswitcher.config.ScreenProfiles;
@@ -3084,7 +3085,8 @@ public class Main extends Application {
                     continue;
                 }
                 TmuxResurrect.Resurrected result =
-                        resurrect.resurrect(remote, tmux, withCategoryDefaults(files, task).claude(), task.title());
+                        resurrect.resurrect(remote, tmux, withCategoryDefaults(files, task).claude(), task.title(),
+                                ApiKeys.get(task.id()));
                 if (result == null) {
                     // Leave the old window: line in place — nothing replaced it.
                     errors.append("\n").append(task.title()).append(": resurrect failed (see log)");
@@ -3980,6 +3982,7 @@ public class Main extends Application {
                 if (taskId == null) {
                     return;
                 }
+                ApiKeys.put(taskId, mode.apiKey());
                 // Same as a live task: the launch prompt is the task's last
                 // sent message, so a paste that silently missed the not-yet-up
                 // TUI is still there to re-send.
@@ -4212,6 +4215,7 @@ public class Main extends Application {
         if (taskId == null) {
             return;
         }
+        ApiKeys.put(taskId, mode.apiKey());
         // The launch prompt is recorded as the task's last sent
         // message: the paste into the fresh session can fail silently
         // (Claude's TUI not up yet), and the queue pane's "Last sent"
@@ -4346,6 +4350,9 @@ public class Main extends Application {
             return;
         }
         QueueFile.saveSent(settings.tasksDir().resolve(".queues"), taskId, prompt);
+        // A fork bills to the same key as its source. [impl->dsn~task-api-key~1]
+        String sourceKey = ApiKeys.get(source.id());
+        ApiKeys.put(taskId, sourceKey);
         // The status line names the fork, not the whole (possibly
         // multi-sentence) instruction — the first line is enough to tell
         // creations apart, like a task row's title before it is adopted.
@@ -4356,7 +4363,7 @@ public class Main extends Application {
             ClaudeWindowLauncher launcher = new ClaudeWindowLauncher(ssh, sender, claudeAuto,
                     source.agent(groupConfig));
             String windowId = launcher
-                    .launch(remote, session, instruction, prompt, cwd, mode,
+                    .launch(remote, session, instruction, prompt, cwd, mode.withApiKey(sourceKey),
                             step -> Platform.runLater(() -> window.creationProgress(taskId, step)),
                             fresh -> Platform.runLater(() ->
                                     recordCreatedWindow(files, window, taskId, session, fresh)),
@@ -4463,7 +4470,7 @@ public class Main extends Application {
                 ClaudeWindowLauncher launcher = new ClaudeWindowLauncher(ssh, sender, claudeAuto,
                         task.agent(groupConfig));
                 windowId = launcher
-                        .launch(remote, session, task.title(), prompt, cwd, mode,
+                        .launch(remote, session, task.title(), prompt, cwd, mode.withApiKey(ApiKeys.get(task.id())),
                                 step -> Platform.runLater(() -> creationStep(window, task.id(), step)),
                                 id -> { });
                 failure = launcher.failure();
