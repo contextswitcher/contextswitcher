@@ -325,13 +325,12 @@ class AddTaskDialogUiTest {
         FX_ROBOT.keyboard().type(KeyCode.ESCAPE);
     }
 
-    /// A category with a workspaces root suggests a Claude folder of its own
-    /// per task — a subfolder named after the description — and enables
-    /// `Add local Claude`; a typed folder wins over the suggestion, and an
-    /// emptied one falls back to it.
-    // [utest->dsn~task-create-claude-folder~3]
+    /// A category with a workspaces root suggests it as the Claude folder,
+    /// whatever the description, and enables `Add local Claude`; a typed
+    /// folder wins over the suggestion, and an emptied one falls back to it.
+    // [utest->dsn~task-create-claude-folder~4]
     @Test
-    void claudeFolderFollowsTheDescriptionUntilTyped() throws Exception {
+    void claudeFolderIsTheWorkspacesRootUntilTyped() throws Exception {
         Path dir = UiTestSupport.tasksDir;
         Files.createDirectories(dir.resolve("nu"));
         Path root = dir.resolve("nu-workspaces");
@@ -348,24 +347,19 @@ class AddTaskDialogUiTest {
         TextArea title = (TextArea) local.getScene().lookup("#add-task-description");
         TextField folder = (TextField) local.getScene().lookup("#add-task-claude-folder");
         Platform.runLater(() -> title.setText("Revise the intro"));
-        awaitPresent(() -> Optional.of(folder.getText())
-                .filter(root.resolve("revise-the-intro").toString()::equals), "the suggested subfolder");
+        waitForFx();
+        // The description names no subfolder.
+        assertThat(folder.getText()).isEqualTo(root.toString());
         assertThat(local.isDisabled()).isFalse();
         assertThat(local.isDefaultButton()).isTrue();
         Platform.runLater(() -> folder.setText(root.resolve("mine").toString()));
         waitForFx();
-        // Typed into, the field no longer follows the description.
-        Platform.runLater(() -> title.setText("Something else"));
-        waitForFx();
         assertThat(folder.getText()).isEqualTo(root.resolve("mine").toString());
-        // Emptied, it falls back to the suggestion and follows again.
+        // Emptied, it falls back to the suggestion.
         Platform.runLater(() -> folder.setText(""));
         waitForFx();
         assertThat(local.isDisabled()).isFalse();
-        assertThat(folder.getPromptText()).isEqualTo(root.resolve("something-else").toString());
-        Platform.runLater(() -> title.setText("Third one"));
-        awaitPresent(() -> Optional.of(folder.getText())
-                .filter(root.resolve("third-one").toString()::equals), "the suggestion back");
+        assertThat(folder.getPromptText()).isEqualTo(root.toString());
         FX_ROBOT.keyboard().type(KeyCode.ESCAPE);
     }
 

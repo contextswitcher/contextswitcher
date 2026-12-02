@@ -10,6 +10,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 ### Changed
 
+- *Add task*: the *Claude folder* no longer grows a subfolder named after the description while typing; a local Claude starts in the category's workspaces folder.
 - The *Conversation* tab reads better: Markdown tables show as aligned columns instead of their source, headings and paragraphs have air between them, and the text is set in a serif font.
 - The *Conversation* tab follows a task switch at once and shows what it already read of that chat right away; before, the previous task's chat stayed for seconds.
 - The *Conversation* tab's serif font (Source Serif 4) comes with the app, so it looks the same everywhere and nothing needs installing.

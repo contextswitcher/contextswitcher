@@ -135,39 +135,23 @@ class TaskContextFieldsTest {
                 .isEqualTo("---\ntitle: T\nfolders-devbox:\n  - /new\nstatus: active\n---\n");
     }
 
-    // [utest->dsn~task-create-claude-folder~3]
+    /// The description names no folder (Oliver, 2026-12-02: "Why text to
+    /// path still added while typing?").
+    // [utest->dsn~task-create-claude-folder~4]
     @Test
-    void claudeFolderGivesEachTaskItsOwnSubfolderOfTheWorkspacesRoot() {
-        GroupConfig papers = new GroupConfig(null, "C:\\Projects\\publications", null, null);
-        assertThat(TaskContextFields.claudeFolder(papers, "SG 2026b: revise intro"))
-                .isEqualTo("C:\\Projects\\publications\\sg-2026b-revise-intro");
-        assertThat(TaskContextFields.claudeFolder(papers, "  ")).isEqualTo("C:\\Projects\\publications");
-        assertThat(TaskContextFields.claudeFolder(new GroupConfig(null, "/data/ws/", null, null), "Fix it"))
-                .isEqualTo("/data/ws/fix-it");
-    }
-
-    /// A folder category's root is the folder its tasks share: the
-    /// description names no subfolder in it (Oliver, 2026-12-01: "why" landed
-    /// as `…\koppter\why`). A repository's root keeps one per task.
-    // [utest->dsn~task-create-claude-folder~3]
-    @Test
-    void claudeFolderOfAFolderCategoryIsTheFolderItself() {
+    void claudeFolderIsTheWorkspacesRootAsIs() {
         String koppter = "C:\\git-repositories\\github.com\\contextswitcher\\koppter";
-        GroupConfig local = new GroupConfig(null, koppter, null, null, null, null, null, null, null,
-                List.of(koppter + "\\"), List.of());
-        assertThat(TaskContextFields.claudeFolder(local, "[image: C:\\Users\\me\\img.png] - why"))
-                .isEqualTo(koppter);
+        assertThat(TaskContextFields.claudeFolder(new GroupConfig(null, koppter, null, null))).isEqualTo(koppter);
         GroupConfig repo = new GroupConfig(null, koppter, null, "https://github.com/koppor/koppter",
                 null, null, null, null, null, List.of(koppter), List.of());
-        assertThat(TaskContextFields.claudeFolder(repo, "why")).isEqualTo(koppter + "\\why");
+        assertThat(TaskContextFields.claudeFolder(repo)).isEqualTo(koppter);
     }
 
-    // [utest->dsn~task-create-claude-folder~3]
+    // [utest->dsn~task-create-claude-folder~4]
     @Test
     void claudeFolderTakesAFixedWorkdirAsIsAndNothingFromARemoteCategory() {
-        assertThat(TaskContextFields.claudeFolder(new GroupConfig(null, "/ws", "/fixed", null), "Any"))
-                .isEqualTo("/fixed");
-        assertThat(TaskContextFields.claudeFolder(new GroupConfig("box", "/ws", null, null), "Any")).isNull();
-        assertThat(TaskContextFields.claudeFolder(GroupConfig.EMPTY, "Any")).isNull();
+        assertThat(TaskContextFields.claudeFolder(new GroupConfig(null, "/ws", "/fixed", null))).isEqualTo("/fixed");
+        assertThat(TaskContextFields.claudeFolder(new GroupConfig("box", "/ws", null, null))).isNull();
+        assertThat(TaskContextFields.claudeFolder(GroupConfig.EMPTY)).isNull();
     }
 }
