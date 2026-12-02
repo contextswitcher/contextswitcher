@@ -2865,7 +2865,7 @@ Needs: impl, utest
 ### Group by activity
 `dsn~activity-grouping~1`
 
-The "Activity" item of the group menu reuses the label view of `dsn~task-label-grouping~3` (`LabelHeader` rows, the category on each task row, no folder affordances), with one bucket per task from `ActivityGroup.bucket`: the task file's modification time — the same one the *Last update* sort reads — compared by local calendar day: `today`, `yesterday`, `last week` (within 7 days), `last month` (within a month), `older` (also an unreadable file).
+The "Last update" item (named like the sort mode of `dsn~task-sort-modes~2`, same timestamp) of the group menu reuses the label view of `dsn~task-label-grouping~3` (`LabelHeader` rows, the category on each task row, no folder affordances), with one bucket per task from `ActivityGroup.bucket`: the task file's modification time — the same one the *Last update* sort reads — compared by local calendar day: `today`, `yesterday`, `last week` (within 7 days), `last month` (within a month), `older` (also an unreadable file).
 The buckets sort newest first (`ActivityGroup.NEWEST_FIRST`); a list left open over midnight re-buckets on its next rebuild.
 
 Tags: windows, linux

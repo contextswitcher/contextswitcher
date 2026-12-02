@@ -70,7 +70,7 @@ class NestedGroupingUiTest {
         ListView<Object> list = awaitListView();
         try {
             await(list, () -> rowNames(list).contains("act-work/act-old"), "the tasks to load");
-            click("Activity");
+            click("Last update");
             click("Folder");
             await(list, () -> {
                 List<String> names = rowNames(list);
@@ -82,7 +82,7 @@ class NestedGroupingUiTest {
             }, "act-new under today, act-old under older");
         } finally {
             click("Folder");
-            click("Activity");
+            click("Last update");
             UiTestSupport.clearStoredFilters();
         }
     }

@@ -1187,7 +1187,7 @@ Needs an imported plain-shell task — a tmux window that carried no Claude when
 - [ ] Click a label header → it collapses/expands; no context menu, and dropping a task row onto it does nothing.
 - [ ] Back to **Folder** → folder grouping returns, including empty folders with their "Add task…" row.
 - [ ] Group menu → **PR status** (`dsn~pr-status-grouping~1`) → JabRef tasks group under `status: …` labels, tasks of repos without such labels under draft / changes requested / ready; merge queue, merged, closed are their own groups, in workflow order; tasks without a PR stay on top.
-- [ ] Group menu → **Activity** (`dsn~activity-grouping~1`) → groups today / yesterday / last week / last month / older, newest first; each row leads with its category; editing an old task moves it to *today*.
+- [ ] Group menu → **Last update** (`dsn~activity-grouping~1`) → groups today / yesterday / last week / last month / older, newest first; each row leads with its category; editing an old task moves it to *today*.
 - [ ] Upgrade from a build with the old toggle ticked → the group menu starts on **Labels**.
 - [ ] ⋮ menu → open tasks directory, sync tmux windows, restart running tasks, refresh now each still work; sync and restart grey out while running.
 - [ ] Click the terminal icon on a remote category's header → a new empty tmux window named `scratch` opens on that host (in the category's workspace root) and shows up in the app's terminal with the keyboard, ready to type in; no new task row appears. Afterwards "Sync tmux windows…" offers the window for import.
