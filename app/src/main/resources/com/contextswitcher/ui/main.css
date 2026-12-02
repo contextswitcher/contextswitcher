@@ -610,18 +610,19 @@
 .chat-pane .list-view .list-cell.message-cell:continued {
     -fx-padding: 0.083em 0.833em 0 0.833em;
 }
-/* Room to read: wider bubble margins, and the empty lines ConversationMarkdown
-   puts between blocks, sized here (a line is as tall as its font). */
+/* Room to read: wider bubble margins, air between a reply's blocks and more
+   above a heading, roomier table cells. */
+.chat-pane {
+    -cp-block-gap: 0.6em;
+    -cp-heading-gap: 1.2em;
+}
 .chat-pane .message-bubble {
     -fx-padding: 0.75em 1.1em 0.5em 1.1em;
 }
-.chat-pane .token-gap {
-    -fx-font-size: 0.35em;
+.chat-pane .message-table-cell {
+    -fx-padding: 0.3em 1em 0.3em 0;
 }
-.chat-pane .token-gap-heading {
-    -fx-font-size: 0.9em;
-}
-/* The chat's reading font (ConversationPane) is not for code and tables. */
+/* The chat's reading font (ConversationPane) is not for code. */
 .chat-pane .span-code,
 .chat-pane .line-code-block {
     -fx-font-family: monospace;

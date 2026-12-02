@@ -501,21 +501,18 @@ Covers:
 Needs: impl, utest
 
 ### Conversation rendering
-`dsn~conversation-rendering~3`
+`dsn~conversation-rendering~4`
 
-The conversation lane's messages are rendered by `ConversationMarkdown`, ChatPane's Markdown renderer plus three things for reading Claude's replies.
+The conversation lane's messages are rendered by ChatPane's Markdown renderer, tuned for reading Claude's replies.
 
-* **Tables.** A pipe table (a row with `|` above a delimiter row, outside a code fence) becomes monospace lines: the header bold above a rule, columns parted by `│`, inline `**` and backticks dropped.
-  ChatPane's text model has lines only, so there is no table layout to use.
-  A row may take as many characters as a bubble holds in one line — `ConversationPane.tableWidth` estimates that from the chat's width (ChatPane's bubbles take 70 %) and the zoom, and a change of either renders the messages anew; beyond that the widest columns shrink, their cells wrap at spaces, and a rule parts every row so wrapped rows stay apart.
-* **Air between blocks.** ChatPane spaces blocks by a fixed few pixels.
-  The renderer puts an empty line before every block but the first, a larger one before a heading; each carries a token class (`token-gap`, `token-gap-heading`) by which `main.css` sets its font size and thereby its height.
-  The bubble's padding is widened in `main.css`.
-* **Reading font.** The chat is set in Source Serif 4, a quiet serif shipped with the app (four faces under `ui/fonts/`, SIL Open Font License, its text beside them), loaded by `ConversationPane.serifFamily`, so it looks the same on every machine and nothing needs installing; code and tables stay monospace.
+* **Tables.** A pipe table is laid out by ChatPane in columns, in the reading font, its cells wrapping where the table is wider than the bubble.
+  A selection across a table copies its rows with tabs between the cells; inside a table nothing can be selected.
+* **Air between blocks.** `main.css` sets ChatPane's `-cp-block-gap` and a larger `-cp-heading-gap`, widens the bubble's padding and the table cells'.
+* **Reading font.** The chat is set in Source Serif 4, a quiet serif shipped with the app (four faces under `ui/fonts/`, SIL Open Font License, its text beside them), loaded by `ConversationPane.serifFamily`, so it looks the same on every machine and nothing needs installing; code stays monospace.
 * **Wheel.** A wheel notch scrolls the chat by pixels (`WHEEL_FACTOR` times the event's delta, about four lines of text).
   JavaFX's list scrolls by "lines" where the platform reports the wheel in lines (Windows), and a line there is a cell — a whole reply per notch.
 * **Zoom.** `Ctrl`+wheel changes the chat's font size by 10 % of the app's per notch (60–300 %), `Ctrl`+`0` puts it back — the terminal's gesture (`dsn~terminal-zoom~4`).
-  One size for every conversation, kept in `Preferences` so it survives a restart; the table width follows the zoom.
+  One size for every conversation, kept in `Preferences` so it survives a restart; the gaps are in `em` and grow with it.
 
 Tags: windows, linux
 

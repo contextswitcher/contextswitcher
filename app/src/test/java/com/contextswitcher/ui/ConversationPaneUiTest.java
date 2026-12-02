@@ -116,7 +116,7 @@ class ConversationPaneUiTest {
         assertThat(seen).extracting(messages -> messages.getFirst().text()).containsExactly("known of one", "known of two");
     }
 
-    // [utest->dsn~conversation-rendering~3]
+    // [utest->dsn~conversation-rendering~4]
     @Test
     void aWheelNotchScrollsAFewLinesNotAWholeReply() throws Exception {
         ChatPane chat = (ChatPane) scene.lookup(".chat-pane");
@@ -141,7 +141,27 @@ class ConversationPaneUiTest {
         assertThat(y[1] - y[0]).isBetween(40 * ConversationPane.WHEEL_FACTOR - 2, 40 * ConversationPane.WHEEL_FACTOR + 2);
     }
 
-    // [utest->dsn~conversation-rendering~3]
+    // [utest->dsn~conversation-rendering~4]
+    @Test
+    void aTableIsLaidOutInColumnsAndBlocksHaveAir() throws Exception {
+        ChatPane chat = (ChatPane) scene.lookup(".chat-pane");
+        onFx(() -> chat.getMessages().setAll(new ChatMessage(ConversationPane.CLAUDE,
+                "Compare:\n\n| Way | Cost |\n|---|---|\n| grid | high |", Instant.EPOCH, ChatMessage.Direction.INCOMING)));
+        Thread.sleep(500);
+        boolean[] table = new boolean[1];
+        double[] gaps = new double[2];
+        onFx(() -> {
+            table[0] = chat.lookupAll(".message-table-cell").size() >= 4;
+            gaps[0] = chat.getBlockGap();
+            gaps[1] = chat.getHeadingGap();
+        });
+
+        assertThat(table[0]).isTrue();
+        assertThat(gaps[0]).isGreaterThan(5);
+        assertThat(gaps[1]).isGreaterThan(gaps[0]);
+    }
+
+    // [utest->dsn~conversation-rendering~4]
     @Test
     void ctrlWheelZoomsTheChatAndCtrlZeroPutsItBack() throws Exception {
         ChatPane chat = (ChatPane) scene.lookup(".chat-pane");

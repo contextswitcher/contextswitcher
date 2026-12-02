@@ -29,6 +29,7 @@ import org.jabref.chatpane.ChatMessage;
 import org.jabref.chatpane.ChatPane;
 import org.jabref.chatpane.MessageAction;
 import org.jabref.chatpane.MessageLayout;
+import org.jabref.chatpane.MessageRenderer;
 import org.jspecify.annotations.Nullable;
 import org.tinylog.Logger;
 
@@ -77,7 +78,6 @@ final class ConversationPane {
     /// A read is under way (the hint says so while there is nothing to show yet).
     private boolean loading;
     private Consumer<String> composer = text -> { };
-    private int tableWidth = ConversationMarkdown.TABLE_WIDTH;
     /// The chat's font size in percent, one for every conversation, kept over a restart like the terminal's.
     private int zoom = clampZoom(PREFERENCES.getInt(ZOOM_KEY, 100));
     private final String family = serifFamily().map(name -> "-fx-font-family: '" + name + "';").orElse("");
@@ -86,14 +86,13 @@ final class ConversationPane {
         this.executor = executor;
         this.source = source;
         chat.setMessageLayout(MessageLayout.BUBBLES);
-        chat.setMessageRenderer(new ConversationMarkdown());
-        chat.widthProperty().addListener((obs, was, width) -> fitTables());
-        // [impl->dsn~conversation-rendering~3]
+        chat.setMessageRenderer(MessageRenderer.markdown());
+        // [impl->dsn~conversation-rendering~4]
         zoomTo(zoom);
         // A wheel notch scrolls a ListView by "lines" where the platform counts in lines (Windows),
         // and a line is a cell: a whole reply went by per notch. Pixels instead.
         // With Ctrl the wheel zooms, as in the terminal; Ctrl+0 puts the size back.
-        // [impl->dsn~conversation-rendering~3]
+        // [impl->dsn~conversation-rendering~4]
         chat.addEventFilter(ScrollEvent.SCROLL, event -> {
             if (event.isControlDown()) {
                 if (event.getDeltaY() != 0) {
@@ -147,14 +146,6 @@ final class ConversationPane {
         return Optional.ofNullable(family);
     }
 
-    /// The monospace characters a bubble's line holds in a chat `width` pixels wide at `zoom` percent, in steps of four.
-    // ponytail: ChatPane's 70 % bubble and a character's width at the default font size, as constants;
-    // gone once ChatPane lays tables out itself
-    static int tableWidth(double width, int zoom) {
-        int fits = (int) ((width * 0.7 * 100 / zoom - 50) / 8.5);
-        return Math.max(20, fits - fits % 4);
-    }
-
     private static int clampZoom(int percent) {
         return Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, percent));
     }
@@ -163,16 +154,6 @@ final class ConversationPane {
         zoom = clampZoom(percent);
         PREFERENCES.putInt(ZOOM_KEY, zoom);
         chat.setStyle(family + "-fx-font-size: " + zoom / 100.0 + "em;");
-        fitTables();
-    }
-
-    /// Tables are lines cut to what a bubble holds: another width or zoom renders them anew.
-    private void fitTables() {
-        int fits = tableWidth(chat.getWidth(), zoom);
-        if (chat.getWidth() > 0 && fits != tableWidth) {
-            tableWidth = fits;
-            chat.setMessageRenderer(new ConversationMarkdown(fits));
-        }
     }
 
     Node getRoot() {
