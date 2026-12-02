@@ -1213,6 +1213,23 @@ public class Main extends Application {
             }
             selectTaskForTab(repository, url, true);
         }));
+        // The popup's "move this window's tabs to the selected task": the file
+        // write happens on the FX thread, the answer goes back to the
+        // extension, which closes only the tabs the answer names.
+        // [impl->dsn~browser-window-to-task~1]
+        extensionServer.setAddWindowUrlsHandler(add -> {
+            java.util.concurrent.CompletableFuture<ExtensionProtocol.AddWindowUrlsResult> answer =
+                    new java.util.concurrent.CompletableFuture<>();
+            Platform.runLater(() -> {
+                try {
+                    answer.complete(addWindowUrls(add));
+                } catch (RuntimeException e) {
+                    Logger.warn(e, "Adding window URLs to {} failed", add.taskId());
+                    answer.complete(ExtensionProtocol.AddWindowUrlsResult.failure(String.valueOf(e.getMessage())));
+                }
+            });
+            return answer;
+        });
         // The toolbar indicator follows connect/disconnect — the extension
         // dials in on its own, whenever the browser is started.
         // [impl->dsn~extension-connection-indicator~2]
@@ -2942,14 +2959,17 @@ public class Main extends Application {
         // Best match first — the extension badges the tab's toolbar icon with
         // the count and lists the tasks themselves in its popup.
         java.util.List<Task> ranked = rankTabMatches(matches, url, window.selectedTaskId());
+        java.util.Optional<Task> match = ranked.stream().findFirst();
         ExtensionServer server = this.extensionServer;
         if (server != null) {
-            server.sendTabCount(url, ranked.stream()
-                    .map(task -> new ExtensionProtocol.TabTask(
-                            task.id(), task.title(), task.status().yaml()))
-                    .toList());
+            // The selection after this report — the best match about to be
+            // selected below, else whatever the list is on — is the target
+            // the popup offers to move the window into.
+            // [impl->dsn~browser-window-to-task~1]
+            Task selected = match.orElseGet(() -> loadedTask(repository, window.selectedTaskId()));
+            server.sendTabCount(url, ranked.stream().map(Main::tabTask).toList(),
+                    selected == null ? null : tabTask(selected));
         }
-        java.util.Optional<Task> match = ranked.stream().findFirst();
         // The one log line of this path: without it "why did my tab not select
         // the task" is undiagnosable — nothing else on it logs at all.
         Logger.debug("Tab activated {} -> {} ({} task(s) list it)",
@@ -2976,6 +2996,42 @@ public class Main extends Application {
                 window.resumeTaskFromTab(task);
             }
         });
+    }
+
+    private static ExtensionProtocol.TabTask tabTask(Task task) {
+        return new ExtensionProtocol.TabTask(task.id(), task.title(), task.status().yaml());
+    }
+
+    private static @Nullable Task loadedTask(TaskRepository repository, @Nullable String id) {
+        if (id == null) {
+            return null;
+        }
+        return repository.entries().stream()
+                .filter(TaskEntry.Loaded.class::isInstance)
+                .map(entry -> ((TaskEntry.Loaded) entry).task())
+                .filter(task -> task.id().equals(id))
+                .findFirst()
+                .orElse(null);
+    }
+
+    /// Adds a browser window's tab URLs to the task the popup named and says
+    /// in the popup's words what happened. FX thread.
+    // [impl->dsn~browser-window-to-task~1]
+    private ExtensionProtocol.AddWindowUrlsResult addWindowUrls(ExtensionProtocol.AddWindowUrls add) {
+        MainWindow window = this.window;
+        if (window == null) {
+            return ExtensionProtocol.AddWindowUrlsResult.failure("ContextSwitcher is still starting");
+        }
+        MainWindow.WindowUrlsAdded done = window.addWindowUrls(add.taskId(), add.urls());
+        String error = done.error();
+        if (error != null) {
+            return ExtensionProtocol.AddWindowUrlsResult.failure(error);
+        }
+        int known = done.stored().size() - done.added();
+        String detail = "%d added to \"%s\"".formatted(done.added(), done.taskTitle())
+                + (known > 0 ? ", %d already there".formatted(known) : "");
+        Logger.info("Window URLs to {}: {}", add.taskId(), detail);
+        return new ExtensionProtocol.AddWindowUrlsResult(true, detail, done.stored());
     }
 
     /// Config dir override for testing: `-Dcontextswitcher.configDir=<path>`.

@@ -133,6 +133,22 @@ Covers:
 
 Needs: dsn
 
+### A browser window goes into a task
+`req~browser-window-to-task~1`
+
+The extension's popup offers to move the window it was opened in into the task selected in ContextSwitcher, naming that task: every tab's web address is added to the task's browser URLs, and the window closes.
+An address the task already has is not added a second time.
+A tab is closed only once its address is stored: one the task cannot hold (a new-tab page aside, which simply closes) stays open, and the popup says how many stayed; a failure closes nothing.
+
+Rationale: a window that has collected the pages of one piece of work is closed with a clear conscience only when that work keeps them; copying the addresses one by one is the chore that keeps such windows open.
+
+Tags: windows, linux
+
+Covers:
+- feat~browser-context~1
+
+Needs: dsn
+
 ### Arranging a task's URLs
 `req~browser-url-order~1`
 
@@ -659,6 +675,26 @@ Tags: windows, linux
 
 Covers:
 - req~browser-tab-task-popup~1
+
+Needs: impl, utest
+
+### Window to task
+`dsn~browser-window-to-task~1`
+
+Every `tab-count` (`dsn~browser-tab-context-count~2`) additionally names the task selected in the application after the report was handled, `"selected":{id,title,status}` — the best match about to be selected, else the task the list is on (`Main.selectTaskForTab`); none selected leaves the key out.
+The popup shows *Move this window (N tabs) to "<title>"* for that task while connected and the answer is for the tab in view.
+A click sends `{"type":"add-window-urls","id":<uuid>,"taskId":…,"urls":[…]}` — every tab of the popup's window — and the app answers `{"type":"add-window-urls-result","id":…,"ok":…,"detail":…,"stored":[…]}`: a request of the extension's, correlated by its own `id`, the one direction the protocol otherwise lacks.
+`ExtensionServer` accepts it only on the authenticated client socket and answers a refusal otherwise, or while the application is starting (no handler yet), rather than leaving the popup to its timeout.
+`Main` runs `MainWindow.addWindowUrls` on the FX thread: the editor is flushed, `TaskFileParser.addWindowUrls` adds each `http`/`https` URL through `addBrowserUrl` (deduplicated, normalized, existing entries and titles untouched), the file is saved and the editor reloaded when it shows it.
+`stored` is read back from the parsed result — the sent URLs the task lists afterwards, newly added or already there — so a file that took nothing yields nothing to close.
+The extension's background page (the Chrome worker) does the closing, since the popup dies with its window: the tabs whose URL is in `stored` close, and so do blank new-tab pages; when that is every tab, the window is removed as a whole.
+No answer within 10 s, or a lost connection, closes nothing.
+Ceiling: only the *selected* task is offered — moving into another task means selecting it in the application first.
+
+Tags: windows, linux
+
+Covers:
+- req~browser-window-to-task~1
 
 Needs: impl, utest
 

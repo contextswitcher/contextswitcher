@@ -54,6 +54,41 @@ function row(task) {
   return item;
 }
 
+// "Move this window's tabs to the task selected in ContextSwitcher": the
+// background page does the asking and the closing, so the work finishes even
+// though this popup dies with the window. A tab the task cannot hold stays
+// open, and the popup says so. [impl->dsn~browser-window-to-task~1]
+async function renderMove(tab) {
+  const move = document.getElementById("move");
+  const moveNote = document.getElementById("moveNote");
+  // A move under way or finished owns the button until the popup closes.
+  if (move.disabled || !moveNote.hidden) {
+    return;
+  }
+  const selected = bg.isConnected() ? bg.selectedForUrl(tab && tab.url) : null;
+  move.hidden = !selected;
+  if (!selected) {
+    return;
+  }
+  const tabs = await browser.tabs.query({ windowId: tab.windowId });
+  move.replaceChildren(
+    `Move this window (${tabs.length} tab${tabs.length === 1 ? "" : "s"}) to “${selected.title}”`,
+    Object.assign(document.createElement("small"), {
+      textContent: "Adds every address to the task selected in ContextSwitcher (none twice), then closes the window.",
+    }));
+  move.onclick = async () => {
+    move.disabled = true;
+    move.firstChild.textContent = "Moving…";
+    const result = await bg.moveWindowToTask(tab.windowId, selected.id);
+    // Still here: something failed, or some tabs could not go.
+    move.hidden = true;
+    moveNote.hidden = false;
+    moveNote.textContent = result.ok
+      ? `${result.detail}. ${result.kept} tab${result.kept === 1 ? "" : "s"} kept open: no web address to store.`
+      : `Nothing moved: ${result.detail}.`;
+  };
+}
+
 async function render() {
   const heading = document.getElementById("heading");
   const list = document.getElementById("tasks");
@@ -70,6 +105,7 @@ async function render() {
   }
   state.textContent = STATE_TEXT[bg.stateOfConnection()];
   const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
+  await renderMove(tab);
   const tasks = bg.tasksForUrl(tab && tab.url);
   if (tasks === null) {
     // No answer for this URL yet: the re-report render() triggers will bring

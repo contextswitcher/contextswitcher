@@ -4415,6 +4415,49 @@ public class MainWindow {
         }
     }
 
+    /// What [#addWindowUrls] did: an error text (null on success), the
+    /// task's title for the popup's answer, the URLs the task lists now, and
+    /// how many of them are new.
+    // [impl->dsn~browser-window-to-task~1]
+    public record WindowUrlsAdded(@Nullable String error, String taskTitle, List<String> stored, int added) {
+        public WindowUrlsAdded {
+            stored = List.copyOf(stored);
+        }
+    }
+
+    /// The browser popup's *Move this window's tabs here*: adds the window's
+    /// tab URLs to the task's `browser.urls` (no URL twice, `http`/`https`
+    /// only, `TaskFileParser.addWindowUrls`). The editor is flushed first and
+    /// reloaded afterwards when it shows that file, as *Add link…* does.
+    /// Called on the FX thread.
+    // [impl->dsn~browser-window-to-task~1]
+    public WindowUrlsAdded addWindowUrls(String taskId, List<String> urls) {
+        String fileName = taskId + ".md";
+        saveEditorIfDirty();
+        String loaded = files.read(fileName);
+        if (loaded == null) {
+            return new WindowUrlsAdded("task " + taskId + " not found", taskId, List.of(), 0);
+        }
+        String title;
+        try {
+            title = parser.parse(taskId, loaded).title();
+        } catch (TaskParseException e) {
+            return new WindowUrlsAdded("task file " + fileName + " does not parse", taskId, List.of(), 0);
+        }
+        TaskFileParser.WindowUrls result = TaskFileParser.addWindowUrls(loaded, urls);
+        if (result.added() > 0) {
+            String error = files.save(fileName, result.content());
+            if (error != null) {
+                return new WindowUrlsAdded(error, title, List.of(), 0);
+            }
+            if (fileName.equals(editedFileName)) {
+                editedFileName = null;
+                openInEditor(fileName);
+            }
+        }
+        return new WindowUrlsAdded(null, title, result.stored(), result.added());
+    }
+
     /// Removes one `browser.urls` entry — the trash icon (and `Remove link`
     /// menu item) on the terminal's PR header line, after a confirmation: the
     /// entry may carry a hand-written title, which is lost with it. The

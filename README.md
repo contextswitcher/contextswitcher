@@ -575,6 +575,7 @@ Only one extension is driven at a time — the most recent one to connect. Both 
 
 * Activating a tab that belongs to a task **selects that task** in the app (and resumes it if it was suspended) — without raising the app, since you are working in the browser.
 * The toolbar icon carries the **number of tasks listing the page in view**, and its popup names them, best match first: click one to select it and raise the app, `▶` to switch to it outright.
+* The popup also **moves the whole window into the task selected in the app**: every page's address goes into the task's browser URLs (none twice) and the window closes — a tab without a web address stays open.
 * Without a connected extension the browser chip of a switch fails after a short timeout — every other action runs regardless.
 
 ## Backup and sync of the tasks directory

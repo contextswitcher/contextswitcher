@@ -1732,6 +1732,56 @@ public class TaskFileParser {
         return out.size() == lines.length ? content : String.join("\n", out);
     }
 
+    /// The outcome of [#addWindowUrls]: the new file content, the given URLs
+    /// (as given) that the task lists afterwards — newly added or already
+    /// there — and how many of them were new.
+    // [impl->dsn~browser-window-to-task~1]
+    public record WindowUrls(String content, java.util.List<String> stored, int added) {
+        public WindowUrls {
+            stored = java.util.List.copyOf(stored);
+        }
+    }
+
+    /// Adds the tab URLs of a browser window to `browser.urls`, each through
+    /// [#addBrowserUrl] — so a URL the task already has (trailing slash
+    /// aside) is not added twice, and the existing entries keep their order and
+    /// titles. Only `http`/`https` addresses are taken: a new-tab page, an
+    /// `about:` or extension page is nothing to come back to, and a `file:`
+    /// path belongs to one machine. `stored` is read back from the parsed
+    /// result, not inferred from the edit: a file without frontmatter takes
+    /// nothing, and its tabs must then stay open.
+    // [impl->dsn~browser-window-to-task~1]
+    public static WindowUrls addWindowUrls(String content, java.util.List<String> urls) {
+        String updated = dedupeBrowserUrls(content);
+        int added = 0;
+        for (String url : urls) {
+            if (!url.matches("(?i)https?://\\S+")) {
+                continue;
+            }
+            String next = addBrowserUrl(updated, url);
+            if (!next.equals(updated)) {
+                added++;
+            }
+            updated = next;
+        }
+        Task parsed;
+        try {
+            parsed = new TaskFileParser().parse("window", updated);
+        } catch (TaskParseException e) {
+            return new WindowUrls(content, java.util.List.of(), 0);
+        }
+        java.util.Set<String> listed = new java.util.HashSet<>();
+        Task.BrowserConfig browser = parsed.browser();
+        if (browser != null) {
+            browser.urls().forEach(url -> listed.add(Task.normalizeUrl(url)));
+        }
+        java.util.List<String> stored = urls.stream()
+                .filter(url -> listed.contains(Task.normalizeUrl(url)))
+                .distinct()
+                .toList();
+        return new WindowUrls(updated, stored, added);
+    }
+
     private static String addBrowserUrl(String content, String url, @Nullable String title,
             boolean first) {
         // Deduplicated first, so every return path — including the "already
