@@ -8,6 +8,7 @@ import java.net.URL;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.Optional;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -65,6 +66,7 @@ import com.contextswitcher.local.WindowsVirtualDesktopFocus;
 import com.contextswitcher.queue.Attachments;
 import com.contextswitcher.queue.ClaudeMode;
 import com.contextswitcher.queue.QueueFile;
+import com.contextswitcher.tasks.ActivityGroup;
 import com.contextswitcher.tasks.AutoPrReconcile;
 import com.contextswitcher.tasks.Frontmatter;
 import com.contextswitcher.tasks.FrontmatterCatalog;
@@ -844,8 +846,9 @@ public class MainWindow {
     /// What the task list groups by, picked from the toolbar's group menu.
     // [impl->dsn~task-label-grouping~3]
     // [impl->dsn~pr-status-grouping~1]
+    // [impl->dsn~activity-grouping~1]
     private enum Grouping {
-        FOLDER("Folder"), LABELS("Labels"), PR_STATUS("PR status");
+        FOLDER("Folder"), LABELS("Labels"), PR_STATUS("PR status"), ACTIVITY("Activity");
 
         private final String label;
 
@@ -2834,7 +2837,7 @@ public class MainWindow {
 
     /// Collapses or expands the bottom "Done" section, then re-flattens.
     /// The keys `entry` files under for `level`: its folder, its effective
-    /// tags, or its PR-status buckets; empty when it has none.
+    /// tags, its PR-status buckets, or its activity bucket; empty when it has none.
     // [impl->dsn~task-label-grouping~3]
     // [impl->dsn~pr-status-grouping~1]
     private List<String> groupKeys(TaskEntry entry, Grouping level, Set<String> labelRepos) {
@@ -2843,6 +2846,19 @@ public class MainWindow {
             case LABELS -> entry instanceof TaskEntry.Loaded loaded ? effectiveTags(loaded.task()) : List.of();
             case PR_STATUS -> entry instanceof TaskEntry.Loaded loaded
                     ? prStatusBuckets(loaded.task(), labelRepos) : List.of();
+            // [impl->dsn~activity-grouping~1]
+            case ACTIVITY -> List.of(ActivityGroup.bucket(lastModifiedMillis(entry.id()),
+                    LocalDate.now(), ZoneId.systemDefault()));
+        };
+    }
+
+    /// The order of a grouping's headers: workflow order for PR status,
+    /// newest first for activity, alphabetical otherwise.
+    private static Comparator<String> bucketOrder(Grouping level) {
+        return switch (level) {
+            case PR_STATUS -> PrStatusGroup.BY_WORKFLOW;
+            case ACTIVITY -> ActivityGroup.NEWEST_FIRST;
+            case FOLDER, LABELS -> String.CASE_INSENSITIVE_ORDER;
         };
     }
 
@@ -2862,8 +2878,7 @@ public class MainWindow {
         }
         Grouping level = levels.getFirst();
         List<TaskEntry> unkeyed = new ArrayList<>();
-        Map<String, List<TaskEntry>> buckets = new TreeMap<>(level == Grouping.PR_STATUS
-                ? PrStatusGroup.BY_WORKFLOW : String.CASE_INSENSITIVE_ORDER);
+        Map<String, List<TaskEntry>> buckets = new TreeMap<>(bucketOrder(level));
         for (TaskEntry task : tasks) {
             List<String> keys = groupKeys(task, level, labelRepos);
             if (keys.isEmpty()) {
@@ -2995,8 +3010,7 @@ public class MainWindow {
         // [impl->dsn~nested-grouping~1]
         List<Grouping> subLevels = List.copyOf(groupings).subList(1, groupings.size());
         List<TaskEntry> ungrouped = new ArrayList<>();
-        Map<String, List<TaskEntry>> grouped = new TreeMap<>(grouping == Grouping.PR_STATUS
-                ? PrStatusGroup.BY_WORKFLOW : String.CASE_INSENSITIVE_ORDER);
+        Map<String, List<TaskEntry>> grouped = new TreeMap<>(bucketOrder(grouping));
         // Which repos group by their `status:` labels, decided once per rebuild.
         // [impl->dsn~pr-status-grouping~1]
         Set<String> labelRepos = groupings.contains(Grouping.PR_STATUS)

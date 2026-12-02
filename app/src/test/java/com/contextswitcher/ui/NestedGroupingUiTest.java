@@ -58,6 +58,35 @@ class NestedGroupingUiTest {
         }
     }
 
+    // [utest->dsn~activity-grouping~1]
+    @Test
+    void activityGroupsByLastChangeNewestFirst() throws Exception {
+        Path work = Files.createDirectories(UiTestSupport.tasksDir.resolve("act-work"));
+        Files.writeString(work.resolve("act-new.md"), "---\ntitle: act-new\nstatus: active\n---\nnotes\n");
+        Path old = work.resolve("act-old.md");
+        Files.writeString(old, "---\ntitle: act-old\nstatus: active\n---\nnotes\n");
+        Files.setLastModifiedTime(old, java.nio.file.attribute.FileTime.from(
+                java.time.Instant.now().minus(java.time.Duration.ofDays(90))));
+        ListView<Object> list = awaitListView();
+        try {
+            await(list, () -> rowNames(list).contains("act-work/act-old"), "the tasks to load");
+            click("Activity");
+            click("Folder");
+            await(list, () -> {
+                List<String> names = rowNames(list);
+                int today = names.indexOf("{today@0}");
+                int older = names.indexOf("{older@0}");
+                return today >= 0 && today < older
+                        && names.indexOf("act-work/act-new") > today && names.indexOf("act-work/act-new") < older
+                        && names.indexOf("act-work/act-old") > older;
+            }, "act-new under today, act-old under older");
+        } finally {
+            click("Folder");
+            click("Activity");
+            UiTestSupport.clearStoredFilters();
+        }
+    }
+
     private static void click(String label) {
         MenuButton button = awaitPresent(() -> FX_ROBOT.selectNodes(MenuButton.class).fromAll()
                 .filter(menu -> menu.getTooltip() != null
