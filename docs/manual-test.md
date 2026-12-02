@@ -1408,12 +1408,13 @@ Needs the debug APK on a tablet (e.g. Lenovo Idea Tab) with synced tasks.
 - [ ] Tap another task → the right side switches to it; the Queue message box is empty.
 - [ ] Rotate to portrait → the phone layout: the open task full screen with Terminal/Queue tabs; *Back* returns to the list.
 
-## Conversation rendering (`dsn~conversation-rendering~2`)
+## Conversation rendering (`dsn~conversation-rendering~3`)
 
 - [ ] Open the **Conversation** tab on a chat where Claude answered with headings and a table → the table shows as aligned columns under a bold header, not as `|` source; a wide one wraps inside its cells.
 - [ ] Headings stand clear of the paragraph above; paragraphs and lists have air between them.
 - [ ] The text is in a serif font (Source Serif, also where it is not installed), code and tables monospace; switch the theme → colors follow.
 - [ ] Turn the mouse wheel one notch over a long reply (Windows) → the chat moves a few lines, not a whole message.
+- [ ] Hold `Ctrl` and turn the wheel over the chat → the text grows or shrinks, tables still fit their bubble; `Ctrl`+`0` (after a click into the chat) puts the size back; restart the app → the size is kept.
 - [ ] Select another task → the Conversation tab shows that task's chat at once (its earlier content if it was open before, else *Reading the conversation …*), never the previous task's for seconds.
 
 ## Android conversation page (`dsn~android-conversation~2`)

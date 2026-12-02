@@ -7,6 +7,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
+import java.util.prefs.Preferences;
 
 import atlantafx.base.theme.Styles;
 import com.contextswitcher.discovery.ClaudeConversation;
@@ -16,6 +17,8 @@ import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.skin.VirtualFlow;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.input.ScrollEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -49,6 +52,13 @@ final class ConversationPane {
     /// Pixels scrolled per pixel of wheel delta: a notch (40) moves about four lines of text.
     static final double WHEEL_FACTOR = 2;
 
+    /// The zoom a `Ctrl`+wheel notch adds or takes, and its limits, in percent of the app's font size.
+    static final int ZOOM_STEP = 10;
+    static final int ZOOM_MIN = 60;
+    static final int ZOOM_MAX = 300;
+    private static final Preferences PREFERENCES = Preferences.userNodeForPackage(ConversationPane.class);
+    private static final String ZOOM_KEY = "conversationZoom";
+
     static final String YOU = "You";
     static final String CLAUDE = "Claude";
 
@@ -68,28 +78,36 @@ final class ConversationPane {
     private boolean loading;
     private Consumer<String> composer = text -> { };
     private int tableWidth = ConversationMarkdown.TABLE_WIDTH;
+    /// The chat's font size in percent, one for every conversation, kept over a restart like the terminal's.
+    private int zoom = clampZoom(PREFERENCES.getInt(ZOOM_KEY, 100));
+    private final String family = serifFamily().map(name -> "-fx-font-family: '" + name + "';").orElse("");
 
     ConversationPane(Executor executor, Source source) {
         this.executor = executor;
         this.source = source;
         chat.setMessageLayout(MessageLayout.BUBBLES);
         chat.setMessageRenderer(new ConversationMarkdown());
-        // Tables are monospace lines cut to the bubble's width: a new width renders them anew.
-        chat.widthProperty().addListener((obs, was, width) -> {
-            int fits = tableWidth(width.doubleValue());
-            if (fits != tableWidth) {
-                tableWidth = fits;
-                chat.setMessageRenderer(new ConversationMarkdown(fits));
-            }
-        });
-        // [impl->dsn~conversation-rendering~2]
-        serifFamily().ifPresent(family -> chat.setStyle("-fx-font-family: '" + family + "';"));
+        chat.widthProperty().addListener((obs, was, width) -> fitTables());
+        // [impl->dsn~conversation-rendering~3]
+        zoomTo(zoom);
         // A wheel notch scrolls a ListView by "lines" where the platform counts in lines (Windows),
         // and a line is a cell: a whole reply went by per notch. Pixels instead.
-        // [impl->dsn~conversation-rendering~2]
+        // With Ctrl the wheel zooms, as in the terminal; Ctrl+0 puts the size back.
+        // [impl->dsn~conversation-rendering~3]
         chat.addEventFilter(ScrollEvent.SCROLL, event -> {
-            if (event.getDeltaY() != 0 && chat.lookup(".virtual-flow") instanceof VirtualFlow<?> flow) {
+            if (event.isControlDown()) {
+                if (event.getDeltaY() != 0) {
+                    zoomTo(zoom + (event.getDeltaY() > 0 ? ZOOM_STEP : -ZOOM_STEP));
+                }
+                event.consume();
+            } else if (event.getDeltaY() != 0 && chat.lookup(".virtual-flow") instanceof VirtualFlow<?> flow) {
                 flow.scrollPixels(-event.getDeltaY() * WHEEL_FACTOR);
+                event.consume();
+            }
+        });
+        chat.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+            if (event.isControlDown() && (event.getCode() == KeyCode.DIGIT0 || event.getCode() == KeyCode.NUMPAD0)) {
+                zoomTo(100);
                 event.consume();
             }
         });
@@ -129,12 +147,32 @@ final class ConversationPane {
         return Optional.ofNullable(family);
     }
 
-    /// The monospace characters a bubble's line holds in a chat `width` pixels wide, in steps of four.
+    /// The monospace characters a bubble's line holds in a chat `width` pixels wide at `zoom` percent, in steps of four.
     // ponytail: ChatPane's 70 % bubble and a character's width at the default font size, as constants;
-    // measure a Text if a font-size setting comes
-    static int tableWidth(double width) {
-        int fits = (int) ((width * 0.7 - 50) / 8.5);
+    // gone once ChatPane lays tables out itself
+    static int tableWidth(double width, int zoom) {
+        int fits = (int) ((width * 0.7 * 100 / zoom - 50) / 8.5);
         return Math.max(20, fits - fits % 4);
+    }
+
+    private static int clampZoom(int percent) {
+        return Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, percent));
+    }
+
+    private void zoomTo(int percent) {
+        zoom = clampZoom(percent);
+        PREFERENCES.putInt(ZOOM_KEY, zoom);
+        chat.setStyle(family + "-fx-font-size: " + zoom / 100.0 + "em;");
+        fitTables();
+    }
+
+    /// Tables are lines cut to what a bubble holds: another width or zoom renders them anew.
+    private void fitTables() {
+        int fits = tableWidth(chat.getWidth(), zoom);
+        if (chat.getWidth() > 0 && fits != tableWidth) {
+            tableWidth = fits;
+            chat.setMessageRenderer(new ConversationMarkdown(fits));
+        }
     }
 
     Node getRoot() {

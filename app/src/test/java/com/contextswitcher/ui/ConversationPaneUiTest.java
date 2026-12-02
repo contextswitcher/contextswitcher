@@ -116,7 +116,7 @@ class ConversationPaneUiTest {
         assertThat(seen).extracting(messages -> messages.getFirst().text()).containsExactly("known of one", "known of two");
     }
 
-    // [utest->dsn~conversation-rendering~2]
+    // [utest->dsn~conversation-rendering~3]
     @Test
     void aWheelNotchScrollsAFewLinesNotAWholeReply() throws Exception {
         ChatPane chat = (ChatPane) scene.lookup(".chat-pane");
@@ -139,6 +139,30 @@ class ConversationPaneUiTest {
         });
 
         assertThat(y[1] - y[0]).isBetween(40 * ConversationPane.WHEEL_FACTOR - 2, 40 * ConversationPane.WHEEL_FACTOR + 2);
+    }
+
+    // [utest->dsn~conversation-rendering~3]
+    @Test
+    void ctrlWheelZoomsTheChatAndCtrlZeroPutsItBack() throws Exception {
+        ChatPane chat = (ChatPane) scene.lookup(".chat-pane");
+        String[] style = new String[3];
+        onFx(() -> {
+            chat.fireEvent(new javafx.scene.input.KeyEvent(javafx.scene.input.KeyEvent.KEY_PRESSED, "", "0",
+                    javafx.scene.input.KeyCode.DIGIT0, false, true, false, false));
+            style[0] = chat.getStyle();
+            chat.lookup(".list-view").fireEvent(new javafx.scene.input.ScrollEvent(javafx.scene.input.ScrollEvent.SCROLL,
+                    10, 10, 10, 10, false, true, false, false, false, false, 0, 40, 0, 40,
+                    javafx.scene.input.ScrollEvent.HorizontalTextScrollUnits.NONE, 0,
+                    javafx.scene.input.ScrollEvent.VerticalTextScrollUnits.LINES, 3, 0, null));
+            style[1] = chat.getStyle();
+            chat.fireEvent(new javafx.scene.input.KeyEvent(javafx.scene.input.KeyEvent.KEY_PRESSED, "", "0",
+                    javafx.scene.input.KeyCode.DIGIT0, false, true, false, false));
+            style[2] = chat.getStyle();
+        });
+
+        assertThat(style[0]).contains("-fx-font-size: 1.0em");
+        assertThat(style[1]).contains("-fx-font-size: 1.1em");
+        assertThat(style[2]).isEqualTo(style[0]);
     }
 
     private static void onFx(Runnable action) throws InterruptedException {

@@ -11,6 +11,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 ### Added
 
 - *Add task* with the `claude-api` agent takes an API key for that task; it is kept on this machine and used for every start, resume and resurrect of the task's session.
+- `Ctrl`+mouse wheel zooms the text of the *Conversation* tab, `Ctrl`+`0` puts it back; the size is kept over a restart.
 
 ### Changed
 

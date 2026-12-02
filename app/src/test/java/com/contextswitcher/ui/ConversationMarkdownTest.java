@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-// [utest->dsn~conversation-rendering~2]
+// [utest->dsn~conversation-rendering~3]
 class ConversationMarkdownTest {
 
     private static List<String> text(String markdown) {
@@ -52,8 +52,9 @@ class ConversationMarkdownTest {
 
     @Test
     void aNarrowLaneGetsANarrowTable() {
-        assertThat(ConversationPane.tableWidth(1000)).isEqualTo(76);
-        assertThat(ConversationPane.tableWidth(400)).isEqualTo(24);
+        assertThat(ConversationPane.tableWidth(1000, 100)).isEqualTo(76);
+        assertThat(ConversationPane.tableWidth(1000, 200)).isEqualTo(32);
+        assertThat(ConversationPane.tableWidth(400, 100)).isEqualTo(24);
         assertThat(new ConversationMarkdown(24).render("| Fehler | Drafts |\n|---|---|\n| Appendix fehlt oder ist zu vage | 9 |"))
                 .extracting(TextLine::plainText).allSatisfy(line -> assertThat(line.length()).isLessThanOrEqualTo(24));
     }
