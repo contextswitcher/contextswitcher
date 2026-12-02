@@ -848,7 +848,7 @@ public class MainWindow {
     // [impl->dsn~pr-status-grouping~1]
     // [impl->dsn~activity-grouping~1]
     private enum Grouping {
-        FOLDER("Folder"), LABELS("Labels"), PR_STATUS("PR status"), ACTIVITY("Activity");
+        FOLDER("Folder"), LABELS("Labels"), PR_STATUS("PR status"), ACTIVITY("Last update");
 
         private final String label;
 
