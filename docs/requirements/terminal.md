@@ -467,7 +467,7 @@ Covers:
 Needs: impl, utest
 
 ### Conversation lane
-`dsn~conversation-pane~4`
+`dsn~conversation-pane~5`
 
 A **Conversation** lane (a dock tab behind **Terminal**, movable like every lane) shows the chat of the session the terminal shows as bubbles: the user's messages right, in the accent tint, Claude's replies left with their Markdown rendered (`ConversationPane`, a JabRef ChatPane, MADR 0040).
 Nothing is taken off the screen: the source is the session transcript, as for `dsn~terminal-markdown-copy~1`, read over the side channel with `grep` for user and assistant lines minus tool calls, tool results, thinking and logged API requests (`ClaudeConversation`).
@@ -478,6 +478,8 @@ A line of dashes in a user message gets a blank line before it, so Markdown does
 
 * The transcript is read when the shown session changes and on every change of its window's poll status (`dsn~task-running-indicator~11`) — a message taken, a reply finished — and by **Refresh**; not while the lane is hidden behind another tab, then once it shows.
   An unchanged answer leaves the view alone, so reading keeps its place.
+* The lane turns to another session the moment the terminal does (`TerminalPane.conversationFollows`), not at the next poll tick, and shows at once what earlier reads of that session brought (`ClaudeConversation.known`) while the read for what came since runs; a session never read shows *Reading the conversation …*.
+  The previous session's chat is never left standing under the new task.
 * **Reply** on a message puts the message's first line as a Markdown quote (`> …`, cut at 200 characters) into the queue's add box and focuses it, to be queued or sent like any message.
 * Links open through the app's URL opener.
 
@@ -499,7 +501,7 @@ Covers:
 Needs: impl, utest
 
 ### Conversation rendering
-`dsn~conversation-rendering~1`
+`dsn~conversation-rendering~2`
 
 The conversation lane's messages are rendered by `ConversationMarkdown`, ChatPane's Markdown renderer plus three things for reading Claude's replies.
 
@@ -509,8 +511,9 @@ The conversation lane's messages are rendered by `ConversationMarkdown`, ChatPan
 * **Air between blocks.** ChatPane spaces blocks by a fixed few pixels.
   The renderer puts an empty line before every block but the first, a larger one before a heading; each carries a token class (`token-gap`, `token-gap-heading`) by which `main.css` sets its font size and thereby its height.
   The bubble's padding is widened in `main.css`.
-* **Reading font.** The chat is set in a quiet serif: the first installed of Source Serif, Charter, Cambria, Constantia, Georgia, Noto Serif, DejaVu Serif, Liberation Serif (`ConversationPane.serifFamily`), else the app's font; code and tables stay monospace.
-  No font is bundled.
+* **Reading font.** The chat is set in Source Serif 4, a quiet serif shipped with the app (four faces under `ui/fonts/`, SIL Open Font License, its text beside them), loaded by `ConversationPane.serifFamily`, so it looks the same on every machine and nothing needs installing; code and tables stay monospace.
+* **Wheel.** A wheel notch scrolls the chat by pixels (`WHEEL_FACTOR` times the event's delta, about four lines of text).
+  JavaFX's list scrolls by "lines" where the platform reports the wheel in lines (Windows), and a line there is a cell — a whole reply per notch.
 
 Tags: windows, linux
 

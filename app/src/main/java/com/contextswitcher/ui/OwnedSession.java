@@ -192,7 +192,7 @@ final class OwnedSession implements TerminalSession {
 
     /// The key its hooks report under ([OwnedStatus]): a finished reply
     /// reads the conversation again, as for a tmux window.
-    // [impl->dsn~conversation-pane~4]
+    // [impl->dsn~conversation-pane~5]
     @Override
     public @Nullable String statusKey() {
         return OwnedStatus.key(taskId);
@@ -200,7 +200,7 @@ final class OwnedSession implements TerminalSession {
 
     /// The transcript the command pinned, on this machine: the conversation
     /// lane and the reply copies read it directly.
-    // [impl->dsn~conversation-pane~4]
+    // [impl->dsn~conversation-pane~5]
     @Override
     public @Nullable ReplySource replySource() {
         String id = sessionId;

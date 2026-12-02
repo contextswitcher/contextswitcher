@@ -279,12 +279,12 @@ Needs: impl, utest
 ### Conversation page
 `dsn~android-conversation~2`
 
-`TaskDetailScreen` has a *Conversation* page between Terminal and Queue: `ConversationPage` shows what `ClaudeConversation` reads from the task's session transcript (the reader and its filtering are the desktop's, `dsn~conversation-pane~4`) as bubbles, the user's messages on the right in the primary container colour and Claude's replies on the left.
+`TaskDetailScreen` has a *Conversation* page between Terminal and Queue: `ConversationPage` shows what `ClaudeConversation` reads from the task's session transcript (the reader and its filtering are the desktop's, `dsn~conversation-pane~5`) as bubbles, the user's messages on the right in the primary container colour and Claude's replies on the left.
 The session is the one the synced task file records (`claude.cwd`, `claude.sessionId`); without one the page says *No conversation to show*.
 The transcript is read when the page comes into view and on *Refresh* — not while the page is only kept composed beside the terminal, and not on a timer, so mobile data pays for it only when it is looked at; a failed read keeps what is shown.
 *Reply* under a message puts `ClaudeConversation.quote` of it into the queue page's message box (whatever the box held is kept as a draft, as for *Edit*) and moves there.
 In the tablet layout the conversation shares the terminal's column behind a two-tab row.
-Messages are rendered as Markdown by `multiplatform-markdown-renderer` (MADR 0041), headings in the title sizes so they fit a bubble, the text in the platform's serif as on the desktop (`dsn~conversation-rendering~1`); the text can be selected.
+Messages are rendered as Markdown by `multiplatform-markdown-renderer` (MADR 0041), headings in the title sizes so they fit a bubble, the text in the platform's serif as on the desktop (`dsn~conversation-rendering~2`); the text can be selected.
 One `ClaudeConversation` serves the whole app run (`conversationOf`), so reopening a task fetches only what came since its last read.
 
 Tags: android

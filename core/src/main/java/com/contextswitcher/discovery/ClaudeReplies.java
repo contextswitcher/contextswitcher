@@ -58,7 +58,7 @@ public class ClaudeReplies {
     /// The recent replies of session `sessionId` on `host`, newest last; empty
     /// when the transcript cannot be read. On [TmuxHost#LOCAL] the transcript
     /// is read directly ([LocalTranscript]). Blocking.
-    // [impl->dsn~conversation-pane~4]
+    // [impl->dsn~conversation-pane~5]
     public List<String> fetch(String host, String cwd, String sessionId) {
         if (TmuxHost.isLocal(host)) {
             return parse(local(LocalTranscript.file(cwd, sessionId)));

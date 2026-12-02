@@ -290,7 +290,7 @@ public class TerminalPane {
 
     // [impl->dsn~terminal-markdown-copy~1]
     private final ClaudeReplies replies;
-    // [impl->dsn~conversation-pane~4]
+    // [impl->dsn~conversation-pane~5]
     private final ConversationPane conversation;
 
     /// `autoCopyReplies`: copy each finished reply of the mirrored chat.
@@ -318,7 +318,18 @@ public class TerminalPane {
         this.executor = executor;
         this.ssh = ssh;
         this.replies = new ClaudeReplies(ssh);
-        this.conversation = new ConversationPane(executor, new ClaudeConversation(ssh)::fetch);
+        ClaudeConversation chats = new ClaudeConversation(ssh);
+        this.conversation = new ConversationPane(executor, new ConversationPane.Source() {
+            @Override
+            public List<ClaudeConversation.Message> fetch(String host, String cwd, String sessionId) {
+                return chats.fetch(host, cwd, sessionId);
+            }
+
+            @Override
+            public List<ClaudeConversation.Message> known(String host, String sessionId) {
+                return chats.known(host, sessionId);
+            }
+        });
         message.getStyleClass().add(Styles.TEXT_MUTED);
         // A failed creation shows the remote's error output here, which can
         // run longer than the lane is wide and span several lines.
@@ -878,7 +889,7 @@ public class TerminalPane {
                 && ("waiting".equals(status) || "done".equals(status));
         lastStatusKey = key;
         lastStatus = status;
-        // [impl->dsn~conversation-pane~4]
+        // [impl->dsn~conversation-pane~5]
         conversation.show(replySource(), status);
         if (finished && autoCopyReplies) {
             copyLastReply(null);
@@ -897,7 +908,7 @@ public class TerminalPane {
     /// this machine): what the conversation lane and the reply copies read
     /// when the shown session names none — a Claude the task runs outside the
     /// app, say in Windows Terminal. FX thread.
-    // [impl->dsn~conversation-pane~4]
+    // [impl->dsn~conversation-pane~5]
     public void setTaskSource(@Nullable String cwd, @Nullable String sessionId) {
         taskSource = cwd == null || sessionId == null ? null
                 : new TerminalSession.ReplySource(TmuxHost.LOCAL, new Task.ClaudeConfig(cwd, sessionId, null, null), sessionId);
@@ -1013,14 +1024,14 @@ public class TerminalPane {
     }
 
     /// The **Conversation** lane: the shown session's chat as who said what.
-    // [impl->dsn~conversation-pane~4]
+    // [impl->dsn~conversation-pane~5]
     public Node conversation() {
         return conversation.getRoot();
     }
 
     /// Where a link clicked in the conversation goes, and where **Reply** on
     /// a message puts its quote (called by `Main`).
-    // [impl->dsn~conversation-pane~4]
+    // [impl->dsn~conversation-pane~5]
     public void setConversationActions(Consumer<String> openUrl, Consumer<String> replyComposer) {
         conversation.setActions(openUrl, replyComposer);
     }
@@ -1427,6 +1438,14 @@ public class TerminalPane {
             fresh.attach();
         }
         enableBar(shown);
+        conversationFollows();
+    }
+
+    /// The conversation lane turns to the session now in view at once — not at
+    /// the next poll tick, seconds later, which read as a switch that had failed.
+    // [impl->dsn~conversation-pane~5]
+    private void conversationFollows() {
+        conversation.show(replySource(), null);
     }
 
     /// Shows the app-owned session `key` again when its process is still
@@ -1522,6 +1541,7 @@ public class TerminalPane {
         modeLabel.setText("");
         title.setText("");
         center.getChildren().setAll(shown.widget().getPane());
+        conversationFollows();
     }
 
     /// Types `text` into the app-owned session `key` and submits it
@@ -1928,6 +1948,7 @@ public class TerminalPane {
         if (shown != null) {
             shown.detach();
         }
+        conversationFollows();
         JediTermFxWidget snapshot = snapshotView;
         snapshotView = null;
         if (snapshot != null) {

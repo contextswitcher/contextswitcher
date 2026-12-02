@@ -892,7 +892,7 @@ public class Main extends Application {
                         .filter(entry -> entry instanceof TaskEntry.Loaded loaded && loaded.id().equals(id))
                         .map(entry -> ((TaskEntry.Loaded) entry).task())
                         .findFirst().orElse(null));
-        // [impl->dsn~conversation-pane~4]
+        // [impl->dsn~conversation-pane~5]
         terminalPane.setConversationActions(this::openUrl, queuePane::compose);
         MainWindow window = new MainWindow(taskEntries, taskFolders,
                 task -> switchTo(orchestrator, files, task),
@@ -5424,7 +5424,7 @@ public class Main extends Application {
                 task.tmux() == null ? "no tmux" : task.tmux().window());
         // A task on this machine shows its recorded transcript in the
         // conversation lane, wherever its Claude runs.
-        // [impl->dsn~conversation-pane~4]
+        // [impl->dsn~conversation-pane~5]
         Task.ClaudeConfig claude = task.claude();
         boolean here = task.remote() == null && taskRemote(files, task) == null;
         terminal.setTaskSource(here && claude != null ? claude.cwd() : null,

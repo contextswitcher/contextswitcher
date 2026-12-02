@@ -16,7 +16,7 @@ import org.jabref.chatpane.TextSpan;
 /// spaces them by a fixed few pixels, so a small empty line goes before each
 /// block and a larger one before a heading (`main.css` sizes them by their
 /// token class).
-// [impl->dsn~conversation-rendering~1]
+// [impl->dsn~conversation-rendering~2]
 final class ConversationMarkdown implements MessageRenderer {
 
     /// How many characters a table row may take where the bubble's width is not known.

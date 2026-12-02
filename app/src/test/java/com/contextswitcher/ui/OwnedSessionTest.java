@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-// [utest->dsn~conversation-pane~4]
+// [utest->dsn~conversation-pane~5]
 class OwnedSessionTest {
 
     /// The conversation lane reads the transcript the command pinned, fresh or resumed.

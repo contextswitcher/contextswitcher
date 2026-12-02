@@ -24,7 +24,7 @@ import org.tinylog.Logger;
 /// hand back from a remote, the same text, so their parsers need no second
 /// dialect. An app-owned session on Windows has no `sh` or `grep` to run
 /// them (`dsn~terminal-owned-session~6`).
-// [impl->dsn~conversation-pane~4]
+// [impl->dsn~conversation-pane~5]
 final class LocalTranscript {
 
     private LocalTranscript() {
