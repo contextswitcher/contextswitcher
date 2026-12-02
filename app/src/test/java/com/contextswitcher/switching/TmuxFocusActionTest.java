@@ -84,7 +84,7 @@ class TmuxFocusActionTest {
     // A window-less config with a claude section is a suspended task's resume:
     // focusing the bare session would "succeed" on an arbitrary window, so the
     // action resurrects directly and reports the new window id.
-    // [utest->dsn~tmux-resurrect~7]
+    // [utest->dsn~tmux-resurrect~8]
     @Test
     void focusFailureWithoutClaudeResurrectsAPlainWindow() {
         // Stale window id, no claude section: the focus fails, and the task
@@ -110,7 +110,7 @@ class TmuxFocusActionTest {
     // A window whose *session* moved is not gone: resurrecting would create a
     // duplicate and overwrite the task file's still-correct window id with it,
     // while the original keeps running the Claude session `--resume` wants.
-    // [utest->dsn~tmux-resurrect~7]
+    // [utest->dsn~tmux-resurrect~8]
     @Test
     void focusFailureWithTheWindowAliveElsewhereDoesNotResurrect() {
         FakeSsh ssh = new FakeSsh(
@@ -134,10 +134,57 @@ class TmuxFocusActionTest {
         assertThat(reportedIds).isEmpty();
     }
 
+    // ssh's own failure (exit 255) says nothing about the window: tmux never
+    // ran. Resurrecting on it duplicated a live window and pointed the task
+    // file at the bare shell (field report 2026-12-02).
+    // [utest->dsn~tmux-resurrect~8]
+    @Test
+    void anSshFailureOfTheFocusDoesNotResurrect() {
+        FakeSsh ssh = new FakeSsh(
+                new SshCommandRunner.SshResult(0, "\n", ""),
+                new SshCommandRunner.SshResult(255, "", "Connection closed by 10.0.0.1 port 22"));
+        List<String> reportedIds = new ArrayList<>();
+        TmuxFocusAction action = new TmuxFocusAction(ssh, new TmuxResurrect(ssh),
+                (task, newWindowId) -> reportedIds.add(newWindowId));
+        Task task = new Task("t", "T", TaskStatus.ACTIVE, "h",
+                new Task.TmuxConfig("0", "@445"), null, null, null,
+                new Task.ClaudeConfig("/home/o", "abc-123", null), null, "");
+
+        ActionResult result = action.run(task);
+
+        assertThat(result.ok()).isFalse();
+        assertThat(result.detail()).startsWith("cannot reach h (Connection closed");
+        assertThat(reportedIds).isEmpty();
+        assertThat(ssh.calls).hasSize(2);
+    }
+
+    // The focus failed in tmux, but the "is it alive elsewhere?" probe lost
+    // the connection: still no evidence the window is gone.
+    // [utest->dsn~tmux-resurrect~8]
+    @Test
+    void anSshFailureOfTheSessionProbeDoesNotResurrect() {
+        FakeSsh ssh = new FakeSsh(
+                new SshCommandRunner.SshResult(0, "\n", ""),
+                new SshCommandRunner.SshResult(1, "", "can't find window @445"),
+                new SshCommandRunner.SshResult(255, "", "Connection closed by 10.0.0.1 port 22"));
+        List<String> reportedIds = new ArrayList<>();
+        TmuxFocusAction action = new TmuxFocusAction(ssh, new TmuxResurrect(ssh),
+                (task, newWindowId) -> reportedIds.add(newWindowId));
+        Task task = new Task("t", "T", TaskStatus.ACTIVE, "h",
+                new Task.TmuxConfig("0", "@445"), null, null, null,
+                new Task.ClaudeConfig("/home/o", "abc-123", null), null, "");
+
+        ActionResult result = action.run(task);
+
+        assertThat(result.ok()).isFalse();
+        assertThat(reportedIds).isEmpty();
+        assertThat(ssh.calls).hasSize(3);
+    }
+
     // Resume hands the actions the pre-flip suspended task: window-less and
     // without claude, it still resurrects — only ACTIVE window-less tasks
     // are deliberate session-level configs.
-    // [utest->dsn~tmux-resurrect~7]
+    // [utest->dsn~tmux-resurrect~8]
     @Test
     void windowlessSuspendedTaskWithoutClaudeResurrects() {
         FakeSsh ssh = new FakeSsh(
@@ -306,7 +353,7 @@ class TmuxFocusActionTest {
         assertThat(ssh.calls.getFirst().get(1)).isEqualTo("select-window");
     }
 
-    // [utest->dsn~tmux-resurrect~7]
+    // [utest->dsn~tmux-resurrect~8]
     @Test
     void windowlessTaskWithClaudeResurrectsInsteadOfFocusingSession() {
         FakeSsh ssh = new FakeSsh(

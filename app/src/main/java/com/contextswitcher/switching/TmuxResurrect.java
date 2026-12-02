@@ -16,7 +16,7 @@ import org.tinylog.Logger;
 /// Works without a `claude:` section too — then the window is created
 /// plainly (default cwd, nothing resumed), so a suspended task without a
 /// recorded Claude session still gets its own window back on resume.
-// [impl->dsn~tmux-resurrect~7]
+// [impl->dsn~tmux-resurrect~8]
 public class TmuxResurrect {
 
     public record Resurrected(String windowId, boolean resumedClaude) {

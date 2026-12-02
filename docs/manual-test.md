@@ -140,7 +140,7 @@ Load per [extension/firefox/README.md](../extension/firefox/README.md)
 - [x] Suspend a task without a `claude:` section → dialog warns (resume
       recreates a plain window; nothing running inside comes back).
       *(2026-07-14; the arbitrary-window resume this exposed is fixed —
-      no-claude tasks now resurrect a plain window, `dsn~tmux-resurrect~7`.)*
+      no-claude tasks now resurrect a plain window, `dsn~tmux-resurrect~8`.)*
 - [ ] Suspend a `claude:` task whose file has **no `sessionId:`** yet (create a
       live task and pause within the first few seconds) → dialog warns "No Claude
       session id recorded yet…", buttons **Suspend nevertheless** / **Return**;

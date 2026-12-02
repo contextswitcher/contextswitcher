@@ -35,7 +35,7 @@ Suspending is destructive (processes in the window die), so it requires an expli
 Resurrection now works without a `claude:` section — the task gets a plain window back (default cwd, nothing resumed).
 Suspend always removes the `window:` line (after a suspend no window is known); resume recognizes itself by the task's pre-flip **suspended** status and resurrects instead of focusing the bare session, so only *active* window-less tasks keep the deliberate session-level focus.
 The dialog for no-claude tasks stays, now warning that nothing running inside can be brought back.
-See `dsn~tmux-resurrect~7` / `dsn~task-suspend~6`.
+See `dsn~tmux-resurrect~8` / `dsn~task-suspend~6`.
 
 ## Pros and Cons of the Options
 

@@ -33,7 +33,7 @@ public final class HostBackoff {
     /// Whether `result` says the host itself did not answer: ssh's own error
     /// exit, or the runner's timeout — a host whose network path is half
     /// there (VPN routes up, machine gone) hangs past `ConnectTimeout`.
-    static boolean hostFailure(SshCommandRunner.SshResult result) {
+    public static boolean hostFailure(SshCommandRunner.SshResult result) {
         return result.exitCode() == SSH_ERROR_EXIT
                 || result.exitCode() == -1 && result.stderr().startsWith(ProcessSshRunner.TIMEOUT_PREFIX);
     }

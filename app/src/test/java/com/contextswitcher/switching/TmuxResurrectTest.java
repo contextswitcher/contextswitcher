@@ -11,7 +11,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-// [utest->dsn~tmux-resurrect~7]
+// [utest->dsn~tmux-resurrect~8]
 class TmuxResurrectTest {
 
     @ParameterizedTest

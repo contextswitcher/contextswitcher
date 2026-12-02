@@ -1094,7 +1094,7 @@ public class TaskFileParser {
     /// preserving approach as [#withTitle]) after a window was resurrected.
     /// When the section has no `window:` line — the state a suspended task is
     /// left in ([#withoutTmuxWindow]) — the line is inserted after `session:`.
-    // [impl->dsn~tmux-resurrect~7]
+    // [impl->dsn~tmux-resurrect~8]
     public static String withTmuxWindow(String content, String newWindowId, String note) {
         String windowLine = "window: \"%s\"   # %s".formatted(newWindowId, note);
         String normalized = content.replace("\r\n", "\n");

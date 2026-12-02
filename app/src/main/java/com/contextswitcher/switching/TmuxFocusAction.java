@@ -3,6 +3,7 @@ package com.contextswitcher.switching;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.contextswitcher.ssh.HostBackoff;
 import com.contextswitcher.ssh.SshCommandRunner;
 import com.contextswitcher.tasks.Task;
 import com.contextswitcher.tasks.TaskStatus;
@@ -131,13 +132,28 @@ public class TmuxFocusAction implements SwitchAction {
         if (result.ok()) {
             return ActionResult.success("focused %s on %s".formatted(tmux.session(), remote));
         }
+        // ssh itself failed (exit 255: connection closed, refused, timed
+        // out) — tmux never ran, so nothing is known about the window.
+        // Resurrecting then creates a duplicate next to the live one and
+        // points the task file at it (field report 2026-12-02: a flapping
+        // host turned a freshly created task's window @445 into a bare
+        // shell @446 while Claude kept waiting in @445).
+        if (HostBackoff.hostFailure(result)) {
+            return unreachable(remote, result);
+        }
         String window = tmux.window();
         // Only for an immutable window **id**: a `window:` given as a name
         // would resolve to any same-named window on the server, which says
         // nothing about the task's own one.
-        String elsewhere = window == null || !window.startsWith("@")
+        SshCommandRunner.SshResult where = window == null || !window.startsWith("@")
                 ? null
-                : sessionOf(remote, window);
+                : ssh.run(remote, sessionOfCommand(window));
+        if (where != null && HostBackoff.hostFailure(where)) {
+            return unreachable(remote, where);
+        }
+        String elsewhere = where != null && where.ok() && !where.stdout().isBlank()
+                ? where.stdout().strip()
+                : null;
         if (elsewhere != null) {
             // The window is alive, only its *session* moved — resurrecting
             // here would create a duplicate and overwrite the task file's
@@ -154,25 +170,32 @@ public class TmuxFocusAction implements SwitchAction {
         return resurrect(task, remote, tmux, task.claude());
     }
 
-    /// The session a window id currently belongs to, or null when no window
-    /// with that id exists on the server. Window ids are server-global, so
-    /// this distinguishes "gone" from "moved" — the distinction that decides
-    /// whether resurrecting is a repair or a duplicate.
+    /// A failed switch whose ssh call never reached tmux: reported, the task
+    /// file left alone — the next switch, once the host answers, focuses the
+    /// recorded window or finds it really gone.
+    private static ActionResult unreachable(String remote, SshCommandRunner.SshResult result) {
+        return ActionResult.failure("cannot reach %s (%s); window left as it is"
+                .formatted(remote, result.stderr().strip()));
+    }
+
+    /// Asks for the session a window id currently belongs to; a blank answer
+    /// or tmux's own failure (not ssh's) means no window with that id exists
+    /// on the server. Window ids are server-global, so this distinguishes
+    /// "gone" from "moved" — the distinction that decides whether
+    /// resurrecting is a repair or a duplicate.
     ///
     /// It moves without anyone moving it: the terminal mirror is a **grouped**
     /// session ([com.contextswitcher.terminal.TmuxMirrorCommands]), and a
     /// group survives as long as any member does — so when the base session
     /// dies, the mirror keeps the whole window group under `cs-mirror-<name>`
     /// and every `<session>:<window>` target starts failing at once.
-    private @Nullable String sessionOf(String remote, String window) {
-        SshCommandRunner.SshResult result = ssh.run(remote, List.of(
-                "tmux", "display-message", "-p", "-t", "'" + window + "'", "'#{session_name}'"));
-        return result.ok() && !result.stdout().isBlank() ? result.stdout().strip() : null;
+    private static List<String> sessionOfCommand(String window) {
+        return List.of("tmux", "display-message", "-p", "-t", "'" + window + "'", "'#{session_name}'");
     }
 
     /// Window (or whole tmux server, e.g. after a host reboot) is gone —
     /// recreate it, and resume Claude when the task recorded its context.
-    // [impl->dsn~tmux-resurrect~7]
+    // [impl->dsn~tmux-resurrect~8]
     private ActionResult resurrect(Task task, String remote, Task.TmuxConfig tmux,
             Task.@Nullable ClaudeConfig claude) {
         TmuxResurrect.Resurrected resurrected = resurrect.resurrect(remote, tmux, claude, task.title(),
