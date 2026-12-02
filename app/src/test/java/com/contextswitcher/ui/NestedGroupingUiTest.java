@@ -23,8 +23,8 @@ import static io.gitlab.fxlabs.testfx.util.FxRobotService.FX_ROBOT;
 
 /// Ticking "Folder" and "Labels" together nests the label headers inside the
 /// category; unticking "Folder" again is the plain label view
-/// (`dsn~nested-grouping~1`).
-// [utest->dsn~nested-grouping~1]
+/// (`dsn~nested-grouping~2`).
+// [utest->dsn~nested-grouping~2]
 @Tag("ui")
 @TestFxApplication(UiTestSupport.TestApp.class)
 class NestedGroupingUiTest {
@@ -82,6 +82,29 @@ class NestedGroupingUiTest {
             }, "act-new under today, act-old under older");
         } finally {
             click("Folder");
+            click("Last update");
+            UiTestSupport.clearStoredFilters();
+        }
+    }
+
+    // [utest->dsn~nested-grouping~2]
+    @Test
+    void groupingsNestInTickOrder() throws Exception {
+        Path work = Files.createDirectories(UiTestSupport.tasksDir.resolve("ord-work"));
+        Files.writeString(work.resolve("ord-new.md"), "---\ntitle: ord-new\nstatus: active\n---\nnotes\n");
+        ListView<Object> list = awaitListView();
+        try {
+            await(list, () -> rowNames(list).contains("ord-work/ord-new"), "the task to load");
+            click("Last update");
+            click("Folder");
+            click("Folder");
+            await(list, () -> {
+                List<String> names = rowNames(list);
+                int today = names.indexOf("{today@0}");
+                int category = names.indexOf("{ord-work@1}");
+                return today >= 0 && category > today && names.indexOf("ord-work/ord-new") > category;
+            }, "the ord-work category nested inside today");
+        } finally {
             click("Last update");
             UiTestSupport.clearStoredFilters();
         }

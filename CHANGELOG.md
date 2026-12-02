@@ -12,6 +12,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 - *Add task* with the `claude-api` agent takes an API key for that task, prefilled with the last one used; it is kept on this machine and used for every start, resume and resurrect of the task's session.
 - The task list can be grouped by last update — today, yesterday, last week, last month, older — from the group menu; each task shows its category.
+- With several groupings ticked in the group menu, they nest in the order you tick them: tick *Last update*, then *Folder*, to see the categories inside each day.
 - `Ctrl`+mouse wheel zooms the text of the *Conversation* tab, `Ctrl`+`0` puts it back; the size is kept over a restart.
 - The browser extension's popup moves a whole window into the task selected in ContextSwitcher: every page's address is added to the task (none twice) and the window closes; a tab without a web address stays open. Update the browser extension to 0.9.3 for it.
 

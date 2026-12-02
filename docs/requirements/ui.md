@@ -199,9 +199,10 @@ Covers:
 Needs: dsn
 
 ### Nest groupings
-`req~nested-grouping~1`
+`req~nested-grouping~2`
 
-The group menu (`req~task-label-grouping~3`, `req~pr-status-grouping~1`) takes several ticks at once: each further ticked grouping nests inside the previous one, in menu order — e.g. categories, within each its labels, within each label its PR status.
+The group menu (`req~task-label-grouping~3`, `req~pr-status-grouping~1`) takes several ticks at once: each further ticked grouping nests inside the previous one, in the order they were ticked — e.g. ticking *Last update* and then *Folder* shows the days on top and the categories inside each.
+Unticking and re-ticking a grouping moves it to the innermost level; the order is kept across restarts.
 Tasks without a value at a nested level stay directly under the enclosing header, and each nested header collapses on its own.
 With a single tick the list groups exactly as before; the last tick cannot be removed.
 
@@ -2796,7 +2797,7 @@ Needs: impl
 `dsn~task-list-toolbar~3`
 
 `MainWindow.toolBar` builds a `ToolBar` placed at the top of the left `VBox`, above the find bar and the list (it was previously the whole window's top bar) — so every list-wide action sits over the list it acts on.
-The controls, left to right: the back/forward history `Button`s (`ARROW_LEFT`/`ARROW_RIGHT`, `dsn~task-history-navigation~2`); an add `MenuButton` (`PLUS`) whose items open `Add task…`/`Add category…` (the setup wizard, `dsn~category-create-ui~3`); the filter `MenuButton` (`FILTER_VARIANT`) holding the three narrowing filters as `CheckMenuItem`s (`dsn~awaits-input-filter~1`, `dsn~active-desktop-filter~6`, `dsn~running-tasks-filter~2`) plus, after a separator, the tag filter as a `Tags` submenu (`Menu`, `dsn~task-tag-filter~2`) and the `Hosts` submenu that switches hosts on and off (`dsn~host-on-off~2`); the sort `MenuButton` (`SORT_VARIANT`, `dsn~task-sort-modes~2`); the group `MenuButton` (`FORMAT_LIST_GROUP`, one `CheckMenuItem` per grouping, `dsn~task-label-grouping~3`, `dsn~pr-status-grouping~1`, `dsn~activity-grouping~1`, `dsn~nested-grouping~1`); the energy-saver `ToggleButton` (`LEAF`, `dsn~energy-saver~1`); the restart-to-update `Button` (`UPDATE`, always shown, blue once an update exists, with a badge counting the pending changes, its tooltip listing the pending news of `dsn~whats-new-upstream~8`, `dsn~restart-to-update~13`); a "more" `MenuButton` (`DOTS_VERTICAL`) whose items — each a `CustomMenuItem` label carrying a tooltip that explains the action, since a plain `MenuItem` takes none — are open-tasks-directory, sync-tmux-windows (`dsn~tmux-sync~7`), restart-running-tasks (`dsn~tmux-restart-running~1`), and refresh-now (`dsn~energy-saver~1`); and the settings gear (`COG`, `settingsButton`, `dsn~settings-editor~5`) at the right end.
+The controls, left to right: the back/forward history `Button`s (`ARROW_LEFT`/`ARROW_RIGHT`, `dsn~task-history-navigation~2`); an add `MenuButton` (`PLUS`) whose items open `Add task…`/`Add category…` (the setup wizard, `dsn~category-create-ui~3`); the filter `MenuButton` (`FILTER_VARIANT`) holding the three narrowing filters as `CheckMenuItem`s (`dsn~awaits-input-filter~1`, `dsn~active-desktop-filter~6`, `dsn~running-tasks-filter~2`) plus, after a separator, the tag filter as a `Tags` submenu (`Menu`, `dsn~task-tag-filter~2`) and the `Hosts` submenu that switches hosts on and off (`dsn~host-on-off~2`); the sort `MenuButton` (`SORT_VARIANT`, `dsn~task-sort-modes~2`); the group `MenuButton` (`FORMAT_LIST_GROUP`, one `CheckMenuItem` per grouping, `dsn~task-label-grouping~3`, `dsn~pr-status-grouping~1`, `dsn~activity-grouping~1`, `dsn~nested-grouping~2`); the energy-saver `ToggleButton` (`LEAF`, `dsn~energy-saver~1`); the restart-to-update `Button` (`UPDATE`, always shown, blue once an update exists, with a badge counting the pending changes, its tooltip listing the pending news of `dsn~whats-new-upstream~8`, `dsn~restart-to-update~13`); a "more" `MenuButton` (`DOTS_VERTICAL`) whose items — each a `CustomMenuItem` label carrying a tooltip that explains the action, since a plain `MenuItem` takes none — are open-tasks-directory, sync-tmux-windows (`dsn~tmux-sync~7`), restart-running-tasks (`dsn~tmux-restart-running~1`), and refresh-now (`dsn~energy-saver~1`); and the settings gear (`COG`, `settingsButton`, `dsn~settings-editor~5`) at the right end.
 The four occasional actions used to be icon buttons of their own; with a fifteenth control on the way the bar outgrew the narrow list pane, so they share one menu (a ribbon library was considered and dropped: unmaintained since 2018, and a tabbed band costs more list height than it saves width).
 Every control is icon-only via the shared `iconButton`/`iconMenuButton`/`iconToggle` helpers (`SvgNode`, MADR 0010 — `Styles.SMALL`/`BUTTON_ICON`/`FLAT`, muted fill, a tooltip naming it), so the whole bar stays narrow over a list that can be squeezed to `minWidth`.
 The filter button's text badges the count of active narrowing dimensions — each of the three toggles plus a non-empty tag selection — blank when none, since an icon alone cannot show that a filter is on.
@@ -2876,17 +2877,17 @@ Covers:
 Needs: impl, utest
 
 ### Nested grouping
-`dsn~nested-grouping~1`
+`dsn~nested-grouping~2`
 
-The group menu's items are `CheckMenuItem`s over an `EnumSet<MainWindow.Grouping>` (persisted comma-separated under the `grouping` preference, a single stored name reading as itself); unticking the last one re-ticks it.
-The first ticked grouping in enum order (folder, labels, PR status, activity) builds the top level exactly as `dsn~task-label-grouping~3`/`dsn~pr-status-grouping~1` describe; `MainWindow.addNestedRows` then splits each expanded top-level group by the remaining ones recursively: tasks without a key at a level (`groupKeys`) first, then one `LabelHeader` per key, indented by its depth, a task with several keys appearing under each.
+The group menu's items are `CheckMenuItem`s over a `LinkedHashSet<MainWindow.Grouping>` in tick order (persisted comma-separated in that order under the `grouping` preference, a single stored name reading as itself); unticking the last one re-ticks it.
+The first ticked grouping builds the top level exactly as `dsn~task-label-grouping~3`/`dsn~pr-status-grouping~1` describe; `MainWindow.addNestedRows` then splits each expanded top-level group by the remaining ones recursively: tasks without a key at a level (`groupKeys`) first, then one `LabelHeader` per key, indented by its depth, a task with several keys appearing under each.
 A nested header's collapse key is its path (parent key, `U+001F`, name), so the same label under two categories collapses independently; a find force-expands nested headers like top-level ones.
 The category line on task rows shows whenever folder is not ticked, and PR-state changes rebuild the rows whenever PR status is ticked at any level.
 
 Tags: windows, linux
 
 Covers:
-- req~nested-grouping~1
+- req~nested-grouping~2
 
 Needs: impl, utest
 

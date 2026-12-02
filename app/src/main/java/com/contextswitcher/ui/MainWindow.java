@@ -12,7 +12,7 @@ import java.time.ZoneId;
 import java.util.Optional;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.EnumSet;
+import java.util.SequencedSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -194,13 +194,13 @@ public class MainWindow {
     /// sort order is how the user reads the list, and is kept like the filters.
     // [impl->dsn~task-sort-modes~2]
     private TaskOrder sortMode = storedSortMode();
-    /// The ticked groupings, never empty. The first (in [Grouping] order)
+    /// The ticked groupings, never empty, in tick order. The first
     /// builds the top-level headers, each further one nests sub-headers
     /// inside them. Kept across restarts like the sort mode.
     // [impl->dsn~task-label-grouping~3]
     // [impl->dsn~pr-status-grouping~1]
-    // [impl->dsn~nested-grouping~1]
-    private EnumSet<Grouping> groupings = storedGroupings();
+    // [impl->dsn~nested-grouping~2]
+    private SequencedSet<Grouping> groupings = storedGroupings();
 
     /// Reads a task file by file name; returns the content or an error text.
     /// Unlike [#load], [#read] never returns a human-readable error string.
@@ -879,22 +879,22 @@ public class MainWindow {
     /// The stored groupings, comma-separated (a single name from before
     /// nesting reads as itself); before the group menu existed it was the
     /// group-by-labels toggle, whose `true` still means [Grouping#LABELS].
-    private static EnumSet<Grouping> storedGroupings() {
+    private static SequencedSet<Grouping> storedGroupings() {
         String legacy = PREFERENCES.getBoolean(GROUP_BY_LABELS, false) ? Grouping.LABELS.name() : Grouping.FOLDER.name();
         try {
-            EnumSet<Grouping> stored = EnumSet.noneOf(Grouping.class);
+            SequencedSet<Grouping> stored = new LinkedHashSet<>();
             for (String name : PREFERENCES.get(GROUPING, legacy).split(",")) {
                 stored.add(Grouping.valueOf(name));
             }
             return stored;
         } catch (IllegalArgumentException e) {
-            return EnumSet.of(Grouping.FOLDER);
+            return new LinkedHashSet<>(List.of(Grouping.FOLDER));
         }
     }
 
     /// The grouping that builds the top-level headers.
     private Grouping grouping() {
-        return groupings.iterator().next();
+        return groupings.getFirst();
     }
 
     private static TaskOrder storedSortMode() {
@@ -2868,7 +2868,7 @@ public class MainWindow {
     /// levels left it is the plain sorted task list. A sub-header collapses
     /// under its path (`parentKey` + name), so the same label under two
     /// categories collapses independently.
-    // [impl->dsn~nested-grouping~1]
+    // [impl->dsn~nested-grouping~2]
     private void addNestedRows(List<Object> rows, String parentKey, List<TaskEntry> tasks,
             List<Grouping> levels, Comparator<TaskEntry> order, Set<String> labelRepos, boolean finding) {
         if (levels.isEmpty()) {
@@ -3007,7 +3007,7 @@ public class MainWindow {
                 entry -> modifiedById.computeIfAbsent(entry.id(), this::lastModifiedMillis));
         Grouping grouping = grouping();
         // Further ticked groupings nest inside the top-level groups.
-        // [impl->dsn~nested-grouping~1]
+        // [impl->dsn~nested-grouping~2]
         List<Grouping> subLevels = List.copyOf(groupings).subList(1, groupings.size());
         List<TaskEntry> ungrouped = new ArrayList<>();
         Map<String, List<TaskEntry>> grouped = new TreeMap<>(bucketOrder(grouping));
@@ -8093,12 +8093,13 @@ public class MainWindow {
     }
 
     /// The toolbar "Group by" menu (icon-only, `FORMAT_LIST_GROUP`): one check
-    /// item per [Grouping]; ticking several nests them in menu order. The last
+    /// item per [Grouping]; ticking several nests them in tick order (the
+    /// first ticked is outermost; untick and re-tick one to move it inside). The last
     /// ticked one cannot be unticked — the list always groups by something.
     /// Persisted like the sort mode (a reading choice, not a transient filter).
     // [impl->dsn~task-label-grouping~3]
     // [impl->dsn~pr-status-grouping~1]
-    // [impl->dsn~nested-grouping~1]
+    // [impl->dsn~nested-grouping~2]
     // [impl->dsn~task-list-toolbar~3]
     private MenuButton groupingButton() {
         MenuButton button = iconMenuButton(MDIInterface.FORMAT_LIST_GROUP, "Group the task list by");
