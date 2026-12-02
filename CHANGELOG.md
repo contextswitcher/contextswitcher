@@ -24,6 +24,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 ### Fixed
 
+- Saving a task (for example when a queued message is sent) no longer moves the selection to the task below it on Windows when the list re-sorts.
 - The mouse wheel scrolls the *Conversation* tab a few lines per notch; on Windows a notch jumped a whole reply.
 
 ## [2026-12-01] - 2026-12-01

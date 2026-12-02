@@ -506,6 +506,7 @@ the watcher fires several MODIFY events per write — and for pure mtime touches
 Each step of a batch is applied under its own exception guard: a list mutation runs the UI's list listeners synchronously (row rebuild, selection, editor load), and an exception escaping one of them must not skip the steps after it.
 An atomic save (write to a temp file, rename over the task file) is a DELETE plus a CREATE — with the DELETE's removal applied and the CREATE's re-add skipped, the task vanished from the list and from search until the next restart (2026-10-29: an editor `NoSuchMethodError` on the selection the removal moved did exactly that).
 The exception is logged with the step's file and the batch goes on; the UI's own uncaught-exception reporting is not relied on because it ends the whole batch.
+A task file's DELETE removes the entry only when the file is still gone while the batch is collected; otherwise it re-parses the file like a MODIFY, so an atomic save reaches the list as one in-place `set()` and the UI's selection stays on the task — removed and re-added, the task's row vanished for one rebuild and JavaFX handed its selection to the row below by index.
 
 Tags: windows, linux
 
