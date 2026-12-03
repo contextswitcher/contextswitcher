@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test;
 
 import static io.gitlab.fxlabs.testfx.util.FxRobotService.FX_ROBOT;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 /// The Conversation lane inside the real main window: ShellFX's density
 /// stylesheet fixes every list cell at 1.8em there, which left each bubble
@@ -41,16 +42,8 @@ class ConversationInWindowUiTest {
 
     @Test
     void bubblesAreAsTallAsTheirText() throws Exception {
-        Node header = UiTestSupport.awaitPresent(
-                () -> FX_ROBOT.selectNodes(Labeled.class).fromAll()
-                        .filter(label -> label.getStyleClass().contains("tab-label")
-                                && "Conversation".equals(label.getText()))
-                        .<Node>map(label -> label).findFirst(), "the Conversation tab header");
-        FX_ROBOT.mouse().moveTo(header).click();
-        ChatPane chat = UiTestSupport.awaitPresent(
-                () -> FX_ROBOT.selectNodes(ChatPane.class).fromAll().findFirst(), "the chat pane");
-        String longText = "A reply long enough to wrap over several lines in a lane this narrow, "
-                + "so that a cell of one fixed line height cannot hold it.\n\n- one\n- two\n- three";
+        ChatPane chat = openConversation();
+        String longText = LONG_TEXT;
         onFx(() -> chat.getMessages().setAll(
                 new ChatMessage(ConversationPane.YOU, longText, Instant.now(), ChatMessage.Direction.OUTGOING),
                 new ChatMessage(ConversationPane.CLAUDE, longText, Instant.now(), ChatMessage.Direction.INCOMING)));
@@ -67,6 +60,43 @@ class ConversationInWindowUiTest {
         });
         assertThat(chat.lookupAll(".message-body")).hasSize(2);
         assertThat(cut).as("bubble bodies shorter than their text").isEmpty();
+    }
+
+    /// Reply beside a long answer sits at the bubble's foot, next to its time, not halfway down
+    /// (Oliver's screenshot, 2026-12-03).
+    @Test
+    void replySitsAtTheBubblesBottom() throws Exception {
+        ChatPane chat = openConversation();
+        onFx(() -> chat.getMessages().setAll(new ChatMessage(ConversationPane.CLAUDE,
+                LONG_TEXT + "\n\n" + LONG_TEXT, Instant.now(), ChatMessage.Direction.INCOMING)));
+        Thread.sleep(500);
+
+        double[] bubbleBottom = new double[1];
+        double[] replyBottom = new double[1];
+        double[] replyHeight = new double[1];
+        onFx(() -> {
+            Node bubble = chat.lookup(".message-bubble");
+            Node reply = chat.lookup(".message-action");
+            bubbleBottom[0] = bubble.localToScene(bubble.getBoundsInLocal()).getMaxY();
+            replyBottom[0] = reply.localToScene(reply.getBoundsInLocal()).getMaxY();
+            replyHeight[0] = reply.getBoundsInLocal().getHeight();
+        });
+        assertThat(replyBottom[0]).as("Reply's bottom against the bubble's")
+                .isCloseTo(bubbleBottom[0], within(replyHeight[0]));
+    }
+
+    private static final String LONG_TEXT = "A reply long enough to wrap over several lines in a lane this narrow, "
+            + "so that a cell of one fixed line height cannot hold it.\n\n- one\n- two\n- three";
+
+    private static ChatPane openConversation() {
+        Node header = UiTestSupport.awaitPresent(
+                () -> FX_ROBOT.selectNodes(Labeled.class).fromAll()
+                        .filter(label -> label.getStyleClass().contains("tab-label")
+                                && "Conversation".equals(label.getText()))
+                        .<Node>map(label -> label).findFirst(), "the Conversation tab header");
+        FX_ROBOT.mouse().moveTo(header).click();
+        return UiTestSupport.awaitPresent(
+                () -> FX_ROBOT.selectNodes(ChatPane.class).fromAll().findFirst(), "the chat pane");
     }
 
     private static void onFx(Runnable action) throws InterruptedException {

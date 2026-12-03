@@ -11,6 +11,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 ### Changed
 
 - The queue's input box now sits at the top; under it come the messages armed for sending, in send order, then the other queued messages newest first.
+- *Reply* beside a chat bubble sits at the bubble's bottom, next to its time, instead of halfway down a long message.
 
 ## [2026-12-03] - 2026-12-03
 
