@@ -467,7 +467,7 @@ Covers:
 Needs: impl, utest
 
 ### Conversation lane
-`dsn~conversation-pane~4`
+`dsn~conversation-pane~5`
 
 A **Conversation** lane (a dock tab behind **Terminal**, movable like every lane) shows the chat of the session the terminal shows as bubbles: the user's messages right, in the accent tint, Claude's replies left with their Markdown rendered (`ConversationPane`, a JabRef ChatPane, MADR 0040).
 Nothing is taken off the screen: the source is the session transcript, as for `dsn~terminal-markdown-copy~1`, read over the side channel with `grep` for user and assistant lines minus tool calls, tool results, thinking and logged API requests (`ClaudeConversation`).
@@ -478,6 +478,8 @@ A line of dashes in a user message gets a blank line before it, so Markdown does
 
 * The transcript is read when the shown session changes and on every change of its window's poll status (`dsn~task-running-indicator~11`) — a message taken, a reply finished — and by **Refresh**; not while the lane is hidden behind another tab, then once it shows.
   An unchanged answer leaves the view alone, so reading keeps its place.
+* The lane turns to another session the moment the terminal does (`TerminalPane.conversationFollows`), not at the next poll tick, and shows at once what earlier reads of that session brought (`ClaudeConversation.known`) while the read for what came since runs; a session never read shows *Reading the conversation …*.
+  The previous session's chat is never left standing under the new task.
 * **Reply** on a message puts the message's first line as a Markdown quote (`> …`, cut at 200 characters) into the queue's add box and focuses it, to be queued or sent like any message.
 * Links open through the app's URL opener.
 
@@ -490,6 +492,27 @@ Its status hooks (`OwnedStatus`) reach `TerminalPane.showStatuses` under its key
 
 `main.css` gives the pane what the app's stylesheets take from it: ChatPane's Modena color lookups mapped to the theme's, and list cells as tall as their content — AtlantaFX fixes them at `3em` and ShellFX's density at `1.8em` with a three-class selector (`.density-s .list-view .list-cell`), which cut every bubble to one line and let long ones run into their neighbours.
 `ConversationInWindowUiTest` checks the bubbles inside the real main window, where alone the ShellFX rule applies.
+
+Tags: windows, linux
+
+Covers:
+- req~conversation-view~1
+
+Needs: impl, utest
+
+### Conversation rendering
+`dsn~conversation-rendering~4`
+
+The conversation lane's messages are rendered by ChatPane's Markdown renderer, tuned for reading Claude's replies.
+
+* **Tables.** A pipe table is laid out by ChatPane in columns, in the reading font, its cells wrapping where the table is wider than the bubble.
+  A selection across a table copies its rows with tabs between the cells; inside a table nothing can be selected.
+* **Air between blocks.** `main.css` sets ChatPane's `-cp-block-gap` and a larger `-cp-heading-gap`, widens the bubble's padding and the table cells'.
+* **Reading font.** The chat is set in Source Serif 4, a quiet serif shipped with the app (four faces under `ui/fonts/`, SIL Open Font License, its text beside them), loaded by `ConversationPane.serifFamily`, so it looks the same on every machine and nothing needs installing; code stays monospace.
+* **Wheel.** A wheel notch scrolls the chat by pixels (`WHEEL_FACTOR` times the event's delta, about four lines of text).
+  JavaFX's list scrolls by "lines" where the platform reports the wheel in lines (Windows), and a line there is a cell — a whole reply per notch.
+* **Zoom.** `Ctrl`+wheel changes the chat's font size by 10 % of the app's per notch (60–300 %), `Ctrl`+`0` puts it back — the terminal's gesture (`dsn~terminal-zoom~4`).
+  One size for every conversation, kept in `Preferences` so it survives a restart; the gaps are in `em` and grow with it.
 
 Tags: windows, linux
 

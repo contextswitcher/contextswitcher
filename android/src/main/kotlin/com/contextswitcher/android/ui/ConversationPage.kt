@@ -25,6 +25,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.contextswitcher.discovery.ClaudeConversation
 import com.contextswitcher.ssh.SshCommandRunner
@@ -34,6 +36,9 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+/// The conversation's reading font.
+private fun TextStyle.serif() = copy(fontFamily = FontFamily.Serif)
 
 private var shared: Pair<SshCommandRunner, ClaudeConversation>? = null
 
@@ -52,7 +57,7 @@ fun conversationOf(ssh: SshCommandRunner): ClaudeConversation =
 /// *Refresh*; a read that fails keeps what is shown.
 // ponytail: no poll while open; a refresh on the watch's status edges when
 // reading on the phone becomes daily use
-// [impl->dsn~android-conversation~2]
+// [impl->dsn~android-conversation~3]
 @Composable
 fun ConversationPage(
     fetch: () -> List<ClaudeConversation.Message>,
@@ -116,19 +121,19 @@ fun ConversationPage(
                         SelectionContainer {
                             Markdown(
                                 message.text(),
-                                // The default headings are display-sized: too big for a bubble.
+                                // The default headings are display-sized: too big for a bubble. Serif, as on the desktop.
                                 typography = markdownTypography(
-                                    h1 = MaterialTheme.typography.titleLarge,
-                                    h2 = MaterialTheme.typography.titleMedium,
-                                    h3 = MaterialTheme.typography.titleSmall,
-                                    h4 = MaterialTheme.typography.titleSmall,
-                                    h5 = MaterialTheme.typography.titleSmall,
-                                    h6 = MaterialTheme.typography.titleSmall,
-                                    text = MaterialTheme.typography.bodyMedium,
-                                    paragraph = MaterialTheme.typography.bodyMedium,
-                                    ordered = MaterialTheme.typography.bodyMedium,
-                                    bullet = MaterialTheme.typography.bodyMedium,
-                                    list = MaterialTheme.typography.bodyMedium,
+                                    h1 = MaterialTheme.typography.titleLarge.serif(),
+                                    h2 = MaterialTheme.typography.titleMedium.serif(),
+                                    h3 = MaterialTheme.typography.titleSmall.serif(),
+                                    h4 = MaterialTheme.typography.titleSmall.serif(),
+                                    h5 = MaterialTheme.typography.titleSmall.serif(),
+                                    h6 = MaterialTheme.typography.titleSmall.serif(),
+                                    text = MaterialTheme.typography.bodyMedium.serif(),
+                                    paragraph = MaterialTheme.typography.bodyMedium.serif(),
+                                    ordered = MaterialTheme.typography.bodyMedium.serif(),
+                                    bullet = MaterialTheme.typography.bodyMedium.serif(),
+                                    list = MaterialTheme.typography.bodyMedium.serif(),
                                 ),
                                 modifier = Modifier.padding(10.dp),
                             )

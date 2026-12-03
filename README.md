@@ -306,7 +306,7 @@ Recommended on the remote: `tmux set -g mouse on` (wheel scrolls inside tmux) an
 * **Colors** follow the app theme: Everforest under an Everforest theme, plain black or white otherwise. The mirror can only recolour ANSI 0–15, so a remote program emitting 24-bit colour keeps its own — see [Theme](#theme) for making Claude Code match.
 * **Scrollback, copy, Jump to bottom, Clear input** — the ordinary terminal affordances, plus a button that clears a half-typed prompt.
   `Ctrl`+wheel zooms the terminal font (`Ctrl`+`0` resets it); the size is remembered across restarts and applies to every task's terminal.
-* **Conversation** — a tab behind the terminal shows the same chat as bubbles, your messages on the right and Claude's replies on the left with their Markdown rendered; **Reply** on a message starts an answer in the queue ([`dsn~conversation-pane~4`](docs/requirements/terminal.md)).
+* **Conversation** — a tab behind the terminal shows the same chat as bubbles, your messages on the right and Claude's replies on the left with their Markdown rendered; **Reply** on a message starts an answer in the queue ([`dsn~conversation-pane~5`](docs/requirements/terminal.md)).
 * **Markdown copy** — a selection of Claude's text is copied as the Markdown Claude wrote, and **Copy reply** copies the whole last reply; `autoCopyReplies: true` copies each reply as it finishes.
 * **Links** — URLs are clickable, and so are issue numbers: `#17038` or `PR 17038` opens that issue or PR of the category's `repo:` (guessed from the checkout's git remote when the category names none). Hovering any link spells out its target in the status bar.
 * **Show diff** — pages the task workspace's uncommitted changes, or the last commit when the worktree is clean, through the remote's own git pager in a throwaway tmux window. With `@cs_commit` published and the category's `mainCheckout:` set, it still works after the session deleted its worktree — [see below](#let-claude-report-its-state-remote-setup).
@@ -575,6 +575,7 @@ Only one extension is driven at a time — the most recent one to connect. Both 
 
 * Activating a tab that belongs to a task **selects that task** in the app (and resumes it if it was suspended) — without raising the app, since you are working in the browser.
 * The toolbar icon carries the **number of tasks listing the page in view**, and its popup names them, best match first: click one to select it and raise the app, `▶` to switch to it outright.
+* The popup also **moves the whole window into the task selected in the app**: every page's address goes into the task's browser URLs (none twice) and the window closes — a tab without a web address stays open.
 * Without a connected extension the browser chip of a switch fails after a short timeout — every other action runs regardless.
 
 ## Backup and sync of the tasks directory

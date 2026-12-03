@@ -16,7 +16,7 @@ import org.tinylog.Logger;
 /// Works without a `claude:` section too — then the window is created
 /// plainly (default cwd, nothing resumed), so a suspended task without a
 /// recorded Claude session still gets its own window back on resume.
-// [impl->dsn~tmux-resurrect~7]
+// [impl->dsn~tmux-resurrect~8]
 public class TmuxResurrect {
 
     public record Resurrected(String windowId, boolean resumedClaude) {
@@ -120,6 +120,14 @@ public class TmuxResurrect {
     /// Returns the new window id, or null with the failure logged.
     public @Nullable Resurrected resurrect(String remote, Task.TmuxConfig tmux,
             Task.@Nullable ClaudeConfig claude, String windowName) {
+        return resurrect(remote, tmux, claude, windowName, null);
+    }
+
+    /// As [#resurrect(String, Task.TmuxConfig, Task.ClaudeConfig, String)],
+    /// handing the new window the task's `apiKey` first (`ApiKeys`).
+    // [impl->dsn~task-api-key~2]
+    public @Nullable Resurrected resurrect(String remote, Task.TmuxConfig tmux,
+            Task.@Nullable ClaudeConfig claude, String windowName, @Nullable String apiKey) {
         String cwd = claude == null ? null : claude.cwd();
         SshCommandRunner.SshResult created =
                 ssh.run(remote, ClaudeWindowLauncher.newWindowCommand(tmux.session(), cwd, windowName));
@@ -136,6 +144,12 @@ public class TmuxResurrect {
         // Claude needs its recorded id; the other CLIs continue their last
         // session in the folder (nothing records their id yet).
         // [impl->dsn~task-agent~1]
+        List<String> keyOption = ClaudeWindowLauncher.apiKeyOption(windowId, apiKey);
+        if (!keyOption.isEmpty()) {
+            List<String> set = new java.util.ArrayList<>(List.of("tmux"));
+            set.addAll(keyOption.subList(0, keyOption.size() - 1));
+            ssh.run(remote, set);
+        }
         if (claude != null && (claude.sessionId() != null || !claude.agentOrDefault().isClaude())) {
             resumed = ssh.run(remote, startCommand(windowId, claude.sessionId(), claudeAuto,
                     claude.agentOrDefault())).ok();

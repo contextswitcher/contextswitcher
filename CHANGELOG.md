@@ -6,6 +6,31 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions are release dates ([CalVer](https://calver.org/), `YYYY-MM-DD`), tagged `v<date>` on GitHub.
 Changes collect under *Unreleased* until the next morning's automatic release turns them into that day's version.
 
+## [2026-12-03] - 2026-12-03
+
+### Added
+
+- *Add task* with the `claude-api` agent takes an API key for that task, prefilled with the last one used; it is kept on this machine and used for every start, resume and resurrect of the task's session.
+- The task list can be grouped by last update — today, yesterday, last week, last month, older — from the group menu; each task shows its category.
+- With several groupings ticked in the group menu, they nest in the order you tick them: tick *Last update*, then *Folder*, to see the categories inside each day.
+- `Ctrl`+mouse wheel zooms the text of the *Conversation* tab, `Ctrl`+`0` puts it back; the size is kept over a restart.
+- The browser extension's popup moves a whole window into the task selected in ContextSwitcher: every page's address is added to the task (none twice) and the window closes; a tab without a web address stays open. Update the browser extension to 0.9.3 for it.
+
+### Changed
+
+- *Add task*: the *Claude folder* no longer grows a subfolder named after the description while typing; a local Claude starts in the category's workspaces folder.
+- The *Conversation* tab reads better: Markdown tables show in columns instead of their source, in the same font as the text, headings and paragraphs have air between them, and the text is set in a serif font.
+- The *Conversation* tab follows a task switch at once and shows what it already read of that chat right away; before, the previous task's chat stayed for seconds.
+- The *Conversation* tab's serif font (Source Serif 4) comes with the app, so it looks the same everywhere and nothing needs installing.
+- Android: the *Conversation* page sets its text in a serif font.
+
+### Fixed
+
+- Saving a task (for example when a queued message is sent) no longer moves the selection to the task below it on Windows when the list re-sorts.
+- The mouse wheel scrolls the *Conversation* tab a few lines per notch; on Windows a notch jumped a whole reply.
+- A switch while the ssh connection drops no longer opens a second, empty tmux window for the task and points the task at it; the task keeps its window and the switch reports that the host could not be reached.
+- Android: the *Conversation* page of a task the desktop just started shows its chat; it said *No conversation to show* until the desktop had pushed the session.
+
 ## [2026-12-01] - 2026-12-01
 
 ### Added
@@ -611,6 +636,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 - *Restart to update* in the "What's new" window works while "Checking remote …" is still running.
 - "Review comments sync" no longer queues qodo findings with a stack of repeated "The issue below was found during a code review…" lines: the preamble is stripped again now that qodo writes its headings without `##`.
 
+[2026-12-03]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-01...v2026-12-03
 [2026-12-01]: https://github.com/contextswitcher/contextswitcher/compare/v2026-11-30...v2026-12-01
 [2026-11-30]: https://github.com/contextswitcher/contextswitcher/compare/v2026-11-29...v2026-11-30
 [2026-11-29]: https://github.com/contextswitcher/contextswitcher/compare/v2026-11-28...v2026-11-29

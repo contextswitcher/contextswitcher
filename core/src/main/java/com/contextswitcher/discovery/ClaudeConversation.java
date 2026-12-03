@@ -20,8 +20,8 @@ import org.tinylog.Logger;
 /// read from the session transcript
 /// (`~/.claude/projects/<encoded-cwd>/<session>.jsonl`). The terminal shows
 /// both in one stream of rendered text; the transcript names the speaker.
-// [impl->dsn~conversation-pane~4]
-// [impl->dsn~android-conversation~2]
+// [impl->dsn~conversation-pane~5]
+// [impl->dsn~android-conversation~3]
 public class ClaudeConversation {
 
     /// One message; `text` is the Markdown as written.
@@ -108,6 +108,11 @@ public class ClaudeConversation {
         all.addAll(fresh.messages());
         known.put(key, new Chat(List.copyOf(all), fresh.lastStart()));
         return known.get(key).messages();
+    }
+
+    /// What earlier reads of the session brought; empty before the first. Not blocking.
+    public List<Message> known(String host, String sessionId) {
+        return known.getOrDefault(host + "\n" + sessionId, EMPTY).messages();
     }
 
     static List<Message> parse(String jsonl) {

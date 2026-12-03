@@ -24,7 +24,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-// [utest->dsn~conversation-pane~4]
+// [utest->dsn~conversation-pane~5]
 @Tag("ui")
 @TestFxApplication(ConversationPaneUiTest.App.class)
 class ConversationPaneUiTest {
@@ -87,6 +87,102 @@ class ConversationPaneUiTest {
 
         onFx(() -> chat.getMessageActions().getFirst().getOnAction().accept(chat.getMessages().getLast()));
         assertThat(COMPOSED).containsExactly("> I've saved the plan in `notes/chapter-plan.md`.\n\n");
+    }
+
+    @Test
+    void anotherSessionShowsWhatIsKnownOfItAtOnce() throws Exception {
+        List<Runnable> reads = new ArrayList<>();
+        List<List<ChatMessage>> seen = new ArrayList<>();
+        onFx(() -> {
+            ConversationPane other = new ConversationPane(reads::add, new ConversationPane.Source() {
+                @Override
+                public List<Message> fetch(String host, String cwd, String sessionId) {
+                    return List.of();
+                }
+
+                @Override
+                public List<Message> known(String host, String sessionId) {
+                    return List.of(new Message(true, "known of " + sessionId, Instant.EPOCH));
+                }
+            });
+            ChatPane chat = (ChatPane) other.getRoot().lookup(".chat-pane");
+            for (String id : List.of("one", "two")) {
+                other.show(new TerminalSession.ReplySource("devbox", new Task.ClaudeConfig("/r", id, null, null), id), null);
+                seen.add(List.copyOf(chat.getMessages()));
+            }
+        });
+
+        // Before any read ran: each session's own chat, not the one shown before it.
+        assertThat(seen).extracting(messages -> messages.getFirst().text()).containsExactly("known of one", "known of two");
+    }
+
+    // [utest->dsn~conversation-rendering~4]
+    @Test
+    void aWheelNotchScrollsAFewLinesNotAWholeReply() throws Exception {
+        ChatPane chat = (ChatPane) scene.lookup(".chat-pane");
+        String tall = "A paragraph.\n\n".repeat(40);
+        onFx(() -> chat.getMessages().setAll(java.util.stream.IntStream.range(0, 6)
+                .mapToObj(i -> new ChatMessage(ConversationPane.CLAUDE, tall + i, Instant.EPOCH, ChatMessage.Direction.INCOMING))
+                .toList()));
+        Thread.sleep(500);
+        double[] y = new double[2];
+        onFx(() -> {
+            var flow = (javafx.scene.control.skin.VirtualFlow<?>) chat.lookup(".virtual-flow");
+            y[0] = flow.getLastVisibleCell().getLayoutY();
+            // A notch as Windows reports it: three lines, 40 pixels.
+            chat.lookup(".list-view").fireEvent(new javafx.scene.input.ScrollEvent(javafx.scene.input.ScrollEvent.SCROLL,
+                    10, 10, 10, 10, false, false, false, false, false, false, 0, 40, 0, 40,
+                    javafx.scene.input.ScrollEvent.HorizontalTextScrollUnits.NONE, 0,
+                    javafx.scene.input.ScrollEvent.VerticalTextScrollUnits.LINES, 3, 0, null));
+            flow.layout();
+            y[1] = flow.getLastVisibleCell().getLayoutY();
+        });
+
+        assertThat(y[1] - y[0]).isBetween(40 * ConversationPane.WHEEL_FACTOR - 2, 40 * ConversationPane.WHEEL_FACTOR + 2);
+    }
+
+    // [utest->dsn~conversation-rendering~4]
+    @Test
+    void aTableIsLaidOutInColumnsAndBlocksHaveAir() throws Exception {
+        ChatPane chat = (ChatPane) scene.lookup(".chat-pane");
+        onFx(() -> chat.getMessages().setAll(new ChatMessage(ConversationPane.CLAUDE,
+                "Compare:\n\n| Way | Cost |\n|---|---|\n| grid | high |", Instant.EPOCH, ChatMessage.Direction.INCOMING)));
+        Thread.sleep(500);
+        boolean[] table = new boolean[1];
+        double[] gaps = new double[2];
+        onFx(() -> {
+            table[0] = chat.lookupAll(".message-table-cell").size() >= 4;
+            gaps[0] = chat.getBlockGap();
+            gaps[1] = chat.getHeadingGap();
+        });
+
+        assertThat(table[0]).isTrue();
+        assertThat(gaps[0]).isGreaterThan(5);
+        assertThat(gaps[1]).isGreaterThan(gaps[0]);
+    }
+
+    // [utest->dsn~conversation-rendering~4]
+    @Test
+    void ctrlWheelZoomsTheChatAndCtrlZeroPutsItBack() throws Exception {
+        ChatPane chat = (ChatPane) scene.lookup(".chat-pane");
+        String[] style = new String[3];
+        onFx(() -> {
+            chat.fireEvent(new javafx.scene.input.KeyEvent(javafx.scene.input.KeyEvent.KEY_PRESSED, "", "0",
+                    javafx.scene.input.KeyCode.DIGIT0, false, true, false, false));
+            style[0] = chat.getStyle();
+            chat.lookup(".list-view").fireEvent(new javafx.scene.input.ScrollEvent(javafx.scene.input.ScrollEvent.SCROLL,
+                    10, 10, 10, 10, false, true, false, false, false, false, 0, 40, 0, 40,
+                    javafx.scene.input.ScrollEvent.HorizontalTextScrollUnits.NONE, 0,
+                    javafx.scene.input.ScrollEvent.VerticalTextScrollUnits.LINES, 3, 0, null));
+            style[1] = chat.getStyle();
+            chat.fireEvent(new javafx.scene.input.KeyEvent(javafx.scene.input.KeyEvent.KEY_PRESSED, "", "0",
+                    javafx.scene.input.KeyCode.DIGIT0, false, true, false, false));
+            style[2] = chat.getStyle();
+        });
+
+        assertThat(style[0]).contains("-fx-font-size: 1.0em");
+        assertThat(style[1]).contains("-fx-font-size: 1.1em");
+        assertThat(style[2]).isEqualTo(style[0]);
     }
 
     private static void onFx(Runnable action) throws InterruptedException {

@@ -242,7 +242,7 @@ public final class ShellFxHost {
         var lanes = new DockLanes(shellView, dockHost);
         Lane tasks = lanes.add("Tasks", panes.tasks());
         Lane terminal = lanes.add("Terminal", panes.terminal());
-        // [impl->dsn~conversation-pane~4]
+        // [impl->dsn~conversation-pane~5]
         Lane conversation = lanes.add("Conversation", panes.conversation());
         Lane notesLane = lanes.add("Notes", panes.notes());
         Lane switchActions = lanes.add("Switch actions", panes.switchActions().getRoot());

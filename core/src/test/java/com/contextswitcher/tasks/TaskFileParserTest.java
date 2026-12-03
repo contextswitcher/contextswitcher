@@ -662,7 +662,7 @@ class TaskFileParserTest {
         assertThat(TaskStatus.DONE.toggled()).isEqualTo(TaskStatus.ACTIVE);
     }
 
-    // [utest->dsn~tmux-resurrect~7]
+    // [utest->dsn~tmux-resurrect~8]
     @Test
     void withTmuxWindowReplacesOnlyTheWindowLine() throws Exception {
         String content = """
@@ -684,7 +684,7 @@ class TaskFileParserTest {
         assertThat(task.claude().cwd()).isEqualTo("/home/o");
     }
 
-    // [utest->dsn~tmux-resurrect~7]
+    // [utest->dsn~tmux-resurrect~8]
     @Test
     void withTmuxWindowInsertsAfterSessionWhenLineIsMissing() throws Exception {
         String suspended = """

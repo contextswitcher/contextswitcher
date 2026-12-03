@@ -185,10 +185,24 @@ Covers:
 
 Needs: dsn
 
-### Nest groupings
-`req~nested-grouping~1`
+### Group by activity
+`req~activity-grouping~1`
 
-The group menu (`req~task-label-grouping~3`, `req~pr-status-grouping~1`) takes several ticks at once: each further ticked grouping nests inside the previous one, in menu order — e.g. categories, within each its labels, within each label its PR status.
+The user can group the task list by when each task was last worked on, from the same group menu (`req~task-label-grouping~3`): today, yesterday, last week, last month, older — newest first.
+Each task row then names its category, like in the label view.
+
+Tags: windows, linux
+
+Covers:
+- feat~task-context-switching~1
+
+Needs: dsn
+
+### Nest groupings
+`req~nested-grouping~2`
+
+The group menu (`req~task-label-grouping~3`, `req~pr-status-grouping~1`) takes several ticks at once: each further ticked grouping nests inside the previous one, in the order they were ticked — e.g. ticking *Last update* and then *Folder* shows the days on top and the categories inside each.
+Unticking and re-ticking a grouping moves it to the innermost level; the order is kept across restarts.
 Tasks without a value at a nested level stay directly under the enclosing header, and each nested header collapses on its own.
 With a single tick the list groups exactly as before; the last tick cannot be removed.
 
@@ -1603,7 +1617,7 @@ A start can go wrong: the tmux window comes up but Claude never does (a bad `cla
 A flat `Claude` button sits **left of the `IDEA` button** on the PR header line (`dsn~open-in-intellij~3`), visible only while the previewed task's own window is known to run something other than Claude.
 The evidence is `#{pane_current_command}`, which `TmuxStatusPoller` reads as a seventh field of its existing per-host round-trip (`dsn~task-running-indicator~11`) and hands to `MainWindow.updateWindowCommands` as a `host windowId -> command` map; a window the poll has not seen is simply absent, and absence counts as "has Claude" — the button appears on evidence, never on silence. A suspended task never shows it (its window was killed, so a matching id is some other context's, as for the running dot).
 The pane command is the same test `TmuxTaskImporter` uses on import: `claude` means a session, anything else (`bash`, `zsh`, …) does not.
-Pressing it types `claude --resume <sessionId> || claude` into the recorded window — `TmuxResurrect.startClaude`, the command a resurrect already sends (`dsn~tmux-resurrect~7`), so the conversation is continued where one is recorded and a fresh session started where it is not (or where the id no longer resolves), `--dangerously-skip-permissions` following the `claudeAuto` setting.
+Pressing it types `claude --resume <sessionId> || claude` into the recorded window — `TmuxResurrect.startClaude`, the command a resurrect already sends (`dsn~tmux-resurrect~8`), so the conversation is continued where one is recorded and a fresh session started where it is not (or where the id no longer resolves), `--dangerously-skip-permissions` following the `claudeAuto` setting.
 The round-trip runs off the FX thread with the button disabled and the status bar reporting `Starting Claude …` → outcome, the async single-shot button shape.
 No confirmation: typing a command into a window that is not running Claude cannot destroy anything.
 Play on such a task does the same (`~2`): `MainWindow.switchResolved` runs the switch actions and then, when the last poll's evidence says the window lacks Claude, the very start the button sends — so a killed Claude comes back by the one gesture a row is reached for, without switching away and back or finding the button (field report 2026-09-14: "if claude is killed, play button should resume it?"). No separate *restart* button: restarting a *running* Claude is the update path's business (`dsn~claude-update-restart~7`), and a window the poll has not seen is left alone as before.
@@ -1740,12 +1754,12 @@ Any http(s) URL **mentioned inside** the description (rather than pasted alone, 
 Under the field sit the model and effort pickers (`dsn~claude-mode-select~3`), pre-selected with the last pick (a fresh install starts on "as is"): they reach the fresh chat as `/model`/`/effort` ahead of the context prompt, for the live-task and the PR flow alike (`Add plain task` starts no chat, so they are ignored).
 The dialog offers an explicit choice of four buttons, in this order: `Add plain task`, `Add remote Claude`, `Add local Claude`, and `Cancel`.
 `Add remote Claude` is enabled whenever a remote resolves: the group's `CONTEXTSWITCHER.md` `remote`, else the app's first configured remote (settings `remotes`), the same fallback `openGroupConfig` uses to pre-fill a new CS config — so a folder without a CS config still offers it.
-`Add local Claude` is enabled whenever the dialog's **Claude folder** is filled (`dsn~task-create-claude-folder~3`) — which a **local category**, a group whose CS config sets a `workspacesRoot`/`workdir` but **no** `remote` (the lightweight, no-tmux half of a local/remote group pair, `dsn~task-create-local~5`), fills by itself.
+`Add local Claude` is enabled whenever the dialog's **Claude folder** is filled (`dsn~task-create-claude-folder~4`) — which a **local category**, a group whose CS config sets a `workspacesRoot`/`workdir` but **no** `remote` (the lightweight, no-tmux half of a local/remote group pair, `dsn~task-create-local~5`), fills by itself.
 The default (Ctrl+Enter) button follows the category the task lands in: a local category defaults to `Add local Claude`, a group with its own `remote:` to `Add remote Claude`, and a group with neither (including the root) to `Add plain task` — the settings.yaml fallback remote keeps the remote button enabled but no longer makes it the default, since it is a fallback, not a statement about this category.
 A hint under the field states the remote and its source (group default vs configured remote) and where the local session runs, or why either button is disabled. The editor is flushed first, so a `remote:` just typed into an open CS config counts.
 A PR URL always routes to the PR flow (`dsn~task-from-pr~6`) regardless of the button. Otherwise `Add remote Claude` creates a live task (`dsn~task-create-live~8`), `Add local Claude` a file-only title task plus a local Claude session (`dsn~task-create-local~5`), and `Add plain task` a file-only title task in `group` (empty = root): `TaskFileParser.newTaskFileName` slugs `group/title` into the relative file path, `MainWindow` de-duplicates with `-2`/`-3`…, `newTaskContent` renders minimal frontmatter (seeded from the group defaults, `dsn~group-config-apply~2`) plus a Notes body, `TaskFileAccess.save` creates the group subfolder when needed, and the new row is selected once the watcher delivers it and opened in the editor lane.
 Each slug is capped at 60 chars, cut at a `-` word boundary (trailing `-`/`.` stripped): a live task's input is a free-form multi-sentence **description** (`dsn~task-create-live~8` derives the short title from it later), and an uncapped slug blows the Windows 260-char MAX_PATH under `%USERPROFILE%\.contextswitcher\tasks\` — the file name is only the task id, not the displayed title.
-Attachment markers (`[image: …]`, `[file: …]`) are dropped before slugging, so a description that starts with a pasted image is named — and its Claude folder suggested (`dsn~task-create-claude-folder~3`) — after its text, not the image's local path.
+Attachment markers (`[image: …]`, `[file: …]`) are dropped before slugging, so a description that starts with a pasted image is named after its text, not the image's local path.
 Submitting the dialog (any of the three add buttons) moves the keyboard focus to the task list on the left, so the arrow keys and the switch chord act on the new task instead of on the toolbar button or `Add task…` row the dialog was opened from — the same move the row's play button makes (`dsn~task-row-hover-actions~7`). The focus request is deferred to the next pulse: the PR flow opens its host dialog from within this one, and the owner window claims the focus back as that closes.
 `TaskRepository` publishes the observable set of subfolder names — including empty folders — so an empty folder still renders as a group.
 Every hand-filled category offers it twice (`~14`, Carl, 2026-09-16): a plus icon at the right end of its header's hover gutter (`dsn~category-header-hover-actions~1`; always visible until 2026-11-28), and a slim, muted `Add task…` row (`TaskListCell.AddTaskRow`, a flat button with a plus icon, indented to the task titles) right under its header while the category is selected (`dsn~category-action-rows~1`) — both open the dialog for that group so the task lands in it (its per-group workdir defaults then apply).
@@ -1806,7 +1820,7 @@ The category's values show as each field's prompt text and follow the category p
   A web link alone is kept as it is — neither form can be derived from the other (the web link lacks the notebook's folder path, the `onenote:` link the `resid`) — and a muted hint under the field says that it opens the browser and how to get the desktop link.
 - **Chat** takes any link as is: Matrix permalinks are rewritten when the task is switched to, Teams links pass through.
 
-The Folders are context only — a local Claude session starts in the separate **Claude folder** field below them (`dsn~task-create-claude-folder~3`).
+The Folders are context only — a local Claude session starts in the separate **Claude folder** field below them (`dsn~task-create-claude-folder~4`).
 
 The clipboard pre-fills them like the description: a folder of this machine (one absolute path to an existing directory, optionally quoted, or the folder itself copied in Explorer — `TaskContextFields.clipboardFolder`, shared with the setup wizard, `dsn~category-from-folder~3`) fills Folders, and a clipboard of nothing but links that holds OneNote's (`TaskContextFields.clipboardNote`) fills Note; either one then leaves the description empty instead of making the path or link the title.
 
@@ -1818,16 +1832,16 @@ Covers:
 Needs: impl, utest
 
 ### The Add-task dialog names the folder a local Claude starts in
-`dsn~task-create-claude-folder~3`
+`dsn~task-create-claude-folder~4`
 
 The Folders field (`dsn~task-create-context-fields~1`) looked like the place to say where a local session runs, but it is only the task's context; the session started in the category's directory, and without one `Add local Claude` stayed disabled however many folders were typed (Oliver, 2026-11-28).
 The dialog therefore has its own **Claude folder** field (`add-task-claude-folder`) under the context fields: `Add local Claude` (`dsn~task-create-local~5`) is enabled exactly while it holds a folder (and the agent is Claude), starts the session there and writes it as the new task's `folder:`.
 `Files.createDirectories` makes a folder that does not exist yet, as before.
 
-The field suggests a folder from the category (`TaskContextFields.claudeFolder`) until it is typed into: a fixed `workdir` as is; a `workspacesRoot` plus a subfolder named after the slugged description (`TaskFileParser.slug`), so each task gets a directory of its own instead of all of them sharing the root — the root itself while the description is empty; nothing for a category with a `remote:`, whose directories are on the remote.
-A folder category (`~2`→`~3`; Oliver, 2026-12-01: a task "why" in `koppter-local` was to start in `…\koppter\why`) is the exception: its `workspacesRoot` is the folder itself — listed under its `folders:`, with no `repo:`/`mainCheckout:`, as `dsn~category-from-folder~3` writes it — so its tasks share that folder and the suggestion is the root, whatever the description.
-The suggestion follows the category picked and the description typed; once the user edits the field, it is theirs.
-Emptied, the field is the category's again (Oliver, 2026-11-30: clearing it disabled `Add local Claude` instead of falling back): it shows the suggestion as its prompt, `Add local Claude` uses that suggestion, and the next change of category or description fills it in again.
+The field suggests a folder from the category (`TaskContextFields.claudeFolder`) until it is typed into: a fixed `workdir`, else the `workspacesRoot`, as is; nothing for a category with a `remote:`, whose directories are on the remote.
+The description names no folder (`~3`→`~4`; Oliver, 2026-12-02: "Why text to path still added while typing?"): `~2` added a subfolder named after the slugged description, and `~3` dropped it only for folder categories — but in a repository's workspaces root that subfolder was a new, empty directory, neither a clone nor a worktree, so the session started with nothing to work on.
+The suggestion follows the category picked; once the user edits the field, it is theirs.
+Emptied, the field is the category's again (Oliver, 2026-11-30: clearing it disabled `Add local Claude` instead of falling back): it shows the suggestion as its prompt, `Add local Claude` uses that suggestion, and the next change of category fills it in again.
 Remote and plain tasks ignore it; without Claude (`dsn~contexts-only~1`) it is hidden.
 
 Tags: windows, linux
@@ -1949,7 +1963,7 @@ Needs: impl, utest
 
 The `Add task…` dialog's `Add local Claude` button is the local counterpart of `Add remote Claude` (`dsn~task-create-live~8`) for a **local category**: a group whose `CONTEXTSWITCHER.md` sets a `workspacesRoot`/`workdir` but no `remote` — the lightweight, no-tmux half of a local/remote group pair, the shape `TaskFileParser.newTaskContent` already writes as the task's local `folder:` (`dsn~group-config-apply~2`).
 Such a group makes it the dialog's default button.
-The session runs in the dialog's **Claude folder** (`dsn~task-create-claude-folder~3`), which such a group pre-fills — its `workdir`, or a subfolder per task under its `workspacesRoot` — and which any category takes typed in by hand; the button is enabled exactly while that field holds a folder.
+The session runs in the dialog's **Claude folder** (`dsn~task-create-claude-folder~4`), which such a group pre-fills — its `workdir`, else its `workspacesRoot` — and which any category takes typed in by hand; the button is enabled exactly while that field holds a folder.
 A group carrying a `remote:` suggests no folder (its directories live on the remote, not on this machine).
 
 The task file is the **plain** one (`MainWindow.createTitleTask`, `dsn~task-create-ui~15`): the description as title, `folder:` the Claude folder, selected and opened in the editor lane.
@@ -2080,9 +2094,25 @@ The agent is resolved when the app types into a window, not recorded at creation
 Per agent (`Agent`): start line, resume line (with the `|| <start>` fallback), fork line, and the `claudeAuto` flag (`--dangerously-skip-permissions`, Vibe's `--auto-approve`, Codex's `--dangerously-bypass-approvals-and-sandbox`, OpenCode's `--auto`).
 Vibe starts with `--trust`, since its folder-trust question would swallow the prompt paste; it cannot fork, so a fork starts it fresh — as for OpenCode, whose interactive start has no fork flag.
 Without a recorded session id, Vibe, Codex and OpenCode continue their last session (`vibe --continue`, `codex resume --last`, `opencode --continue`), since nothing publishes their id yet.
-`claude-api` is Claude Code with `ANTHROPIC_API_KEY=${CS_ANTHROPIC_API_KEY:?<what to do>}` in front: the key comes from the window's shell (direnv, `.bashrc`), a plain `claude` in the same folder keeps the subscription, and an unset variable stops the line with the shell printing how to set it instead of falling back silently — the check runs in the shell the session starts in, so no separate probe of the host is needed.
+`claude-api` is Claude Code with `ANTHROPIC_API_KEY=${CS_TASK_KEY:-${CS_ANTHROPIC_API_KEY:?<what to do>}}` in front: the key is the task's own (`dsn~task-api-key~2`), else comes from the window's shell (direnv, `.bashrc`), a plain `claude` in the same folder keeps the subscription, and an unset variable stops the line with the shell printing how to set it instead of falling back silently — the check runs in the shell the session starts in, so no separate probe of the host is needed.
 The *Add task* dialog's remote hint and the category form's *Agent* description say where the key goes while `claude-api` is picked.
 The *Start Claude* button shows when the pane runs something other than the task's agent (Vibe as `vibe-rs`, Codex as `codex` or `node`, OpenCode as `opencode`).
+
+Tags: windows, linux
+
+Covers:
+- req~task-agent~1
+
+Needs: impl, utest
+
+### API key typed per `claude-api` task
+`dsn~task-api-key~2`
+
+While `claude-api` is picked, *Add task* shows a password field (masked) for the task's Anthropic API key, prefilled with the key stored last.
+A typed key is kept on this machine in `~/.contextswitcher/api-keys.properties` (owner-only, keyed by task id, plus the last key as `@last`), not in the git-synced task file; a fork inherits its source's key.
+Whenever the app creates a window for the task — live, PR, fork, *Open remote window*, resurrect on switch, *Restart running tasks…* — it first sets the key as the window's `@cs_api_key` option in the same tmux call, so the key is never typed where the terminal shows it.
+The `claude-api` start line reads `@cs_api_key` first and falls back to `$CS_ANTHROPIC_API_KEY` (`dsn~task-agent~1`); a restart inside the same window keeps the option.
+Only `[A-Za-z0-9_-]` keys are accepted: the key travels inside single quotes through tmux.
 
 Tags: windows, linux
 
@@ -2767,7 +2797,7 @@ Needs: impl
 `dsn~task-list-toolbar~3`
 
 `MainWindow.toolBar` builds a `ToolBar` placed at the top of the left `VBox`, above the find bar and the list (it was previously the whole window's top bar) — so every list-wide action sits over the list it acts on.
-The controls, left to right: the back/forward history `Button`s (`ARROW_LEFT`/`ARROW_RIGHT`, `dsn~task-history-navigation~2`); an add `MenuButton` (`PLUS`) whose items open `Add task…`/`Add category…` (the setup wizard, `dsn~category-create-ui~3`); the filter `MenuButton` (`FILTER_VARIANT`) holding the three narrowing filters as `CheckMenuItem`s (`dsn~awaits-input-filter~1`, `dsn~active-desktop-filter~6`, `dsn~running-tasks-filter~2`) plus, after a separator, the tag filter as a `Tags` submenu (`Menu`, `dsn~task-tag-filter~2`) and the `Hosts` submenu that switches hosts on and off (`dsn~host-on-off~2`); the sort `MenuButton` (`SORT_VARIANT`, `dsn~task-sort-modes~2`); the group `MenuButton` (`FORMAT_LIST_GROUP`, one `CheckMenuItem` per grouping, `dsn~task-label-grouping~3`, `dsn~pr-status-grouping~1`, `dsn~nested-grouping~1`); the energy-saver `ToggleButton` (`LEAF`, `dsn~energy-saver~1`); the restart-to-update `Button` (`UPDATE`, always shown, blue once an update exists, with a badge counting the pending changes, its tooltip listing the pending news of `dsn~whats-new-upstream~8`, `dsn~restart-to-update~13`); a "more" `MenuButton` (`DOTS_VERTICAL`) whose items — each a `CustomMenuItem` label carrying a tooltip that explains the action, since a plain `MenuItem` takes none — are open-tasks-directory, sync-tmux-windows (`dsn~tmux-sync~7`), restart-running-tasks (`dsn~tmux-restart-running~1`), and refresh-now (`dsn~energy-saver~1`); and the settings gear (`COG`, `settingsButton`, `dsn~settings-editor~5`) at the right end.
+The controls, left to right: the back/forward history `Button`s (`ARROW_LEFT`/`ARROW_RIGHT`, `dsn~task-history-navigation~2`); an add `MenuButton` (`PLUS`) whose items open `Add task…`/`Add category…` (the setup wizard, `dsn~category-create-ui~3`); the filter `MenuButton` (`FILTER_VARIANT`) holding the three narrowing filters as `CheckMenuItem`s (`dsn~awaits-input-filter~1`, `dsn~active-desktop-filter~6`, `dsn~running-tasks-filter~2`) plus, after a separator, the tag filter as a `Tags` submenu (`Menu`, `dsn~task-tag-filter~2`) and the `Hosts` submenu that switches hosts on and off (`dsn~host-on-off~2`); the sort `MenuButton` (`SORT_VARIANT`, `dsn~task-sort-modes~2`); the group `MenuButton` (`FORMAT_LIST_GROUP`, one `CheckMenuItem` per grouping, `dsn~task-label-grouping~3`, `dsn~pr-status-grouping~1`, `dsn~activity-grouping~1`, `dsn~nested-grouping~2`); the energy-saver `ToggleButton` (`LEAF`, `dsn~energy-saver~1`); the restart-to-update `Button` (`UPDATE`, always shown, blue once an update exists, with a badge counting the pending changes, its tooltip listing the pending news of `dsn~whats-new-upstream~8`, `dsn~restart-to-update~13`); a "more" `MenuButton` (`DOTS_VERTICAL`) whose items — each a `CustomMenuItem` label carrying a tooltip that explains the action, since a plain `MenuItem` takes none — are open-tasks-directory, sync-tmux-windows (`dsn~tmux-sync~7`), restart-running-tasks (`dsn~tmux-restart-running~1`), and refresh-now (`dsn~energy-saver~1`); and the settings gear (`COG`, `settingsButton`, `dsn~settings-editor~5`) at the right end.
 The four occasional actions used to be icon buttons of their own; with a fifteenth control on the way the bar outgrew the narrow list pane, so they share one menu (a ribbon library was considered and dropped: unmaintained since 2018, and a tabbed band costs more list height than it saves width).
 Every control is icon-only via the shared `iconButton`/`iconMenuButton`/`iconToggle` helpers (`SvgNode`, MADR 0010 — `Styles.SMALL`/`BUTTON_ICON`/`FLAT`, muted fill, a tooltip naming it), so the whole bar stays narrow over a list that can be squeezed to `minWidth`.
 The filter button's text badges the count of active narrowing dimensions — each of the three toggles plus a non-empty tag selection — blank when none, since an icon alone cannot show that a filter is on.
@@ -2833,18 +2863,31 @@ Covers:
 
 Needs: impl, utest
 
-### Nested grouping
-`dsn~nested-grouping~1`
+### Group by activity
+`dsn~activity-grouping~1`
 
-The group menu's items are `CheckMenuItem`s over an `EnumSet<MainWindow.Grouping>` (persisted comma-separated under the `grouping` preference, a single stored name reading as itself); unticking the last one re-ticks it.
-The first ticked grouping in enum order (folder, labels, PR status) builds the top level exactly as `dsn~task-label-grouping~3`/`dsn~pr-status-grouping~1` describe; `MainWindow.addNestedRows` then splits each expanded top-level group by the remaining ones recursively: tasks without a key at a level (`groupKeys`) first, then one `LabelHeader` per key, indented by its depth, a task with several keys appearing under each.
+The "Last update" item (named like the sort mode of `dsn~task-sort-modes~2`, same timestamp) of the group menu reuses the label view of `dsn~task-label-grouping~3` (`LabelHeader` rows, the category on each task row, no folder affordances), with one bucket per task from `ActivityGroup.bucket`: the task file's modification time — the same one the *Last update* sort reads — compared by local calendar day: `today`, `yesterday`, `last week` (within 7 days), `last month` (within a month), `older` (also an unreadable file).
+The buckets sort newest first (`ActivityGroup.NEWEST_FIRST`); a list left open over midnight re-buckets on its next rebuild.
+
+Tags: windows, linux
+
+Covers:
+- req~activity-grouping~1
+
+Needs: impl, utest
+
+### Nested grouping
+`dsn~nested-grouping~2`
+
+The group menu's items are `CheckMenuItem`s over a `LinkedHashSet<MainWindow.Grouping>` in tick order (persisted comma-separated in that order under the `grouping` preference, a single stored name reading as itself); unticking the last one re-ticks it.
+The first ticked grouping builds the top level exactly as `dsn~task-label-grouping~3`/`dsn~pr-status-grouping~1` describe; `MainWindow.addNestedRows` then splits each expanded top-level group by the remaining ones recursively: tasks without a key at a level (`groupKeys`) first, then one `LabelHeader` per key, indented by its depth, a task with several keys appearing under each.
 A nested header's collapse key is its path (parent key, `U+001F`, name), so the same label under two categories collapses independently; a find force-expands nested headers like top-level ones.
 The category line on task rows shows whenever folder is not ticked, and PR-state changes rebuild the rows whenever PR status is ticked at any level.
 
 Tags: windows, linux
 
 Covers:
-- req~nested-grouping~1
+- req~nested-grouping~2
 
 Needs: impl, utest
 

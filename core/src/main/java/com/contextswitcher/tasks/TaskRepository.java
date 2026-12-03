@@ -352,12 +352,15 @@ public class TaskRepository implements AutoCloseable {
         if (!isTaskFile(file)) {
             return;
         }
-        if (kind == StandardWatchEventKinds.ENTRY_DELETE) {
-            String id = relativeId(file);
-            batch.add(() -> entries.removeIf(entry -> entry.id().equals(id)));
-        } else {
-            upsert(file, batch);
-        }
+        // A DELETE whose file is back by now is an atomic save (Windows
+        // reports the rename over the task file as DELETE plus CREATE):
+        // [#upsert] republishes it in place, removing only a file that is
+        // really gone. Applied as removal and re-add, the task left the list
+        // for a moment and JavaFX kept the selected *index*, so the row below
+        // took over the selection and the panes (field report 2026-12-02,
+        // after a queued message was sent).
+        // [impl->dsn~task-repository-watching~7]
+        upsert(file, batch);
     }
 
     /// Reads and parses the file on the **calling** thread (the startup scan's

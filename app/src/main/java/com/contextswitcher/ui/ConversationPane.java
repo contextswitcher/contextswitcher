@@ -1,9 +1,13 @@
 package com.contextswitcher.ui;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
+import java.util.prefs.Preferences;
 
 import atlantafx.base.theme.Styles;
 import com.contextswitcher.discovery.ClaudeConversation;
@@ -12,28 +16,49 @@ import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.skin.VirtualFlow;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.input.ScrollEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.text.Font;
 import org.jabref.chatpane.ChatMessage;
 import org.jabref.chatpane.ChatPane;
 import org.jabref.chatpane.MessageAction;
 import org.jabref.chatpane.MessageLayout;
 import org.jabref.chatpane.MessageRenderer;
 import org.jspecify.annotations.Nullable;
+import org.tinylog.Logger;
 
 /// The chat of the session the terminal shows, as a conversation: the user's
 /// messages on one side, Claude's replies — Markdown rendered — on the other,
 /// read from the transcript rather than off the screen. Read-only; **Reply**
 /// on a message starts an answer in the queue's add box.
-// [impl->dsn~conversation-pane~4]
+// [impl->dsn~conversation-pane~5]
 final class ConversationPane {
 
     /// Reads a session's recent messages; blocking ([ClaudeConversation#fetch]).
     interface Source {
         List<ClaudeConversation.Message> fetch(String host, String cwd, String sessionId);
+
+        /// What earlier reads of the session brought, at once ([ClaudeConversation#known]).
+        default List<ClaudeConversation.Message> known(String host, String sessionId) {
+            return List.of();
+        }
     }
+
+    /// Pixels scrolled per pixel of wheel delta: a notch (40) moves about four lines of text.
+    static final double WHEEL_FACTOR = 2;
+
+    /// The zoom a `Ctrl`+wheel notch adds or takes, and its limits, in percent of the app's font size.
+    static final int ZOOM_STEP = 10;
+    static final int ZOOM_MIN = 60;
+    static final int ZOOM_MAX = 300;
+    private static final Preferences PREFERENCES = Preferences.userNodeForPackage(ConversationPane.class);
+    private static final String ZOOM_KEY = "conversationZoom";
 
     static final String YOU = "You";
     static final String CLAUDE = "Claude";
@@ -50,13 +75,41 @@ final class ConversationPane {
     private int load;
     /// A change came while the pane was not on screen; loaded when it is.
     private boolean stale;
+    /// A read is under way (the hint says so while there is nothing to show yet).
+    private boolean loading;
     private Consumer<String> composer = text -> { };
+    /// The chat's font size in percent, one for every conversation, kept over a restart like the terminal's.
+    private int zoom = clampZoom(PREFERENCES.getInt(ZOOM_KEY, 100));
+    private final String family = serifFamily().map(name -> "-fx-font-family: '" + name + "';").orElse("");
 
     ConversationPane(Executor executor, Source source) {
         this.executor = executor;
         this.source = source;
         chat.setMessageLayout(MessageLayout.BUBBLES);
         chat.setMessageRenderer(MessageRenderer.markdown());
+        // [impl->dsn~conversation-rendering~4]
+        zoomTo(zoom);
+        // A wheel notch scrolls a ListView by "lines" where the platform counts in lines (Windows),
+        // and a line is a cell: a whole reply went by per notch. Pixels instead.
+        // With Ctrl the wheel zooms, as in the terminal; Ctrl+0 puts the size back.
+        // [impl->dsn~conversation-rendering~4]
+        chat.addEventFilter(ScrollEvent.SCROLL, event -> {
+            if (event.isControlDown()) {
+                if (event.getDeltaY() != 0) {
+                    zoomTo(zoom + (event.getDeltaY() > 0 ? ZOOM_STEP : -ZOOM_STEP));
+                }
+                event.consume();
+            } else if (event.getDeltaY() != 0 && chat.lookup(".virtual-flow") instanceof VirtualFlow<?> flow) {
+                flow.scrollPixels(-event.getDeltaY() * WHEEL_FACTOR);
+                event.consume();
+            }
+        });
+        chat.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+            if (event.isControlDown() && (event.getCode() == KeyCode.DIGIT0 || event.getCode() == KeyCode.NUMPAD0)) {
+                zoomTo(100);
+                event.consume();
+            }
+        });
         chat.getMessageActions().add(new MessageAction("Reply", message -> composer.accept(ClaudeConversation.quote(message.text()))));
         hint.getStyleClass().add(Styles.TEXT_MUTED);
         hint.setMouseTransparent(true);
@@ -77,6 +130,32 @@ final class ConversationPane {
         showHint();
     }
 
+    /// The chat's reading font, a quiet serif shipped with the app (Source
+    /// Serif 4, OFL): its family name once its four faces are loaded, empty
+    /// when they cannot be — then the chat stays in the app's font.
+    static Optional<String> serifFamily() {
+        String family = null;
+        for (String face : List.of("Regular", "It", "Bold", "BoldIt")) {
+            try (InputStream in = ConversationPane.class.getResourceAsStream("fonts/SourceSerif4-" + face + ".ttf")) {
+                Font font = in == null ? null : Font.loadFont(in, 12);
+                family = font == null ? family : font.getFamily();
+            } catch (IOException e) {
+                Logger.warn(e, "Cannot load the conversation font face {}", face);
+            }
+        }
+        return Optional.ofNullable(family);
+    }
+
+    private static int clampZoom(int percent) {
+        return Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, percent));
+    }
+
+    private void zoomTo(int percent) {
+        zoom = clampZoom(percent);
+        PREFERENCES.putInt(ZOOM_KEY, zoom);
+        chat.setStyle(family + "-fx-font-size: " + zoom / 100.0 + "em;");
+    }
+
     Node getRoot() {
         return root;
     }
@@ -94,7 +173,10 @@ final class ConversationPane {
             return;
         }
         if (!Objects.equals(replySource, shown)) {
-            chat.getMessages().clear();
+            // At once what is known of the new session — never the previous one's chat
+            // while the read is under way.
+            chat.getMessages().setAll(replySource == null ? List.of()
+                    : chatMessages(source.known(replySource.host(), replySource.sessionId())));
         }
         shown = replySource;
         status = pollStatus;
@@ -106,16 +188,15 @@ final class ConversationPane {
         int mine = ++load;
         // Not on screen (its dock tab is behind another): no ssh round-trip for nobody.
         stale = root.getScene() == null;
-        if (from == null || stale) {
-            showHint();
+        loading = from != null && !stale;
+        showHint();
+        if (!loading) {
             return;
         }
         executor.execute(() -> {
-            List<ChatMessage> messages = source.fetch(from.host(), from.claude().cwd(), from.sessionId()).stream()
-                    .map(message -> new ChatMessage(message.fromUser() ? YOU : CLAUDE, message.text(), message.at(),
-                            message.fromUser() ? ChatMessage.Direction.OUTGOING : ChatMessage.Direction.INCOMING))
-                    .toList();
+            List<ChatMessage> messages = chatMessages(source.fetch(from.host(), from.claude().cwd(), from.sessionId()));
             Platform.runLater(() -> {
+                loading = loading && mine != load;
                 // An unchanged list is left alone: it keeps the scroll position and a selection.
                 if (mine == load && !messages.equals(chat.getMessages())) {
                     chat.getMessages().setAll(messages);
@@ -125,9 +206,16 @@ final class ConversationPane {
         });
     }
 
+    private static List<ChatMessage> chatMessages(List<ClaudeConversation.Message> messages) {
+        return messages.stream()
+                .map(message -> new ChatMessage(message.fromUser() ? YOU : CLAUDE, message.text(), message.at(),
+                        message.fromUser() ? ChatMessage.Direction.OUTGOING : ChatMessage.Direction.INCOMING))
+                .toList();
+    }
+
     private void showHint() {
         hint.setText(shown == null ? "No Claude session recorded for this window."
-                : "No messages in the transcript yet.");
+                : loading ? "Reading the conversation …" : "No messages in the transcript yet.");
         hint.setVisible(chat.getMessages().isEmpty());
     }
 }

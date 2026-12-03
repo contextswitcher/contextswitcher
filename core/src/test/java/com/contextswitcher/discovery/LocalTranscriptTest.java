@@ -13,7 +13,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /// The local read hands the parsers what the remote pipelines would: an
 /// app-owned session's transcript, read without `sh` or `grep`.
-// [utest->dsn~conversation-pane~4]
+// [utest->dsn~conversation-pane~5]
 class LocalTranscriptTest {
 
     private static final String USER =

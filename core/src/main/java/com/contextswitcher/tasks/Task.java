@@ -444,6 +444,17 @@ public record Task(
                 browser, claude, note, folders, tags, storedTabs, suspendedAt, chat, notes, pinned, autoPrClosed);
     }
 
+    /// This task with the Claude session its live window published
+    /// ([com.contextswitcher.discovery.TmuxSync#sessionIdBackfills]): `cwd`
+    /// is used only when the task has no `claude:` section yet.
+    // [impl->dsn~android-conversation~3]
+    public Task withClaudeSession(String sessionId, String cwd) {
+        ClaudeConfig next = claude == null ? new ClaudeConfig(cwd, sessionId, null)
+                : new ClaudeConfig(claude.cwd(), sessionId, claude.workspace(), claude.commit(), claude.agent());
+        return new Task(id, title, status, remote, tmux, terminal, intellij, browser, next, note, folders, tags,
+                storedTabs, suspendedAt, chat, notes, pinned, autoPrClosed);
+    }
+
     /// This task narrowed to one folder or one URL — for running that element
     /// alone from the row menu's `Switch` submenu. Stored tabs are dropped
     /// too: a single URL must not also reopen a complete-control suspend.

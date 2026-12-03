@@ -140,7 +140,7 @@ Load per [extension/firefox/README.md](../extension/firefox/README.md)
 - [x] Suspend a task without a `claude:` section → dialog warns (resume
       recreates a plain window; nothing running inside comes back).
       *(2026-07-14; the arbitrary-window resume this exposed is fixed —
-      no-claude tasks now resurrect a plain window, `dsn~tmux-resurrect~7`.)*
+      no-claude tasks now resurrect a plain window, `dsn~tmux-resurrect~8`.)*
 - [ ] Suspend a `claude:` task whose file has **no `sessionId:`** yet (create a
       live task and pause within the first few seconds) → dialog warns "No Claude
       session id recorded yet…", buttons **Suspend nevertheless** / **Return**;
@@ -436,11 +436,10 @@ Load per [extension/firefox/README.md](../extension/firefox/README.md)
       `Claude started in <dir>.`
       Watch for the prompt arriving intact — a `"` in the description is the
       risky part (`cmd` re-parses the quotes).
-- [ ] **Claude folder** (`dsn~task-create-claude-folder~3`): in a category with
+- [ ] **Claude folder** (`dsn~task-create-claude-folder~4`): in a category with
       `workspacesRoot:`, type a description → the *Claude folder* field shows
-      `<root>\<slugged description>` and follows the typing; create the task →
-      Claude starts in that new subfolder, which now exists, and the task's
-      `folder:` names it. In a category without any directory (e.g. one with
+      `<root>` and stays so while typing; create the task → Claude starts in
+      the root, and the task's `folder:` names it. In a category without any directory (e.g. one with
       only `folders:`), type a folder into *Claude folder* → *Add local Claude*
       becomes enabled and starts there; clear the field → disabled again. In
       the `workspacesRoot:` category, clear the field → the suggestion shows
@@ -1188,6 +1187,7 @@ Needs an imported plain-shell task — a tmux window that carried no Claude when
 - [ ] Click a label header → it collapses/expands; no context menu, and dropping a task row onto it does nothing.
 - [ ] Back to **Folder** → folder grouping returns, including empty folders with their "Add task…" row.
 - [ ] Group menu → **PR status** (`dsn~pr-status-grouping~1`) → JabRef tasks group under `status: …` labels, tasks of repos without such labels under draft / changes requested / ready; merge queue, merged, closed are their own groups, in workflow order; tasks without a PR stay on top.
+- [ ] Group menu → **Last update** (`dsn~activity-grouping~1`) → groups today / yesterday / last week / last month / older, newest first; each row leads with its category; editing an old task moves it to *today*.
 - [ ] Upgrade from a build with the old toggle ticked → the group menu starts on **Labels**.
 - [ ] ⋮ menu → open tasks directory, sync tmux windows, restart running tasks, refresh now each still work; sync and restart grey out while running.
 - [ ] Click the terminal icon on a remote category's header → a new empty tmux window named `scratch` opens on that host (in the category's workspace root) and shows up in the app's terminal with the keyboard, ready to type in; no new task row appears. Afterwards "Sync tmux windows…" offers the window for import.
@@ -1386,6 +1386,16 @@ Do this in both browsers.
 - [ ] Quit the app and click the icon → "ContextSwitcher is not running.", not an empty task list.
 - [ ] With the popup open, add the page's URL to a task and save → the list picks the new task up on the next open (the count comes from the app, not the popup).
 
+## A browser window goes into the selected task (`dsn~browser-window-to-task~1`)
+
+Extension 0.9.3 installed.
+
+- [ ] Select a task in ContextSwitcher, open a Firefox window with three pages (one of them already in the task's *Browser URLs*) and a new-tab page, click the icon → the popup offers *Move this window (4 tabs) to "<task>"*.
+- [ ] Click it → the window closes; the task's *Browser URLs* list the two new pages once each, the existing entry once, with its title unchanged.
+- [ ] Repeat with a window that also holds a `file:` PDF → the web pages close, the PDF tab stays, and the popup says one tab was kept open.
+- [ ] Quit ContextSwitcher with the popup open and click the button → "Nothing moved", every tab still open.
+- [ ] Same in Chrome with the Chrome extension.
+
 ## Android companion app (P4) (`dsn~android-task-repo-sync~1` / `dsn~android-task-list~1`)
 
 Needs an Android device or emulator — no KVM on the dev box, so this never ran locally; a real device install is the first verification.
@@ -1409,7 +1419,17 @@ Needs the debug APK on a tablet (e.g. Lenovo Idea Tab) with synced tasks.
 - [ ] Tap another task → the right side switches to it; the Queue message box is empty.
 - [ ] Rotate to portrait → the phone layout: the open task full screen with Terminal/Queue tabs; *Back* returns to the list.
 
-## Android conversation page (`dsn~android-conversation~2`)
+## Conversation rendering (`dsn~conversation-rendering~4`)
+
+- [ ] Open the **Conversation** tab on a chat where Claude answered with headings and a table → the table shows in columns under a bold header, in the same font as the text, with a thin line between rows; a wide one wraps inside its cells and stays inside the bubble.
+- [ ] Select from the paragraph above a table to the one below, copy, paste → the table's rows come along, tabs between the cells.
+- [ ] Headings stand clear of the paragraph above; paragraphs and lists have air between them.
+- [ ] The text is in a serif font (Source Serif, also where it is not installed), code monospace; switch the theme → colors follow.
+- [ ] Turn the mouse wheel one notch over a long reply (Windows) → the chat moves a few lines, not a whole message.
+- [ ] Hold `Ctrl` and turn the wheel over the chat → the text grows or shrinks, tables still fit their bubble and the gaps grow along; `Ctrl`+`0` (after a click into the chat) puts the size back; restart the app → the size is kept.
+- [ ] Select another task → the Conversation tab shows that task's chat at once (its earlier content if it was open before, else *Reading the conversation …*), never the previous task's for seconds.
+
+## Android conversation page (`dsn~android-conversation~3`)
 
 - [ ] Open a task with a running Claude session, swipe from Terminal to **Conversation** → your messages sit on the right, Claude's replies on the left, the newest at the bottom.
 - [ ] Send a message, wait for the answer, tap **Refresh** → both appear below what was there; headings, lists, bold and code in Claude's answer are rendered.

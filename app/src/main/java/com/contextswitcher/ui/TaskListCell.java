@@ -176,7 +176,7 @@ public class TaskListCell extends ListCell<Object> {
     /// what collapses it (the name at the top level, the path below) and
     /// `depth` how far a nested sub-header is indented.
     // [impl->dsn~task-label-grouping~3]
-    // [impl->dsn~nested-grouping~1]
+    // [impl->dsn~nested-grouping~2]
     public record LabelHeader(String name, String key, boolean expanded, int count, int depth) {
 
         /// A top-level header.
@@ -1261,7 +1261,7 @@ public class TaskListCell extends ListCell<Object> {
 
         HBox row = new HBox(6, arrow, tagChip(header.name()), count);
         row.setAlignment(Pos.CENTER_LEFT);
-        // [impl->dsn~nested-grouping~1]
+        // [impl->dsn~nested-grouping~2]
         row.setPadding(new Insets(ROW_PADDING.getTop(), ROW_PADDING.getRight(), ROW_PADDING.getBottom(),
                 ROW_PADDING.getLeft() + 16 * header.depth()));
         // Background is on the cell (HEADER_CELL); the row stays transparent.

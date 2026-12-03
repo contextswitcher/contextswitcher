@@ -14,6 +14,9 @@ number appears as the badge on the toolbar icon (no badge: no task lists the
 page), and clicking the icon opens a popup naming them.
 A task's title there selects it and raises ContextSwitcher, the `▶` beside it
 switches to the task.
+Below them, *Move this window to "<task>"* adds every tab's address to the
+task selected in ContextSwitcher (none twice) and closes the window; a tab
+without a web address stays open.
 The popup's *✓ Enabled* row switches the extension off (and on again): while
 off, its icon is faded and it neither connects nor touches any tab.
 

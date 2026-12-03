@@ -8,10 +8,11 @@ import java.net.URL;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.Optional;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.EnumSet;
+import java.util.SequencedSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -52,6 +53,7 @@ import com.dlsc.gemsfx.infocenter.Notification;
 import com.dlsc.gemsfx.infocenter.NotificationGroup;
 import com.contextswitcher.extension.ExtensionProtocol;
 import com.contextswitcher.analysis.RefactoringSummary;
+import com.contextswitcher.config.ApiKeys;
 import com.contextswitcher.config.AppSettings;
 import com.contextswitcher.config.Browser;
 import com.contextswitcher.config.EnergySaver;
@@ -64,6 +66,7 @@ import com.contextswitcher.local.WindowsVirtualDesktopFocus;
 import com.contextswitcher.queue.Attachments;
 import com.contextswitcher.queue.ClaudeMode;
 import com.contextswitcher.queue.QueueFile;
+import com.contextswitcher.tasks.ActivityGroup;
 import com.contextswitcher.tasks.AutoPrReconcile;
 import com.contextswitcher.tasks.Frontmatter;
 import com.contextswitcher.tasks.FrontmatterCatalog;
@@ -135,6 +138,7 @@ import javafx.scene.control.ScrollBar;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.TextArea;
+import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TextFormatter;
 import javafx.scene.control.ListCell;
@@ -190,13 +194,13 @@ public class MainWindow {
     /// sort order is how the user reads the list, and is kept like the filters.
     // [impl->dsn~task-sort-modes~2]
     private TaskOrder sortMode = storedSortMode();
-    /// The ticked groupings, never empty. The first (in [Grouping] order)
+    /// The ticked groupings, never empty, in tick order. The first
     /// builds the top-level headers, each further one nests sub-headers
     /// inside them. Kept across restarts like the sort mode.
     // [impl->dsn~task-label-grouping~3]
     // [impl->dsn~pr-status-grouping~1]
-    // [impl->dsn~nested-grouping~1]
-    private EnumSet<Grouping> groupings = storedGroupings();
+    // [impl->dsn~nested-grouping~2]
+    private SequencedSet<Grouping> groupings = storedGroupings();
 
     /// Reads a task file by file name; returns the content or an error text.
     /// Unlike [#load], [#read] never returns a human-readable error string.
@@ -842,8 +846,9 @@ public class MainWindow {
     /// What the task list groups by, picked from the toolbar's group menu.
     // [impl->dsn~task-label-grouping~3]
     // [impl->dsn~pr-status-grouping~1]
+    // [impl->dsn~activity-grouping~1]
     private enum Grouping {
-        FOLDER("Folder"), LABELS("Labels"), PR_STATUS("PR status");
+        FOLDER("Folder"), LABELS("Labels"), PR_STATUS("PR status"), ACTIVITY("Last update");
 
         private final String label;
 
@@ -874,22 +879,22 @@ public class MainWindow {
     /// The stored groupings, comma-separated (a single name from before
     /// nesting reads as itself); before the group menu existed it was the
     /// group-by-labels toggle, whose `true` still means [Grouping#LABELS].
-    private static EnumSet<Grouping> storedGroupings() {
+    private static SequencedSet<Grouping> storedGroupings() {
         String legacy = PREFERENCES.getBoolean(GROUP_BY_LABELS, false) ? Grouping.LABELS.name() : Grouping.FOLDER.name();
         try {
-            EnumSet<Grouping> stored = EnumSet.noneOf(Grouping.class);
+            SequencedSet<Grouping> stored = new LinkedHashSet<>();
             for (String name : PREFERENCES.get(GROUPING, legacy).split(",")) {
                 stored.add(Grouping.valueOf(name));
             }
             return stored;
         } catch (IllegalArgumentException e) {
-            return EnumSet.of(Grouping.FOLDER);
+            return new LinkedHashSet<>(List.of(Grouping.FOLDER));
         }
     }
 
     /// The grouping that builds the top-level headers.
     private Grouping grouping() {
-        return groupings.iterator().next();
+        return groupings.getFirst();
     }
 
     private static TaskOrder storedSortMode() {
@@ -2832,7 +2837,7 @@ public class MainWindow {
 
     /// Collapses or expands the bottom "Done" section, then re-flattens.
     /// The keys `entry` files under for `level`: its folder, its effective
-    /// tags, or its PR-status buckets; empty when it has none.
+    /// tags, its PR-status buckets, or its activity bucket; empty when it has none.
     // [impl->dsn~task-label-grouping~3]
     // [impl->dsn~pr-status-grouping~1]
     private List<String> groupKeys(TaskEntry entry, Grouping level, Set<String> labelRepos) {
@@ -2841,6 +2846,19 @@ public class MainWindow {
             case LABELS -> entry instanceof TaskEntry.Loaded loaded ? effectiveTags(loaded.task()) : List.of();
             case PR_STATUS -> entry instanceof TaskEntry.Loaded loaded
                     ? prStatusBuckets(loaded.task(), labelRepos) : List.of();
+            // [impl->dsn~activity-grouping~1]
+            case ACTIVITY -> List.of(ActivityGroup.bucket(lastModifiedMillis(entry.id()),
+                    LocalDate.now(), ZoneId.systemDefault()));
+        };
+    }
+
+    /// The order of a grouping's headers: workflow order for PR status,
+    /// newest first for activity, alphabetical otherwise.
+    private static Comparator<String> bucketOrder(Grouping level) {
+        return switch (level) {
+            case PR_STATUS -> PrStatusGroup.BY_WORKFLOW;
+            case ACTIVITY -> ActivityGroup.NEWEST_FIRST;
+            case FOLDER, LABELS -> String.CASE_INSENSITIVE_ORDER;
         };
     }
 
@@ -2850,7 +2868,7 @@ public class MainWindow {
     /// levels left it is the plain sorted task list. A sub-header collapses
     /// under its path (`parentKey` + name), so the same label under two
     /// categories collapses independently.
-    // [impl->dsn~nested-grouping~1]
+    // [impl->dsn~nested-grouping~2]
     private void addNestedRows(List<Object> rows, String parentKey, List<TaskEntry> tasks,
             List<Grouping> levels, Comparator<TaskEntry> order, Set<String> labelRepos, boolean finding) {
         if (levels.isEmpty()) {
@@ -2860,8 +2878,7 @@ public class MainWindow {
         }
         Grouping level = levels.getFirst();
         List<TaskEntry> unkeyed = new ArrayList<>();
-        Map<String, List<TaskEntry>> buckets = new TreeMap<>(level == Grouping.PR_STATUS
-                ? PrStatusGroup.BY_WORKFLOW : String.CASE_INSENSITIVE_ORDER);
+        Map<String, List<TaskEntry>> buckets = new TreeMap<>(bucketOrder(level));
         for (TaskEntry task : tasks) {
             List<String> keys = groupKeys(task, level, labelRepos);
             if (keys.isEmpty()) {
@@ -2990,11 +3007,10 @@ public class MainWindow {
                 entry -> modifiedById.computeIfAbsent(entry.id(), this::lastModifiedMillis));
         Grouping grouping = grouping();
         // Further ticked groupings nest inside the top-level groups.
-        // [impl->dsn~nested-grouping~1]
+        // [impl->dsn~nested-grouping~2]
         List<Grouping> subLevels = List.copyOf(groupings).subList(1, groupings.size());
         List<TaskEntry> ungrouped = new ArrayList<>();
-        Map<String, List<TaskEntry>> grouped = new TreeMap<>(grouping == Grouping.PR_STATUS
-                ? PrStatusGroup.BY_WORKFLOW : String.CASE_INSENSITIVE_ORDER);
+        Map<String, List<TaskEntry>> grouped = new TreeMap<>(bucketOrder(grouping));
         // Which repos group by their `status:` labels, decided once per rebuild.
         // [impl->dsn~pr-status-grouping~1]
         Set<String> labelRepos = groupings.contains(Grouping.PR_STATUS)
@@ -3980,8 +3996,8 @@ public class MainWindow {
         contextGrid.addRow(3, new Label("Chat:"), chatField);
         // Where `Add local Claude` starts the session — its own field, apart
         // from the Folders above, which are only context. Suggested from the
-        // category (a workspaces root gets a subfolder per task, named after
-        // the description) until typed into. [impl->dsn~task-create-claude-folder~3]
+        // category (its workdir, else its workspaces root) until typed into.
+        // [impl->dsn~task-create-claude-folder~4]
         TextField claudeFolderField = new TextField();
         claudeFolderField.setId("add-task-claude-folder");
         claudeFolderField.setPromptText("Folder a local Claude starts in");
@@ -3995,8 +4011,7 @@ public class MainWindow {
             }
         });
         Supplier<String> suggestedClaudeFolder = () -> Objects.requireNonNullElse(
-                TaskContextFields.claudeFolder(groupDefaults(categoryBox.getValue()),
-                        field.getText() == null ? "" : field.getText()), "");
+                TaskContextFields.claudeFolder(groupDefaults(categoryBox.getValue())), "");
         Supplier<String> effectiveClaudeFolder = () -> {
             String typed = claudeFolderField.getText() == null ? "" : claudeFolderField.getText().strip();
             return typed.isEmpty() ? suggestedClaudeFolder.get() : typed;
@@ -4013,7 +4028,6 @@ public class MainWindow {
         };
         suggestClaudeFolder.run();
         categoryBox.valueProperty().addListener((obs, old, value) -> suggestClaudeFolder.run());
-        field.textProperty().addListener((obs, old, text) -> suggestClaudeFolder.run());
         Label claudeFolderLabel = new Label("Claude folder:");
         contextGrid.addRow(4, claudeFolderLabel, claudeFolderField);
         noteHint.getStyleClass().add(Styles.TEXT_MUTED);
@@ -4071,6 +4085,26 @@ public class MainWindow {
         categoryBox.valueProperty().addListener((obs, old, value) ->
                 agentBox.setValue(groupDefaults(value).agentOrDefault()));
         HBox modeRow = new HBox(6, agentBox, modelBox, effortBox);
+        // A claude-api session's own key, kept on this machine for the task
+        // (ApiKeys); empty falls back to the host's CS_ANTHROPIC_API_KEY.
+        // [impl->dsn~task-api-key~2]
+        PasswordField apiKeyField = new PasswordField();
+        apiKeyField.setId("add-task-api-key");
+        apiKeyField.setPromptText("Anthropic API key for this task (empty: CS_ANTHROPIC_API_KEY of the host)");
+        // The key used last, so the usual one needs no retyping.
+        // [impl->dsn~task-api-key~2]
+        String lastKey = ApiKeys.last();
+        if (lastKey != null) {
+            apiKeyField.setText(lastKey);
+        }
+        HBox.setHgrow(apiKeyField, Priority.ALWAYS);
+        Runnable showApiKey = () -> {
+            boolean api = agentBox.getValue() == Agent.CLAUDE_API;
+            apiKeyField.setVisible(api);
+            apiKeyField.setManaged(api);
+        };
+        showApiKey.run();
+        agentBox.valueProperty().addListener((obs, old, agent) -> showApiKey.run());
         // For a quick task: the app removes session and worktree once it has
         // been quiet a day. [impl->dsn~idle-task-removal~3]
         CheckBox autoRemove = new CheckBox(
@@ -4082,7 +4116,7 @@ public class MainWindow {
         // [impl->dsn~quick-message-buttons~7]
         Node quickMessages = quickRow.apply(field);
         VBox content = new VBox(6, categoryRow, quickMessages, field, modeLabel, contextGrid, modeRow,
-                autoRemove, keysHint, remoteHint, localHint);
+                apiKeyField, autoRemove, keysHint, remoteHint, localHint);
         // Enlarging the dialog grows the description field, not the hints.
         VBox.setVgrow(field, Priority.ALWAYS);
         content.setPadding(new Insets(8));
@@ -4151,7 +4185,7 @@ public class MainWindow {
         updateTarget.run();
         if (contextsOnly) {
             for (Node claudeOnly : List.of(remoteButton, localButton, onLabel, hostBox, quickMessages,
-                    modeRow, autoRemove, remoteHint, localHint, claudeFolderLabel, claudeFolderField)) {
+                    modeRow, apiKeyField, autoRemove, remoteHint, localHint, claudeFolderLabel, claudeFolderField)) {
                 claudeOnly.setVisible(false);
                 claudeOnly.setManaged(false);
             }
@@ -4192,6 +4226,9 @@ public class MainWindow {
                 QueuePane.modeValue(modelBox), QueuePane.modeValue(effortBox),
                 pickedAgent == null || pickedAgent == groupDefaults(group).agentOrDefault() ? null : pickedAgent);
         rememberMode(new ClaudeMode(mode.model(), mode.effort()));
+        if (pickedAgent == Agent.CLAUDE_API) {
+            mode = mode.withApiKey(ApiKeys.valid(apiKeyField.getText()));
+        }
         AddTarget target = addTarget(group);
         GroupConfig defaults = target.defaults();
         String remote = target.remote();
@@ -4215,7 +4252,7 @@ public class MainWindow {
         } else if (clicked == localType && !claudeFolder.isEmpty()) {
             // The file-only task, its `folder:` the Claude folder
             // (dsn~group-config-apply~2), plus a local Claude in that folder.
-            // [impl->dsn~task-create-claude-folder~3]
+            // [impl->dsn~task-create-claude-folder~4]
             String taskId = createTitleTask(input, group, null, autoRemove.isSelected(), context, claudeFolder);
             if (taskId != null) {
                 onStartLocalClaude.start(taskId, claudeFolder, input, mode);
@@ -4378,6 +4415,49 @@ public class MainWindow {
         }
     }
 
+    /// What [#addWindowUrls] did: an error text (null on success), the
+    /// task's title for the popup's answer, the URLs the task lists now, and
+    /// how many of them are new.
+    // [impl->dsn~browser-window-to-task~1]
+    public record WindowUrlsAdded(@Nullable String error, String taskTitle, List<String> stored, int added) {
+        public WindowUrlsAdded {
+            stored = List.copyOf(stored);
+        }
+    }
+
+    /// The browser popup's *Move this window's tabs here*: adds the window's
+    /// tab URLs to the task's `browser.urls` (no URL twice, `http`/`https`
+    /// only, `TaskFileParser.addWindowUrls`). The editor is flushed first and
+    /// reloaded afterwards when it shows that file, as *Add link…* does.
+    /// Called on the FX thread.
+    // [impl->dsn~browser-window-to-task~1]
+    public WindowUrlsAdded addWindowUrls(String taskId, List<String> urls) {
+        String fileName = taskId + ".md";
+        saveEditorIfDirty();
+        String loaded = files.read(fileName);
+        if (loaded == null) {
+            return new WindowUrlsAdded("task " + taskId + " not found", taskId, List.of(), 0);
+        }
+        String title;
+        try {
+            title = parser.parse(taskId, loaded).title();
+        } catch (TaskParseException e) {
+            return new WindowUrlsAdded("task file " + fileName + " does not parse", taskId, List.of(), 0);
+        }
+        TaskFileParser.WindowUrls result = TaskFileParser.addWindowUrls(loaded, urls);
+        if (result.added() > 0) {
+            String error = files.save(fileName, result.content());
+            if (error != null) {
+                return new WindowUrlsAdded(error, title, List.of(), 0);
+            }
+            if (fileName.equals(editedFileName)) {
+                editedFileName = null;
+                openInEditor(fileName);
+            }
+        }
+        return new WindowUrlsAdded(null, title, result.stored(), result.added());
+    }
+
     /// Removes one `browser.urls` entry — the trash icon (and `Remove link`
     /// menu item) on the terminal's PR header line, after a confirmation: the
     /// entry may carry a hand-written title, which is lost with it. The
@@ -4465,7 +4545,7 @@ public class MainWindow {
     }
 
     /// As above; a non-null `localFolder` (the local flow's Claude folder,
-    /// `dsn~task-create-claude-folder~3`) replaces the group's directory as
+    /// `dsn~task-create-claude-folder~4`) replaces the group's directory as
     /// the task's local `folder:`.
     private @Nullable String createTitleTask(String title, String group, @Nullable String notes,
             boolean autoRemove, UnaryOperator<String> context, @Nullable String localFolder) {
@@ -8013,12 +8093,13 @@ public class MainWindow {
     }
 
     /// The toolbar "Group by" menu (icon-only, `FORMAT_LIST_GROUP`): one check
-    /// item per [Grouping]; ticking several nests them in menu order. The last
+    /// item per [Grouping]; ticking several nests them in tick order (the
+    /// first ticked is outermost; untick and re-tick one to move it inside). The last
     /// ticked one cannot be unticked — the list always groups by something.
     /// Persisted like the sort mode (a reading choice, not a transient filter).
     // [impl->dsn~task-label-grouping~3]
     // [impl->dsn~pr-status-grouping~1]
-    // [impl->dsn~nested-grouping~1]
+    // [impl->dsn~nested-grouping~2]
     // [impl->dsn~task-list-toolbar~3]
     private MenuButton groupingButton() {
         MenuButton button = iconMenuButton(MDIInterface.FORMAT_LIST_GROUP, "Group the task list by");

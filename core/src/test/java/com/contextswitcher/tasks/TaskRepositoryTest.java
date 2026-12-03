@@ -325,6 +325,45 @@ class TaskRepositoryTest {
         }
     }
 
+    /// A DELETE followed by a CREATE of the same task file (how Windows
+    /// reports an atomic save) is an in-place update, never a removal: a
+    /// removed row hands the list's selection to its neighbour by index.
+    // [utest->dsn~task-repository-watching~7]
+    @Test
+    void deleteAndRecreateUpdatesInPlace(@TempDir Path dir) throws Exception {
+        Files.writeString(dir.resolve("alpha.md"), "---\ntitle: Alpha\n---\n");
+        java.util.concurrent.atomic.AtomicInteger removals = new java.util.concurrent.atomic.AtomicInteger();
+        class CountsRemovals extends ArrayList<TaskEntry> {
+            @Override
+            public boolean removeIf(java.util.function.Predicate<? super TaskEntry> filter) {
+                boolean removed = super.removeIf(filter);
+                if (removed) {
+                    removals.incrementAndGet();
+                }
+                return removed;
+            }
+        }
+        List<TaskEntry> entries = java.util.Collections.synchronizedList(new CountsRemovals());
+        try (TaskRepository repository = new TaskRepository(dir, new TaskFileParser(), Runnable::run,
+                entries, new HashSet<>())) {
+            repository.scan();
+            repository.startWatching();
+
+            Files.delete(dir.resolve("alpha.md"));
+            Files.writeString(dir.resolve("alpha.md"), "---\ntitle: Alpha saved\n---\n");
+
+            long deadline = System.currentTimeMillis() + 10_000;
+            while (System.currentTimeMillis() < deadline && entries.stream().noneMatch(
+                    entry -> entry instanceof TaskEntry.Loaded loaded
+                            && loaded.task().title().equals("Alpha saved"))) {
+                Thread.sleep(20);
+            }
+            assertThat(entries).extracting(TaskEntry::id).containsExactly("alpha");
+            assertThat(((TaskEntry.Loaded) entries.getFirst()).task().title()).isEqualTo("Alpha saved");
+            assertThat(removals.get()).as("the task never left the list").isZero();
+        }
+    }
+
     /// An atomic save (temp file renamed over the task file) is a DELETE plus
     /// a CREATE. The UI's list listeners run inside the removal; when one of
     /// them throws, the re-add must still be applied — or the task is gone

@@ -58,6 +58,42 @@ function row(task) {
   return item;
 }
 
+// "Move this window's tabs to the task selected in ContextSwitcher": the
+// worker does the asking and the closing, so the work finishes even though
+// this popup dies with the window. A tab the task cannot hold stays open, and
+// the popup says so. [impl->dsn~browser-window-to-task~1]
+async function renderMove(answer) {
+  const move = document.getElementById("move");
+  const moveNote = document.getElementById("moveNote");
+  // A move under way or finished owns the button until the popup closes.
+  if (move.disabled || !moveNote.hidden) {
+    return;
+  }
+  const selected = answer.selected;
+  move.hidden = !selected;
+  if (!selected) {
+    return;
+  }
+  const tabs = await browser.tabs.query({ windowId: answer.windowId });
+  move.replaceChildren(
+    `Move this window (${tabs.length} tab${tabs.length === 1 ? "" : "s"}) to “${selected.title}”`,
+    Object.assign(document.createElement("small"), {
+      textContent: "Adds every address to the task selected in ContextSwitcher (none twice), then closes the window.",
+    }));
+  move.onclick = async () => {
+    move.disabled = true;
+    move.firstChild.textContent = "Moving…";
+    const result = await browser.runtime.sendMessage(
+      { type: "move-window", windowId: answer.windowId, taskId: selected.id });
+    // Still here: something failed, or some tabs could not go.
+    move.hidden = true;
+    moveNote.hidden = false;
+    moveNote.textContent = result.ok
+      ? `${result.detail}. ${result.kept} tab${result.kept === 1 ? "" : "s"} kept open: no web address to store.`
+      : `Nothing moved: ${result.detail}.`;
+  };
+}
+
 async function render() {
   const heading = document.getElementById("heading");
   const list = document.getElementById("tasks");
@@ -80,6 +116,7 @@ async function render() {
     return;
   }
   stateLine.textContent = STATE_TEXT[answer.state];
+  await renderMove(answer);
   const tasks = answer.tasks;
   if (tasks === null || tasks === undefined) {
     // No answer for this URL yet: the re-report the state request triggers
