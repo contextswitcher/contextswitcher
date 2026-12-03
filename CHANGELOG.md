@@ -10,7 +10,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 ### Changed
 
-- The queue's input box now sits at the top, and a queued message appears directly under it, newest first; the message sent next is at the bottom.
+- The queue's input box now sits at the top; under it come the messages armed for sending, in send order, then the other queued messages newest first.
 
 ## [2026-12-03] - 2026-12-03
 

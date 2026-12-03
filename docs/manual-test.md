@@ -919,7 +919,7 @@ Precondition: a task with `remote` + `tmux` pointing at a live Claude window; th
       last message removes the file).
 - [ ] Drag a card by its ≡ handle onto another card → order changes and
       persists.
-- [ ] Click ➤ on the bottom card → the message lands in the Claude input and
+- [ ] Click ➤ on any card → the message lands in the Claude input and
       is submitted (multi-line arrives as one block); the card leaves the
       queue.
 - [ ] Every card shows its own ➤; click ➤ on a **middle** card → exactly that

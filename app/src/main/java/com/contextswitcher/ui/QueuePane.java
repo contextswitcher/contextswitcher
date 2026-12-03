@@ -92,10 +92,10 @@ import tools.maran.svgnode.SvgNode;
 
 /// The per-task message queue below the task-file editor: messages typed
 /// ahead for the task's Claude chat. Top-down: the last sent message, the
-/// status line, the empty **add** box, and the queued messages newest-first
-/// under it — **every** box carries a
+/// status line, the empty **add** box, the armed messages in send order and
+/// the other queued ones newest-first under it — **every** box carries a
 /// send button that pastes exactly that message into the task's tmux
-/// window (the bottom box is the oldest, the natural next one, but any
+/// window (the bottom box is the oldest unarmed one, but any
 /// message can jump the queue). Boxes are edited in place (saved on focus loss, like the
 /// editor lane, or by three Ctrl+Enters, which save and send that message),
 /// deleted via the 🗑 shown on hover, and reordered by dragging their ≡
@@ -240,7 +240,7 @@ public class QueuePane {
     /// task switch. Null whenever no rename is in flight.
     // [impl->dsn~message-queue-ui~30]
     private @Nullable String renamedTo;
-    /// Index 0 = oldest = bottom box = next to send.
+    /// Index 0 = oldest; display order is [#rebuildCards]'s.
     private List<String> messages = new ArrayList<>();
     /// The shown task's qodo-sourced prompts and their review-comment URLs
     /// ([QodoImported]): a queued message found here gets the link button.
@@ -905,13 +905,24 @@ public class QueuePane {
         // out of the way, but one click from being edited and sent again.
         // [impl->dsn~message-queue-read-mark~1]
         VBox readCards = new VBox(6);
-        // The add box on top, under the last sent message, and the queue
-        // newest first below it: a committed message lands directly under the
-        // box that produced it (Oliver, 2026-12-03). The send order is
-        // unchanged — the oldest, now at the bottom, goes out next.
+        // Top-down in time (Oliver, 2026-12-03): the add box under the last
+        // sent message, then the armed cards in send order (➊ first), then
+        // the rest newest first, so a committed message lands directly under
+        // the box that produced it and the oldest unsent one is at the bottom.
         addSend = addSendButton();
         cards.getChildren().add(row(addBox, null, addSend, addDelayButton(), null, null, null));
+        List<Integer> order = new ArrayList<>();
+        for (int i = 0; i < messages.size(); i++) {
+            if (armedRank(i) > 0) {
+                order.add(i);
+            }
+        }
         for (int i = messages.size() - 1; i >= 0; i--) {
+            if (armedRank(i) == 0) {
+                order.add(i);
+            }
+        }
+        for (int i : order) {
             (read.contains(messages.get(i)) ? readCards : cards).getChildren().add(card(i));
         }
         if (!readCards.getChildren().isEmpty()) {
