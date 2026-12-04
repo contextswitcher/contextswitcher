@@ -183,6 +183,22 @@ Covers:
 
 Needs: impl, utest
 
+### A plain task's first owned start takes its description
+`dsn~owned-start-sends-description~1`
+
+A task made with `Add plain task` in a category without a Claude folder still gets the placeholder's **start** in its `folder:` (`dsn~terminal-owned-session~6`).
+That start used to launch an empty Claude: the description typed into `Add task` was gone, and in a folder Claude had not seen before the user answered the trust prompt only to face a blank session (field report 2026-12-04).
+`MainWindow` therefore keeps the description of each plain task created in this run (`unsentDescriptions`, the exact text — the title is a lossy one-line copy), and the placeholder's first fresh start takes it (`MainWindow.takeUnsentDescription`) as the initial prompt of `cmd /k claude … [description]`.
+Claude asks for folder trust first and runs the prompt once it is answered.
+It is handed out once: a resume, a second start, and a task from before the app came up start without a prompt as before — an old task's title is not necessarily something to send.
+
+Tags: windows
+
+Covers:
+- req~task-create~1
+
+Needs: impl
+
 ### Leaving the app asks while owned sessions run
 `dsn~owned-session-close-confirm~1`
 
@@ -492,6 +508,22 @@ Its status hooks (`OwnedStatus`) reach `TerminalPane.showStatuses` under its key
 
 `main.css` gives the pane what the app's stylesheets take from it: ChatPane's Modena color lookups mapped to the theme's, and list cells as tall as their content — AtlantaFX fixes them at `3em` and ShellFX's density at `1.8em` with a three-class selector (`.density-s .list-view .list-cell`), which cut every bubble to one line and let long ones run into their neighbours.
 `ConversationInWindowUiTest` checks the bubbles inside the real main window, where alone the ShellFX rule applies.
+
+Tags: windows, linux
+
+Covers:
+- req~conversation-view~1
+
+Needs: impl, utest
+
+### Conversation activity
+`dsn~conversation-activity~1`
+
+Under the bubbles the conversation lane shows what Claude says it is doing right now: the line under its spinner ("Pouncing… (53s · ↓ 852 tokens · …)", without the glyph) and, below it, the tip Claude shows there, if any.
+The transcript has neither — they exist only on Claude's screen — so `TerminalPane.screenTail` hands the pane the bottom 30 rows of the live terminal's text buffer, and `ClaudeActivity.of` finds the last line shaped like a spinner line (a glyph, words ending in "…", optional counters in parentheses) and a `⎿ Tip:` line right under it, joining its indented continuation lines.
+Only while the rows also hold "esc to interrupt" (in the spinner line or Claude's footer): a finished reply can end in a line of the same shape.
+`ConversationPane` reads it once a second while it is on screen, since the counters move; no spinner on the screen, or no live terminal for the session (a Claude run outside the app), shows nothing.
+No extra ssh round-trip: the mirror already carries the screen.
 
 Tags: windows, linux
 

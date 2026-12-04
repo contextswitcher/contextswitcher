@@ -6,6 +6,28 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions are release dates ([CalVer](https://calver.org/), `YYYY-MM-DD`), tagged `v<date>` on GitHub.
 Changes collect under *Unreleased* until the next morning's automatic release turns them into that day's version.
 
+## [Unreleased]
+
+### Added
+
+- The documentation is a website at <https://contextswitcher.github.io/contextswitcher/>; the README presents the app and links there.
+- *Switch actions* has *PDFs*: a switch to the task shows them in SumatraPDF, moved to the current desktop first, so a thesis task opens its thesis. A relative path starts at the task's first local folder, and a `*` in the file name picks the newest match, such as `main-english - *.pdf`.
+- The *Conversation* tab shows under the bubbles what Claude is doing right now — its spinner line with time and tokens — and the tip Claude shows below it.
+- On Windows, a Cygwin/Git-Bash path (`/c/…`) pasted into the *Add category* wizard's folder fields, or on the clipboard as it opens, is converted to its Windows form.
+
+### Changed
+
+- *Add task*: in a category without its own directory, the first of the task's *Folders* (else the category's) becomes the *Claude folder*, and *Add local Claude* is then the default button — a pasted folder no longer leaves only a plain task.
+- *Switch actions* shows one collapsible section per action; the ones the task uses start open, and each title says how it is set (for example *Local folders · 2 entries*).
+
+### Fixed
+
+- The queue's empty input box reaches down to the next message instead of leaving an empty band under it.
+- The *Add category* wizard grows when the "No readable folder" hint appears, so its buttons are no longer cut off at the bottom.
+- On Windows, *start* in the terminal of a plain task just added gives Claude the task's description as its first prompt (asked after the folder-trust question) instead of starting an empty session that lost what was typed.
+- Clearing the search with its ✕ keeps the selected task in view, at the same height as it was among the matches.
+- A multi-line task title (a description from *Add task*) keeps its line breaks when the *Configuration* form is saved or *Rename* is confirmed unchanged, instead of being glued together word to word.
+
 ## [2026-12-04] - 2026-12-04
 
 ### Changed
@@ -643,6 +665,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 - *Restart to update* in the "What's new" window works while "Checking remote …" is still running.
 - "Review comments sync" no longer queues qodo findings with a stack of repeated "The issue below was found during a code review…" lines: the preamble is stripped again now that qodo writes its headings without `##`.
 
+[Unreleased]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-04...main
 [2026-12-04]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-03...v2026-12-04
 [2026-12-03]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-01...v2026-12-03
 [2026-12-01]: https://github.com/contextswitcher/contextswitcher/compare/v2026-11-30...v2026-12-01

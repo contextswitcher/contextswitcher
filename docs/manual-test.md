@@ -110,7 +110,7 @@ New checklist items for pure-UI behavior (dialogs, key chords, list filtering) s
 
 ## Firefox extension ([#30](https://github.com/contextswitcher/contextswitcher-private/issues/30), [#31](https://github.com/contextswitcher/contextswitcher-private/issues/31))
 
-Load per [extension/firefox/README.md](../extension/firefox/README.md)
+Load per [extension/firefox/README.md](https://github.com/contextswitcher/contextswitcher/blob/main/extension/firefox/README.md)
 (temporary add-on, options page gets `wsPort`/`wsToken` from `settings.yaml`).
 
 - [x] Extension connects (no browser chip timeout on the next switch).
@@ -436,7 +436,7 @@ Load per [extension/firefox/README.md](../extension/firefox/README.md)
       `Claude started in <dir>.`
       Watch for the prompt arriving intact — a `"` in the description is the
       risky part (`cmd` re-parses the quotes).
-- [ ] **Claude folder** (`dsn~task-create-claude-folder~4`): in a category with
+- [ ] **Claude folder** (`dsn~task-create-claude-folder~5`): in a category with
       `workspacesRoot:`, type a description → the *Claude folder* field shows
       `<root>` and stays so while typing; create the task → Claude starts in
       the root, and the task's `folder:` names it. In a category without any directory (e.g. one with
@@ -883,7 +883,7 @@ Precondition: a task with `remote` + `tmux` pointing at a live Claude window; th
 - [ ] Type into the top box, press Enter three times → card appears with the
       trailing blank lines stripped, caret back in the emptied add box;
       pressing Enter three times into an empty box does nothing.
-- [ ] **Ctrl+Enter three times sends** (`dsn~message-queue-ui~30`): type into the
+- [ ] **Ctrl+Enter three times sends** (`dsn~message-queue-ui~31`): type into the
       add box, press Ctrl+Enter three times in a row → the message stays in the
       box for the first two presses (light green, then a shade more), and the
       third queues **and** sends it — it lands in the Claude input, is submitted,
@@ -894,13 +894,13 @@ Precondition: a task with `remote` + `tmux` pointing at a live Claude window; th
       send to."; on a **suspended** task it arms the message instead and says
       the chat is being resumed.
       *(Automated up to the send: `QueueComposeKeysUiTest`, MADR 0014.)*
-- [ ] **The sending box is locked** (`dsn~message-queue-ui~30`): send a card to a
+- [ ] **The sending box is locked** (`dsn~message-queue-ui~31`): send a card to a
       slow remote → while "Sending…" stands, typing into that card does nothing
       and its send button is disabled; on success the card is gone, and after a
       failure the box takes edits again for a retry.
       *(Automated on the after-failure half: `QueueComposeKeysUiTest`, MADR 0014.)*
 - [ ] Edit a middle card, click elsewhere → reopen the task → the edit stuck.
-- [ ] **A send survives a task switch** (`dsn~message-queue-ui~30`): click a
+- [ ] **A send survives a task switch** (`dsn~message-queue-ui~31`): click a
       card's send button and immediately select another task in the list →
       once the send finishes, switch back → the message is gone from the queue
       and shows in the last-sent box (it used to stay queued forever).
@@ -1427,6 +1427,7 @@ Needs the debug APK on a tablet (e.g. Lenovo Idea Tab) with synced tasks.
 - [ ] The text is in a serif font (Source Serif, also where it is not installed), code monospace; switch the theme → colors follow.
 - [ ] Turn the mouse wheel one notch over a long reply (Windows) → the chat moves a few lines, not a whole message.
 - [ ] Hold `Ctrl` and turn the wheel over the chat → the text grows or shrinks, tables still fit their bubble and the gaps grow along; `Ctrl`+`0` (after a click into the chat) puts the size back; restart the app → the size is kept.
+- [ ] Send Claude a message and open the Conversation tab while it works → under the bubbles a line like *Pouncing… (12s · ↓ 300 tokens · …)* counts up, with Claude's tip below it when the terminal shows one; both go when the reply is done.
 - [ ] Select another task → the Conversation tab shows that task's chat at once (its earlier content if it was open before, else *Reading the conversation …*), never the previous task's for seconds.
 
 ## Android conversation page (`dsn~android-conversation~3`)

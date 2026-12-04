@@ -626,6 +626,10 @@
 .chat-pane .message-table-cell {
     -fx-padding: 0.3em 1em 0.3em 0;
 }
+/* Claude's spinner line and tip under the bubbles. */
+.conversation-activity {
+    -fx-padding: 0.2em 1em 0.2em 1em;
+}
 /* The chat's reading font (ConversationPane) is not for code. */
 .chat-pane .span-code,
 .chat-pane .line-code-block {

@@ -1,0 +1,65 @@
+site_name: ContextSwitcher
+site_url: https://contextswitcher.github.io/contextswitcher/
+repo_url: https://github.com/contextswitcher/contextswitcher
+edit_uri: edit/experimental/docs/
+theme:
+  name: material
+  custom_dir: overrides
+  # The fonts come with the site, see stylesheets/fonts.css.
+  font: false
+  # A copy of extension/firefox/icon.svg: the site serves only what lies below docs/.
+  logo: logo.svg
+  favicon: logo.svg
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - search.highlight
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle:
+        icon: material/brightness-7
+        name: Dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle:
+        icon: material/brightness-4
+        name: Light mode
+extra_css:
+  - stylesheets/fonts.css
+  - stylesheets/header.css
+markdown_extensions:
+  - tables
+  - toc:
+      permalink: true
+  - admonition
+  - pymdownx.superfences
+validation:
+  anchors: warn
+nav:
+  - Overview: index.md
+  - Getting started:
+      - installing.md
+      - first-steps.md
+  - Guide:
+      - window.md
+      - tasks.md
+      - categories.md
+      - switching.md
+      - terminal.md
+      - message-queue.md
+      - finding.md
+      - settings.md
+      - claude-status.md
+      - browser-extension.md
+      - backup.md
+      - android.md
+      - troubleshooting.md
+  - Project:
+      - background.md
+      - manual-test.md
+      - Requirements: requirements/README.md
+      - Decisions: decisions/README.md
+      - related-work.md
+      - related-work-agentic.md

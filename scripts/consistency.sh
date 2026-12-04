@@ -12,17 +12,17 @@ grep -rhoE '^`(feat|req|dsn)~[a-z0-9-]+~[0-9]+`' docs/requirements/*.md | tr -d 
 
 # 1. Spec ids cited in living prose exist at that revision.
 # CHANGELOG.md and the MADRs are history: they cite the revision current when written.
-for f in README.md docs/manual-test.md docs/requirements/*.md; do
+for f in README.md docs/*.md docs/requirements/*.md; do
   grep -noE '`(feat|req|dsn)~[a-z0-9-]+~[0-9]+`' "$f" | tr -d '`' | sort -u | while IFS=: read -r line id; do
     grep -qx "$id" "$defined" || finding "stale spec id" "$f:$line $id"
   done
 done
 
-# 2. Every settings key the app knows is documented in the README's settings block, and vice versa.
+# 2. Every settings key the app knows is documented in the settings block of docs/settings.md, and vice versa.
 catalog=$(grep -oE 'new Option\("[a-zA-Z]+"' core/src/main/java/com/contextswitcher/config/SettingsCatalog.java | grep -oE '"[a-zA-Z]+"' | tr -d '"' | sort -u)
-readme=$(awk '/^## Settings/,/^### /' README.md | grep -oE '^[a-zA-Z]+:' | tr -d : | sort -u)
-comm -23 <(echo "$catalog") <(echo "$readme") | while read -r k; do finding "settings key missing from README" "$k"; done
-comm -13 <(echo "$catalog") <(echo "$readme") | while read -r k; do finding "README settings key unknown to SettingsCatalog" "$k"; done
+readme=$(awk '/^# Settings/,/^## /' docs/settings.md | grep -oE '^[a-zA-Z]+:' | tr -d : | sort -u)
+comm -23 <(echo "$catalog") <(echo "$readme") | while read -r k; do finding "settings key missing from docs/settings.md" "$k"; done
+comm -13 <(echo "$catalog") <(echo "$readme") | while read -r k; do finding "docs/settings.md settings key unknown to SettingsCatalog" "$k"; done
 
 # 3. Relative Markdown links and images resolve.
 for f in README.md docs/*.md docs/requirements/*.md docs/decisions/*.md extension/*/README.md; do
@@ -41,7 +41,7 @@ for f in docs/decisions/[0-9]*.md; do
   grep -q "$(basename "$f")" docs/decisions/README.md || finding "MADR not in index" "$f"
 done
 
-# 5. `just` recipes the README names exist.
+# 5. `just` recipes the README and the documentation name exist.
 grep -oE '`just [a-z-]+' README.md CLAUDE.md docs/*.md | grep -oE '[a-z-]+$' | sort -u | while read -r r; do
   grep -qE "^$r:" justfile || finding "README names an unknown just recipe" "$r"
 done

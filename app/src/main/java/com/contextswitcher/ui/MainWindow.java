@@ -248,7 +248,7 @@ public class MainWindow {
     /// a pane keyed by task id can re-key instead of reading the new id as a
     /// task switch — the queue pane and its half-typed add box
     /// ([QueuePane#taskRenamed]). No-op until [#setOnTaskRenamed] wires it.
-    // [impl->dsn~message-queue-ui~30]
+    // [impl->dsn~message-queue-ui~31]
     private BiConsumer<String, String> onTaskRenamed = (fromId, toId) -> { };
     private final ObservableSet<String> folders;
     private final Consumer<Task> onSwitch;
@@ -315,7 +315,7 @@ public class MainWindow {
     private final TerminalPane terminal;
     /// The message-queue pane's node (built by `Main`, [QueuePane]), shown
     /// below the editor in the right lane.
-    // [impl->dsn~message-queue-ui~30]
+    // [impl->dsn~message-queue-ui~31]
     private final Node queueNode;
     /// When a character was last typed anywhere in the queue pane
     /// (`System.nanoTime`); [#queueFieldFocused] only counts typing this recent.
@@ -1069,6 +1069,12 @@ public class MainWindow {
     private @Nullable String lastSubmittedInput;
     private @Nullable String lastSubmittedClip;
     private boolean lastSubmissionFailed;
+    /// The description each plain task created in this run was typed with,
+    /// by task id, until a Claude session is first started for it from the
+    /// terminal placeholder — which then takes it as the initial prompt
+    /// instead of starting an empty session ([#takeUnsentDescription]).
+    // [impl->dsn~owned-start-sends-description~1]
+    private final Map<String, String> unsentDescriptions = new HashMap<>();
     /// Group name whose header to select once its row appears in the next
     /// [#rebuildRows]: a just-created category whose folder the watcher has not
     /// delivered yet. Takes priority over [#pendingSelectionId] so the new
@@ -1457,7 +1463,7 @@ public class MainWindow {
         VBox.setVgrow(listStack, Priority.ALWAYS);
 
         // The notes editor; the task's message queue docks below it by default.
-        // [impl->dsn~message-queue-ui~30]
+        // [impl->dsn~message-queue-ui~31]
         Node editorNode = editorPane();
 
         // Clicking anywhere in a pane that belongs to the previewed task — the
@@ -1558,6 +1564,7 @@ public class MainWindow {
         // Configuration. They share the one raw editor.
         // [impl->dsn~task-field-form~7]
         ConfigFormPane switchActions = formPane("switch-actions", FrontmatterCatalog::isSwitchAction);
+        switchActions.useSections();
         ConfigFormPane pane = formPane("config", field -> !FrontmatterCatalog.isSwitchAction(field));
         selectOnClick.accept(switchActions.getRoot());
         selectOnClick.accept(pane.getRoot());
@@ -2109,9 +2116,11 @@ public class MainWindow {
         if (text.strip().isEmpty()) {
             searchHits = Set.of();
             searchPending = false;
+            double offset = selectedRowOffset();
             rebuildRows();
             restoreSelectionBeforeSearch();
             updateMatchLabel();
+            keepSelectedRowAt(offset);
             return;
         }
         // A changed query empties the list until its hits land: showing the
@@ -3756,7 +3765,11 @@ public class MainWindow {
         dialog.setTitle("Rename task");
         dialog.setHeaderText("New title for " + task.id() + ".md");
         dialog.setContentText("Title");
-        dialog.showAndWait().map(String::strip).filter(title -> !title.isEmpty()).ifPresent(title -> {
+        // A multi-line title comes back glued from the one-line field; left
+        // as it was, the file keeps it. [impl->dsn~task-title-line-breaks~1]
+        dialog.showAndWait().map(String::strip).filter(title -> !title.isEmpty())
+                .filter(title -> !TaskFileParser.keepLineBreaks(title, task.title()).equals(task.title()))
+                .ifPresent(title -> {
             String fileName = task.id() + ".md";
             String content = files.read(fileName);
             if (content == null) {
@@ -3997,7 +4010,7 @@ public class MainWindow {
         // Where `Add local Claude` starts the session — its own field, apart
         // from the Folders above, which are only context. Suggested from the
         // category (its workdir, else its workspaces root) until typed into.
-        // [impl->dsn~task-create-claude-folder~4]
+        // [impl->dsn~task-create-claude-folder~5]
         TextField claudeFolderField = new TextField();
         claudeFolderField.setId("add-task-claude-folder");
         claudeFolderField.setPromptText("Folder a local Claude starts in");
@@ -4010,8 +4023,12 @@ public class MainWindow {
                 claudeFolderTyped[0] = !text.isBlank();
             }
         });
+        // A category naming no directory falls back to the Folders typed or
+        // pasted for the task, else its own folders — no need to type the
+        // same folder twice.
         Supplier<String> suggestedClaudeFolder = () -> Objects.requireNonNullElse(
-                TaskContextFields.claudeFolder(groupDefaults(categoryBox.getValue())), "");
+                TaskContextFields.claudeFolder(groupDefaults(categoryBox.getValue()),
+                        TaskContextFields.folders(foldersField.getText())), "");
         Supplier<String> effectiveClaudeFolder = () -> {
             String typed = claudeFolderField.getText() == null ? "" : claudeFolderField.getText().strip();
             return typed.isEmpty() ? suggestedClaudeFolder.get() : typed;
@@ -4028,6 +4045,7 @@ public class MainWindow {
         };
         suggestClaudeFolder.run();
         categoryBox.valueProperty().addListener((obs, old, value) -> suggestClaudeFolder.run());
+        foldersField.textProperty().addListener((obs, old, value) -> suggestClaudeFolder.run());
         Label claudeFolderLabel = new Label("Claude folder:");
         contextGrid.addRow(4, claudeFolderLabel, claudeFolderField);
         noteHint.getStyleClass().add(Styles.TEXT_MUTED);
@@ -4162,16 +4180,21 @@ public class MainWindow {
                                     + "\", hosted by this app's terminal pane."
                             : "Local Claude opens a tmux window in \"" + claudeFolder
                                     + "\"; attach with tmux attach -t 0.")
-                    : "Add local Claude needs a Claude folder — type one, or set workspacesRoot/workdir"
-                            + " (and no remote) in the category's CS config.");
+                    : "Add local Claude needs a Claude folder — type one or a Folder, or set"
+                            + " workspacesRoot/workdir (and no remote) in the category's CS config.");
             remoteButton.setDisable(remote == null);
             localButton.setDisable(claudeFolder.isEmpty() || !agent.isClaude());
             // The default follows the category the task lands in: a local one
             // starts Claude locally, a group with its own `remote:` on that
-            // remote, an unconfigured group creates a plain file (the fallback
-            // remote from settings.yaml is offered, but not by default).
+            // remote; any other group starts Claude locally once a Claude
+            // folder is known (a Folder pasted for the task is one), and
+            // creates a plain file without one (the fallback remote from
+            // settings.yaml is offered, but not by default).
+            // [impl->dsn~task-create-claude-folder~5]
             Button defaultButton = localWorkdir != null && agent.isClaude() ? localButton
-                    : remoteFromGroup ? remoteButton : plainButton;
+                    : remoteFromGroup ? remoteButton
+                    : !claudeFolder.isEmpty() && agent.isClaude() ? localButton
+                    : plainButton;
             remoteButton.setDefaultButton(defaultButton == remoteButton);
             localButton.setDefaultButton(defaultButton == localButton);
             plainButton.setDefaultButton(defaultButton == plainButton);
@@ -4252,13 +4275,19 @@ public class MainWindow {
         } else if (clicked == localType && !claudeFolder.isEmpty()) {
             // The file-only task, its `folder:` the Claude folder
             // (dsn~group-config-apply~2), plus a local Claude in that folder.
-            // [impl->dsn~task-create-claude-folder~4]
+            // [impl->dsn~task-create-claude-folder~5]
             String taskId = createTitleTask(input, group, null, autoRemove.isSelected(), context, claudeFolder);
             if (taskId != null) {
                 onStartLocalClaude.start(taskId, claudeFolder, input, mode);
             }
         } else {
-            createTitleTask(input, group, null, autoRemove.isSelected(), context);
+            // Kept for a Claude started later from the placeholder: the plain
+            // task's title is only a lossy copy of the description.
+            // [impl->dsn~owned-start-sends-description~1]
+            String taskId = createTitleTask(input, group, null, autoRemove.isSelected(), context);
+            if (taskId != null && !contextsOnly) {
+                unsentDescriptions.put(taskId, input);
+            }
         }
         // A typed query would hide the new task (and its task-less category);
         // clear it so the row shows. Cancel above keeps the query.
@@ -4545,7 +4574,7 @@ public class MainWindow {
     }
 
     /// As above; a non-null `localFolder` (the local flow's Claude folder,
-    /// `dsn~task-create-claude-folder~4`) replaces the group's directory as
+    /// `dsn~task-create-claude-folder~5`) replaces the group's directory as
     /// the task's local `folder:`.
     private @Nullable String createTitleTask(String title, String group, @Nullable String notes,
             boolean autoRemove, UnaryOperator<String> context, @Nullable String localFolder) {
@@ -4622,6 +4651,15 @@ public class MainWindow {
     // [impl->dsn~task-create-retry-prefill~1]
     public void noteTaskCreationFailed() {
         lastSubmissionFailed = true;
+    }
+
+    /// The description the plain task `taskId` was created with in this run,
+    /// handed out once: the first Claude started for it gets it as its
+    /// initial prompt, later starts and resumes do not. Null for a task
+    /// created before the app came up, or one already started. FX thread.
+    // [impl->dsn~owned-start-sends-description~1]
+    public @Nullable String takeUnsentDescription(String taskId) {
+        return unsentDescriptions.remove(taskId);
     }
 
     /// Whether `entry` belongs to a switched-off host: its task's own
@@ -6621,6 +6659,47 @@ public class MainWindow {
         list.scrollTo(index);
     }
 
+    /// How far below the viewport's top the selected row's cell sits, or NaN
+    /// when no selected row is on screen.
+    private double selectedRowOffset() {
+        ListView<Object> list = taskList;
+        if (list == null || !(list.lookup(".virtual-flow") instanceof VirtualFlow<?> flow)) {
+            return Double.NaN;
+        }
+        int index = list.getSelectionModel().getSelectedIndex();
+        IndexedCell<?> first = flow.getFirstVisibleCell();
+        IndexedCell<?> last = flow.getLastVisibleCell();
+        if (index < 0 || first == null || last == null
+                || index < first.getIndex() || index > last.getIndex()) {
+            return Double.NaN;
+        }
+        IndexedCell<?> cell = flow.getVisibleCell(index);
+        return cell == null ? Double.NaN : cell.getLayoutY();
+    }
+
+    /// After clearing the search brought back the full list: puts the selected
+    /// row at `offset` below the viewport's top, where it sat among the hits
+    /// (clamped by the list's ends), or just into view when it was not on
+    /// screen (NaN).
+    // [impl->dsn~task-find~9]
+    private void keepSelectedRowAt(double offset) {
+        ListView<Object> list = taskList;
+        if (list == null) {
+            return;
+        }
+        int index = list.getSelectionModel().getSelectedIndex();
+        if (index < 0) {
+            return;
+        }
+        if (Double.isNaN(offset) || !(list.lookup(".virtual-flow") instanceof VirtualFlow<?> flow)) {
+            scrollRowIntoView(list, index);
+            return;
+        }
+        list.layout();
+        flow.scrollToTop(index);
+        flow.scrollPixels(-offset);
+    }
+
     private static boolean isSectionHeader(Object row) {
         return row instanceof GroupHeader || row instanceof LabelHeader
                 || row instanceof TaskListCell.DoneHeader;
@@ -6670,7 +6749,7 @@ public class MainWindow {
     }
 
     /// Wires the panes that follow a rename (see [#onTaskRenamed]).
-    // [impl->dsn~message-queue-ui~30]
+    // [impl->dsn~message-queue-ui~31]
     public void setOnTaskRenamed(BiConsumer<String, String> listener) {
         this.onTaskRenamed = listener;
     }
@@ -6692,7 +6771,7 @@ public class MainWindow {
         taskRenamer.accept(fromId, toId);
         // Before the selection below: the panes have to know the switch they
         // are about to be handed is this rename, not another task.
-        // [impl->dsn~message-queue-ui~30]
+        // [impl->dsn~message-queue-ui~31]
         onTaskRenamed.accept(fromId, toId);
         // Also before the selection: selecting the renamed task opens it in the
         // editor, and openInEditor first commits the forms and flushes the

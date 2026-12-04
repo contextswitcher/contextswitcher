@@ -91,6 +91,9 @@ final class ConfigFormPane {
     private Supplier<List<String>> categoryFolders = List::of;
     /// The browser's tab in view, for the forms built later on.
     private @Nullable String browserTab;
+    /// Expanded state per section title when the form is collapsible
+    /// sections ([#useSections]); null for a flat form.
+    private java.util.@Nullable Map<String, Boolean> sectionsExpanded;
 
     /// `id` prefixes the toolbar controls' ids (`config-raw-toggle`); `shows`
     /// picks the catalog fields of this pane. `rawEditor` is the editor lane's
@@ -156,6 +159,14 @@ final class ConfigFormPane {
 
     void setOnDetachToggle(Runnable toggle) {
         this.onDetachToggle = toggle;
+    }
+
+    /// Shows the form as one collapsible section per switch action, the
+    /// open/closed state kept for the session.
+    // [impl->dsn~switch-action-sections~1]
+    void useSections() {
+        sectionsExpanded = new java.util.HashMap<>();
+        reload(true);
     }
 
     void setOnRawShown(Runnable onRawShown) {
@@ -276,6 +287,9 @@ final class ConfigFormPane {
         ConfigForm built = new ConfigForm(fields, content, hosts.get(), desktops.get(), refreshDesktops, urlActions,
                 this::applyForm, categoryFolders.get());
         built.showBrowserTab(browserTab);
+        if (sectionsExpanded != null) {
+            built.collapsible(sectionsExpanded);
+        }
         form = built;
         scroll.setContent(built.render());
         root.setCenter(scroll);

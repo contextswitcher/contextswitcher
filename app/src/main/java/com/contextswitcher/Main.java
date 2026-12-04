@@ -74,6 +74,7 @@ import com.contextswitcher.local.BrowserWindowFocus;
 import com.contextswitcher.local.JetBrainsClientFocus;
 import com.contextswitcher.local.WindowsDesktopPin;
 import com.contextswitcher.local.LocalFolderFocus;
+import com.contextswitcher.local.SumatraPdf;
 import com.contextswitcher.local.ScreenWatch;
 import com.contextswitcher.config.KoppterSync;
 import com.contextswitcher.config.OneNoteBacklinks;
@@ -116,6 +117,7 @@ import com.contextswitcher.switching.LocalTerminalAction;
 import com.contextswitcher.switching.AutoPrLookup;
 import com.contextswitcher.switching.AutoPrPoller;
 import com.contextswitcher.switching.NoteFocusAction;
+import com.contextswitcher.switching.PdfViewerAction;
 import com.contextswitcher.switching.PrStateLookup;
 import com.contextswitcher.switching.PrStatePoller;
 import com.contextswitcher.switching.PrTitleLookup;
@@ -714,6 +716,12 @@ public class Main extends Application {
                                 }),
                         new LocalTerminalAction(new WindowsTerminalFocus(new LocalCommandRunner())),
                         explorerFolders,
+                        // [impl->dsn~pdf-viewer-action~1]
+                        new PdfViewerAction(task -> {
+                                    String content = files.read(task.id() + ".md");
+                                    return content == null ? List.of()
+                                            : TaskFileParser.frontmatterStrings(content, "pdfs");
+                                }, new SumatraPdf(new WindowsWindowMove(new LocalCommandRunner()))),
                         // Wait for the client window to appear (up to ~3 min at
                         // a 3 s cadence) so the chip stays a hourglass until the
                         // remote IDE is really up, not just launched.
@@ -1068,7 +1076,7 @@ public class Main extends Application {
         window.setTaskRenamer(repository::renamed);
         // …and the queue pane keeps the message being typed instead of filing
         // it under the id the task just left.
-        // [impl->dsn~message-queue-ui~30]
+        // [impl->dsn~message-queue-ui~31]
         window.setOnTaskRenamed(queuePane::taskRenamed);
         // [impl->dsn~start-claude-button~2]
         // [impl->dsn~setup-wizard~13]
@@ -5603,8 +5611,16 @@ public class Main extends Application {
                         : "No session running — start Claude in " + cwd + ".",
                 resume ? "resume" : "start",
                 () -> {
+                    // A plain task made in this run starts on what was typed
+                    // for it — the trust prompt of a new folder comes first,
+                    // and Claude runs the prompt once it is answered.
+                    // [impl->dsn~owned-start-sends-description~1]
+                    MainWindow main = this.window;
+                    String description = resume || main == null ? null
+                            : main.takeUnsentDescription(task.id());
                     terminal.startOwned(task.id(),
-                            LocalClaudeLauncher.ownedCommand("", null, session, resume,
+                            LocalClaudeLauncher.ownedCommand(
+                                    description == null ? "" : description, null, session, resume,
                                     ownedStatusSettings(task.id())), cwd);
                     if (!session.equals(recorded)) {
                         recordOwnedSession(files, task.id(), cwd, session);

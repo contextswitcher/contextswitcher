@@ -51,6 +51,19 @@ public class TaskFileParser {
         return FENCE.equals(line.stripTrailing());
     }
 
+    /// `edited`, unless it is `original` with nothing but its line breaks
+    /// lost — then `original`. A one-line `TextField` deletes every line
+    /// break of the text it is given, so a multi-line title (an Add-task
+    /// description) shown in one and saved unchanged came back with its
+    /// lines glued together, word to word (field report 2026-12-04).
+    // [impl->dsn~task-title-line-breaks~1]
+    public static String keepLineBreaks(String edited, @Nullable String original) {
+        if (original == null || original.indexOf('\n') < 0 && original.indexOf('\r') < 0) {
+            return edited;
+        }
+        return edited.strip().equals(original.replaceAll("[\r\n]", "").strip()) ? original : edited;
+    }
+
     /// A string serialized as a single-line YAML scalar — SnakeYAML decides
     /// quoting and escaping — for textual insertion into frontmatter
     /// templates (which keep their comments, so no document round-trip).

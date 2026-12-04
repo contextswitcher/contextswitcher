@@ -161,6 +161,32 @@ class ConversationPaneUiTest {
         assertThat(gaps[1]).isGreaterThan(gaps[0]);
     }
 
+    // [utest->dsn~conversation-activity~1]
+    @Test
+    void claudesSpinnerLineAndTipShowUnderTheBubblesWhileItWorks() throws Exception {
+        var source = new TerminalSession.ReplySource("devbox",
+                new Task.ClaudeConfig("/home/o/repo", "busy", null, null), "busy");
+        List<String> screen = new ArrayList<>(List.of("✻ Pouncing… (53s · ↓ 852 tokens)", "  ⎿  Tip: run /help", "  ⏵⏵ auto mode on · esc to interrupt"));
+        javafx.scene.control.Label activity = (javafx.scene.control.Label) scene.lookup("#conversation-activity");
+        javafx.scene.control.Label tip = (javafx.scene.control.Label) scene.lookup("#conversation-tip");
+        String[] working = new String[2];
+        boolean[] idle = new boolean[2];
+        onFx(() -> {
+            pane.setScreen(() -> screen);
+            pane.show(source, "working");
+            pane.refreshActivity();
+            working[0] = activity.isVisible() ? activity.getText() : null;
+            working[1] = tip.isVisible() ? tip.getText() : null;
+            screen.clear();
+            pane.refreshActivity();
+            idle[0] = activity.isVisible();
+            idle[1] = tip.isVisible();
+        });
+
+        assertThat(working).containsExactly("Pouncing… (53s · ↓ 852 tokens)", "Tip: run /help");
+        assertThat(idle).containsExactly(false, false);
+    }
+
     // [utest->dsn~conversation-rendering~4]
     @Test
     void ctrlWheelZoomsTheChatAndCtrlZeroPutsItBack() throws Exception {

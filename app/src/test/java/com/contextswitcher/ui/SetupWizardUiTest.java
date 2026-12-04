@@ -409,6 +409,11 @@ class SetupWizardUiTest {
                 .filter(Label::isVisible), "missing-folder hint");
         awaitPresent(() -> FX_ROBOT.selectNodes(javafx.scene.control.Button.class, "#setup-checkup")
                 .fetchOptional().filter(javafx.scene.control.Button::isDisabled), "checkup disabled");
+        // The hint's extra line grows the window instead of pushing the
+        // buttons out of it.
+        awaitPresent(() -> FX_ROBOT.selectNodes(javafx.scene.control.Button.class, "#setup-checkup")
+                .fetchOptional().filter(button -> button.localToScene(button.getLayoutBounds()).getMaxY()
+                        <= button.getScene().getHeight()), "buttons inside the window");
         type(field("#setup-folder"), path);
         assertThat(field("#setup-folder-name").getText()).isEqualTo("my-paper");
         awaitPresent(() -> FX_ROBOT.selectNodes(Label.class, "#setup-folder-missing").fetchOptional()

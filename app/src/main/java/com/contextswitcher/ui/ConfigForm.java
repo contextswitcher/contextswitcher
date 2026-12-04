@@ -17,6 +17,7 @@ import com.contextswitcher.tasks.Frontmatter;
 import com.contextswitcher.tasks.FrontmatterCatalog;
 import com.contextswitcher.tasks.FrontmatterCatalog.Field;
 import com.contextswitcher.tasks.Task;
+import com.contextswitcher.tasks.TaskFileParser;
 import com.contextswitcher.tasks.TaskTags;
 
 import javafx.collections.FXCollections;
@@ -25,7 +26,9 @@ import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
+import javafx.scene.control.TitledPane;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
@@ -63,6 +66,20 @@ final class ConfigForm {
     private final @Nullable BrowserUrlActions urlActions;
     /// Saves the form right away, for a change that takes no focus with it.
     private final Runnable save;
+    /// The text fields' seeds, by key: a one-line field deletes the line
+    /// breaks of a multi-line value, and an unchanged field writes the seed
+    /// back instead of that glued copy ([TaskFileParser#keepLineBreaks]).
+    // [impl->dsn~task-title-line-breaks~1]
+    private final Map<String, String> stringSeeds = new LinkedHashMap<>();
+    /// Every field's start value ([#seeds]), which decides whether a section
+    /// is in use.
+    private Map<String, Object> seeds = Map.of();
+    /// The top-level keys of the file's frontmatter, machine variants
+    /// (`folders-<host>`) included.
+    private Set<String> fileKeys = Set.of();
+    /// Expanded state per section title, kept across rebuilds by the pane;
+    /// null renders the form flat, a header per catalog section.
+    private @Nullable Map<String, Boolean> sectionsExpanded;
 
     /// The form for `fields`, its controls seeded from `content`'s frontmatter;
     /// `hosts` are the destinations a host field offers, `desktops` the names
@@ -103,11 +120,18 @@ final class ConfigForm {
     /// keyed by the field's key.
     private Map<String, Region> buildControls(String content, List<String> hosts) {
         Map<String, Object> seeds = seeds(fields, content);
+        this.seeds = seeds;
+        this.fileKeys = Frontmatter.parse(content).keySet();
         Map<String, Region> controls = new LinkedHashMap<>();
         for (Field field : fields) {
             Object seed = seeds.get(field.key());
             Region control = switch (field.type()) {
-                case STRING -> new TextField((String) seed);
+                case STRING -> {
+                    if (seed instanceof String text) {
+                        stringSeeds.put(field.key(), text);
+                    }
+                    yield new TextField((String) seed);
+                }
                 case DESKTOP -> {
                     TextField text = new TextField((String) seed);
                     showDesktops = Suggestions.install(text, () -> desktops);
@@ -179,6 +203,9 @@ final class ConfigForm {
     /// of a single section (a task's switch actions) goes without the header:
     /// its pane's tab already names it.
     Node render() {
+        if (sectionsExpanded != null) {
+            return renderSections(sectionsExpanded);
+        }
         VBox root = new VBox(2);
         root.setPadding(new Insets(6, 10, 6, 10));
         boolean headers = fields.stream().map(Field::group).distinct().count() > 1;
@@ -188,26 +215,96 @@ final class ConfigForm {
                 group = field.group();
                 root.getChildren().add(FieldForm.section(group, root.getChildren().isEmpty()));
             }
-            Region control = controls.get(field.key());
-            Node row = switch (field.type()) {
-                case DESKTOP -> FieldForm.row(field.label(), field.help(), control,
-                        desktopRefresh(control), copyButton(control));
-                case STRING, HOST -> FieldForm.row(field.label(), field.help(), control, copyButton(control));
-                case LIST -> urlActions != null && field.key().equals("browser.urls")
-                        ? FieldForm.rowWithCaptionActions(field.label(), field.help(), control,
-                                urlButtons((ListFieldEditor) control, urlActions))
-                        : FieldForm.row(field.label(), field.help(), control);
-                default -> FieldForm.row(field.label(), field.help(), control);
-            };
-            // A section's settings show only while its checkbox (`terminal`, `intellij`) is ticked:
-            // unticking drops them from the file anyway.
-            if (field.parent() != null && controls.get(field.parent()) instanceof CheckBox section) {
-                row.visibleProperty().bind(section.selectedProperty());
-                row.managedProperty().bind(section.selectedProperty());
-            }
-            root.getChildren().add(row);
+            root.getChildren().add(row(field));
         }
         return root;
+    }
+
+    /// Renders the form as one collapsible section per switch action
+    /// ([FrontmatterCatalog#switchActionSection]) instead of a flat list:
+    /// a section in use starts expanded, an unused one collapsed, and a
+    /// section the user opened or closed stays so (`expanded`, keyed by title).
+    // [impl->dsn~switch-action-sections~1]
+    void collapsible(Map<String, Boolean> expanded) {
+        this.sectionsExpanded = expanded;
+    }
+
+    private Node renderSections(Map<String, Boolean> expanded) {
+        VBox root = new VBox(4);
+        root.setPadding(new Insets(6, 10, 6, 10));
+        Map<String, List<Field>> sections = new LinkedHashMap<>();
+        for (Field field : fields) {
+            sections.computeIfAbsent(FrontmatterCatalog.switchActionSection(field.key()),
+                    title -> new ArrayList<>()).add(field);
+        }
+        sections.forEach((title, members) -> {
+            VBox body = new VBox(2);
+            for (Field field : members) {
+                Node row = row(field);
+                // A lone field named like its section needs no caption of its own.
+                if (members.size() == 1 && field.label().equals(title) && row instanceof VBox box
+                        && !box.getChildren().isEmpty() && box.getChildren().getFirst() instanceof Label) {
+                    box.getChildren().removeFirst();
+                }
+                body.getChildren().add(row);
+            }
+            String state = inUse(members);
+            TitledPane section = new TitledPane(state.isEmpty() ? title : title + "  ·  " + state, body);
+            section.setId("section-" + title.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]+", "-"));
+            section.setAnimated(false);
+            section.setExpanded(expanded.getOrDefault(title, !state.isEmpty()));
+            section.expandedProperty().addListener((obs, was, now) -> expanded.put(title, now));
+            root.getChildren().add(section);
+        });
+        return root;
+    }
+
+    /// How a section is in use, for its title: the number of entries of a
+    /// list, `on` for a ticked action, `set` for a filled field or a
+    /// machine-scoped variant (`folders-<host>`, which the form does not
+    /// show); empty when unused.
+    private String inUse(List<Field> members) {
+        for (Field field : members) {
+            Object seed = seeds.get(field.key());
+            if (seed instanceof List<?> list && !list.isEmpty()) {
+                return list.size() == 1 ? "1 entry" : list.size() + " entries";
+            }
+            if (Boolean.TRUE.equals(seed)) {
+                return "on";
+            }
+            if (seed instanceof String text && !text.isBlank() && field.type() != FrontmatterCatalog.Type.ENUM) {
+                return "set";
+            }
+        }
+        for (Field field : members) {
+            String top = field.parent() == null ? field.key() : field.parent();
+            if (fileKeys.stream().anyMatch(key -> key.startsWith(top + "-"))) {
+                return "set for a machine";
+            }
+        }
+        return "";
+    }
+
+    /// One field's row, its control in place.
+    private Node row(Field field) {
+        Region control = controls.get(field.key());
+        Node row = switch (field.type()) {
+            case DESKTOP -> FieldForm.row(field.label(), field.help(), control,
+                    desktopRefresh(control), copyButton(control));
+            case STRING, HOST -> FieldForm.row(field.label(), field.help(), control, copyButton(control));
+            case LIST -> urlActions != null && field.key().equals("browser.urls")
+                    ? FieldForm.rowWithCaptionActions(field.label(), field.help(), control,
+                            urlButtons((ListFieldEditor) control, urlActions))
+                    : FieldForm.row(field.label(), field.help(), control);
+            default -> FieldForm.row(field.label(), field.help(), control);
+        };
+        // A section's settings show only while its checkbox (`terminal`, `intellij`) is ticked:
+        // unticking drops them from the file anyway.
+        if (field.parent() != null && controls.get(field.parent()) instanceof CheckBox section) {
+            row.visibleProperty().bind(section.selectedProperty());
+            row.managedProperty().bind(section.selectedProperty());
+        }
+        return row;
     }
 
     /// Highlights the `browser.urls` entry of the browser's tab in view (null:
@@ -382,7 +479,11 @@ final class ConfigForm {
     String mergeInto(String content) {
         Map<String, @Nullable Object> values = new LinkedHashMap<>();
         for (Field field : fields) {
-            values.put(field.key(), read(field, controls.get(field.key())));
+            Object value = read(field, controls.get(field.key()));
+            if (value instanceof String text) {
+                value = TaskFileParser.keepLineBreaks(text, stringSeeds.get(field.key()));
+            }
+            values.put(field.key(), value);
         }
         return merge(content, fields, values);
     }

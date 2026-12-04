@@ -896,6 +896,21 @@ Covers:
 
 Needs: impl, utest
 
+### A multi-line title keeps its line breaks
+`dsn~task-title-line-breaks~1`
+
+A task's title is the Add-task description, which may span several lines (`dsn~task-create-ui~15`).
+JavaFX's one-line `TextField` deletes every line break of the text it is given, so the *Configuration* form's title field and the *Rename* dialog showed such a title glued together — word to word, `…language-serverBitte schreib…` — and any save of the form wrote that copy back (field report 2026-12-04).
+`TaskFileParser.keepLineBreaks` therefore keeps the original whenever the edited text is the original minus its line breaks: the form writes the seed of an unchanged text field back (`ConfigForm.mergeInto`), and *Rename* with the text left alone changes nothing.
+A title actually edited in either place is saved as typed, on one line.
+
+Tags: windows, linux
+
+Covers:
+- req~task-rename~2
+
+Needs: impl, utest
+
 ### Toggle status via textual replacement
 `dsn~task-status-cycle~2`
 
@@ -997,6 +1012,7 @@ The session is optional (`~1`→`~2`): someone who does not use Claude for that 
 For the same person the local check on page one is no longer a wall: after *Next* found Claude (or tmux) missing once, the verdict says so, and *Next* once more checks again and moves on either way; the last page then starts with the session unticked.
 For a session on this machine the folder must be an existing, readable directory (`~2`→`~3`): otherwise *Finish* and *Finish and check up* stay disabled and a hint under the field says so; a remote or WSL folder is not checked, that would take a round-trip.
 A folder of this machine on the clipboard as the wizard opens — one line, optionally in the double quotes of Windows' *Copy as path*, an absolute path to an existing directory (`SetupWizard.clipboardFolder`), say `c:\git-repositories\git.overleaf.com\6aad3ebf9a43af8873645708` — is what the wizard was opened for; so is a single folder copied as a file (Explorer's Ctrl+C on the folder, no text): page one preselects *this machine*, and the last page opens on *A local folder* with the path in the folder field.
+On Windows, for a session on this machine, a Cygwin/Git-Bash path (`/c/…`, `/cygdrive/c/…`, `/mnt/c/…`) — on the clipboard as the wizard opens, or pasted into the folder or workspaces-root field — becomes its Windows form (`ListFieldEditor.windowsPath`), as in a task's folder list (`dsn~task-field-form~7`).
 
 Tags: windows, linux
 
@@ -1741,8 +1757,8 @@ Needs: impl, utest
 The toolbar add menu's `Add task…` item (`dsn~task-list-toolbar~3`) — and a category's `Add task…` row, passing its group — open `MainWindow.addTask(group)`: one dialog with a single field whose content decides the mode, the label under it live-reflecting it (`Title` vs `from PR/MR URL`, `PrTitleLookup.isPrOrMrUrl`).
 The field is a small multi-line area, not a single-line `TextField`: a live task's input is a free-form multi-sentence description (`dsn~task-create-live~8`), and with a single-line field every plain Enter fired the dialog's default button — submitting a half-typed description mid-sentence.
 Enter therefore inserts a newline (the area consumes it before the default button sees it); three plain Enters in a row — or three Ctrl+Enters, which fired the button on the first press until `~11` — trigger the default button, and Shift+Enter inserts a newline too:
-the queue boxes' compose chords, installed by the shared `QueuePane.installComposeKeys` (`dsn~message-queue-ui~30`) so the dialog and the queue advance in sync per `req~compose-key-conventions~5`; a muted hint under the field names the keys.
-The field also takes the queue boxes' attachment affordances (`QueuePane.installAttachments`, `dsn~message-queue-ui~30`): files dragged from the OS and pasted clipboard images are stored under the local attachments dir and referenced as `[file: …]`/`[image: …]` markers in the description — the live-task prompt delivery uploads them and rewrites the markers to their remote paths like any queued message (`dsn~task-from-pr~6`), so Claude can read an attached spec right from the initial prompt; in the task file's title and Notes the markers keep pointing at the local copies.
+the queue boxes' compose chords, installed by the shared `QueuePane.installComposeKeys` (`dsn~message-queue-ui~31`) so the dialog and the queue advance in sync per `req~compose-key-conventions~5`; a muted hint under the field names the keys.
+The field also takes the queue boxes' attachment affordances (`QueuePane.installAttachments`, `dsn~message-queue-ui~31`): files dragged from the OS and pasted clipboard images are stored under the local attachments dir and referenced as `[file: …]`/`[image: …]` markers in the description — the live-task prompt delivery uploads them and rewrites the markers to their remote paths like any queued message (`dsn~task-from-pr~6`), so Claude can read an attached spec right from the initial prompt; in the task file's title and Notes the markers keep pointing at the local copies.
 `Ctrl+T` opens the same dialog from anywhere in the main window (a capture-phase scene filter like `Ctrl+F`'s, `dsn~task-find~9`, so the terminal pane does not swallow it as ^T).
 A **Category** combo box at the top of the dialog picks the group the task lands in, pre-selected with the group it was opened for; choosing another re-evaluates the hints, the enabled buttons and the default button below for that group.
 Its entries are grouped by desktop and narrowed by host (`dsn~task-create-category-pick~1`).
@@ -1754,8 +1770,8 @@ Any http(s) URL **mentioned inside** the description (rather than pasted alone, 
 Under the field sit the model and effort pickers (`dsn~claude-mode-select~3`), pre-selected with the last pick (a fresh install starts on "as is"): they reach the fresh chat as `/model`/`/effort` ahead of the context prompt, for the live-task and the PR flow alike (`Add plain task` starts no chat, so they are ignored).
 The dialog offers an explicit choice of four buttons, in this order: `Add plain task`, `Add remote Claude`, `Add local Claude`, and `Cancel`.
 `Add remote Claude` is enabled whenever a remote resolves: the group's `CONTEXTSWITCHER.md` `remote`, else the app's first configured remote (settings `remotes`), the same fallback `openGroupConfig` uses to pre-fill a new CS config — so a folder without a CS config still offers it.
-`Add local Claude` is enabled whenever the dialog's **Claude folder** is filled (`dsn~task-create-claude-folder~4`) — which a **local category**, a group whose CS config sets a `workspacesRoot`/`workdir` but **no** `remote` (the lightweight, no-tmux half of a local/remote group pair, `dsn~task-create-local~5`), fills by itself.
-The default (Ctrl+Enter) button follows the category the task lands in: a local category defaults to `Add local Claude`, a group with its own `remote:` to `Add remote Claude`, and a group with neither (including the root) to `Add plain task` — the settings.yaml fallback remote keeps the remote button enabled but no longer makes it the default, since it is a fallback, not a statement about this category.
+`Add local Claude` is enabled whenever the dialog's **Claude folder** is filled (`dsn~task-create-claude-folder~5`) — which a **local category**, a group whose CS config sets a `workspacesRoot`/`workdir` but **no** `remote` (the lightweight, no-tmux half of a local/remote group pair, `dsn~task-create-local~5`), fills by itself.
+The default (Ctrl+Enter) button follows the category the task lands in: a local category defaults to `Add local Claude`, a group with its own `remote:` to `Add remote Claude`, and a group with neither (including the root) to `Add local Claude` while the Claude folder holds one — a Folder given for the task suffices (`dsn~task-create-claude-folder~5`) — else to `Add plain task` — the settings.yaml fallback remote keeps the remote button enabled but no longer makes it the default, since it is a fallback, not a statement about this category.
 A hint under the field states the remote and its source (group default vs configured remote) and where the local session runs, or why either button is disabled. The editor is flushed first, so a `remote:` just typed into an open CS config counts.
 A PR URL always routes to the PR flow (`dsn~task-from-pr~6`) regardless of the button. Otherwise `Add remote Claude` creates a live task (`dsn~task-create-live~8`), `Add local Claude` a file-only title task plus a local Claude session (`dsn~task-create-local~5`), and `Add plain task` a file-only title task in `group` (empty = root): `TaskFileParser.newTaskFileName` slugs `group/title` into the relative file path, `MainWindow` de-duplicates with `-2`/`-3`…, `newTaskContent` renders minimal frontmatter (seeded from the group defaults, `dsn~group-config-apply~2`) plus a Notes body, `TaskFileAccess.save` creates the group subfolder when needed, and the new row is selected once the watcher delivers it and opened in the editor lane.
 Each slug is capped at 60 chars, cut at a `-` word boundary (trailing `-`/`.` stripped): a live task's input is a free-form multi-sentence **description** (`dsn~task-create-live~8` derives the short title from it later), and an uncapped slug blows the Windows 260-char MAX_PATH under `%USERPROFILE%\.contextswitcher\tasks\` — the file name is only the task id, not the displayed title.
@@ -1820,7 +1836,7 @@ The category's values show as each field's prompt text and follow the category p
   A web link alone is kept as it is — neither form can be derived from the other (the web link lacks the notebook's folder path, the `onenote:` link the `resid`) — and a muted hint under the field says that it opens the browser and how to get the desktop link.
 - **Chat** takes any link as is: Matrix permalinks are rewritten when the task is switched to, Teams links pass through.
 
-The Folders are context only — a local Claude session starts in the separate **Claude folder** field below them (`dsn~task-create-claude-folder~4`).
+The Folders are context only — a local Claude session starts in the separate **Claude folder** field below them (`dsn~task-create-claude-folder~5`).
 
 The clipboard pre-fills them like the description: a folder of this machine (one absolute path to an existing directory, optionally quoted, or the folder itself copied in Explorer — `TaskContextFields.clipboardFolder`, shared with the setup wizard, `dsn~category-from-folder~3`) fills Folders, and a clipboard of nothing but links that holds OneNote's (`TaskContextFields.clipboardNote`) fills Note; either one then leaves the description empty instead of making the path or link the title.
 
@@ -1832,7 +1848,7 @@ Covers:
 Needs: impl, utest
 
 ### The Add-task dialog names the folder a local Claude starts in
-`dsn~task-create-claude-folder~4`
+`dsn~task-create-claude-folder~5`
 
 The Folders field (`dsn~task-create-context-fields~1`) looked like the place to say where a local session runs, but it is only the task's context; the session started in the category's directory, and without one `Add local Claude` stayed disabled however many folders were typed (Oliver, 2026-11-28).
 The dialog therefore has its own **Claude folder** field (`add-task-claude-folder`) under the context fields: `Add local Claude` (`dsn~task-create-local~5`) is enabled exactly while it holds a folder (and the agent is Claude), starts the session there and writes it as the new task's `folder:`.
@@ -1842,6 +1858,9 @@ The field suggests a folder from the category (`TaskContextFields.claudeFolder`)
 The description names no folder (`~3`→`~4`; Oliver, 2026-12-02: "Why text to path still added while typing?"): `~2` added a subfolder named after the slugged description, and `~3` dropped it only for folder categories — but in a repository's workspaces root that subfolder was a new, empty directory, neither a clone nor a worktree, so the session started with nothing to work on.
 The suggestion follows the category picked; once the user edits the field, it is theirs.
 Emptied, the field is the category's again (Oliver, 2026-11-30: clearing it disabled `Add local Claude` instead of falling back): it shows the suggestion as its prompt, `Add local Claude` uses that suggestion, and the next change of category fills it in again.
+A category that names no directory suggests the first of the dialog's **Folders** instead, else the first of the category's own folders (`~4`→`~5`; Oliver, 2026-12-04: "just offer local claude and use that folder"): a folder pasted for the task's context is where its Claude is expected to run, and the user had given it once already.
+The suggestion follows the Folders field as it is edited, as long as the Claude folder itself is not typed into.
+With such a folder the default button is `Add local Claude` too, unless the category has its own `remote:` — before, `Add local Claude` stayed disabled, three Enters made a plain task, and the Claude started later from its placeholder knew nothing of the description (field report 2026-12-04, `dsn~owned-start-sends-description~1`).
 Remote and plain tasks ignore it; without Claude (`dsn~contexts-only~1`) it is hidden.
 
 Tags: windows, linux
@@ -1854,7 +1873,7 @@ Needs: impl, utest
 ### URLs mentioned in free text become browser tabs
 `dsn~task-url-collect~2`
 
-Any http(s) URL mentioned anywhere in a task's description (the Add-task dialog's field, `dsn~task-create-ui~15`) or in a message queued for its chat (`dsn~message-queue-ui~30`) is appended to the task file's `browser.urls` — not only a GitHub PR link, so a pasted issue link, wiki page, or any other address shows up as a tab too, without a separate `Add link…` round.
+Any http(s) URL mentioned anywhere in a task's description (the Add-task dialog's field, `dsn~task-create-ui~15`) or in a message queued for its chat (`dsn~message-queue-ui~31`) is appended to the task file's `browser.urls` — not only a GitHub PR link, so a pasted issue link, wiki page, or any other address shows up as a tab too, without a separate `Add link…` round.
 `Task.urlsIn` scans free text for `https?://` up to whitespace or a character a URL cannot contain unescaped (`{}\<>"` and the backtick), so markup around a URL stays out of it: LaTeX's `\href{https://example.org/}{Example}` yields `https://example.org/`.
 It then strips the trailing sentence punctuation (`.,;:!?)]'`) a URL commonly sits in front of, e.g. "see https://example.org/x." keeps the period out of the link.
 `TaskFileParser.addUrlsFrom` runs the scan and appends every match through the existing `addBrowserUrl` (deduplicated, first occurrence wins, sorted-position insertion) — the same textual, comment-preserving rewrite the Add-link dialog and the PR-mention extraction already used.
@@ -1963,7 +1982,7 @@ Needs: impl, utest
 
 The `Add task…` dialog's `Add local Claude` button is the local counterpart of `Add remote Claude` (`dsn~task-create-live~8`) for a **local category**: a group whose `CONTEXTSWITCHER.md` sets a `workspacesRoot`/`workdir` but no `remote` — the lightweight, no-tmux half of a local/remote group pair, the shape `TaskFileParser.newTaskContent` already writes as the task's local `folder:` (`dsn~group-config-apply~2`).
 Such a group makes it the dialog's default button.
-The session runs in the dialog's **Claude folder** (`dsn~task-create-claude-folder~4`), which such a group pre-fills — its `workdir`, else its `workspacesRoot` — and which any category takes typed in by hand; the button is enabled exactly while that field holds a folder.
+The session runs in the dialog's **Claude folder** (`dsn~task-create-claude-folder~5`), which such a group pre-fills — its `workdir`, else its `workspacesRoot` — and which any category takes typed in by hand; the button is enabled exactly while that field holds a folder.
 A group carrying a `remote:` suggests no folder (its directories live on the remote, not on this machine).
 
 The task file is the **plain** one (`MainWindow.createTitleTask`, `dsn~task-create-ui~15`): the description as title, `folder:` the Claude folder, selected and opened in the editor lane.
@@ -2022,7 +2041,7 @@ Needs: impl, utest
 
 The terminal bar's "Fork…" button (`TerminalPane.jumpToBottomBar`, id `fork-task-button`) forks the previewed task, next to the pane's other buttons. `TerminalPane` does not own tasks — like `diffOpener` — so `MainWindow` decides the button's enabled-ness (`renderPrHeader`, since it already runs on every previewed-task change) and wires its click (`TerminalPane.setOnFork`/`setForkAvailability`). Enabled only when the task has a `remote`, a `tmux` window and a non-blank `claude.sessionId` — `claude --resume <id>` has nothing to resume without one — else disabled with a tooltip naming what is missing.
 
-The click opens `MainWindow.openForkDialog`: title "Fork &lt;source title&gt;", a `TextArea` ("What should the fork do?"), the model/effort `ComboBox`es built exactly as the Add-task dialog's (`QueuePane.modeBox`, pre-filled from `MainWindow.lastMode`), and **Back** (cancel, creates nothing) / **Fork** (default, disabled while the field is blank). The field holds a message for a Claude chat, so it gets the Add-task dialog's compose chords (`QueuePane.installComposeKeys`) — a shared behavior needing a UI test at each call site (`dsn~message-queue-ui~30`'s rationale). The dialog closes the instant Fork is clicked or the chord fires; creation runs in the background through `MainWindow.TaskForker` (implemented by `Main.forkTask`, next to `createLiveTask`), and the picked mode is remembered like the Add-task dialog's.
+The click opens `MainWindow.openForkDialog`: title "Fork &lt;source title&gt;", a `TextArea` ("What should the fork do?"), the model/effort `ComboBox`es built exactly as the Add-task dialog's (`QueuePane.modeBox`, pre-filled from `MainWindow.lastMode`), and **Back** (cancel, creates nothing) / **Fork** (default, disabled while the field is blank). The field holds a message for a Claude chat, so it gets the Add-task dialog's compose chords (`QueuePane.installComposeKeys`) — a shared behavior needing a UI test at each call site (`dsn~message-queue-ui~31`'s rationale). The dialog closes the instant Fork is clicked or the chord fires; creation runs in the background through `MainWindow.TaskForker` (implemented by `Main.forkTask`, next to `createLiveTask`), and the picked mode is remembered like the Add-task dialog's.
 
 `Main.forkTask` resolves the same category as the source task (its id's group folder) and that group's `repo`/`bootstrapWorktree` from its `CONTEXTSWITCHER.md`, like `startRemoteWindow`. It uses the source's own `remote`, `claude.cwd` as the new window's working directory (Claude stores sessions per directory, so `--resume <id>` must run where the source session ran) and the remote's usual tmux session (`usualSession`). The task file is written first, like `createLiveTask`: title/slug from the instruction, `remote`, `claude.cwd`, the instruction under `# Notes` plus a "Forked from &lt;source title&gt; (`&lt;source task id&gt;`)" line; the launcher's row progress steps (`dsn~task-create-progress~6`), the prompt recorded via `QueueFile.saveSent` and the post-create session-id sync (`dsn~tmux-sync~7`) all run as they do there. Unlike `createLiveTask`, the new row is **not** selected — the user stays on the source task, since a fork is meant to run unattended alongside it — and start/outcome are reported through the status bar ("Forking &lt;instruction's first line&gt; …" → "Forked …"/"Forking … failed.") instead of the terminal lane.
 
@@ -2457,10 +2476,10 @@ Needs: impl
 A **configure icon button** in the Notes pane header (left of *Revert*, `MDIInterface.TUNE`) puts the **Configuration** pane in front — reopening it when closed, raising its window when popped out — which shows the frontmatter of the open file as a generated key/value form (`ConfigFormPane`, generated and written back by `ConfigForm`), so a task or a category is set up by filling fields instead of hand-writing YAML — the raw YAML stays reachable, as the form's fallback rather than the only way in.
 The form is generated from `FrontmatterCatalog` — one control per key a user hand-edits, grouped into sections — the way the settings dialog is generated from `SettingsCatalog` (`dsn~settings-editor~5`); both render through the shared `FieldForm` (bold section header, label above a full-width control, hover highlight, the field's help as the row tooltip).
 A task file gets the `TASK` catalog, a category's `CONTEXTSWITCHER.md` the `CATEGORY` one.
-The catalog is split over two panes built the same way (`ConfigFormPane`): **Switch actions**, between *Notes* and *Configuration*, holds what a switch opens — `FrontmatterCatalog.SWITCH_ACTION_KEYS`: `intellij`, `intellij.projectPath`, `vscode`, `browser.urls`, `folders`, `chat`, `note` (labelled *OneNote*), `terminal.tabTitle` (a local Windows Terminal tab, e.g. a shell for `gradlew`), and for a category `desktop`, `completeControl` (local to this machine, like the rest) and `profile` (its environment profile, `dsn~environment-profiles~1`) — and **Configuration** every other field; a form of a single section goes without its section header, the tab names it.
+The catalog is split over two panes built the same way (`ConfigFormPane`): **Switch actions**, between *Notes* and *Configuration*, holds what a switch opens — `FrontmatterCatalog.SWITCH_ACTION_KEYS`: `intellij`, `intellij.projectPath`, `vscode`, `browser.urls`, `folders`, `pdfs` (`dsn~pdf-viewer-action~1`), `chat`, `note` (labelled *OneNote*), `terminal.tabTitle` (a local Windows Terminal tab, e.g. a shell for `gradlew`), and for a category `desktop`, `completeControl` (local to this machine, like the rest) and `profile` (its environment profile, `dsn~environment-profiles~1`) — and **Configuration** every other field; a form of a single section goes without its section header, the tab names it.
 Each *Local folders* row has a browse button (`DirectoryChooser`, saved at once), and a pasted `file://` URL becomes its path (`TaskContextFields.fromFileUrl`) and on Windows a pasted `/c/…`, `/cygdrive/c/…` or `/mnt/c/…` path is converted to `C:\…` (`ListFieldEditor.windowsPath`); only an insertion of more than one character counts as a paste, so typing a path by hand is left alone.
 A task's empty *Local folders* field shows the category's folders as its hint, since a switch opens those instead (`Task.withCategoryDefaults`).
-Text fields are strings, each with a copy icon button on its right (`~6`→`~7`; a session id or path is copied more often than edited), a checkbox is a flag, a drop-down the fixed sets (`status`), and a list (`tags`, `folders`, `browser.urls`) is a `ListFieldEditor`: a single-line field per entry plus an empty one at the end — typing into it adds the next empty one, Enter moves to the next field — and a trash can, shown while a row is hovered, removing that entry (the queue's delete-on-hover, `dsn~message-queue-ui~30`); `browser.urls` entries read as links (`dsn~browser-url-links~1`).
+Text fields are strings, each with a copy icon button on its right (`~6`→`~7`; a session id or path is copied more often than edited), a checkbox is a flag, a drop-down the fixed sets (`status`), and a list (`tags`, `folders`, `browser.urls`) is a `ListFieldEditor`: a single-line field per entry plus an empty one at the end — typing into it adds the next empty one, Enter moves to the next field — and a trash can, shown while a row is hovered, removing that entry (the queue's delete-on-hover, `dsn~message-queue-ui~31`); `browser.urls` entries read as links (`dsn~browser-url-links~1`).
 The `remote` field is labelled *Host* and is an **editable** drop-down offering the settings' host destinations (`dsn~host-table~1`) — any other destination typed in is kept, blank removes the key; the frontmatter key stays `remote:`, which every task file, the tmux sync and the Android app read.
 A category's *Virtual desktop* field suggests while typing (`Suggestions`): a popup under it lists the desktop names the app knows — this machine's named desktops as the desktop watcher last read them, those the categories name, the active desktop and the fallback desktop (`dsn~fallback-desktop~2`) — matching what is typed, names starting with it first; **Down** opens it on an empty field, picking an entry fills the field, and any other name typed in is kept.
 A refresh icon button beside the field reads the named desktops once more (`WindowsVirtualDesktopFocus.names`, a one-shot `powershell` read that works without the watcher), disabled for the round-trip with the status bar saying how it went, and opens the suggestions with the result — for a desktop created or renamed while the form is open.
@@ -2486,6 +2505,22 @@ A file without a `---` fence has nothing to configure, and the pane says so inst
 Like *Revert*, the configure button and the pane's buttons are not focus-traversable, so using them does not trigger the editor's focus-loss auto-save; a save is written into the editor buffer and saved right away (`~2`→`~3`: the form was a modal dialog with *View raw* and *Save*).
 The panes' toolbar controls are icon buttons like every other toolbar's — `CODE_BRACES` (*Raw YAML*), `RELOAD` (*Reload*), `OPEN_IN_NEW` (*Pop out*) — named by their tooltips, with ids for the UI test (`config-…`, `switch-actions-…`; `~3`→`~4`: they were text buttons).
 `~4`→`~5`: the switch actions moved to a pane of their own, lists became a field per entry, and the *Apply* button (`CHECK`) gave way to saving on focus loss (Oliver, 2026-10-31).
+
+Tags: windows, linux
+
+Covers:
+- req~task-file-editing~1
+
+Needs: impl, utest
+
+### Switch actions in collapsible sections
+`dsn~switch-action-sections~1`
+
+The **Switch actions** pane lists a dozen actions, and a task uses two or three of them; so its form is one collapsible section (`TitledPane`, id `section-<title>`) per action instead of one flat list (`ConfigFormPane.useSections`, `ConfigForm.collapsible`): *IntelliJ*, *VS Code*, *Browser URLs*, *Local folders*, *PDFs*, *Chat room*, *OneNote*, *Windows Terminal*, and for a category *Virtual desktop* and *Environment profile* (`FrontmatterCatalog.switchActionSection`).
+Sections are independent rather than an `Accordion`, which would show one at a time.
+A section in use starts expanded, an unused one collapsed, and its title says how it is in use: the number of entries of a list, `on` for a ticked action, `set` for a filled field, `set for a machine` for a machine-scoped variant the form does not show (`folders-<host>`).
+A section the user opened or closed stays so for the session, across the rebuilds that follow every save (the state lives in the pane, keyed by title).
+A lone field named like its section drops its own caption.
 
 Tags: windows, linux
 
@@ -2906,7 +2941,7 @@ A newer keystroke bumps the generation, so the running query stops at its next e
 A *changed* query empties the list at once and sets the match label — and the emptied list's placeholder, instead of "No tasks match the current filters." — to "Searching…" until its hits land: keeping the previous rows on screen — on the first keystroke, the full list — read as a search that does nothing (field report 2026-09-14).
 Emptying the rows clears the list's selection, which `rebuildRows` does not preserve under a search, so `applySearch` remembers the selected task first and re-selects it once the hits land — when it is one of them and nothing else was selected meanwhile.
 A change to the entries re-runs the current query the same way, so a task edited or created while searching is matched against the new content; since the query text is unchanged, the rebuild shows the previous hits until that result lands, so a file write does not blank the list.
-Enter selects and scrolls to the first matching task (and focuses the list); Escape (or the clear button) clears the query, returns focus to the list, and scrolls the selected row back into view — in the restored full list the found task usually sits outside the viewport. A blank query matches everything, so an empty bar shows the full list.
+Enter selects and scrolls to the first matching task (and focuses the list); Escape clears the query and returns focus to the list. However the query empties — Escape, the ✕, or deleting the text — `applySearch` keeps the selected row where it sat on screen among the hits (`keepSelectedRowAt`, clamped at the list's ends), or scrolls it into view when it was off screen: in the restored full list the found task usually sits far down, and the ✕ once left it out of view (field report 2026-12-04). A blank query matches everything, so an empty bar shows the full list.
 A running query **suspends the narrowing content filters** — tag, awaits-input and running-tasks (`dsn~task-tag-filter~2`, `dsn~awaits-input-filter~1`, `dsn~running-tasks-filter~2`): `rebuildRows` reads each of them as `!searching && <flag>`, so while the find bar has text the query alone decides which *tasks* show.
 Find is an explicit "where is this task", those filters are ambient state the user set at some other moment, and ANDing the two made the bar answer "0 matches" for a task that plainly exists (field report 2026-09-09: a PR URL found nothing because its category lives on another virtual desktop while the desktop filter was on).
 The active-desktop filter is the exception and keeps narrowing (`dsn~search-hits-off-desktop~2`): suspending it moved the list to another desktop behind the user's back, which reads as the app switching context on its own (field report 2026-09-10).
@@ -3279,7 +3314,7 @@ Covers:
 Needs: impl, utest
 
 ### Message queue below the editor
-`dsn~message-queue-ui~30`
+`dsn~message-queue-ui~31`
 
 `QueuePane` (the **Queue** pane, docked below Notes by default, `dsn~shell-layout~3`) shows the selected task's queued messages as a stack of wrapped `TextArea` cards, ordered top-down by how urgently each part wants the eye (changed in `~15`): the last sent message (`dsn~last-sent-message~5`), the status line, the always-empty **add** box at the top of the scrolling stack, and under it first the armed messages in send order (➊ first, `dsn~message-queue-delayed-send~4`), then the other queued messages newest-first down to the oldest unsent one — so a committed message lands directly under the box that produced it (changed in `~30`; Oliver, 2026-12-03: the box at the bottom felt odd, with new messages ever further down, and the list should read top-down in time; from `~18` to `~29` the add box sat under the oldest-first cards).
 The add box is committed as a new message when focus leaves it non-blank, or via `Ctrl+Enter`, which keeps the caret in the emptied add box.
@@ -3296,6 +3331,7 @@ When the send button is disabled the chord says so in the status line ("Queued �
 All rows share one skeleton (handle/send column, text, delete) with inapplicable elements kept invisible in the layout, so every text box starts at the same x.
 Every box (add box and cards alike) carries a resize grip along its bottom edge — a thin `Region` with an `S_RESIZE` cursor whose drag sets the box's `prefHeight` (screen-y deltas, since the grip moves with the drag; floored at one row) — so a long message gets the room a browser's `<textarea>` gives it.
 The add box also grows with its text, wrapped lines included, and drops back to two rows once emptied (`~28`), so a message being written never scrolls inside its own box.
+Every box reaches down to its row's end, so no empty band is left under a box shorter than the button column beside it (`~31`; Oliver, 2026-12-04: the empty add box stopped short of the next card).
 Switching to another window while typing in the add box still stores the message, but the caret moves along into the new card at the same position (`~28`; Oliver, 2026-11-25: coming back found the caret in a fresh empty add box): JavaFX takes `focused` from the box while it stays the scene's focus owner, which is how the window switch is told apart from a click elsewhere.
 The height is per box and not persisted: it belongs to the message being written, and a task switch starts from the default row counts again (a rebuild within the task keeps the areas, `~26`).
 Each card auto-saves edits on focus loss (editor-lane convention) or on its own triple `Ctrl+Enter` chord (which then sends it, changed in `~20`), shows a ✕ delete button while hovered, and is reordered by dragging its ≡ handle onto another card (string-payload drag'n'drop like the task-row move).
@@ -3362,9 +3398,9 @@ Needs: impl, utest
 ### Last sent message below the queue
 `dsn~last-sent-message~5`
 
-A successful queued send records the delivered text as the task's **last sent message** (`QueueFile.saveSent` — keyed by the task the send was for, so a selection change while the send is in flight still records the right task) and shows it in a read-only wrapped `TextArea` at the queue pane's **top**, above the status line and the queue (changed in `~3` — see `dsn~message-queue-ui~30`): a muted "Last sent" caption, a subtly different background (`.queue-last-sent .content` in `main.css` — AtlantaFX paints a text area's background on its `.content` child, so an inline style would not take), collapsed while the task has no recorded send.
+A successful queued send records the delivered text as the task's **last sent message** (`QueueFile.saveSent` — keyed by the task the send was for, so a selection change while the send is in flight still records the right task) and shows it in a read-only wrapped `TextArea` at the queue pane's **top**, above the status line and the queue (changed in `~3` — see `dsn~message-queue-ui~31`): a muted "Last sent" caption, a subtly different background (`.queue-last-sent .content` in `main.css` — AtlantaFX paints a text area's background on its `.content` child, so an inline style would not take), collapsed while the task has no recorded send.
 The box scrolls internally when the message exceeds its three rows.
-A grip under the area (the queue boxes' `resizeGrip`, `dsn~message-queue-ui~30`) drags the last-sent box taller, and with it the viewport over the history; the height is kept in the user preferences (`queueLastSentHeight`), for every task and across restarts.
+A grip under the area (the queue boxes' `resizeGrip`, `dsn~message-queue-ui~31`) drags the last-sent box taller, and with it the viewport over the history; the height is kept in the user preferences (`queueLastSentHeight`), for every task and across restarts.
 The earlier sent messages get an identical read-only box each, stacked **above** the last one inside a `ScrollPane` whose `prefViewportHeight` is bound to the last-sent box's height: the pane shows exactly the last send as before, and scrolling up inside it walks back through the history (oldest at the top).
 The caption says "Last sent (scroll up for older)" while there is history, so the hidden messages are discoverable; the older boxes carry the attachment-marker preview and the same Resend/Copy menu (changed in `~5`; before, only the last box had it).
 `QueuePane.showSent` refills the whole stack from disk after every send (the files are tiny and local, like the queue) and parks the viewport at the bottom via `Platform.runLater`.

@@ -132,6 +132,24 @@ jobs:
           jbang trust add https://github.com/nbbrd/
           jbang heylogs@nbbrd check --format=github-actions CHANGELOG.md
 
+  prose:
+    runs-on: ubuntu-latest
+    if: "!startsWith(github.ref, 'refs/tags/')"
+    steps:
+      - uses: actions/checkout@v7
+
+      # Vale exits with 1 on an error only; the style reports warnings, so any line of output fails the job.
+      - name: Check the prose of the documentation
+        run: |
+          curl --fail --silent --show-error --location --output "$RUNNER_TEMP/vale.tar.gz" \
+            https://github.com/errata-ai/vale/releases/download/v3.9.1/vale_3.9.1_Linux_64-bit.tar.gz
+          echo "fbc2eb47d0b8c50220ed1a2c5c611fbe0904ed567d638143d482016a18fd2db0  $RUNNER_TEMP/vale.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/vale.tar.gz" -C "$RUNNER_TEMP" vale
+          "$RUNNER_TEMP/vale" sync
+          findings=$("$RUNNER_TEMP/vale" --output=line README.md docs/*.md)
+          echo "$findings"
+          test -z "$findings"
+
   # TestFX UI tests on JavaFX's headless glass platform (MADR 0014) — no
   # display needed; Linux for the cheap runner, the app itself stays
   # Windows-first. Fallback if the headless platform misbehaves:

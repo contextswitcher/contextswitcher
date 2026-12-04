@@ -305,6 +305,20 @@ class TaskFileParserTest {
         assertThat(content).contains("  cwd: " + cwd + "\n---");
     }
 
+    /// The glued copy a one-line field makes of a multi-line title gives the
+    /// original back; a real edit, and a one-line original, stay as typed.
+    // [utest->dsn~task-title-line-breaks~1]
+    @Test
+    void keepLineBreaksUndoesWhatAOneLineFieldDeleted() {
+        String original = "Code: C:\\repo\n\nBitte schreib ein Gutachten\r\nLege word ab";
+        assertThat(TaskFileParser.keepLineBreaks("Code: C:\\repoBitte schreib ein GutachtenLege word ab", original))
+                .isEqualTo(original);
+        assertThat(TaskFileParser.keepLineBreaks("Gutachten BA Gorke", original)).isEqualTo("Gutachten BA Gorke");
+        assertThat(TaskFileParser.keepLineBreaks("New", "Old")).isEqualTo("New");
+        assertThat(TaskFileParser.keepLineBreaks("Old", "Old")).isEqualTo("Old");
+        assertThat(TaskFileParser.keepLineBreaks("x", null)).isEqualTo("x");
+    }
+
     // [utest->dsn~task-create-ui~15]
     @Test
     void newTaskFileNameSlugsTitleAndKeepsGroupFolder() {
