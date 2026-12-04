@@ -1,0 +1,58 @@
+name: Documentation
+
+# Builds the site of docs/ with MkDocs Material and publishes it on GitHub Pages
+# from main; a branch builds only on request, as mkdocs build --strict runs locally. The daily release pushes main with the token of the
+# workflow, which starts no push event, so its completion starts the publication.
+on:
+  push:
+    branches: [main]
+    paths: ['docs/**', 'mkdocs.yml', '.github/workflows/pages.yml']
+  workflow_run:
+    workflows: [Daily release]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Publish the site of this branch; the environment github-pages has to allow the branch
+        type: boolean
+        default: false
+
+concurrency:
+  # A manual run that publishes is not cancelled by a push meanwhile.
+  group: pages-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # A workflow_run event checks out the head of main.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - run: pip install mkdocs-material==9.8.2
+      - run: mkdocs build --strict
+        env:
+          NO_MKDOCS_2_WARNING: 1
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main' || inputs.deploy
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

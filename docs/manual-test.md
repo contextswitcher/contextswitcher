@@ -110,7 +110,7 @@ New checklist items for pure-UI behavior (dialogs, key chords, list filtering) s
 
 ## Firefox extension ([#30](https://github.com/contextswitcher/contextswitcher-private/issues/30), [#31](https://github.com/contextswitcher/contextswitcher-private/issues/31))
 
-Load per [extension/firefox/README.md](../extension/firefox/README.md)
+Load per [extension/firefox/README.md](https://github.com/contextswitcher/contextswitcher/blob/main/extension/firefox/README.md)
 (temporary add-on, options page gets `wsPort`/`wsToken` from `settings.yaml`).
 
 - [x] Extension connects (no browser chip timeout on the next switch).

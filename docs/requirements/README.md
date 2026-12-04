@@ -6,7 +6,7 @@ Requirements are traced with [OpenFastTrace](https://github.com/itsallcode/openf
 
 | File | Content |
 |------|---------|
-| [features.md](features.md) | Vision-level features (`feat~…`) distilled from the [README](../../README.md) |
+| [features.md](features.md) | Vision-level features (`feat~…`) distilled from the [user documentation](../index.md) |
 | [tasks.md](tasks.md) | Task storage: file format, parsing, watching (`req~` + `dsn~`) |
 | [switching.md](switching.md) | The switch actions and orchestration (`req~` + `dsn~`) |
 | [browser-integration.md](browser-integration.md) | Firefox extension and its protocol (`req~` + `dsn~`) |

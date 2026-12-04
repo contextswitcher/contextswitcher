@@ -92,8 +92,8 @@ public final class RecommendedTools {
     /// rather than an argv, since the hooks' JSON is full of the double
     /// quotes no argv may carry. `jq` merges per event: a hook is added when
     /// no command of that event publishes the same option already, so the
-    /// README's hand-copied hooks and a second run add nothing. Every hook is
-    /// guarded by `$TMUX_PANE` and targets it (README, *Let Claude report its
+    /// documentation's hand-copied hooks and a second run add nothing. Every hook is
+    /// guarded by `$TMUX_PANE` and targets it (docs/claude-status.md, *Let Claude report its
     /// state*); the working directory comes from the `cwd` of the hook input
     /// after each Bash call, where a `cd` into a new worktree shows.
     // [impl->dsn~claude-report-hooks~1]

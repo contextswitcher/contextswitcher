@@ -10,6 +10,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 ### Added
 
+- The documentation is a website at <https://contextswitcher.github.io/contextswitcher/>; the README presents the app and links there.
 - *Switch actions* has *PDFs*: a switch to the task shows them in SumatraPDF, moved to the current desktop first, so a thesis task opens its thesis. A relative path starts at the task's first local folder, and a `*` in the file name picks the newest match, such as `main-english - *.pdf`.
 - The *Conversation* tab shows under the bubbles what Claude is doing right now — its spinner line with time and tokens — and the tip Claude shows below it.
 - On Windows, a Cygwin/Git-Bash path (`/c/…`) pasted into the *Add category* wizard's folder fields, or on the clipboard as it opens, is converted to its Windows form.

@@ -73,7 +73,7 @@ public final class TmuxWindowOwnership {
     ///
     /// `ownWindowName` is the belt against a **stray publication**: a Claude
     /// Code started outside tmux stamps `@cs_session_id` onto whichever window
-    /// is current (an unguarded hook, see the README's remote setup), which is
+    /// is current (an unguarded hook, see the remote setup in docs/claude-status.md), which is
     /// the mirror's — i.e. the task on screen. The id then looks foreign while
     /// the window is still the task's own, and the caller resurrects a second
     /// window for a session already running in the first (field report

@@ -9,22 +9,22 @@ A Claude session doing the weekly run reads this file, runs the script, works th
 ## Mechanical (`scripts/consistency.sh`)
 
 1. **Spec ids in living prose exist at the cited revision.**
-   A `dsn~x~3` in README.md, `docs/manual-test.md` or the requirement documents must be defined in `docs/requirements/` at exactly `~3`.
+   A `dsn~x~3` in README.md, the pages of `docs/` or the requirement documents must be defined in `docs/requirements/` at exactly `~3`.
    Exempt as history: `CHANGELOG.md` and the MADRs — they cite the revision that was current when written.
    OpenFastTrace checks the tags in code, never a backtick in prose, which is why this drifts.
-2. **Settings keys.** Every `Option` in `SettingsCatalog` appears in the README's `settings.yaml` block, and nothing in that block is unknown to the catalog.
+2. **Settings keys.** Every `Option` in `SettingsCatalog` appears in the `settings.yaml` block of `docs/settings.md`, and nothing in that block is unknown to the catalog.
 3. **Relative links resolve.** Every relative Markdown link and image in README.md, `docs/`, and the extension READMEs points at a file that exists.
 4. **MADRs.** Every `MADR NNNN` cited in code or docs has a file; every decision file is listed in `docs/decisions/README.md`.
-5. **`just` recipes** named in the READMEs exist in the `justfile`.
+5. **`just` recipes** named in the READMEs and the documentation exist in the `justfile`.
 
 ## Judgment (a reader with the code open)
 
-6. **Keyboard shortcuts.** Every key the README names does what the README says, and every chord the code installs is documented somewhere a user finds it.
+6. **Keyboard shortcuts.** Every key the documentation names does what it says, and every chord the code installs is documented somewhere a user finds it.
    Sources of truth in code: `ReadlineKeys.bindings()`, the `KeyCombination` constants in `QueuePane` and `MainWindow`, the `KEY_PRESSED` filters in `TerminalPane` (`installControlKeyForwarding`).
-   Prose that names keys: README.md (editor `Ctrl+S`, the compose chords, `Ctrl+F`, `readlineKeys`), `docs/requirements/ui.md` and `terminal.md`, `docs/manual-test.md`.
+   Prose that names keys: the documentation in `docs/` (editor `Ctrl+S`, the compose chords, `Ctrl+F`, `readlineKeys`), `docs/requirements/ui.md` and `terminal.md`, `docs/manual-test.md`.
    Compare direction both ways: a chord in code without prose is undocumented, prose without a chord is a lie.
-7. **README describes the current app.** For each README section, the behavior it describes is what the code does now: button names, menu items, the dot colours, the status-bar messages, the `settings.yaml` comments, the task-file keys in the frontmatter example versus `FrontmatterCatalog`.
-   Cheapest route: diff the README section against the requirement item it links to, then the item against its `[impl->…]` tags.
+7. **The documentation describes the current app.** For each page of the documentation, the behavior it describes is what the code does now: button names, menu items, the dot colours, the status-bar messages, the `settings.yaml` comments, the task-file keys in the frontmatter example versus `FrontmatterCatalog`.
+   Cheapest route: diff the section of the page against the requirement item it links to, then the item against its `[impl->…]` tags.
 8. **Requirement text matches the tagged code.** For each `dsn` item touched since the last run (`git log --since` on `docs/requirements/`), read the classes carrying its `[impl->dsn~…]` tag and confirm the item still describes what they do.
    A `Needs: impl` without any covering tag, or a tag on code that no longer does the described thing, is a finding even though `traceRequirements` is green.
 9. **CLAUDE.md conventions are followed.** Spot-check the ones a build cannot enforce: `///` doc comments, `Styles.SMALL` on new controls, `@NullMarked` in every `package-info.java`, one sentence per line in edited Markdown, tinylog only.

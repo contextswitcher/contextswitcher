@@ -1,0 +1,18 @@
+# The terminal lane
+
+A live, typeable terminal mirroring the selected task's tmux window through `ssh -t` (a grouped mirror session — previewing never changes which window the real session shows), reconnecting on its own and verifying after every switch that it really shows the selected task's window.
+A local Claude session is a tmux host like any remote and mirrors the same way.
+Recommended on the remote: `tmux set -g mouse on` (wheel scrolls inside tmux) and `set -g set-titles on` (the header shows Claude's task summary).
+
+* **Colors** follow the app theme: Everforest under an Everforest theme, plain black or white otherwise. The mirror can only recolor ANSI 0–15, so a remote program emitting 24-bit color keeps its own — see [Theme](settings.md#theme) for making Claude Code match.
+* **Scrollback, copy, Jump to bottom, Clear input** — the ordinary terminal affordances, plus a button that clears a half-typed prompt.
+  `Ctrl`+wheel zooms the terminal font (`Ctrl`+`0` resets it); the size is remembered across restarts and applies to every task's terminal.
+* **Conversation** — a tab behind the terminal shows the same chat as bubbles, your messages on the right and Claude's replies on the left with their Markdown rendered; **Reply** on a message starts an answer in the queue ([`dsn~conversation-pane~5`](requirements/terminal.md)).
+* **Markdown copy** — a selection of Claude's text is copied as the Markdown Claude wrote, and **Copy reply** copies the whole last reply; `autoCopyReplies: true` copies each reply as it finishes.
+* **Links** — URLs are clickable, and so are issue numbers: `#17038` or `PR 17038` opens that issue or PR of the category's `repo:` (guessed from the checkout's git remote when the category names none). Hovering any link spells out its target in the status bar.
+* **Show diff** — pages the task workspace's uncommitted changes, or the last commit when the worktree is clean, through the remote's own git pager in a throwaway tmux window. With `@cs_commit` published and the category's `mainCheckout:` set, it still works after the session deleted its worktree — [see below](claude-status.md).
+* **Files** — downloads a file the session generated: the menu lists the newest files in the remote's Claude scratchpad directories, plus **Custom path…** for anything else. The file lands in `~/Downloads` and opens with its registered application (32 MB limit).
+* **Fork…** — starts a new task in the same category whose Claude session continues this task's conversation (`claude --resume … --fork-session`, the source session is left running): a dialog asks what the fork should do, with the same model/effort pickers as **Add task…**. Needs a remote, a tmux window and a recorded Claude session id; the new task runs in the background and does not take the selection.
+* **`<model> · <effort>`** — what the mirrored chat currently runs, once the session reports it.
+
+Details and ceilings: [`docs/requirements/terminal.md`](requirements/terminal.md).
