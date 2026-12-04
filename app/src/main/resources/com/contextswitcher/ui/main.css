@@ -610,6 +610,10 @@
 .chat-pane .list-view .list-cell.message-cell:continued {
     -fx-padding: 0.083em 0.833em 0 0.833em;
 }
+/* Reply sits at the bubble's foot, beside its time, not halfway down a long answer. */
+.chat-pane .message-cell .message-actions {
+    -fx-alignment: bottom-center;
+}
 /* Room to read: wider bubble margins, air between a reply's blocks and more
    above a heading, roomier table cells. */
 .chat-pane {

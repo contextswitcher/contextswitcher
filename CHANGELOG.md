@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions are release dates ([CalVer](https://calver.org/), `YYYY-MM-DD`), tagged `v<date>` on GitHub.
 Changes collect under *Unreleased* until the next morning's automatic release turns them into that day's version.
 
+## [2026-12-04] - 2026-12-04
+
+### Changed
+
+- The queue's input box now sits at the top; under it come the messages armed for sending, in send order, then the other queued messages newest first.
+- *Reply* beside a chat bubble sits at the bubble's bottom, next to its time, instead of halfway down a long message.
+
 ## [2026-12-03] - 2026-12-03
 
 ### Added
@@ -636,6 +643,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 - *Restart to update* in the "What's new" window works while "Checking remote …" is still running.
 - "Review comments sync" no longer queues qodo findings with a stack of repeated "The issue below was found during a code review…" lines: the preamble is stripped again now that qodo writes its headings without `##`.
 
+[2026-12-04]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-03...v2026-12-04
 [2026-12-03]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-01...v2026-12-03
 [2026-12-01]: https://github.com/contextswitcher/contextswitcher/compare/v2026-11-30...v2026-12-01
 [2026-11-30]: https://github.com/contextswitcher/contextswitcher/compare/v2026-11-29...v2026-11-30

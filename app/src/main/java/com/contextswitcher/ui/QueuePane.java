@@ -92,10 +92,10 @@ import tools.maran.svgnode.SvgNode;
 
 /// The per-task message queue below the task-file editor: messages typed
 /// ahead for the task's Claude chat. Top-down: the last sent message, the
-/// status line, the queued messages oldest-first, and the empty **add** box
-/// directly under the last of them — **every** box carries a
+/// status line, the empty **add** box, the armed messages in send order and
+/// the other queued ones newest-first under it — **every** box carries a
 /// send button that pastes exactly that message into the task's tmux
-/// window (the top box is the oldest, the natural next one, but any
+/// window (the bottom box is the oldest unarmed one, but any
 /// message can jump the queue). Boxes are edited in place (saved on focus loss, like the
 /// editor lane, or by three Ctrl+Enters, which save and send that message),
 /// deleted via the 🗑 shown on hover, and reordered by dragging their ≡
@@ -112,7 +112,7 @@ import tools.maran.svgnode.SvgNode;
 /// click copies that text into the add box ("Go" and whatever else one keeps
 /// retyping), ready to be extended before it is queued; `…` opens the editor that adds,
 /// edits and removes them, and a button's right-click menu removes it.
-// [impl->dsn~message-queue-ui~29]
+// [impl->dsn~message-queue-ui~30]
 // [impl->dsn~message-queue-store~2]
 public class QueuePane {
 
@@ -238,9 +238,9 @@ public class QueuePane {
     /// The id the shown task's file was just renamed to ([#taskRenamed]),
     /// consumed by the very next [#showTask] so the rename does not read as a
     /// task switch. Null whenever no rename is in flight.
-    // [impl->dsn~message-queue-ui~29]
+    // [impl->dsn~message-queue-ui~30]
     private @Nullable String renamedTo;
-    /// Index 0 = oldest = top box = next to send.
+    /// Index 0 = oldest; display order is [#rebuildCards]'s.
     private List<String> messages = new ArrayList<>();
     /// The shown task's qodo-sourced prompts and their review-comment URLs
     /// ([QodoImported]): a queued message found here gets the link button.
@@ -446,7 +446,7 @@ public class QueuePane {
     /// message for it — committed the half-typed add box to the **old** id and
     /// reloaded the new id's empty queue: the box went empty, no card
     /// appeared, and the message ended up in a queue file no task points at.
-    // [impl->dsn~message-queue-ui~29]
+    // [impl->dsn~message-queue-ui~30]
     public void taskRenamed(String fromId, String toId) {
         // The armed queue is keyed by id too: it follows, or it waits forever
         // for a task that no longer exists under the old id.
@@ -716,8 +716,7 @@ public class QueuePane {
     }
 
     /// Scrolls every [ScrollPane] around `node` just far enough to show it —
-    /// the add box sits under the last queued card, below the fold of a long
-    /// queue.
+    /// e.g. the add box grown past the pane's bottom edge.
     static void scrollIntoView(Node node) {
         for (Parent parent = node.getParent(); parent != null; parent = parent.getParent()) {
             if (!(parent instanceof ScrollPane scroll) || scroll.getContent() == null) {
@@ -878,7 +877,7 @@ public class QueuePane {
     /// pulse — Tab then started from the toolbar (field report 2026-09-16) —
     /// while one taken out and put back within the same pulse keeps focus,
     /// caret, selection, height and a half-typed edit.
-    // [impl->dsn~message-queue-ui~29]
+    // [impl->dsn~message-queue-ui~30]
     private void rebuild() {
         spare.clear();
         spare.addAll(areas);
@@ -906,17 +905,26 @@ public class QueuePane {
         // out of the way, but one click from being edited and sent again.
         // [impl->dsn~message-queue-read-mark~1]
         VBox readCards = new VBox(6);
-        // Oldest first, so the send order reads top-down like the list it is:
-        // ➊ at the top goes out next, the newest message sits closest to the
-        // add box that just produced it.
-        for (int i = 0; i < messages.size(); i++) {
-            (read.contains(messages.get(i)) ? readCards : cards).getChildren().add(card(i));
-        }
-        // Directly under the last queued card, not pinned to the pane's
-        // bottom edge: with a short queue the box would sit alone at the far
-        // end of an empty pane, miles from what one just read.
+        // Top-down in time (Oliver, 2026-12-03): the add box under the last
+        // sent message, then the armed cards in send order (➊ first), then
+        // the rest newest first, so a committed message lands directly under
+        // the box that produced it and the oldest unsent one is at the bottom.
         addSend = addSendButton();
         cards.getChildren().add(row(addBox, null, addSend, addDelayButton(), null, null, null));
+        List<Integer> order = new ArrayList<>();
+        for (int i = 0; i < messages.size(); i++) {
+            if (armedRank(i) > 0) {
+                order.add(i);
+            }
+        }
+        for (int i = messages.size() - 1; i >= 0; i--) {
+            if (armedRank(i) == 0) {
+                order.add(i);
+            }
+        }
+        for (int i : order) {
+            (read.contains(messages.get(i)) ? readCards : cards).getChildren().add(card(i));
+        }
         if (!readCards.getChildren().isEmpty()) {
             TitledPane readPane =
                     new TitledPane("Read (" + readCards.getChildren().size() + ")", readCards);
@@ -959,7 +967,7 @@ public class QueuePane {
     /// taller (and up shorter, never below one row), what a browser gives
     /// every `<textarea>`. Per box and not persisted — a taller box is for
     /// the message being written right now.
-    // [impl->dsn~message-queue-ui~29]
+    // [impl->dsn~message-queue-ui~30]
     private static Region resizeGrip(TextArea area) {
         Region grip = new Region();
         grip.setPrefHeight(5);
@@ -1315,7 +1323,7 @@ public class QueuePane {
         }
     }
 
-    /// Sorts an armed queue into the shown task's card order (index 0 = bottom
+    /// Sorts an armed queue into the shown task's card order (index 0 = oldest
     /// card = ➊), so the delayed sends go out in the order the cards' numbers
     /// promise rather than the order the clocks were ticked.
     // [impl->dsn~message-queue-delayed-send~4]
@@ -1404,7 +1412,7 @@ public class QueuePane {
     /// so an in-flight edit or reorder cannot drop the wrong one; false when
     /// it is no longer there (an edited message stays queued).
     // [impl->dsn~message-queue-delayed-send~4]
-    // [impl->dsn~message-queue-ui~29]
+    // [impl->dsn~message-queue-ui~30]
     private boolean dropFromQueue(Task sent, String text) {
         if (task != null && task.id().equals(sent.id())) {
             int at = messages.indexOf(text);
@@ -1624,7 +1632,7 @@ public class QueuePane {
     /// cannot drift apart between them (`req~compose-key-conventions~5`).
     /// A null `commit` leaves the triple-Enter half out — that is what a card
     /// edit box passes, where blank lines are content and must not submit.
-    // [impl->dsn~message-queue-ui~29]
+    // [impl->dsn~message-queue-ui~30]
     // [impl->dsn~task-create-ui~15]
     public static void installComposeKeys(
             TextArea area, @Nullable Runnable commit, Runnable chord) {
@@ -1702,7 +1710,7 @@ public class QueuePane {
     /// the box the scene's focus owner: the message is stored all the same,
     /// but the caret moves along into its new card, so coming back to the
     /// window continues that message instead of starting an empty add box.
-    // [impl->dsn~message-queue-ui~29]
+    // [impl->dsn~message-queue-ui~30]
     private void commitAddBoxKeepingCaret() {
         boolean windowLeft = addBox.getScene() != null && addBox.getScene().getFocusOwner() == addBox;
         String text = addBox.getText();
@@ -1719,7 +1727,7 @@ public class QueuePane {
     /// Makes the add box tall enough for its text (wrapped lines included):
     /// grows it by what its inner scroll pane's content exceeds the viewport,
     /// and drops back to the default two rows once the box is emptied.
-    // [impl->dsn~message-queue-ui~29]
+    // [impl->dsn~message-queue-ui~30]
     private void fitAddBox() {
         if (addBox.getText().isEmpty()) {
             addBox.setPrefHeight(Region.USE_COMPUTED_SIZE);
@@ -1967,7 +1975,7 @@ public class QueuePane {
     }
 
     /// Whether a paste takes the clipboard's image: only when there is no
-    /// non-blank text beside it (`dsn~message-queue-ui~29`).
+    /// non-blank text beside it (`dsn~message-queue-ui~30`).
     static boolean pastesAsImage(Clipboard clipboard) {
         if (!clipboard.hasImage()) {
             return false;
@@ -1982,7 +1990,7 @@ public class QueuePane {
     /// attachments dir — a folder as a `.tar` of it — and referenced with a
     /// `[file: …]` marker the send uploads like a pasted image. Event **filters**, so the card-reorder drag (string payload,
     /// no files) and the TextArea's own text-drag handling stay untouched.
-    // [impl->dsn~message-queue-ui~29]
+    // [impl->dsn~message-queue-ui~30]
     private void installFileDrop(TextArea area, BooleanSupplier remote) {
         area.addEventFilter(DragEvent.DRAG_OVER, event -> {
             if (event.getDragboard().hasFiles()) {

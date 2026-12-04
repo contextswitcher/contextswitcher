@@ -25,8 +25,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /// The queue's add box grows with its text, and leaving the window while
 /// typing in it stores the message but keeps the caret in that message's new
-/// card (`dsn~message-queue-ui~29`).
-// [utest->dsn~message-queue-ui~29]
+/// card (`dsn~message-queue-ui~30`).
+// [utest->dsn~message-queue-ui~30]
 @Tag("ui")
 @TestFxApplication(UiTestSupport.TestApp.class)
 class QueueAddBoxWindowSwitchUiTest {
