@@ -330,6 +330,7 @@ public class TerminalPane {
                 return chats.known(host, sessionId);
             }
         });
+        conversation.setScreen(this::screenTail);
         message.getStyleClass().add(Styles.TEXT_MUTED);
         // A failed creation shows the remote's error output here, which can
         // run longer than the lane is wide and span several lines.
@@ -1440,6 +1441,31 @@ public class TerminalPane {
         enableBar(shown);
         conversationFollows();
     }
+
+    /// The bottom lines of the live terminal's screen, where Claude draws its
+    /// spinner; empty when no live session is shown. FX thread.
+    // [impl->dsn~conversation-activity~1]
+    private List<String> screenTail() {
+        TerminalSession shown = session;
+        JediTermFxWidget widget = shown == null ? null : shown.widget();
+        if (widget == null) {
+            return List.of();
+        }
+        TerminalTextBuffer buffer = widget.getTerminalTextBuffer();
+        buffer.lock();
+        try {
+            List<String> lines = new ArrayList<>();
+            for (int i = Math.max(0, buffer.getHeight() - SCREEN_TAIL_ROWS); i < buffer.getHeight(); i++) {
+                lines.add(buffer.getLine(i).getText());
+            }
+            return lines;
+        } finally {
+            buffer.unlock();
+        }
+    }
+
+    /// Rows read for [#screenTail]: the spinner sits above the input box, a todo list and the footer.
+    private static final int SCREEN_TAIL_ROWS = 30;
 
     /// The conversation lane turns to the session now in view at once — not at
     /// the next poll tick, seconds later, which read as a switch that had failed.

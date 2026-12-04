@@ -1427,6 +1427,7 @@ Needs the debug APK on a tablet (e.g. Lenovo Idea Tab) with synced tasks.
 - [ ] The text is in a serif font (Source Serif, also where it is not installed), code monospace; switch the theme → colors follow.
 - [ ] Turn the mouse wheel one notch over a long reply (Windows) → the chat moves a few lines, not a whole message.
 - [ ] Hold `Ctrl` and turn the wheel over the chat → the text grows or shrinks, tables still fit their bubble and the gaps grow along; `Ctrl`+`0` (after a click into the chat) puts the size back; restart the app → the size is kept.
+- [ ] Send Claude a message and open the Conversation tab while it works → under the bubbles a line like *Pouncing… (12s · ↓ 300 tokens · …)* counts up, with Claude's tip below it when the terminal shows one; both go when the reply is done.
 - [ ] Select another task → the Conversation tab shows that task's chat at once (its earlier content if it was open before, else *Reading the conversation …*), never the previous task's for seconds.
 
 ## Android conversation page (`dsn~android-conversation~3`)

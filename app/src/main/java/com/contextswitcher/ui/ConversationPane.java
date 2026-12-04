@@ -7,10 +7,14 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.prefs.Preferences;
 
 import atlantafx.base.theme.Styles;
 import com.contextswitcher.discovery.ClaudeConversation;
+import javafx.animation.Animation;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
 import javafx.application.Platform;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -25,6 +29,7 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.Font;
+import javafx.util.Duration;
 import org.jabref.chatpane.ChatMessage;
 import org.jabref.chatpane.ChatPane;
 import org.jabref.chatpane.MessageAction;
@@ -67,6 +72,12 @@ final class ConversationPane {
     private final Source source;
     private final ChatPane chat = new ChatPane();
     private final Label hint = new Label();
+    /// What Claude is doing right now, and its tip, under the bubbles.
+    private final Label activity = new Label();
+    private final Label tip = new Label();
+    private Supplier<List<String>> screen = List::of;
+    /// Reads the screen while the pane is on screen: the spinner's counters move every second.
+    private final Timeline activityTicker = new Timeline(new KeyFrame(Duration.seconds(1), event -> refreshActivity()));
     private final VBox root;
 
     private TerminalSession.@Nullable ReplySource shown;
@@ -121,8 +132,25 @@ final class ConversationPane {
         bar.setAlignment(Pos.CENTER_RIGHT);
         StackPane body = new StackPane(chat, hint);
         VBox.setVgrow(body, Priority.ALWAYS);
-        root = new VBox(bar, body);
+        // [impl->dsn~conversation-activity~1]
+        activity.setId("conversation-activity");
+        tip.setId("conversation-tip");
+        for (Label line : List.of(activity, tip)) {
+            line.getStyleClass().addAll("conversation-activity", Styles.TEXT_MUTED, Styles.TEXT_SMALL);
+            line.setWrapText(true);
+            line.setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);
+            line.managedProperty().bind(line.visibleProperty());
+            line.setVisible(false);
+        }
+        root = new VBox(bar, body, activity, tip);
+        activityTicker.setCycleCount(Animation.INDEFINITE);
         root.sceneProperty().addListener((obs, was, scene) -> {
+            if (scene == null) {
+                activityTicker.stop();
+            } else {
+                refreshActivity();
+                activityTicker.play();
+            }
             if (scene != null && stale) {
                 reload();
             }
@@ -154,6 +182,23 @@ final class ConversationPane {
         zoom = clampZoom(percent);
         PREFERENCES.putInt(ZOOM_KEY, zoom);
         chat.setStyle(family + "-fx-font-size: " + zoom / 100.0 + "em;");
+    }
+
+    /// Where the shown session's screen comes from — its bottom lines, top to
+    /// bottom; empty when no terminal shows it. Read on the FX thread.
+    // [impl->dsn~conversation-activity~1]
+    void setScreen(Supplier<List<String>> screen) {
+        this.screen = screen;
+    }
+
+    /// Shows Claude's spinner line and tip as the screen has them now, or neither.
+    // [impl->dsn~conversation-activity~1]
+    void refreshActivity() {
+        ClaudeActivity now = shown == null ? null : ClaudeActivity.of(screen.get());
+        activity.setText(now == null ? "" : now.status());
+        activity.setVisible(now != null);
+        tip.setText(now == null || now.tip() == null ? "" : "Tip: " + now.tip());
+        tip.setVisible(now != null && now.tip() != null);
     }
 
     Node getRoot() {

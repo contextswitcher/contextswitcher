@@ -500,6 +500,22 @@ Covers:
 
 Needs: impl, utest
 
+### Conversation activity
+`dsn~conversation-activity~1`
+
+Under the bubbles the conversation lane shows what Claude says it is doing right now: the line under its spinner ("Pouncing… (53s · ↓ 852 tokens · …)", without the glyph) and, below it, the tip Claude shows there, if any.
+The transcript has neither — they exist only on Claude's screen — so `TerminalPane.screenTail` hands the pane the bottom 30 rows of the live terminal's text buffer, and `ClaudeActivity.of` finds the last line shaped like a spinner line (a glyph, words ending in "…", optional counters in parentheses) and a `⎿ Tip:` line right under it, joining its indented continuation lines.
+Only while the rows also hold "esc to interrupt" (in the spinner line or Claude's footer): a finished reply can end in a line of the same shape.
+`ConversationPane` reads it once a second while it is on screen, since the counters move; no spinner on the screen, or no live terminal for the session (a Claude run outside the app), shows nothing.
+No extra ssh round-trip: the mirror already carries the screen.
+
+Tags: windows, linux
+
+Covers:
+- req~conversation-view~1
+
+Needs: impl, utest
+
 ### Conversation rendering
 `dsn~conversation-rendering~4`
 
