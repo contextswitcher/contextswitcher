@@ -343,7 +343,12 @@ public final class SetupWizard {
         // [impl->dsn~category-from-folder~3]
         // The folder itself copied in Explorer (Ctrl+C) is a file, not text.
         javafx.scene.input.Clipboard clipboard = javafx.scene.input.Clipboard.getSystemClipboard();
+        // A Cygwin/Git-Bash path (`/c/…`) copied from a shell names a
+        // Windows folder too.
         String clipText = clipboard.getString();
+        if (onWindows && clipText != null) {
+            clipText = ListFieldEditor.windowsPath(clipText);
+        }
         List<java.io.File> clipFiles = clipboard.hasFiles() ? clipboard.getFiles() : List.of();
         @Nullable String clipFolder = clipFiles.size() == 1
                 ? clipboardFolder(clipFiles.getFirst().getAbsolutePath()) : clipboardFolder(clipText);
@@ -715,6 +720,9 @@ public final class SetupWizard {
         }
         TextField root = new TextField();
         root.setId("setup-root");
+        // Pasted for local sessions on Windows, a Cygwin path is converted.
+        // [impl->dsn~category-from-folder~3]
+        ListFieldEditor.convertPastedPaths(root, () -> onWindows && local.get());
         root.setPrefColumnCount(40);
         boolean[] rootEdited = {false};
         root.setOnKeyTyped(event -> rootEdited[0] = true);
@@ -752,6 +760,7 @@ public final class SetupWizard {
         TextField folder = new TextField();
         folder.setId("setup-folder");
         folder.setPrefColumnCount(40);
+        ListFieldEditor.convertPastedPaths(folder, () -> onWindows && local.get());
         TextField folderName = new TextField();
         folderName.setId("setup-folder-name");
         folderName.setPrefColumnCount(20);
@@ -801,6 +810,8 @@ public final class SetupWizard {
         folderMissing.visibleProperty().bind(Bindings.createBooleanBinding(
                 folderUnusable::getAsBoolean, folder.textProperty(), local));
         folderMissing.managedProperty().bind(folderMissing.visibleProperty());
+        // The extra line would push the buttons out of the window.
+        folderMissing.visibleProperty().addListener((obs, was, now) -> fit.run());
         VBox folderRows = new VBox(8,
                 caption("Folder (on the machine the sessions run on)"), withButton(folder, browse),
                 caption("Category name"), folderName,

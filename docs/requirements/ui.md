@@ -997,6 +997,7 @@ The session is optional (`~1`→`~2`): someone who does not use Claude for that 
 For the same person the local check on page one is no longer a wall: after *Next* found Claude (or tmux) missing once, the verdict says so, and *Next* once more checks again and moves on either way; the last page then starts with the session unticked.
 For a session on this machine the folder must be an existing, readable directory (`~2`→`~3`): otherwise *Finish* and *Finish and check up* stay disabled and a hint under the field says so; a remote or WSL folder is not checked, that would take a round-trip.
 A folder of this machine on the clipboard as the wizard opens — one line, optionally in the double quotes of Windows' *Copy as path*, an absolute path to an existing directory (`SetupWizard.clipboardFolder`), say `c:\git-repositories\git.overleaf.com\6aad3ebf9a43af8873645708` — is what the wizard was opened for; so is a single folder copied as a file (Explorer's Ctrl+C on the folder, no text): page one preselects *this machine*, and the last page opens on *A local folder* with the path in the folder field.
+On Windows, for a session on this machine, a Cygwin/Git-Bash path (`/c/…`, `/cygdrive/c/…`, `/mnt/c/…`) — on the clipboard as the wizard opens, or pasted into the folder or workspaces-root field — becomes its Windows form (`ListFieldEditor.windowsPath`), as in a task's folder list (`dsn~task-field-form~7`).
 
 Tags: windows, linux
 

@@ -11,10 +11,12 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 ### Added
 
 - The *Conversation* tab shows under the bubbles what Claude is doing right now — its spinner line with time and tokens — and the tip Claude shows below it.
+- On Windows, a Cygwin/Git-Bash path (`/c/…`) pasted into the *Add category* wizard's folder fields, or on the clipboard as it opens, is converted to its Windows form.
 
 ### Fixed
 
 - The queue's empty input box reaches down to the next message instead of leaving an empty band under it.
+- The *Add category* wizard grows when the "No readable folder" hint appears, so its buttons are no longer cut off at the bottom.
 
 ## [2026-12-04] - 2026-12-04
 
