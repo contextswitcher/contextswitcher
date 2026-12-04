@@ -896,6 +896,21 @@ Covers:
 
 Needs: impl, utest
 
+### A multi-line title keeps its line breaks
+`dsn~task-title-line-breaks~1`
+
+A task's title is the Add-task description, which may span several lines (`dsn~task-create-ui~15`).
+JavaFX's one-line `TextField` deletes every line break of the text it is given, so the *Configuration* form's title field and the *Rename* dialog showed such a title glued together — word to word, `…language-serverBitte schreib…` — and any save of the form wrote that copy back (field report 2026-12-04).
+`TaskFileParser.keepLineBreaks` therefore keeps the original whenever the edited text is the original minus its line breaks: the form writes the seed of an unchanged text field back (`ConfigForm.mergeInto`), and *Rename* with the text left alone changes nothing.
+A title actually edited in either place is saved as typed, on one line.
+
+Tags: windows, linux
+
+Covers:
+- req~task-rename~2
+
+Needs: impl, utest
+
 ### Toggle status via textual replacement
 `dsn~task-status-cycle~2`
 
@@ -1755,8 +1770,8 @@ Any http(s) URL **mentioned inside** the description (rather than pasted alone, 
 Under the field sit the model and effort pickers (`dsn~claude-mode-select~3`), pre-selected with the last pick (a fresh install starts on "as is"): they reach the fresh chat as `/model`/`/effort` ahead of the context prompt, for the live-task and the PR flow alike (`Add plain task` starts no chat, so they are ignored).
 The dialog offers an explicit choice of four buttons, in this order: `Add plain task`, `Add remote Claude`, `Add local Claude`, and `Cancel`.
 `Add remote Claude` is enabled whenever a remote resolves: the group's `CONTEXTSWITCHER.md` `remote`, else the app's first configured remote (settings `remotes`), the same fallback `openGroupConfig` uses to pre-fill a new CS config — so a folder without a CS config still offers it.
-`Add local Claude` is enabled whenever the dialog's **Claude folder** is filled (`dsn~task-create-claude-folder~4`) — which a **local category**, a group whose CS config sets a `workspacesRoot`/`workdir` but **no** `remote` (the lightweight, no-tmux half of a local/remote group pair, `dsn~task-create-local~5`), fills by itself.
-The default (Ctrl+Enter) button follows the category the task lands in: a local category defaults to `Add local Claude`, a group with its own `remote:` to `Add remote Claude`, and a group with neither (including the root) to `Add plain task` — the settings.yaml fallback remote keeps the remote button enabled but no longer makes it the default, since it is a fallback, not a statement about this category.
+`Add local Claude` is enabled whenever the dialog's **Claude folder** is filled (`dsn~task-create-claude-folder~5`) — which a **local category**, a group whose CS config sets a `workspacesRoot`/`workdir` but **no** `remote` (the lightweight, no-tmux half of a local/remote group pair, `dsn~task-create-local~5`), fills by itself.
+The default (Ctrl+Enter) button follows the category the task lands in: a local category defaults to `Add local Claude`, a group with its own `remote:` to `Add remote Claude`, and a group with neither (including the root) to `Add local Claude` while the Claude folder holds one — a Folder given for the task suffices (`dsn~task-create-claude-folder~5`) — else to `Add plain task` — the settings.yaml fallback remote keeps the remote button enabled but no longer makes it the default, since it is a fallback, not a statement about this category.
 A hint under the field states the remote and its source (group default vs configured remote) and where the local session runs, or why either button is disabled. The editor is flushed first, so a `remote:` just typed into an open CS config counts.
 A PR URL always routes to the PR flow (`dsn~task-from-pr~6`) regardless of the button. Otherwise `Add remote Claude` creates a live task (`dsn~task-create-live~8`), `Add local Claude` a file-only title task plus a local Claude session (`dsn~task-create-local~5`), and `Add plain task` a file-only title task in `group` (empty = root): `TaskFileParser.newTaskFileName` slugs `group/title` into the relative file path, `MainWindow` de-duplicates with `-2`/`-3`…, `newTaskContent` renders minimal frontmatter (seeded from the group defaults, `dsn~group-config-apply~2`) plus a Notes body, `TaskFileAccess.save` creates the group subfolder when needed, and the new row is selected once the watcher delivers it and opened in the editor lane.
 Each slug is capped at 60 chars, cut at a `-` word boundary (trailing `-`/`.` stripped): a live task's input is a free-form multi-sentence **description** (`dsn~task-create-live~8` derives the short title from it later), and an uncapped slug blows the Windows 260-char MAX_PATH under `%USERPROFILE%\.contextswitcher\tasks\` — the file name is only the task id, not the displayed title.
@@ -1821,7 +1836,7 @@ The category's values show as each field's prompt text and follow the category p
   A web link alone is kept as it is — neither form can be derived from the other (the web link lacks the notebook's folder path, the `onenote:` link the `resid`) — and a muted hint under the field says that it opens the browser and how to get the desktop link.
 - **Chat** takes any link as is: Matrix permalinks are rewritten when the task is switched to, Teams links pass through.
 
-The Folders are context only — a local Claude session starts in the separate **Claude folder** field below them (`dsn~task-create-claude-folder~4`).
+The Folders are context only — a local Claude session starts in the separate **Claude folder** field below them (`dsn~task-create-claude-folder~5`).
 
 The clipboard pre-fills them like the description: a folder of this machine (one absolute path to an existing directory, optionally quoted, or the folder itself copied in Explorer — `TaskContextFields.clipboardFolder`, shared with the setup wizard, `dsn~category-from-folder~3`) fills Folders, and a clipboard of nothing but links that holds OneNote's (`TaskContextFields.clipboardNote`) fills Note; either one then leaves the description empty instead of making the path or link the title.
 
@@ -1833,7 +1848,7 @@ Covers:
 Needs: impl, utest
 
 ### The Add-task dialog names the folder a local Claude starts in
-`dsn~task-create-claude-folder~4`
+`dsn~task-create-claude-folder~5`
 
 The Folders field (`dsn~task-create-context-fields~1`) looked like the place to say where a local session runs, but it is only the task's context; the session started in the category's directory, and without one `Add local Claude` stayed disabled however many folders were typed (Oliver, 2026-11-28).
 The dialog therefore has its own **Claude folder** field (`add-task-claude-folder`) under the context fields: `Add local Claude` (`dsn~task-create-local~5`) is enabled exactly while it holds a folder (and the agent is Claude), starts the session there and writes it as the new task's `folder:`.
@@ -1843,6 +1858,9 @@ The field suggests a folder from the category (`TaskContextFields.claudeFolder`)
 The description names no folder (`~3`→`~4`; Oliver, 2026-12-02: "Why text to path still added while typing?"): `~2` added a subfolder named after the slugged description, and `~3` dropped it only for folder categories — but in a repository's workspaces root that subfolder was a new, empty directory, neither a clone nor a worktree, so the session started with nothing to work on.
 The suggestion follows the category picked; once the user edits the field, it is theirs.
 Emptied, the field is the category's again (Oliver, 2026-11-30: clearing it disabled `Add local Claude` instead of falling back): it shows the suggestion as its prompt, `Add local Claude` uses that suggestion, and the next change of category fills it in again.
+A category that names no directory suggests the first of the dialog's **Folders** instead, else the first of the category's own folders (`~4`→`~5`; Oliver, 2026-12-04: "just offer local claude and use that folder"): a folder pasted for the task's context is where its Claude is expected to run, and the user had given it once already.
+The suggestion follows the Folders field as it is edited, as long as the Claude folder itself is not typed into.
+With such a folder the default button is `Add local Claude` too, unless the category has its own `remote:` — before, `Add local Claude` stayed disabled, three Enters made a plain task, and the Claude started later from its placeholder knew nothing of the description (field report 2026-12-04, `dsn~owned-start-sends-description~1`).
 Remote and plain tasks ignore it; without Claude (`dsn~contexts-only~1`) it is hidden.
 
 Tags: windows, linux
@@ -1964,7 +1982,7 @@ Needs: impl, utest
 
 The `Add task…` dialog's `Add local Claude` button is the local counterpart of `Add remote Claude` (`dsn~task-create-live~8`) for a **local category**: a group whose `CONTEXTSWITCHER.md` sets a `workspacesRoot`/`workdir` but no `remote` — the lightweight, no-tmux half of a local/remote group pair, the shape `TaskFileParser.newTaskContent` already writes as the task's local `folder:` (`dsn~group-config-apply~2`).
 Such a group makes it the dialog's default button.
-The session runs in the dialog's **Claude folder** (`dsn~task-create-claude-folder~4`), which such a group pre-fills — its `workdir`, else its `workspacesRoot` — and which any category takes typed in by hand; the button is enabled exactly while that field holds a folder.
+The session runs in the dialog's **Claude folder** (`dsn~task-create-claude-folder~5`), which such a group pre-fills — its `workdir`, else its `workspacesRoot` — and which any category takes typed in by hand; the button is enabled exactly while that field holds a folder.
 A group carrying a `remote:` suggests no folder (its directories live on the remote, not on this machine).
 
 The task file is the **plain** one (`MainWindow.createTitleTask`, `dsn~task-create-ui~15`): the description as title, `folder:` the Claude folder, selected and opened in the editor lane.

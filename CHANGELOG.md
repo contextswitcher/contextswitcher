@@ -13,11 +13,16 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 - The *Conversation* tab shows under the bubbles what Claude is doing right now — its spinner line with time and tokens — and the tip Claude shows below it.
 - On Windows, a Cygwin/Git-Bash path (`/c/…`) pasted into the *Add category* wizard's folder fields, or on the clipboard as it opens, is converted to its Windows form.
 
+### Changed
+
+- *Add task*: in a category without its own directory, the first of the task's *Folders* (else the category's) becomes the *Claude folder*, and *Add local Claude* is then the default button — a pasted folder no longer leaves only a plain task.
+
 ### Fixed
 
 - The queue's empty input box reaches down to the next message instead of leaving an empty band under it.
 - The *Add category* wizard grows when the "No readable folder" hint appears, so its buttons are no longer cut off at the bottom.
 - On Windows, *start* in the terminal of a plain task just added gives Claude the task's description as its first prompt (asked after the folder-trust question) instead of starting an empty session that lost what was typed.
+- A multi-line task title (a description from *Add task*) keeps its line breaks when the *Configuration* form is saved or *Rename* is confirmed unchanged, instead of being glued together word to word.
 
 ## [2026-12-04] - 2026-12-04
 

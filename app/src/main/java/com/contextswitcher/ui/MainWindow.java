@@ -3762,7 +3762,11 @@ public class MainWindow {
         dialog.setTitle("Rename task");
         dialog.setHeaderText("New title for " + task.id() + ".md");
         dialog.setContentText("Title");
-        dialog.showAndWait().map(String::strip).filter(title -> !title.isEmpty()).ifPresent(title -> {
+        // A multi-line title comes back glued from the one-line field; left
+        // as it was, the file keeps it. [impl->dsn~task-title-line-breaks~1]
+        dialog.showAndWait().map(String::strip).filter(title -> !title.isEmpty())
+                .filter(title -> !TaskFileParser.keepLineBreaks(title, task.title()).equals(task.title()))
+                .ifPresent(title -> {
             String fileName = task.id() + ".md";
             String content = files.read(fileName);
             if (content == null) {
@@ -4003,7 +4007,7 @@ public class MainWindow {
         // Where `Add local Claude` starts the session — its own field, apart
         // from the Folders above, which are only context. Suggested from the
         // category (its workdir, else its workspaces root) until typed into.
-        // [impl->dsn~task-create-claude-folder~4]
+        // [impl->dsn~task-create-claude-folder~5]
         TextField claudeFolderField = new TextField();
         claudeFolderField.setId("add-task-claude-folder");
         claudeFolderField.setPromptText("Folder a local Claude starts in");
@@ -4016,8 +4020,12 @@ public class MainWindow {
                 claudeFolderTyped[0] = !text.isBlank();
             }
         });
+        // A category naming no directory falls back to the Folders typed or
+        // pasted for the task, else its own folders — no need to type the
+        // same folder twice.
         Supplier<String> suggestedClaudeFolder = () -> Objects.requireNonNullElse(
-                TaskContextFields.claudeFolder(groupDefaults(categoryBox.getValue())), "");
+                TaskContextFields.claudeFolder(groupDefaults(categoryBox.getValue()),
+                        TaskContextFields.folders(foldersField.getText())), "");
         Supplier<String> effectiveClaudeFolder = () -> {
             String typed = claudeFolderField.getText() == null ? "" : claudeFolderField.getText().strip();
             return typed.isEmpty() ? suggestedClaudeFolder.get() : typed;
@@ -4034,6 +4042,7 @@ public class MainWindow {
         };
         suggestClaudeFolder.run();
         categoryBox.valueProperty().addListener((obs, old, value) -> suggestClaudeFolder.run());
+        foldersField.textProperty().addListener((obs, old, value) -> suggestClaudeFolder.run());
         Label claudeFolderLabel = new Label("Claude folder:");
         contextGrid.addRow(4, claudeFolderLabel, claudeFolderField);
         noteHint.getStyleClass().add(Styles.TEXT_MUTED);
@@ -4168,16 +4177,21 @@ public class MainWindow {
                                     + "\", hosted by this app's terminal pane."
                             : "Local Claude opens a tmux window in \"" + claudeFolder
                                     + "\"; attach with tmux attach -t 0.")
-                    : "Add local Claude needs a Claude folder — type one, or set workspacesRoot/workdir"
-                            + " (and no remote) in the category's CS config.");
+                    : "Add local Claude needs a Claude folder — type one or a Folder, or set"
+                            + " workspacesRoot/workdir (and no remote) in the category's CS config.");
             remoteButton.setDisable(remote == null);
             localButton.setDisable(claudeFolder.isEmpty() || !agent.isClaude());
             // The default follows the category the task lands in: a local one
             // starts Claude locally, a group with its own `remote:` on that
-            // remote, an unconfigured group creates a plain file (the fallback
-            // remote from settings.yaml is offered, but not by default).
+            // remote; any other group starts Claude locally once a Claude
+            // folder is known (a Folder pasted for the task is one), and
+            // creates a plain file without one (the fallback remote from
+            // settings.yaml is offered, but not by default).
+            // [impl->dsn~task-create-claude-folder~5]
             Button defaultButton = localWorkdir != null && agent.isClaude() ? localButton
-                    : remoteFromGroup ? remoteButton : plainButton;
+                    : remoteFromGroup ? remoteButton
+                    : !claudeFolder.isEmpty() && agent.isClaude() ? localButton
+                    : plainButton;
             remoteButton.setDefaultButton(defaultButton == remoteButton);
             localButton.setDefaultButton(defaultButton == localButton);
             plainButton.setDefaultButton(defaultButton == plainButton);
@@ -4258,7 +4272,7 @@ public class MainWindow {
         } else if (clicked == localType && !claudeFolder.isEmpty()) {
             // The file-only task, its `folder:` the Claude folder
             // (dsn~group-config-apply~2), plus a local Claude in that folder.
-            // [impl->dsn~task-create-claude-folder~4]
+            // [impl->dsn~task-create-claude-folder~5]
             String taskId = createTitleTask(input, group, null, autoRemove.isSelected(), context, claudeFolder);
             if (taskId != null) {
                 onStartLocalClaude.start(taskId, claudeFolder, input, mode);
@@ -4557,7 +4571,7 @@ public class MainWindow {
     }
 
     /// As above; a non-null `localFolder` (the local flow's Claude folder,
-    /// `dsn~task-create-claude-folder~4`) replaces the group's directory as
+    /// `dsn~task-create-claude-folder~5`) replaces the group's directory as
     /// the task's local `folder:`.
     private @Nullable String createTitleTask(String title, String group, @Nullable String notes,
             boolean autoRemove, UnaryOperator<String> context, @Nullable String localFolder) {
