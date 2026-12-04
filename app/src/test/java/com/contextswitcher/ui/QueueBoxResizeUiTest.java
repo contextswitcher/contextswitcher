@@ -28,11 +28,11 @@ import static io.gitlab.fxlabs.testfx.util.FxRobotService.FX_ROBOT;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /// Dragging a queue box's bottom grip downwards makes that box taller
-/// (`dsn~message-queue-ui~30`) — the `<textarea>` gesture. Only a live scene
+/// (`dsn~message-queue-ui~31`) — the `<textarea>` gesture. Only a live scene
 /// has the grip's real height to grow from, hence a TestFX test rather than a
 /// unit test. Fired at the add box's grip; every card wires the identical
 /// handler through the shared row skeleton.
-// [utest->dsn~message-queue-ui~30]
+// [utest->dsn~message-queue-ui~31]
 @Tag("ui")
 @TestFxApplication(UiTestSupport.TestApp.class)
 class QueueBoxResizeUiTest {
@@ -63,6 +63,31 @@ class QueueBoxResizeUiTest {
 
         awaitFx(() -> box.getHeight() > before + 50, "the box to grow with the drag");
         assertThat(callDouble(box::getPrefHeight)).isGreaterThan(before + 50);
+    }
+
+    /// An empty add box reaches down to its row's end — the button column
+    /// beside it is taller than two text rows, and the gap it left under the
+    /// box looked like a second, dead field (Oliver, 2026-12-04).
+    @Test
+    void theAddBoxFillsItsRowDownToTheNextCard() throws Exception {
+        Path dir = UiTestSupport.tasksDir;
+        Files.writeString(dir.resolve("filled.md"), "---\ntitle: filled\nstatus: active\n---\nnotes\n");
+
+        ListView<Object> list = awaitListView();
+        awaitFx(() -> indexOf(list, "filled") >= 0, "the filled row to load");
+        runFx(() -> list.getSelectionModel().select(indexOf(list, "filled")));
+
+        Region grip = UiTestSupport.awaitPresent(
+                () -> FX_ROBOT.selectNodes(Region.class, ".resize-grip").fromAll()
+                        .filter(g -> g.getParent().getChildrenUnmodifiable().getFirst() instanceof TextArea)
+                        .findFirst(),
+                "a queue resize grip");
+        TextArea box = (TextArea) grip.getParent().getChildrenUnmodifiable().getFirst();
+        Region row = (Region) grip.getParent().getParent();
+        awaitFx(() -> box.getHeight() > 0, "the add box to lay out");
+
+        assertThat(callDouble(() -> grip.getBoundsInParent().getMaxY()))
+                .isCloseTo(callDouble(row::getHeight), org.assertj.core.data.Offset.offset(1.0));
     }
 
     /// The grip under the sent area makes the last-sent box taller, and the
