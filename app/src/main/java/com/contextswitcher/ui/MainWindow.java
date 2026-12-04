@@ -1069,6 +1069,12 @@ public class MainWindow {
     private @Nullable String lastSubmittedInput;
     private @Nullable String lastSubmittedClip;
     private boolean lastSubmissionFailed;
+    /// The description each plain task created in this run was typed with,
+    /// by task id, until a Claude session is first started for it from the
+    /// terminal placeholder — which then takes it as the initial prompt
+    /// instead of starting an empty session ([#takeUnsentDescription]).
+    // [impl->dsn~owned-start-sends-description~1]
+    private final Map<String, String> unsentDescriptions = new HashMap<>();
     /// Group name whose header to select once its row appears in the next
     /// [#rebuildRows]: a just-created category whose folder the watcher has not
     /// delivered yet. Takes priority over [#pendingSelectionId] so the new
@@ -4258,7 +4264,13 @@ public class MainWindow {
                 onStartLocalClaude.start(taskId, claudeFolder, input, mode);
             }
         } else {
-            createTitleTask(input, group, null, autoRemove.isSelected(), context);
+            // Kept for a Claude started later from the placeholder: the plain
+            // task's title is only a lossy copy of the description.
+            // [impl->dsn~owned-start-sends-description~1]
+            String taskId = createTitleTask(input, group, null, autoRemove.isSelected(), context);
+            if (taskId != null && !contextsOnly) {
+                unsentDescriptions.put(taskId, input);
+            }
         }
         // A typed query would hide the new task (and its task-less category);
         // clear it so the row shows. Cancel above keeps the query.
@@ -4622,6 +4634,15 @@ public class MainWindow {
     // [impl->dsn~task-create-retry-prefill~1]
     public void noteTaskCreationFailed() {
         lastSubmissionFailed = true;
+    }
+
+    /// The description the plain task `taskId` was created with in this run,
+    /// handed out once: the first Claude started for it gets it as its
+    /// initial prompt, later starts and resumes do not. Null for a task
+    /// created before the app came up, or one already started. FX thread.
+    // [impl->dsn~owned-start-sends-description~1]
+    public @Nullable String takeUnsentDescription(String taskId) {
+        return unsentDescriptions.remove(taskId);
     }
 
     /// Whether `entry` belongs to a switched-off host: its task's own

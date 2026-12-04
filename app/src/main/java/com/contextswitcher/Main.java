@@ -5603,8 +5603,16 @@ public class Main extends Application {
                         : "No session running — start Claude in " + cwd + ".",
                 resume ? "resume" : "start",
                 () -> {
+                    // A plain task made in this run starts on what was typed
+                    // for it — the trust prompt of a new folder comes first,
+                    // and Claude runs the prompt once it is answered.
+                    // [impl->dsn~owned-start-sends-description~1]
+                    MainWindow main = this.window;
+                    String description = resume || main == null ? null
+                            : main.takeUnsentDescription(task.id());
                     terminal.startOwned(task.id(),
-                            LocalClaudeLauncher.ownedCommand("", null, session, resume,
+                            LocalClaudeLauncher.ownedCommand(
+                                    description == null ? "" : description, null, session, resume,
                                     ownedStatusSettings(task.id())), cwd);
                     if (!session.equals(recorded)) {
                         recordOwnedSession(files, task.id(), cwd, session);

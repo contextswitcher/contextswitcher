@@ -183,6 +183,22 @@ Covers:
 
 Needs: impl, utest
 
+### A plain task's first owned start takes its description
+`dsn~owned-start-sends-description~1`
+
+A task made with `Add plain task` in a category without a Claude folder still gets the placeholder's **start** in its `folder:` (`dsn~terminal-owned-session~6`).
+That start used to launch an empty Claude: the description typed into `Add task` was gone, and in a folder Claude had not seen before the user answered the trust prompt only to face a blank session (field report 2026-12-04).
+`MainWindow` therefore keeps the description of each plain task created in this run (`unsentDescriptions`, the exact text — the title is a lossy one-line copy), and the placeholder's first fresh start takes it (`MainWindow.takeUnsentDescription`) as the initial prompt of `cmd /k claude … [description]`.
+Claude asks for folder trust first and runs the prompt once it is answered.
+It is handed out once: a resume, a second start, and a task from before the app came up start without a prompt as before — an old task's title is not necessarily something to send.
+
+Tags: windows
+
+Covers:
+- req~task-create~1
+
+Needs: impl
+
 ### Leaving the app asks while owned sessions run
 `dsn~owned-session-close-confirm~1`
 
