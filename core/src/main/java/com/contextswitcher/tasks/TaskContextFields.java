@@ -142,17 +142,33 @@ public final class TaskContextFields {
     }
 
     /// The Claude folder the dialog suggests for a local session
-    /// (`dsn~task-create-claude-folder~4`), or null when the category names
+    /// (`dsn~task-create-claude-folder~5`), or null when the category names
     /// none on this machine: a category with a `remote` has its directories
     /// there, not here. A fixed `workdir`, else the `workspacesRoot`, as is:
     /// the description names no folder (a subfolder named after it was an
     /// empty directory, no clone or worktree in it).
-    // [impl->dsn~task-create-claude-folder~4]
+    // [impl->dsn~task-create-claude-folder~5]
     public static @Nullable String claudeFolder(GroupConfig defaults) {
         if (defaults.remote() != null) {
             return null;
         }
         return defaults.workdir() != null ? defaults.workdir() : defaults.workspacesRoot();
+    }
+
+    /// As [#claudeFolder(GroupConfig)], falling back for a category that names
+    /// no directory to the first of `taskFolders` (the dialog's Folders
+    /// field), else the first of the category's own folders; null when there
+    /// is none of them either.
+    // [impl->dsn~task-create-claude-folder~5]
+    public static @Nullable String claudeFolder(GroupConfig defaults, List<String> taskFolders) {
+        String own = claudeFolder(defaults);
+        if (own != null) {
+            return own;
+        }
+        if (!taskFolders.isEmpty()) {
+            return taskFolders.getFirst();
+        }
+        return defaults.folders().isEmpty() ? null : defaults.folders().getFirst();
     }
 
     /// The frontmatter key a task's local folders go under on the machine

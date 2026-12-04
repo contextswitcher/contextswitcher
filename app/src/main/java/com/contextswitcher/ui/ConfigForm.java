@@ -17,6 +17,7 @@ import com.contextswitcher.tasks.Frontmatter;
 import com.contextswitcher.tasks.FrontmatterCatalog;
 import com.contextswitcher.tasks.FrontmatterCatalog.Field;
 import com.contextswitcher.tasks.Task;
+import com.contextswitcher.tasks.TaskFileParser;
 import com.contextswitcher.tasks.TaskTags;
 
 import javafx.collections.FXCollections;
@@ -63,6 +64,11 @@ final class ConfigForm {
     private final @Nullable BrowserUrlActions urlActions;
     /// Saves the form right away, for a change that takes no focus with it.
     private final Runnable save;
+    /// The text fields' seeds, by key: a one-line field deletes the line
+    /// breaks of a multi-line value, and an unchanged field writes the seed
+    /// back instead of that glued copy ([TaskFileParser#keepLineBreaks]).
+    // [impl->dsn~task-title-line-breaks~1]
+    private final Map<String, String> stringSeeds = new LinkedHashMap<>();
 
     /// The form for `fields`, its controls seeded from `content`'s frontmatter;
     /// `hosts` are the destinations a host field offers, `desktops` the names
@@ -107,7 +113,12 @@ final class ConfigForm {
         for (Field field : fields) {
             Object seed = seeds.get(field.key());
             Region control = switch (field.type()) {
-                case STRING -> new TextField((String) seed);
+                case STRING -> {
+                    if (seed instanceof String text) {
+                        stringSeeds.put(field.key(), text);
+                    }
+                    yield new TextField((String) seed);
+                }
                 case DESKTOP -> {
                     TextField text = new TextField((String) seed);
                     showDesktops = Suggestions.install(text, () -> desktops);
@@ -382,7 +393,11 @@ final class ConfigForm {
     String mergeInto(String content) {
         Map<String, @Nullable Object> values = new LinkedHashMap<>();
         for (Field field : fields) {
-            values.put(field.key(), read(field, controls.get(field.key())));
+            Object value = read(field, controls.get(field.key()));
+            if (value instanceof String text) {
+                value = TaskFileParser.keepLineBreaks(text, stringSeeds.get(field.key()));
+            }
+            values.put(field.key(), value);
         }
         return merge(content, fields, values);
     }

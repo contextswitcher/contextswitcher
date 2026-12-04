@@ -137,7 +137,7 @@ class TaskContextFieldsTest {
 
     /// The description names no folder (Oliver, 2026-12-02: "Why text to
     /// path still added while typing?").
-    // [utest->dsn~task-create-claude-folder~4]
+    // [utest->dsn~task-create-claude-folder~5]
     @Test
     void claudeFolderIsTheWorkspacesRootAsIs() {
         String koppter = "C:\\git-repositories\\github.com\\contextswitcher\\koppter";
@@ -147,11 +147,28 @@ class TaskContextFieldsTest {
         assertThat(TaskContextFields.claudeFolder(repo)).isEqualTo(koppter);
     }
 
-    // [utest->dsn~task-create-claude-folder~4]
+    // [utest->dsn~task-create-claude-folder~5]
     @Test
     void claudeFolderTakesAFixedWorkdirAsIsAndNothingFromARemoteCategory() {
         assertThat(TaskContextFields.claudeFolder(new GroupConfig(null, "/ws", "/fixed", null))).isEqualTo("/fixed");
         assertThat(TaskContextFields.claudeFolder(new GroupConfig("box", "/ws", null, null))).isNull();
         assertThat(TaskContextFields.claudeFolder(GroupConfig.EMPTY)).isNull();
+    }
+
+    /// A category naming no directory falls back to the task's Folders, then
+    /// to its own; a directory it names still wins (Oliver, 2026-12-04).
+    // [utest->dsn~task-create-claude-folder~5]
+    @Test
+    void claudeFolderFallsBackToTheTaskFoldersThenTheCategoryFolders() {
+        String thesis = "C:\\Users\\me\\Theses\\Ausarbeitung";
+        assertThat(TaskContextFields.claudeFolder(GroupConfig.EMPTY, List.of(thesis, "D:\\other")))
+                .isEqualTo(thesis);
+        GroupConfig withFolders = new GroupConfig(null, null, null, null,
+                null, null, null, null, null, List.of("C:\\cat"), List.of());
+        assertThat(TaskContextFields.claudeFolder(withFolders, List.of())).isEqualTo("C:\\cat");
+        assertThat(TaskContextFields.claudeFolder(withFolders, List.of(thesis))).isEqualTo(thesis);
+        assertThat(TaskContextFields.claudeFolder(new GroupConfig(null, "/ws", null, null), List.of(thesis)))
+                .isEqualTo("/ws");
+        assertThat(TaskContextFields.claudeFolder(GroupConfig.EMPTY, List.of())).isNull();
     }
 }

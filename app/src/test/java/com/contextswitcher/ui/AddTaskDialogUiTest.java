@@ -345,7 +345,7 @@ class AddTaskDialogUiTest {
     /// A category with a workspaces root suggests it as the Claude folder,
     /// whatever the description, and enables `Add local Claude`; a typed
     /// folder wins over the suggestion, and an emptied one falls back to it.
-    // [utest->dsn~task-create-claude-folder~4]
+    // [utest->dsn~task-create-claude-folder~5]
     @Test
     void claudeFolderIsTheWorkspacesRootUntilTyped() throws Exception {
         Path dir = UiTestSupport.tasksDir;
@@ -415,10 +415,20 @@ class AddTaskDialogUiTest {
                 folders.setText(UiTestSupport.tasksDir.toString());
                 chat.setText("https://matrix.to/#/!room:matrix.org");
             });
+            waitForFx();
+            // The folder doubles as the Claude folder of this category-less
+            // task, and makes the local Claude the default.
+            // [utest->dsn~task-create-claude-folder~5]
+            TextField claudeFolder = (TextField) plain.getScene().lookup("#add-task-claude-folder");
+            Button local = awaitButton("Add local Claude");
+            assertThat(claudeFolder.getText()).isEqualTo(UiTestSupport.tasksDir.toString());
+            assertThat(local.isDisabled()).isFalse();
+            assertThat(local.isDefaultButton()).isTrue();
             Platform.runLater(title::requestFocus);
             UiTestSupport.awaitFocused(title, "the title field");
-            FX_ROBOT.keyboard().print("Theta context")
-                    .type(KeyCode.ENTER, KeyCode.ENTER, KeyCode.ENTER);
+            FX_ROBOT.keyboard().print("Theta context");
+            // The plain task explicitly — no Claude is started in a UI test.
+            Platform.runLater(plain::fire);
             Path task = awaitTaskFileContaining("Theta context");
             String content = Files.readString(task);
             assertThat(content)
