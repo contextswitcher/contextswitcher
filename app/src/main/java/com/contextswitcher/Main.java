@@ -74,6 +74,7 @@ import com.contextswitcher.local.BrowserWindowFocus;
 import com.contextswitcher.local.JetBrainsClientFocus;
 import com.contextswitcher.local.WindowsDesktopPin;
 import com.contextswitcher.local.LocalFolderFocus;
+import com.contextswitcher.local.SumatraPdf;
 import com.contextswitcher.local.ScreenWatch;
 import com.contextswitcher.config.KoppterSync;
 import com.contextswitcher.config.OneNoteBacklinks;
@@ -116,6 +117,7 @@ import com.contextswitcher.switching.LocalTerminalAction;
 import com.contextswitcher.switching.AutoPrLookup;
 import com.contextswitcher.switching.AutoPrPoller;
 import com.contextswitcher.switching.NoteFocusAction;
+import com.contextswitcher.switching.PdfViewerAction;
 import com.contextswitcher.switching.PrStateLookup;
 import com.contextswitcher.switching.PrStatePoller;
 import com.contextswitcher.switching.PrTitleLookup;
@@ -714,6 +716,12 @@ public class Main extends Application {
                                 }),
                         new LocalTerminalAction(new WindowsTerminalFocus(new LocalCommandRunner())),
                         explorerFolders,
+                        // [impl->dsn~pdf-viewer-action~1]
+                        new PdfViewerAction(task -> {
+                                    String content = files.read(task.id() + ".md");
+                                    return content == null ? List.of()
+                                            : TaskFileParser.frontmatterStrings(content, "pdfs");
+                                }, new SumatraPdf(new WindowsWindowMove(new LocalCommandRunner()))),
                         // Wait for the client window to appear (up to ~3 min at
                         // a 3 s cadence) so the chip stays a hourglass until the
                         // remote IDE is really up, not just launched.

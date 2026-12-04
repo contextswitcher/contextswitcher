@@ -1564,6 +1564,7 @@ public class MainWindow {
         // Configuration. They share the one raw editor.
         // [impl->dsn~task-field-form~7]
         ConfigFormPane switchActions = formPane("switch-actions", FrontmatterCatalog::isSwitchAction);
+        switchActions.useSections();
         ConfigFormPane pane = formPane("config", field -> !FrontmatterCatalog.isSwitchAction(field));
         selectOnClick.accept(switchActions.getRoot());
         selectOnClick.accept(pane.getRoot());

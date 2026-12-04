@@ -200,6 +200,18 @@ Covers:
 
 Needs: dsn
 
+### Show the task's PDFs
+`req~open-pdf~1`
+
+A task can list PDFs, such as a student's thesis draft: activating it shows them in the PDF viewer on the virtual desktop in view, not on the desktop where the viewer happens to sit.
+
+Tags: windows, linux
+
+Covers:
+- feat~task-context-switching~1
+
+Needs: dsn
+
 ### Open the task in VS Code
 `req~open-vscode~1`
 
@@ -518,6 +530,24 @@ Covers:
 
 Needs: impl, utest
 
+### PDF viewer action
+`dsn~pdf-viewer-action~1`
+
+`PdfViewerAction` (chip `pdf`) is configured when the task file's frontmatter lists `pdfs` (`TaskFileParser.frontmatterStrings`, machine variants `pdfs-<host>` folded; no field on `Task`).
+A relative entry is resolved against the task's first local folder (its own `folders`, else the category's, `Task.withCategoryDefaults`), so a task whose folder differs per machine (`folders-<host>`) needs one PDF list only; a `*` or `?` in the file name picks the newest matching file by modification time, for drafts dated in their name (`main-english - *.pdf`).
+An entry with no file fails the chip naming it (`not found: …`) while the others still open.
+`SumatraPdf` opens the files on Windows: SumatraPDF is single-instance and `-reuse-instance` activates its window wherever it sits, so Windows would jump to that desktop (field report 2026-12-04: a switch to a thesis task ended on `AnchorHub.SumatraPDF` showing another student's assessment).
+So the running instance's window is first brought here (`WindowsWindowMove.bringHere` with class `SUMATRA_PDF_FRAME`, `dsn~window-move-here~2`), then `<exe> -reuse-instance <pdf>` is started per file, not waited for; a document already open there comes to the front as its tab.
+The executable is the running instance's (`ProcessHandle.allProcesses`, any `sumatrapdf*.exe`, so a self-built SumatraPDF is reused), else `SumatraPDF\SumatraPDF.exe` under `%LOCALAPPDATA%`, `%ProgramFiles%` or `%ProgramFiles(x86)%`, else `SumatraPDF.exe` from the `PATH`.
+Off Windows the files go to `java.awt.Desktop.open`; with `contextswitcher.noDesktopSideEffects` set nothing is started.
+
+Tags: windows, linux
+
+Covers:
+- req~open-pdf~1
+
+Needs: impl, utest
+
 ### Explorer folder focus action
 `dsn~explorer-folder-focus~5`
 
@@ -769,7 +799,7 @@ A window already on the current desktop, or pinned to all desktops (`IsWindowOnC
 `bringHere(label, process, class)` picks the app's visible, titled, unowned top-level windows of that process and class, prefers one already on the current desktop, else moves the topmost one here, and brings the chosen window to the front; outcomes `none` (not running), `here`, `moved`, `failed`.
 `NoteFocusAction` calls it for OneNote (`ONENOTE`, `Framework::CFrame`) before opening an `onenote:` link — so the link activates a window on this desktop — and adds `moved OneNote here` to the chip detail when it moved one; with OneNote not running, the link starts it here anyway.
 `LocalFolderFocus` (`dsn~explorer-folder-focus~5`) moves a matching Explorer window here before focusing it and reports `moved here: <folder>`; any outcome other than a plain focus is logged at INFO, so the behaviour on a new Windows build can be read off the user's log.
-The C# types live once in `WindowsWindowMove.TYPES` and are embedded by every script that moves windows; more apps (VS Code, SumatraPDF) take a process/class pair.
+The C# types live once in `WindowsWindowMove.TYPES` and are embedded by every script that moves windows; SumatraPDF uses it too (`dsn~pdf-viewer-action~1`); more apps take a process/class pair.
 
 Tags: windows
 
