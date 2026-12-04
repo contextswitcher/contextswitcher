@@ -28,6 +28,7 @@ public final class SwitchMenu {
         LABELS.put("tmux", "tmux window");
         LABELS.put("terminal", "Windows Terminal");
         LABELS.put("folder", "Folders");
+        LABELS.put("pdf", "PDFs");
         LABELS.put("intellij", "IntelliJ");
         LABELS.put("vscode", "VS Code");
         LABELS.put("browser", "Browser URLs");

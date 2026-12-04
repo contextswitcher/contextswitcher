@@ -143,6 +143,11 @@ public final class FrontmatterCatalog {
             // [impl->dsn~explorer-folder-focus~5]
             new Field("folders", "Local folders", "Switch actions", Type.LIST,
                     "Folders opened in the file manager on switch; one per line."),
+            // [impl->dsn~pdf-viewer-action~1]
+            new Field("pdfs", "PDFs", "Switch actions", Type.LIST,
+                    "PDFs shown in SumatraPDF on switch, moved to the current desktop; one per line. "
+                            + "A relative path starts at the first local folder; * in the file name "
+                            + "picks the newest match, e.g. main - *.pdf."),
             new Field("chat", "Chat room", "Switch actions", Type.STRING,
                     "Matrix room opened in the Element app — a matrix.to permalink."),
             new Field("note", "OneNote", "Switch actions", Type.STRING,
@@ -161,9 +166,29 @@ public final class FrontmatterCatalog {
     /// shows every other field.
     // [impl->dsn~task-field-form~7]
     public static final Set<String> SWITCH_ACTION_KEYS =
-            Set.of("intellij", "intellij.projectPath", "vscode", "browser.urls", "folders", "chat", "note",
+            Set.of("intellij", "intellij.projectPath", "vscode", "browser.urls", "folders", "pdfs", "chat", "note",
                     "terminal", "terminal.tabTitle", "terminal.folder",
                     "desktop", "completeControl", "profile");
+
+    /// The collapsible section of the Switch actions pane a key belongs to —
+    /// one per action, so the actions a task does not use fold away; a key
+    /// outside [#SWITCH_ACTION_KEYS] is its own section.
+    // [impl->dsn~switch-action-sections~1]
+    public static String switchActionSection(String key) {
+        return switch (key) {
+            case "intellij", "intellij.projectPath" -> "IntelliJ";
+            case "vscode" -> "VS Code";
+            case "browser.urls" -> "Browser URLs";
+            case "folders" -> "Local folders";
+            case "pdfs" -> "PDFs";
+            case "chat" -> "Chat room";
+            case "note" -> "OneNote";
+            case "terminal", "terminal.tabTitle", "terminal.folder" -> "Windows Terminal";
+            case "desktop", "completeControl" -> "Virtual desktop";
+            case "profile" -> "Environment profile";
+            default -> key;
+        };
+    }
 
     /// Whether `field` belongs on the Switch actions pane ([#SWITCH_ACTION_KEYS]).
     public static boolean isSwitchAction(Field field) {

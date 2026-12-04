@@ -10,8 +10,13 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 ### Added
 
+- *Switch actions* has *PDFs*: a switch to the task shows them in SumatraPDF, moved to the current desktop first, so a thesis task opens its thesis. A relative path starts at the task's first local folder, and a `*` in the file name picks the newest match, such as `main-english - *.pdf`.
 - The *Conversation* tab shows under the bubbles what Claude is doing right now — its spinner line with time and tokens — and the tip Claude shows below it.
 - On Windows, a Cygwin/Git-Bash path (`/c/…`) pasted into the *Add category* wizard's folder fields, or on the clipboard as it opens, is converted to its Windows form.
+
+### Changed
+
+- *Switch actions* shows one collapsible section per action; the ones the task uses start open, and each title says how it is set (for example *Local folders · 2 entries*).
 
 ### Fixed
 

@@ -2458,7 +2458,7 @@ Needs: impl
 A **configure icon button** in the Notes pane header (left of *Revert*, `MDIInterface.TUNE`) puts the **Configuration** pane in front — reopening it when closed, raising its window when popped out — which shows the frontmatter of the open file as a generated key/value form (`ConfigFormPane`, generated and written back by `ConfigForm`), so a task or a category is set up by filling fields instead of hand-writing YAML — the raw YAML stays reachable, as the form's fallback rather than the only way in.
 The form is generated from `FrontmatterCatalog` — one control per key a user hand-edits, grouped into sections — the way the settings dialog is generated from `SettingsCatalog` (`dsn~settings-editor~5`); both render through the shared `FieldForm` (bold section header, label above a full-width control, hover highlight, the field's help as the row tooltip).
 A task file gets the `TASK` catalog, a category's `CONTEXTSWITCHER.md` the `CATEGORY` one.
-The catalog is split over two panes built the same way (`ConfigFormPane`): **Switch actions**, between *Notes* and *Configuration*, holds what a switch opens — `FrontmatterCatalog.SWITCH_ACTION_KEYS`: `intellij`, `intellij.projectPath`, `vscode`, `browser.urls`, `folders`, `chat`, `note` (labelled *OneNote*), `terminal.tabTitle` (a local Windows Terminal tab, e.g. a shell for `gradlew`), and for a category `desktop`, `completeControl` (local to this machine, like the rest) and `profile` (its environment profile, `dsn~environment-profiles~1`) — and **Configuration** every other field; a form of a single section goes without its section header, the tab names it.
+The catalog is split over two panes built the same way (`ConfigFormPane`): **Switch actions**, between *Notes* and *Configuration*, holds what a switch opens — `FrontmatterCatalog.SWITCH_ACTION_KEYS`: `intellij`, `intellij.projectPath`, `vscode`, `browser.urls`, `folders`, `pdfs` (`dsn~pdf-viewer-action~1`), `chat`, `note` (labelled *OneNote*), `terminal.tabTitle` (a local Windows Terminal tab, e.g. a shell for `gradlew`), and for a category `desktop`, `completeControl` (local to this machine, like the rest) and `profile` (its environment profile, `dsn~environment-profiles~1`) — and **Configuration** every other field; a form of a single section goes without its section header, the tab names it.
 Each *Local folders* row has a browse button (`DirectoryChooser`, saved at once), and a pasted `file://` URL becomes its path (`TaskContextFields.fromFileUrl`) and on Windows a pasted `/c/…`, `/cygdrive/c/…` or `/mnt/c/…` path is converted to `C:\…` (`ListFieldEditor.windowsPath`); only an insertion of more than one character counts as a paste, so typing a path by hand is left alone.
 A task's empty *Local folders* field shows the category's folders as its hint, since a switch opens those instead (`Task.withCategoryDefaults`).
 Text fields are strings, each with a copy icon button on its right (`~6`→`~7`; a session id or path is copied more often than edited), a checkbox is a flag, a drop-down the fixed sets (`status`), and a list (`tags`, `folders`, `browser.urls`) is a `ListFieldEditor`: a single-line field per entry plus an empty one at the end — typing into it adds the next empty one, Enter moves to the next field — and a trash can, shown while a row is hovered, removing that entry (the queue's delete-on-hover, `dsn~message-queue-ui~31`); `browser.urls` entries read as links (`dsn~browser-url-links~1`).
@@ -2487,6 +2487,22 @@ A file without a `---` fence has nothing to configure, and the pane says so inst
 Like *Revert*, the configure button and the pane's buttons are not focus-traversable, so using them does not trigger the editor's focus-loss auto-save; a save is written into the editor buffer and saved right away (`~2`→`~3`: the form was a modal dialog with *View raw* and *Save*).
 The panes' toolbar controls are icon buttons like every other toolbar's — `CODE_BRACES` (*Raw YAML*), `RELOAD` (*Reload*), `OPEN_IN_NEW` (*Pop out*) — named by their tooltips, with ids for the UI test (`config-…`, `switch-actions-…`; `~3`→`~4`: they were text buttons).
 `~4`→`~5`: the switch actions moved to a pane of their own, lists became a field per entry, and the *Apply* button (`CHECK`) gave way to saving on focus loss (Oliver, 2026-10-31).
+
+Tags: windows, linux
+
+Covers:
+- req~task-file-editing~1
+
+Needs: impl, utest
+
+### Switch actions in collapsible sections
+`dsn~switch-action-sections~1`
+
+The **Switch actions** pane lists a dozen actions, and a task uses two or three of them; so its form is one collapsible section (`TitledPane`, id `section-<title>`) per action instead of one flat list (`ConfigFormPane.useSections`, `ConfigForm.collapsible`): *IntelliJ*, *VS Code*, *Browser URLs*, *Local folders*, *PDFs*, *Chat room*, *OneNote*, *Windows Terminal*, and for a category *Virtual desktop* and *Environment profile* (`FrontmatterCatalog.switchActionSection`).
+Sections are independent rather than an `Accordion`, which would show one at a time.
+A section in use starts expanded, an unused one collapsed, and its title says how it is in use: the number of entries of a list, `on` for a ticked action, `set` for a filled field, `set for a machine` for a machine-scoped variant the form does not show (`folders-<host>`).
+A section the user opened or closed stays so for the session, across the rebuilds that follow every save (the state lives in the pane, keyed by title).
+A lone field named like its section drops its own caption.
 
 Tags: windows, linux
 

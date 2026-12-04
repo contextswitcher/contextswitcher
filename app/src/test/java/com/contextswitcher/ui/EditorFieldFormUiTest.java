@@ -1,5 +1,7 @@
 package com.contextswitcher.ui;
 
+import java.util.List;
+
 import java.io.IOException;
 import java.net.ServerSocket;
 import java.nio.file.Files;
@@ -48,6 +50,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 ///
 /// Needs a display: `gradlew :app:uiTest` on a desktop, `just uitest` headless.
 // [utest->dsn~task-field-form~7]
+// [utest->dsn~switch-action-sections~1]
 @Tag("ui")
 @TestFxApplication(EditorFieldFormUiTest.TestApp.class)
 class EditorFieldFormUiTest {
@@ -121,10 +124,18 @@ class EditorFieldFormUiTest {
         assertThat(richText(awaitControl(RichTextArea.class, "config-editor"))).contains("# keep me");
         clickById("config-raw-toggle");
 
-        // The switch actions have a pane of their own.
+        // The switch actions have a pane of their own, a collapsible section
+        // per action; the unused ones start collapsed.
         showTab("Switch actions");
+        assertThat(onFx(() -> awaitControl(javafx.scene.control.TitledPane.class, "section-chat-room")
+                .isExpanded())).isFalse();
+        for (String section : List.of("chat-room", "browser-urls", "local-folders", "intellij", "windows-terminal")) {
+            expand(section);
+        }
         TextField chat = awaitControl(TextField.class, "field-chat");
-        FX_ROBOT.mouse().moveTo(chat).click();
+        // Focused, not clicked: below the expanded sections it may sit under the window's edge.
+        onFx(() -> { chat.requestFocus(); return null; });
+        awaitFocused(chat, "chat field");
         set(chat, "https://matrix.to/#/!room:matrix.org");
         set(awaitControl(TextField.class, "field-browser-urls-0"),
                 "https://example.org/pr/1 — The PR");
@@ -181,6 +192,14 @@ class EditorFieldFormUiTest {
         });
         assertThat(onFx(() -> awaitControl(TextField.class, "field-terminal-folder").getPromptText()))
                 .contains(CATEGORY_FOLDER);
+    }
+
+    /// Opens a Switch actions section; the pane keeps it open across rebuilds.
+    private static void expand(String section) {
+        onFx(() -> {
+            awaitControl(javafx.scene.control.TitledPane.class, "section-" + section).setExpanded(true);
+            return null;
+        });
     }
 
     private static void openForm() {
