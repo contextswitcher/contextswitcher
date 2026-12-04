@@ -305,7 +305,7 @@ final class UiTestSupport {
                 .toList());
     }
 
-    private static <T> T onFxThread(java.util.concurrent.Callable<T> callable) {
+    static <T> T onFxThread(java.util.concurrent.Callable<T> callable) {
         FutureTask<T> task = new FutureTask<>(callable);
         Platform.runLater(task);
         try {

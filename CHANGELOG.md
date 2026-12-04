@@ -18,6 +18,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 - The queue's empty input box reaches down to the next message instead of leaving an empty band under it.
 - The *Add category* wizard grows when the "No readable folder" hint appears, so its buttons are no longer cut off at the bottom.
 - On Windows, *start* in the terminal of a plain task just added gives Claude the task's description as its first prompt (asked after the folder-trust question) instead of starting an empty session that lost what was typed.
+- Clearing the search with its ✕ keeps the selected task in view, at the same height as it was among the matches.
 
 ## [2026-12-04] - 2026-12-04
 

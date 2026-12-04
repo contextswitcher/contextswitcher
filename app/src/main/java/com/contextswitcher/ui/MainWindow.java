@@ -2115,9 +2115,11 @@ public class MainWindow {
         if (text.strip().isEmpty()) {
             searchHits = Set.of();
             searchPending = false;
+            double offset = selectedRowOffset();
             rebuildRows();
             restoreSelectionBeforeSearch();
             updateMatchLabel();
+            keepSelectedRowAt(offset);
             return;
         }
         // A changed query empties the list until its hits land: showing the
@@ -6640,6 +6642,47 @@ public class MainWindow {
         // Before the first layout there is no flow (or no cells) to measure,
         // and a flow the layout above could not bring up to date neither.
         list.scrollTo(index);
+    }
+
+    /// How far below the viewport's top the selected row's cell sits, or NaN
+    /// when no selected row is on screen.
+    private double selectedRowOffset() {
+        ListView<Object> list = taskList;
+        if (list == null || !(list.lookup(".virtual-flow") instanceof VirtualFlow<?> flow)) {
+            return Double.NaN;
+        }
+        int index = list.getSelectionModel().getSelectedIndex();
+        IndexedCell<?> first = flow.getFirstVisibleCell();
+        IndexedCell<?> last = flow.getLastVisibleCell();
+        if (index < 0 || first == null || last == null
+                || index < first.getIndex() || index > last.getIndex()) {
+            return Double.NaN;
+        }
+        IndexedCell<?> cell = flow.getVisibleCell(index);
+        return cell == null ? Double.NaN : cell.getLayoutY();
+    }
+
+    /// After clearing the search brought back the full list: puts the selected
+    /// row at `offset` below the viewport's top, where it sat among the hits
+    /// (clamped by the list's ends), or just into view when it was not on
+    /// screen (NaN).
+    // [impl->dsn~task-find~9]
+    private void keepSelectedRowAt(double offset) {
+        ListView<Object> list = taskList;
+        if (list == null) {
+            return;
+        }
+        int index = list.getSelectionModel().getSelectedIndex();
+        if (index < 0) {
+            return;
+        }
+        if (Double.isNaN(offset) || !(list.lookup(".virtual-flow") instanceof VirtualFlow<?> flow)) {
+            scrollRowIntoView(list, index);
+            return;
+        }
+        list.layout();
+        flow.scrollToTop(index);
+        flow.scrollPixels(-offset);
     }
 
     private static boolean isSectionHeader(Object row) {
