@@ -2,7 +2,11 @@
 
 [![Build](https://github.com/contextswitcher/contextswitcher/actions/workflows/build.yml/badge.svg)](https://github.com/contextswitcher/contextswitcher/actions/workflows/build.yml)
 
-> ContextSwitcher is [Mylyn](https://www.eclipse.org/mylyn/) for the desktop: one click switches your whole working context — remote tmux window (for example a running Claude session), remote IntelliJ project, browser tabs, notes, chat room, folders.
+ContextSwitcher keeps together what belongs to one piece of work: the terminal, the code editor, the browser tabs, the notes, the chat and the folders.
+When you come back to that work, one click brings all of them to the front again, so that you continue where you stopped.
+It is made for people who run several Claude Code sessions at once, and shows at a glance which session is working, which waits and which has a question.
+
+For developers: it is [Mylyn](https://www.eclipse.org/mylyn/) for the desktop, switching a remote tmux window (for example a running Claude session), a remote IntelliJ project, browser tabs, notes, a chat room and folders in one go.
 
 ![The main window: task list with categories and tags on the left, the terminal mirroring the task's tmux window in the middle, notes and message queue on the right](docs/screenshot-main-window.png)
 

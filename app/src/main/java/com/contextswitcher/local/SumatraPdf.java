@@ -83,7 +83,8 @@ public final class SumatraPdf implements PdfViewerAction.Viewer {
     }
 
     static boolean isSumatra(String command) {
-        String name = Path.of(command).getFileName().toString().toLowerCase(Locale.ROOT);
+        // Not Path.of: on Linux a backslash is no separator, and the command line is a Windows path.
+        String name = command.substring(Math.max(command.lastIndexOf('\\'), command.lastIndexOf('/')) + 1).toLowerCase(Locale.ROOT);
         return name.startsWith("sumatrapdf") && name.endsWith(".exe");
     }
 
