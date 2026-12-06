@@ -447,7 +447,7 @@ public record Task(
     /// This task with the Claude session its live window published
     /// ([com.contextswitcher.discovery.TmuxSync#sessionIdBackfills]): `cwd`
     /// is used only when the task has no `claude:` section yet.
-    // [impl->dsn~android-conversation~3]
+    // [impl->dsn~android-conversation~4]
     public Task withClaudeSession(String sessionId, String cwd) {
         ClaudeConfig next = claude == null ? new ClaudeConfig(cwd, sessionId, null)
                 : new ClaudeConfig(claude.cwd(), sessionId, claude.workspace(), claude.commit(), claude.agent());

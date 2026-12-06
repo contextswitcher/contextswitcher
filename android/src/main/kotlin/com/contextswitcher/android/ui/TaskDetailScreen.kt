@@ -79,7 +79,7 @@ val EXPANDED_WIDTH: Dp = 840.dp
 // [impl->dsn~android-terminal-snapshot~3]
 // [impl->dsn~android-queue-send~2]
 // [impl->dsn~android-finish-notification~1]
-// [impl->dsn~android-conversation~3]
+// [impl->dsn~android-conversation~4]
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TaskDetailScreen(
@@ -137,13 +137,7 @@ fun TaskDetailScreen(
             runCatching { TmuxDiscovery(ssh).listSessions(host) }.getOrNull()
         } ?: return@LaunchedEffect
         val current = TmuxSync.currentWindowId(task, sessions)
-        var live = if (current != null && current != synced) task.withTmuxWindow(current) else task
-        // The session the window publishes now: a fresh task's file has none
-        // until the desktop backfilled and pushed it; a /clear or resume changed it.
-        // [impl->dsn~android-conversation~3]
-        TmuxSync.sessionIdBackfills(listOf(live), host, sessions).firstOrNull()?.let {
-            live = live.withClaudeSession(it.sessionId(), it.cwd())
-        }
+        val live = withPublishedSession(if (current != null && current != synced) task.withTmuxWindow(current) else task, host, sessions)
         liveTask = live
         if (live.tmux()?.window() != synced) {
             snackbarHostState.showSnackbar("Window $synced is gone; using $current (the desktop has not pushed it yet)")
@@ -221,8 +215,17 @@ fun TaskDetailScreen(
             // A session id the window lookup brought later reads again.
             key(sessionId) { ConversationPage(
                 fetch = {
-                    if (remote == null || claude == null || sessionId == null) emptyList()
-                    else conversationOf(ssh).fetch(remote, claude.cwd(), sessionId)
+                    // A task opened before its Claude started (one just created on the phone)
+                    // found no session at open: the window may publish it by now.
+                    val read = if (sessionId == null && remote != null) {
+                        withPublishedSession(liveTask, remote, TmuxDiscovery(ssh).listSessions(remote)).also { liveTask = it }
+                    } else {
+                        liveTask
+                    }
+                    val readClaude = read.claude()
+                    val readSession = readClaude?.sessionId()
+                    if (remote == null || readClaude == null || readSession == null) emptyList()
+                    else conversationOf(ssh).fetch(remote, readClaude.cwd(), readSession)
                 },
                 active = active,
                 onReply = {
@@ -326,3 +329,11 @@ private fun NeighbourPage(label: String, task: Task?) {
         Text(task?.title() ?: "", style = MaterialTheme.typography.titleLarge, maxLines = 6, overflow = TextOverflow.Ellipsis)
     }
 }
+
+/// `task` with the Claude session its live window publishes now: a fresh
+/// task's file has none until the desktop backfilled and pushed it; a /clear
+/// or resume changed it.
+// [impl->dsn~android-conversation~4]
+private fun withPublishedSession(task: Task, host: String, sessions: List<TmuxDiscovery.TmuxSession>): Task =
+    TmuxSync.sessionIdBackfills(listOf(task), host, sessions).firstOrNull()
+        ?.let { task.withClaudeSession(it.sessionId(), it.cwd()) } ?: task

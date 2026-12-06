@@ -27,6 +27,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 - On Windows, *start* in the terminal of a plain task just added gives Claude the task's description as its first prompt (asked after the folder-trust question) instead of starting an empty session that lost what was typed.
 - Clearing the search with its ✕ keeps the selected task in view, at the same height as it was among the matches.
 - A multi-line task title (a description from *Add task*) keeps its line breaks when the *Configuration* form is saved or *Rename* is confirmed unchanged, instead of being glued together word to word.
+- Android: the *Conversation* page of a task started on the phone shows the chat on *Refresh*; it said *No conversation to show* until the task was reopened.
 
 ## [2026-12-04] - 2026-12-04
 
