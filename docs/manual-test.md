@@ -1430,11 +1430,12 @@ Needs the debug APK on a tablet (e.g. Lenovo Idea Tab) with synced tasks.
 - [ ] Send Claude a message and open the Conversation tab while it works → under the bubbles a line like *Pouncing… (12s · ↓ 300 tokens · …)* counts up, with Claude's tip below it when the terminal shows one; both go when the reply is done.
 - [ ] Select another task → the Conversation tab shows that task's chat at once (its earlier content if it was open before, else *Reading the conversation …*), never the previous task's for seconds.
 
-## Android conversation page (`dsn~android-conversation~3`)
+## Android conversation page (`dsn~android-conversation~4`)
 
 - [ ] Open a task with a running Claude session, swipe from Terminal to **Conversation** → your messages sit on the right, Claude's replies on the left, the newest at the bottom.
 - [ ] Send a message, wait for the answer, tap **Refresh** → both appear below what was there; headings, lists, bold and code in Claude's answer are rendered.
 - [ ] Tap **Reply** under one of Claude's messages → the Queue page opens with `> <first line>` in the box and the keyboard up; what the box held before is under *Drafts on this phone*.
+- [ ] Start a task on the phone, open its **Conversation** page at once → *No conversation to show*; once Claude has answered, tap **Refresh** → the chat appears.
 - [ ] On a tablet in landscape: the left column has *Terminal* / *Conversation* tabs; **Reply** fills the box on the right.
 
 ## Android Auto head unit (`dsn~android-auto-tasks~1` / `dsn~android-auto-message~1`)

@@ -21,7 +21,7 @@ import org.robolectric.annotation.Config
 
 /// The Conversation tab shows the chat's messages; *Reply* on one starts an
 /// answer in the queue page's box.
-// [utest->dsn~android-conversation~3]
+// [utest->dsn~android-conversation~4]
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w400dp-h800dp")
 class ConversationPageTest {
@@ -63,5 +63,39 @@ class ConversationPageTest {
         composeRule.waitUntil(5_000) {
             composeRule.onAllNodesWithText("> ## Result", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
+    }
+
+    @Test
+    fun `a task opened before its Claude started finds the session on refresh`() {
+        // Created on the phone: the file knows the folder but no session yet.
+        val task = Task("b", "b", TaskStatus.ACTIVE, "host", Task.TmuxConfig("0", "@1"), null, null, null,
+            Task.ClaudeConfig("/home/o/repo", null, null), null, emptyList(), emptyList(), emptyList(), null, null, "")
+        val published = java.util.concurrent.atomic.AtomicReference("")
+        val ssh = object : SshCommandRunner {
+            override fun run(host: String, remoteCommand: List<String>) = SshResult(0, when {
+                "list-windows" in remoteCommand -> "0|@1|0|/home/o/repo|claude|||${published.get()}|||host||b\n"
+                remoteCommand.any { it.endsWith("/abc.jsonl") } -> transcript
+                else -> ""
+            }, "")
+
+            override fun runWithInput(host: String, remoteCommand: List<String>, input: ByteArray) = run(host, remoteCommand)
+        }
+        val dir = createTempDirectory("conversation")
+        composeRule.setContent {
+            MaterialTheme {
+                Surface {
+                    TaskDetailScreen(task, dir, DraftStore(dir), ssh, MessageSender(ssh, dir), onBack = {})
+                }
+            }
+        }
+        composeRule.onNodeWithText("Conversation").performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithText("No conversation to show").fetchSemanticsNodes().isNotEmpty() }
+
+        // Claude's SessionStart hook has run since.
+        published.set("abc")
+        // The terminal page, kept composed beside it, has a Refresh of its own.
+        composeRule.onAllNodesWithText("Refresh")[1].performClick()
+
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithText("Sorted by name.").fetchSemanticsNodes().isNotEmpty() }
     }
 }
