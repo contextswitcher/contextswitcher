@@ -11,6 +11,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 ### Added
 
 - *Add task* offers `(none)` as agent: the task's remote tmux window opens a plain shell, nothing is started or typed into it.
+- On Windows, `(none)` with *Add local shell* opens a Windows Terminal profile (PowerShell, Git Bash, WSL, …) in the app's terminal pane; the profiles you pick most come first.
 
 ### Fixed
 

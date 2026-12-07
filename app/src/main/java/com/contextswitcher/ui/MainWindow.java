@@ -4102,7 +4102,25 @@ public class MainWindow {
         agentBox.setValue(groupDefaults(categoryBox.getValue()).agentOrDefault());
         categoryBox.valueProperty().addListener((obs, old, value) ->
                 agentBox.setValue(groupDefaults(value).agentOrDefault()));
-        HBox modeRow = new HBox(6, agentBox, modelBox, effortBox);
+        // No agent, local on Windows: which Windows Terminal profile the
+        // pane runs, the most picked first. [impl->dsn~local-shell~1]
+        boolean localShells = com.contextswitcher.terminal.LocalClaudeLauncher.onWindows();
+        ComboBox<String> shellBox = new ComboBox<>(FXCollections.observableArrayList(localShells
+                ? com.contextswitcher.terminal.ShellProfiles.available().stream()
+                        .map(com.contextswitcher.terminal.ShellProfiles.Profile::name).toList()
+                : List.<String>of()));
+        shellBox.setId("add-task-shell");
+        shellBox.getStyleClass().add(Styles.SMALL);
+        shellBox.setFocusTraversable(false);
+        shellBox.getSelectionModel().selectFirst();
+        Runnable showShells = () -> {
+            boolean shell = localShells && agentBox.getValue() == Agent.SHELL;
+            shellBox.setVisible(shell);
+            shellBox.setManaged(shell);
+        };
+        showShells.run();
+        agentBox.valueProperty().addListener((obs, old, agent) -> showShells.run());
+        HBox modeRow = new HBox(6, agentBox, modelBox, effortBox, shellBox);
         // A claude-api session's own key, kept on this machine for the task
         // (ApiKeys); empty falls back to the host's CS_ANTHROPIC_API_KEY.
         // [impl->dsn~task-api-key~2]
@@ -4171,8 +4189,13 @@ public class MainWindow {
                         + "\" (configured remote; add a group CS config to override).";
             }
             remoteHint.setText(agent == Agent.CLAUDE_API ? hint + " " + Agent.API_KEY_HINT : hint);
-            // ponytail: local sessions start `claude` only; teach LocalClaudeLauncher the agent's start line when wanted.
-            localHint.setText(!agent.isClaude()
+            // ponytail: local sessions start `claude` (or, on Windows, a shell) only; teach LocalClaudeLauncher the agent's start line when wanted.
+            boolean local = agent.isClaude() || agent == Agent.SHELL && localShells;
+            localHint.setText(agent == Agent.SHELL && localShells
+                    ? (claudeFolder.isEmpty() ? "Add local shell needs a folder — type one or a Folder."
+                            : "Local shell opens the picked Windows Terminal profile in \"" + claudeFolder
+                                    + "\", hosted by this app's terminal pane.")
+                    : !local
                     ? "Add local " + name + " is not supported yet — local sessions run Claude."
                     : !claudeFolder.isEmpty()
                     ? (com.contextswitcher.terminal.LocalClaudeLauncher.onWindows()
@@ -4183,7 +4206,7 @@ public class MainWindow {
                     : "Add local Claude needs a Claude folder — type one or a Folder, or set"
                             + " workspacesRoot/workdir (and no remote) in the category's CS config.");
             remoteButton.setDisable(remote == null);
-            localButton.setDisable(claudeFolder.isEmpty() || !agent.isClaude());
+            localButton.setDisable(claudeFolder.isEmpty() || !local);
             // The default follows the category the task lands in: a local one
             // starts Claude locally, a group with its own `remote:` on that
             // remote; any other group starts Claude locally once a Claude
@@ -4191,9 +4214,9 @@ public class MainWindow {
             // creates a plain file without one (the fallback remote from
             // settings.yaml is offered, but not by default).
             // [impl->dsn~task-create-claude-folder~5]
-            Button defaultButton = localWorkdir != null && agent.isClaude() ? localButton
+            Button defaultButton = localWorkdir != null && local ? localButton
                     : remoteFromGroup ? remoteButton
-                    : !claudeFolder.isEmpty() && agent.isClaude() ? localButton
+                    : !claudeFolder.isEmpty() && local ? localButton
                     : plainButton;
             remoteButton.setDefaultButton(defaultButton == remoteButton);
             localButton.setDefaultButton(defaultButton == localButton);
@@ -4278,6 +4301,11 @@ public class MainWindow {
             // [impl->dsn~task-create-claude-folder~5]
             String taskId = createTitleTask(input, group, null, autoRemove.isSelected(), context, claudeFolder);
             if (taskId != null) {
+                // [impl->dsn~local-shell~1]
+                if (pickedAgent == Agent.SHELL && shellBox.getValue() != null) {
+                    com.contextswitcher.terminal.ShellProfiles.use(taskId, shellBox.getValue());
+                    mode = new ClaudeMode(null, null, Agent.SHELL);
+                }
                 onStartLocalClaude.start(taskId, claudeFolder, input, mode);
             }
         } else {

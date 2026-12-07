@@ -140,6 +140,7 @@ import com.contextswitcher.terminal.WindowsTerminalFocus;
 import com.contextswitcher.queue.SendResult;
 import com.contextswitcher.terminal.ChatRoute;
 import com.contextswitcher.terminal.LocalClaudeLauncher;
+import com.contextswitcher.terminal.ShellProfiles;
 import com.contextswitcher.terminal.OwnedStatus;
 import com.contextswitcher.terminal.HostCommandRunner;
 import com.contextswitcher.terminal.LocalTmuxRunner;
@@ -4685,6 +4686,16 @@ public class Main extends Application {
             currentWindow.statusBar().message("Starting Claude in " + workdir + " …");
         }
         TerminalPane terminal = this.terminalPane;
+        // No agent: the task's picked Windows Terminal profile, in the pane.
+        // [impl->dsn~local-shell~1]
+        if (mode.agent() == Agent.SHELL && LocalClaudeLauncher.onWindows() && terminal != null) {
+            terminal.startOwned(taskId, ShellProfiles.commandFor(taskId), workdir);
+            if (currentWindow != null) {
+                currentWindow.statusBar().message("Shell started in " + workdir + ".");
+            }
+            writeLocalWindowBack(files, taskId, null, workdir, null, Agent.SHELL);
+            return;
+        }
         if (LocalClaudeLauncher.onWindows() && terminal != null) {
             // Windows has no tmux to run the session in, so the **app** hosts
             // it in the terminal pane's own ConPTY — a Windows Terminal tab
@@ -4730,6 +4741,14 @@ public class Main extends Application {
     // [impl->dsn~terminal-local-mirror~2]
     private void writeLocalWindowBack(MainWindow.TaskFileAccess files, String taskId,
             @Nullable String windowId, String workdir, @Nullable String sessionId) {
+        writeLocalWindowBack(files, taskId, windowId, workdir, sessionId, null);
+    }
+
+    /// As above, also recording `agent` as `claude.agent` when non-null —
+    /// a shell task must not be resumed as Claude later.
+    private void writeLocalWindowBack(MainWindow.TaskFileAccess files, String taskId,
+            @Nullable String windowId, String workdir, @Nullable String sessionId,
+            @Nullable Agent agent) {
         MainWindow window = this.window;
         if (window == null) {
             return;
@@ -4749,6 +4768,9 @@ public class Main extends Application {
                 workdir);
         if (sessionId != null) {
             updated = TaskFileParser.withClaudeSessionId(updated, sessionId);
+        }
+        if (agent != null) {
+            updated = TaskFileParser.withClaudeAgent(updated, agent);
         }
         String error = files.save(fileName, updated);
         if (error != null) {
@@ -5599,6 +5621,12 @@ public class Main extends Application {
         String cwd = ownedCwd(task);
         if (cwd == null) {
             return false;
+        }
+        // [impl->dsn~local-shell~1]
+        if (task.agent(groupConfig(files, task)) == Agent.SHELL) {
+            terminal.showActionMessage(task.id(), "No shell running — open one in " + cwd + ".", "open",
+                    () -> terminal.startOwned(task.id(), ShellProfiles.commandFor(task.id()), cwd));
+            return true;
         }
         String recorded = task.claude() == null ? null : task.claude().sessionId();
         String found = ClaudeSessionLookup.localSessionToResume(cwd, recorded,

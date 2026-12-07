@@ -2128,9 +2128,23 @@ Needs: impl, utest
 `dsn~shell-agent~1`
 
 The agent pickers offer `(none)` (`shell` in `agent:`/`claude.agent:`): the app creates the task's tmux window as for any agent but types nothing into it — no start line, no prompt paste, nothing on resurrect or restart — and never offers *Start Claude* there, whatever the pane runs.
-As for the other non-Claude agents, *Add local* stays disabled.
+*Add local* runs a shell only on Windows (`dsn~local-shell~1`); elsewhere it stays disabled, as for the other non-Claude agents.
 
 Tags: windows, linux
+
+Covers:
+- req~task-agent~1
+
+Needs: impl, utest
+
+### Local shell without an agent on Windows
+`dsn~local-shell~1`
+
+With `(none)` picked on Windows, *Add task* shows a second picker with the Windows Terminal profiles of the machine (Store, Preview and unpackaged `settings.json`; hidden ones and generated ones without a command line except WSL and PowerShell 7 left out; `%VAR%` expanded), the most picked in ContextSwitcher first, else Windows PowerShell and Command Prompt.
+*Add local shell* runs the picked profile's command line in the app's terminal pane, rooted at the Claude folder, like a local Claude session (`dsn~terminal-owned-session~6`), and records `claude.agent: shell`.
+The profile per task and the pick counts are kept on this machine in `~/.contextswitcher/shell-profiles.properties`; a task whose shell is not running offers *open*, which starts its profile again (or the most picked one, if it is gone).
+
+Tags: windows
 
 Covers:
 - req~task-agent~1

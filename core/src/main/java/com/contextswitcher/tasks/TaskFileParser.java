@@ -1483,6 +1483,12 @@ public class TaskFileParser {
         return withClaudeChild(content, "commit", commit);
     }
 
+    /// Sets `claude.agent` to `agent`'s id textually; same rules as [#withClaudeSessionId].
+    // [impl->dsn~local-shell~1]
+    public static String withClaudeAgent(String content, Agent agent) {
+        return withClaudeChild(content, "agent", agent.id());
+    }
+
     private static String withClaudeChild(String content, String key, String value) {
         String childLine = "  " + key + ": " + yamlScalar(value);
         String normalized = content.replace("\r\n", "\n");
