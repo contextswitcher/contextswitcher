@@ -1,7 +1,5 @@
 # ContextSwitcher — Background and Vision
 
-**Call for student development** In relation to [ICSE 2021](https://conf.researchr.org/home/icse-2021) in the context of [SCORE 2021](https://conf.researchr.org/home/icse-2021/score-2021) --> <https://conf.researchr.org/home/icse-2021/score-2021#contextswitcher-focus-on-the-thing-to-be-done>
-
 ## Motivation
 
 ContextSwitcher is for people who work on many projects at once.

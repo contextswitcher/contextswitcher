@@ -39,7 +39,11 @@ public enum Agent {
     // Flags as of OpenCode 2.4.2 (`opencode --help`); only `opencode run`
     // can fork or take a model, the interactive start cannot.
     OPENCODE("opencode", "opencode", "--auto",
-            "opencode --session %s", "opencode --continue", null);
+            "opencode --session %s", "opencode --continue", null),
+    /// No agent: the window keeps its plain shell — nothing typed at the
+    /// start or the resurrect, no prompt pasted ([#startsNothing()]).
+    // [impl->dsn~shell-agent~1]
+    SHELL("shell", "", "", "", "", null);
 
     /// Enum constants cannot read the enum's own static fields, hence the holder.
     private static final class Key {
@@ -104,7 +108,21 @@ public enum Agent {
             case VIBE -> "Vibe";
             case CODEX -> "Codex";
             case OPENCODE -> "OpenCode";
+            case SHELL -> "shell";
         };
+    }
+
+    /// The agent picker's entry: `(none)` for [#SHELL], else [#id()].
+    // [impl->dsn~shell-agent~1]
+    public String pickerName() {
+        return this == SHELL ? "(none)" : id;
+    }
+
+    /// Whether the window is left at its shell: nothing to start, resume or
+    /// paste a prompt into.
+    // [impl->dsn~shell-agent~1]
+    public boolean startsNothing() {
+        return this == SHELL;
     }
 
     /// Whether this is Claude Code (either billing): only it has the
@@ -131,7 +149,7 @@ public enum Agent {
             // ponytail: guessed, no Codex at hand; read `codex debug models` (or similar) once one is installed.
             case CODEX -> List.of("gpt-5.5", "gpt-5.5-codex", "gpt-5.5-mini");
             // Whatever providers the host has connected; picked inside OpenCode.
-            case OPENCODE -> List.of();
+            case OPENCODE, SHELL -> List.of();
         };
     }
 
@@ -141,7 +159,7 @@ public enum Agent {
     public List<String> efforts() {
         return switch (this) {
             case CLAUDE, CLAUDE_API -> ClaudeMode.EFFORTS;
-            case VIBE, OPENCODE -> List.of();
+            case VIBE, OPENCODE, SHELL -> List.of();
             case CODEX -> List.of("minimal", "low", "medium", "high", "xhigh");
         };
     }
@@ -158,7 +176,7 @@ public enum Agent {
         String model = mode.model() != null && models().contains(mode.model()) ? mode.model() : null;
         String effort = mode.effort() != null && efforts().contains(mode.effort()) ? mode.effort() : null;
         return switch (this) {
-            case CLAUDE, CLAUDE_API, OPENCODE -> startLine(auto);
+            case CLAUDE, CLAUDE_API, OPENCODE, SHELL -> startLine(auto);
             case VIBE -> (model == null ? "" : "VIBE_ACTIVE_MODEL=" + model + " ") + startLine(auto);
             case CODEX -> startLine(auto) + (model == null ? "" : " -m " + model)
                     + (effort == null ? "" : " -c model_reasoning_effort=" + effort);
@@ -171,6 +189,9 @@ public enum Agent {
     /// fresh (its id is always recorded via the hooks), the others continue
     /// their last session, since nothing records their id yet.
     public String resumeLine(@Nullable String sessionId, boolean auto) {
+        if (startsNothing()) {
+            return "";
+        }
         if (sessionId == null) {
             return isClaude() ? startLine(auto) : continueLast + flags(auto) + " || " + startLine(auto);
         }
@@ -196,6 +217,8 @@ public enum Agent {
             case VIBE -> paneCommand.startsWith("vibe");
             case CODEX -> paneCommand.equals("codex") || paneCommand.equals("node");
             case OPENCODE -> paneCommand.equals("opencode");
+            // Whatever runs there is the user's: never offer *Start Claude*.
+            case SHELL -> true;
         };
     }
 

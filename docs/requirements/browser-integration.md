@@ -482,7 +482,7 @@ Covers:
 Needs: impl, utest
 
 ### Browser tab selection
-`dsn~browser-tab-selects-task~7`
+`dsn~browser-tab-selects-task~8`
 
 The extension listens on `tabs.onActivated`, `tabs.onUpdated` (a URL change in the active tab) and `windows.onFocusChanged` (switching windows fires no `onActivated`) and sends an unsolicited `{"type":"tab-activated","url":…}` — no correlation id, no reply — deduplicated against the last reported URL, since `onUpdated` fires repeatedly per navigation.
 `ExtensionServer` honours the message only on the connection that passed `hello` and hands the URL to `Main.selectTaskForTab`, which picks the task with the best `Task.tabUrlMatch` (2 exact `browser.urls` hit, 1 page under one of them — same `/`, `#`, `?` boundary rule as the extension's `isSameOrSubUrl`, 0 no match) and selects its row.
@@ -495,7 +495,8 @@ Before (field report 2026-10-22) the tab resume was the full play: `BrowserFocus
 It is the status *on disk* that decides, and `resumeTaskFromTab` re-reads it, so a second `tab-activated` for the same tab arriving while the resume is in flight finds the task already `active` and does nothing.
 A `done` task is never resumed: completing it ended its context on purpose.
 Several tasks can list the same URL — one implementing a PR, one checking why a check of it fails — and then score alike; `Main.rankTabMatches` breaks that tie in favour of the **currently selected** task, so activating the PR's tab keeps the task the user is on instead of switching the app (and the terminal mirror) to the other one, which reads as the app switching tasks by itself (field report 2026-09-09).
-A better score still wins over the selection: an exact hit is about *this* tab, a selected task matching only a parent page is not.
+The selected task wins over a better score too (`~7`→`~8`, Oliver 2026-12-07): when it matches the tab at all, even only through a parent page, the app stays on it, since loading a page while working on a task must not switch away from it.
+The better score decides only among the other tasks.
 A match that is already the selected task (`MainWindow.selectedTaskId`) is not selected again: the tabs of one task share a tab group, so moving between them reports every tab and each matches the same task — re-selecting it would only scroll, repaint and re-reveal its row, flicker for a selection that never changed.
 The suspended resume is not part of that skip: a selected but suspended task activated from its tab still resumes.
 `MainWindow.selectTask` reveals a row the current view hides before giving up: a collapsed category is expanded and an active find query is cleared (`closeFind`), each followed by the rebuild that applies the pending selection.
@@ -520,7 +521,7 @@ The field shows while it has the focus or is blank, so the trailing add row stay
 Enter moves to the next field that shows, which is the add row when the rows between read as links.
 Removing a row moves the focus into the add row, since the form only saves when the focus leaves it.
 
-`Main.selectTaskForTab` hands every reported tab URL (`dsn~browser-tab-selects-task~7`, and the re-sync of `dsn~browser-teardown-quiet-tabs~1`) to `MainWindow.showBrowserTab`, down to the form, which keeps it for the forms it builds later; a lost extension connection clears it.
+`Main.selectTaskForTab` hands every reported tab URL (`dsn~browser-tab-selects-task~8`, and the re-sync of `dsn~browser-teardown-quiet-tabs~1`) to `MainWindow.showBrowserTab`, down to the form, which keeps it for the forms it builds later; a lost extension connection clears it.
 A row is marked with the `:browser-tab` pseudo-class when `Task.urlMatch` — the per-URL rule behind `Task.tabUrlMatch` — calls it an exact hit or, failing any, when it is the longest URL the tab is under, so on a PR's `/files` page the PR's row wins over its repository's row.
 The link's tooltip is the entry's title, else the pull request's title the poller knows, else the title of the tab showing it (`list-tabs` carries `titles` parallel to `urls`, asked when the tooltip shows), else the address.
 Ceiling: a page with no open tab and no known pull request shows its address; nothing fetches pages from the web.

@@ -140,6 +140,7 @@ import com.contextswitcher.terminal.WindowsTerminalFocus;
 import com.contextswitcher.queue.SendResult;
 import com.contextswitcher.terminal.ChatRoute;
 import com.contextswitcher.terminal.LocalClaudeLauncher;
+import com.contextswitcher.terminal.ShellProfiles;
 import com.contextswitcher.terminal.OwnedStatus;
 import com.contextswitcher.terminal.HostCommandRunner;
 import com.contextswitcher.terminal.LocalTmuxRunner;
@@ -1033,7 +1034,7 @@ public class Main extends Application {
             return new com.contextswitcher.ui.SwitchMenu.Targets(effective, orchestrator.configuredActions(effective));
         }, (task, only) -> switchTo(orchestrator, files, task, only));
         // A resume the browser triggered: everything but the browser action.
-        // [impl->dsn~browser-tab-selects-task~7]
+        // [impl->dsn~browser-tab-selects-task~8]
         window.setOnTabResume(task -> switchToExceptBrowser(orchestrator, files, task));
         window.setBrowserTabs(new com.contextswitcher.ui.BrowserTabs() {
             @Override
@@ -1210,7 +1211,7 @@ public class Main extends Application {
                 () -> handleDeepLink(orchestrator, repository, files, stage, url)));
         // Clicking a task's tab in the browser selects that task: the
         // extension reports the activated tab, the app follows.
-        // [impl->dsn~browser-tab-selects-task~7]
+        // [impl->dsn~browser-tab-selects-task~8]
         extensionServer.setTabActivatedHandler(url -> Platform.runLater(() -> {
             // Closing a tab activates its neighbour: during a teardown that is
             // the app's own doing, not the user's, and would resume the task
@@ -1466,7 +1467,15 @@ public class Main extends Application {
         });
         window.setOnCheckRemote(() -> checkRemoteNow(window, repo));
         scheduler.execute(() -> {
-            refreshNews(window, repo, true, WhatsNew.blame(repo, null, WhatsNew.ME));
+            WhatsNew.Source local = WhatsNew.blame(repo, null, WhatsNew.ME);
+            // The `just` recipes' changelog-news gate has just shown this
+            // checkout's news, so it is seen: without this the same bullets
+            // would wait as pending dots. [impl->dsn~whats-new-upstream~8]
+            if (local != null && "1".equals(System.getenv("CONTEXTSWITCHER_NEWS_SHOWN"))) {
+                newsSources.put(true, local);
+                announceNews(announcedChangelog());
+            }
+            refreshNews(window, repo, true, local);
             watchChangelog(repo, window);
         });
         // [impl->dsn~poll-no-wake-backlog~1]
@@ -1487,8 +1496,7 @@ public class Main extends Application {
     }
 
     /// The last announced copy of `CHANGELOG.md`: the pending news is what the
-    /// current changelog holds beyond it. On disk next to the launch script's
-    /// `whats-new-last-commit`, so news that lands while the app is closed
+    /// current changelog holds beyond it. On disk, so news that lands while the app is closed
     /// waits for the next start — nothing is missed, nothing shown twice.
     private static Path announcedChangelog() {
         return configDir().resolve("whats-new-announced.md");
@@ -2946,11 +2954,11 @@ public class Main extends Application {
     /// (or no window yet) does nothing — the user is working in the browser,
     /// and neither a status message nor a raise of the app is wanted there.
     /// A **suspended** match is resumed on top of the selection
-    /// (`dsn~browser-tab-selects-task~7`): its row alone shows nothing to work
+    /// (`dsn~browser-tab-selects-task~8`): its row alone shows nothing to work
     /// with, so the tab opens the same live context a running task's row
     /// already has — minus the browser action, since the user is already on
     /// the page they chose.
-    // [impl->dsn~browser-tab-selects-task~7]
+    // [impl->dsn~browser-tab-selects-task~8]
     // [impl->dsn~browser-tab-context-count~2]
     private void selectTaskForTab(TaskRepository repository, String url, boolean resume) {
         MainWindow window = this.window;
@@ -4685,6 +4693,16 @@ public class Main extends Application {
             currentWindow.statusBar().message("Starting Claude in " + workdir + " …");
         }
         TerminalPane terminal = this.terminalPane;
+        // No agent: the task's picked Windows Terminal profile, in the pane.
+        // [impl->dsn~local-shell~1]
+        if (mode.agent() == Agent.SHELL && LocalClaudeLauncher.onWindows() && terminal != null) {
+            terminal.startOwned(taskId, ShellProfiles.commandFor(taskId), workdir);
+            if (currentWindow != null) {
+                currentWindow.statusBar().message("Shell started in " + workdir + ".");
+            }
+            writeLocalWindowBack(files, taskId, null, workdir, null, Agent.SHELL);
+            return;
+        }
         if (LocalClaudeLauncher.onWindows() && terminal != null) {
             // Windows has no tmux to run the session in, so the **app** hosts
             // it in the terminal pane's own ConPTY — a Windows Terminal tab
@@ -4730,6 +4748,14 @@ public class Main extends Application {
     // [impl->dsn~terminal-local-mirror~2]
     private void writeLocalWindowBack(MainWindow.TaskFileAccess files, String taskId,
             @Nullable String windowId, String workdir, @Nullable String sessionId) {
+        writeLocalWindowBack(files, taskId, windowId, workdir, sessionId, null);
+    }
+
+    /// As above, also recording `agent` as `claude.agent` when non-null —
+    /// a shell task must not be resumed as Claude later.
+    private void writeLocalWindowBack(MainWindow.TaskFileAccess files, String taskId,
+            @Nullable String windowId, String workdir, @Nullable String sessionId,
+            @Nullable Agent agent) {
         MainWindow window = this.window;
         if (window == null) {
             return;
@@ -4749,6 +4775,9 @@ public class Main extends Application {
                 workdir);
         if (sessionId != null) {
             updated = TaskFileParser.withClaudeSessionId(updated, sessionId);
+        }
+        if (agent != null) {
+            updated = TaskFileParser.withClaudeAgent(updated, agent);
         }
         String error = files.save(fileName, updated);
         if (error != null) {
@@ -5600,6 +5629,12 @@ public class Main extends Application {
         if (cwd == null) {
             return false;
         }
+        // [impl->dsn~local-shell~1]
+        if (task.agent(groupConfig(files, task)) == Agent.SHELL) {
+            terminal.showActionMessage(task.id(), "No shell running — open one in " + cwd + ".", "open",
+                    () -> terminal.startOwned(task.id(), ShellProfiles.commandFor(task.id()), cwd));
+            return true;
+        }
         String recorded = task.claude() == null ? null : task.claude().sessionId();
         String found = ClaudeSessionLookup.localSessionToResume(cwd, recorded,
                 sessionIdsClaimedByOthers(task.id()));
@@ -5696,19 +5731,21 @@ public class Main extends Application {
                 .formatted(window, remote) + "imports it.");
     }
 
-    /// The tab's matching tasks, best first: by [Task#tabUrlMatch] score, and
-    /// among equal scores the task **already selected** wins. Two tasks can
+    /// The tab's matching tasks, best first: the task **already selected**
+    /// whenever it matches at all, then by [Task#tabUrlMatch] score. A better
+    /// score elsewhere does not pull the app off the task the user is on
+    /// (Oliver, 2026-12-07). Two tasks can
     /// name the same PR — one working on it, one reviewing why a check of it
     /// fails — and score alike; without this tie-break the ranking's first
     /// task won, so opening the PR tab of the task you just selected switched
     /// the app (and the terminal mirror) to the *other* one, which reads as
     /// the app switching tasks by itself (field report 2026-09-09).
-    // [impl->dsn~browser-tab-selects-task~7]
+    // [impl->dsn~browser-tab-selects-task~8]
     static java.util.List<Task> rankTabMatches(java.util.List<Task> matches, String url,
             @Nullable String selectedId) {
         return matches.stream()
-                .sorted(java.util.Comparator.comparingInt((Task task) -> task.tabUrlMatch(url))
-                        .thenComparingInt(task -> task.id().equals(selectedId) ? 1 : 0)
+                .sorted(java.util.Comparator.comparingInt((Task task) -> task.id().equals(selectedId) ? 1 : 0)
+                        .thenComparingInt(task -> task.tabUrlMatch(url))
                         .reversed())
                 .toList();
     }
@@ -5849,7 +5886,7 @@ public class Main extends Application {
     /// task that then resumes in turn — is not what the click meant. A task
     /// whose only configured action is the browser has nothing to resurrect,
     /// and the status flip alone is its resume.
-    // [impl->dsn~browser-tab-selects-task~7]
+    // [impl->dsn~browser-tab-selects-task~8]
     private void switchToExceptBrowser(SwitchOrchestrator orchestrator,
             MainWindow.TaskFileAccess files, Task task) {
         Set<String> only = new java.util.HashSet<>(

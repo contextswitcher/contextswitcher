@@ -169,6 +169,10 @@ public class ClaudeWindowLauncher {
         }
         String windowId = created.stdout().strip();
         onWindow.accept(windowId);
+        // [impl->dsn~shell-agent~1]
+        if (agent.startsNothing()) {
+            return windowId;
+        }
         onStep.accept("Starting Claude …");
         SshCommandRunner.SshResult started =
                 ssh.run(remote, startClaudeCommand(windowId, claudeAuto, forkFrom, agent, mode));

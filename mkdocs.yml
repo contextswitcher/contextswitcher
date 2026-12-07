@@ -38,8 +38,8 @@ markdown_extensions:
 validation:
   anchors: warn
 nav:
-  - Overview: index.md
-  - Getting started:
+  - Overview:
+      - index.md
       - installing.md
       - first-steps.md
   - Guide:

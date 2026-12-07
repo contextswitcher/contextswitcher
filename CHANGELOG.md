@@ -6,6 +6,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions are release dates ([CalVer](https://calver.org/), `YYYY-MM-DD`), tagged `v<date>` on GitHub.
 Changes collect under *Unreleased* until the next morning's automatic release turns them into that day's version.
 
+## [2026-12-07] - 2026-12-07
+
+### Added
+
+- *Add task* offers `(none)` as agent: the task's remote tmux window opens a plain shell, nothing is started or typed into it.
+- On Windows, `(none)` with *Add local shell* opens a Windows Terminal profile (PowerShell, Git Bash, WSL, …) in the app's terminal pane; the profiles you pick most come first.
+
+### Changed
+
+- Grouped by a first grouping and then by *Folder* (such as *Last update*, then *Folder*), a click on a category header inside a group shows *Find task…* and *Add task…* under it, as in the plain folder view; its arrow collapses it.
+- `just run`, `just run-debug` and `just loop` show what's new with [changelog-news](https://github.com/koppor/changelog-news); the news it has shown no longer waits again in the update button.
+
+### Fixed
+
+- Loading a page in the browser keeps the task selected in ContextSwitcher when that task lists the page or a parent of it; another task listing the exact page no longer takes over.
+- Grouped by *Last update*, the automatic suspend of idle tasks no longer moves every suspended task to *today*: the task file keeps the time its chat went quiet.
+- A link written as `<https://…>` in the *What's new* window opens on click; it took the closing `>` along and did nothing on Windows.
+
 ## [2026-12-05] - 2026-12-05
 
 ### Added
@@ -666,6 +684,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 - *Restart to update* in the "What's new" window works while "Checking remote …" is still running.
 - "Review comments sync" no longer queues qodo findings with a stack of repeated "The issue below was found during a code review…" lines: the preamble is stripped again now that qodo writes its headings without `##`.
 
+[2026-12-07]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-05...v2026-12-07
 [2026-12-05]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-04...v2026-12-05
 [2026-12-04]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-03...v2026-12-04
 [2026-12-03]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-01...v2026-12-03

@@ -649,11 +649,11 @@ public class MainWindow {
 
     /// The resurrecting switch of a task resumed from its browser tab — every
     /// action but the browser one; set by `Main`, a no-op until then.
-    /// [impl->dsn~browser-tab-selects-task~7]
+    /// [impl->dsn~browser-tab-selects-task~8]
     private Consumer<Task> onTabResume = task -> { };
 
     /// Installs the browser-less resume switch (see [#onTabResume]).
-    // [impl->dsn~browser-tab-selects-task~7]
+    // [impl->dsn~browser-tab-selects-task~8]
     public void setOnTabResume(Consumer<Task> handler) {
         this.onTabResume = handler;
     }
@@ -1027,13 +1027,13 @@ public class MainWindow {
 
     /// The category whose `Find task…`/`Add task…` rows show under its
     /// header: the one whose header (or one of those rows) is selected.
-    // [impl->dsn~category-action-rows~1]
+    // [impl->dsn~category-action-rows~2]
     private @Nullable String openCategory;
     /// Opens/closes [#openCategory] a moment after the selection settles:
     /// the rows shift every row below them, and a shift between the two
     /// clicks of a double-click would switch the task that moved under the
     /// mouse instead of the one clicked. Each press restarts it.
-    // [impl->dsn~category-action-rows~1]
+    // [impl->dsn~category-action-rows~2]
     private final javafx.animation.PauseTransition openCategoryDelay =
             new javafx.animation.PauseTransition(Duration.millis(400));
 
@@ -1424,7 +1424,7 @@ public class MainWindow {
             applySelection(selected);
             openCategoryDelay.playFromStart();
         });
-        // [impl->dsn~category-action-rows~1]
+        // [impl->dsn~category-action-rows~2]
         openCategoryDelay.setOnFinished(event -> {
             String open = openCategoryOf(list.getSelectionModel().getSelectedItem());
             if (!Objects.equals(open, openCategory)) {
@@ -2051,14 +2051,16 @@ public class MainWindow {
         }
     }
 
-    /// The category a selected row opens: a category header's, or that of
-    /// its own `Find task…`/`Add task…` row; null for anything else.
-    // [impl->dsn~category-action-rows~1]
+    /// The header a selected row opens: a category header's name, a nested
+    /// category header's key, or that of its own `Find task…`/`Add task…`
+    /// row; null for anything else.
+    // [impl->dsn~category-action-rows~2]
     private static @Nullable String openCategoryOf(@Nullable Object selected) {
         return switch (selected) {
             case GroupHeader header -> header.name();
-            case TaskListCell.FindTaskRow find -> find.group();
-            case TaskListCell.AddTaskRow add -> add.group();
+            case LabelHeader header when header.folder() != null -> header.key();
+            case TaskListCell.FindTaskRow find -> find.openKey();
+            case TaskListCell.AddTaskRow add -> add.openKey();
             case null, default -> null;
         };
     }
@@ -2903,7 +2905,17 @@ public class MainWindow {
         for (Map.Entry<String, List<TaskEntry>> bucket : buckets.entrySet()) {
             String key = parentKey + NESTED_KEY_SEPARATOR + bucket.getKey();
             boolean expanded = !(finding ? collapsedWhileFinding : collapsedGroups).contains(key);
-            rows.add(new LabelHeader(bucket.getKey(), key, expanded, bucket.getValue().size(), depth));
+            // A nested *Folder* level header stands for its category: selected,
+            // it opens the category's Find/Add rows like a category header.
+            // [impl->dsn~category-action-rows~2]
+            String folder = level == Grouping.FOLDER ? bucket.getKey() : null;
+            rows.add(new LabelHeader(bucket.getKey(), key, expanded, bucket.getValue().size(), depth, folder));
+            if (expanded && folder != null && key.equals(openCategory)) {
+                rows.add(new TaskListCell.FindTaskRow(folder, key));
+                if (groupAutoQuery(folder) == null) {
+                    rows.add(new TaskListCell.AddTaskRow(folder, key));
+                }
+            }
             if (expanded) {
                 addNestedRows(rows, key, bucket.getValue(), levels.subList(1, levels.size()),
                         order, labelRepos, finding);
@@ -3216,7 +3228,7 @@ public class MainWindow {
                 boolean auto = groupAutoQuery(name) != null;
                 // The selected category offers finding in it and adding to it
                 // right under its header; an auto category takes no tasks by hand.
-                // [impl->dsn~category-action-rows~1]
+                // [impl->dsn~category-action-rows~2]
                 // [impl->dsn~task-create-ui~15]
                 if (name.equals(openCategory)) {
                     rows.add(new TaskListCell.FindTaskRow(name));
@@ -3363,7 +3375,7 @@ public class MainWindow {
         // at all, and only a click brought the highlight back (field report
         // 2026-09-10). The task still on screen keeps it instead; the id
         // stays pending and wins as soon as it has a row.
-        // [impl->dsn~browser-tab-selects-task~7]
+        // [impl->dsn~browser-tab-selects-task~8]
         if (onScreenId != null && list != null) {
             int row = rowOf(onScreenId);
             if (row >= 0) {
@@ -3397,11 +3409,13 @@ public class MainWindow {
         }
         // A selected header is no task, so nothing above keeps it: the open
         // category's header takes the highlight back, without scrolling.
-        // [impl->dsn~category-action-rows~1]
+        // [impl->dsn~category-action-rows~2]
         String open = openCategory;
         if (list != null && open != null && list.getSelectionModel().getSelectedItem() == null) {
             for (int i = 0; i < visibleRows.size(); i++) {
-                if (visibleRows.get(i) instanceof GroupHeader header && header.name().equals(open)) {
+                if (visibleRows.get(i) instanceof GroupHeader header && header.name().equals(open)
+                        || visibleRows.get(i) instanceof LabelHeader label && label.folder() != null
+                                && label.key().equals(open)) {
                     list.getSelectionModel().select(i);
                     break;
                 }
@@ -3497,6 +3511,15 @@ public class MainWindow {
             }
             // A label header has no file behind it either.
             // [impl->dsn~task-label-grouping~3]
+            // A nested category header stands for its category.
+            // [impl->dsn~category-action-rows~2]
+            case LabelHeader header when header.folder() != null -> {
+                markCurrentGroup(header.folder());
+                previewedTask = null;
+                showCategoryInTitle(header.folder());
+                onPreviewCleared.run();
+                renderPrHeader();
+            }
             case LabelHeader header -> {
                 markCurrentGroup("");
                 previewedTask = null;
@@ -4086,12 +4109,12 @@ public class MainWindow {
         agentBox.setConverter(new javafx.util.StringConverter<>() {
             @Override
             public String toString(@Nullable Agent agent) {
-                return agent == null ? "" : agent.id();
+                return agent == null ? "" : agent.pickerName();
             }
 
             @Override
             public @Nullable Agent fromString(String text) {
-                return Agent.parse(text);
+                return "(none)".equals(text) ? Agent.SHELL : Agent.parse(text);
             }
         });
         agentBox.valueProperty().addListener((obs, old, agent) -> {
@@ -4102,7 +4125,25 @@ public class MainWindow {
         agentBox.setValue(groupDefaults(categoryBox.getValue()).agentOrDefault());
         categoryBox.valueProperty().addListener((obs, old, value) ->
                 agentBox.setValue(groupDefaults(value).agentOrDefault()));
-        HBox modeRow = new HBox(6, agentBox, modelBox, effortBox);
+        // No agent, local on Windows: which Windows Terminal profile the
+        // pane runs, the most picked first. [impl->dsn~local-shell~1]
+        boolean localShells = com.contextswitcher.terminal.LocalClaudeLauncher.onWindows();
+        ComboBox<String> shellBox = new ComboBox<>(FXCollections.observableArrayList(localShells
+                ? com.contextswitcher.terminal.ShellProfiles.available().stream()
+                        .map(com.contextswitcher.terminal.ShellProfiles.Profile::name).toList()
+                : List.<String>of()));
+        shellBox.setId("add-task-shell");
+        shellBox.getStyleClass().add(Styles.SMALL);
+        shellBox.setFocusTraversable(false);
+        shellBox.getSelectionModel().selectFirst();
+        Runnable showShells = () -> {
+            boolean shell = localShells && agentBox.getValue() == Agent.SHELL;
+            shellBox.setVisible(shell);
+            shellBox.setManaged(shell);
+        };
+        showShells.run();
+        agentBox.valueProperty().addListener((obs, old, agent) -> showShells.run());
+        HBox modeRow = new HBox(6, agentBox, modelBox, effortBox, shellBox);
         // A claude-api session's own key, kept on this machine for the task
         // (ApiKeys); empty falls back to the host's CS_ANTHROPIC_API_KEY.
         // [impl->dsn~task-api-key~2]
@@ -4171,8 +4212,13 @@ public class MainWindow {
                         + "\" (configured remote; add a group CS config to override).";
             }
             remoteHint.setText(agent == Agent.CLAUDE_API ? hint + " " + Agent.API_KEY_HINT : hint);
-            // ponytail: local sessions start `claude` only; teach LocalClaudeLauncher the agent's start line when wanted.
-            localHint.setText(!agent.isClaude()
+            // ponytail: local sessions start `claude` (or, on Windows, a shell) only; teach LocalClaudeLauncher the agent's start line when wanted.
+            boolean local = agent.isClaude() || agent == Agent.SHELL && localShells;
+            localHint.setText(agent == Agent.SHELL && localShells
+                    ? (claudeFolder.isEmpty() ? "Add local shell needs a folder — type one or a Folder."
+                            : "Local shell opens the picked Windows Terminal profile in \"" + claudeFolder
+                                    + "\", hosted by this app's terminal pane.")
+                    : !local
                     ? "Add local " + name + " is not supported yet — local sessions run Claude."
                     : !claudeFolder.isEmpty()
                     ? (com.contextswitcher.terminal.LocalClaudeLauncher.onWindows()
@@ -4183,7 +4229,7 @@ public class MainWindow {
                     : "Add local Claude needs a Claude folder — type one or a Folder, or set"
                             + " workspacesRoot/workdir (and no remote) in the category's CS config.");
             remoteButton.setDisable(remote == null);
-            localButton.setDisable(claudeFolder.isEmpty() || !agent.isClaude());
+            localButton.setDisable(claudeFolder.isEmpty() || !local);
             // The default follows the category the task lands in: a local one
             // starts Claude locally, a group with its own `remote:` on that
             // remote; any other group starts Claude locally once a Claude
@@ -4191,9 +4237,9 @@ public class MainWindow {
             // creates a plain file without one (the fallback remote from
             // settings.yaml is offered, but not by default).
             // [impl->dsn~task-create-claude-folder~5]
-            Button defaultButton = localWorkdir != null && agent.isClaude() ? localButton
+            Button defaultButton = localWorkdir != null && local ? localButton
                     : remoteFromGroup ? remoteButton
-                    : !claudeFolder.isEmpty() && agent.isClaude() ? localButton
+                    : !claudeFolder.isEmpty() && local ? localButton
                     : plainButton;
             remoteButton.setDefaultButton(defaultButton == remoteButton);
             localButton.setDefaultButton(defaultButton == localButton);
@@ -4278,6 +4324,11 @@ public class MainWindow {
             // [impl->dsn~task-create-claude-folder~5]
             String taskId = createTitleTask(input, group, null, autoRemove.isSelected(), context, claudeFolder);
             if (taskId != null) {
+                // [impl->dsn~local-shell~1]
+                if (pickedAgent == Agent.SHELL && shellBox.getValue() != null) {
+                    com.contextswitcher.terminal.ShellProfiles.use(taskId, shellBox.getValue());
+                    mode = new ClaudeMode(null, null, Agent.SHELL);
+                }
                 onStartLocalClaude.start(taskId, claudeFolder, input, mode);
             }
         } else {
@@ -5109,7 +5160,7 @@ public class MainWindow {
     /// pages opening in front of it is what they did not ask for. The status
     /// on disk decides: a task no longer suspended (a second report of the
     /// same tab while the resume is in flight) is left as it is.
-    // [impl->dsn~browser-tab-selects-task~7]
+    // [impl->dsn~browser-tab-selects-task~8]
     public void resumeTaskFromTab(Task staleTask) {
         Task task = freshTask(staleTask);
         if (task.status() != TaskStatus.SUSPENDED) {
@@ -6280,8 +6331,23 @@ public class MainWindow {
         }
         Task task = due.getFirst();
         Logger.info("Auto-suspending {} ({} due)", task.id(), due.size());
+        long previousModified = lastModifiedMillis(task.id());
         rewriteFrontmatter(task, content ->
                 TaskFileParser.withoutTmuxWindow(TaskFileParser.withStatus(content, TaskStatus.SUSPENDED)));
+        // The write is no work on the task: date the file back to when its
+        // chat went quiet, or a round of auto-suspends files every task under
+        // "today" (field report 2026-12-07: 37 tasks suspended at 03:10).
+        // [impl->dsn~auto-suspend-keeps-activity~1]
+        Long idle = idleByKey.get(task.remote() + " " + Objects.requireNonNull(task.tmux()).window());
+        if (idle != null) {
+            try {
+                Files.setLastModifiedTime(tasksDir.resolve(task.id() + ".md"), java.nio.file.attribute.FileTime
+                        .fromMillis(ActivityGroup.autoSuspendedMillis(previousModified,
+                                System.currentTimeMillis(), idle)));
+            } catch (IOException e) {
+                Logger.warn("Cannot keep the activity time of {}: {}", task.id(), e.getMessage());
+            }
+        }
         onSuspend.accept(task);
         statusBar.retitle("Auto-suspend, %d to go: %s (suspend)".formatted(due.size() - 1, task.title()));
     }
@@ -8841,7 +8907,7 @@ public class MainWindow {
     /// selection is a header, a corrupt file, or nothing. Survives the
     /// transient clear a row rebuild causes, so it answers "is this task
     /// already the one in view" even while a collapsed category hides its row.
-    // [impl->dsn~browser-tab-selects-task~7]
+    // [impl->dsn~browser-tab-selects-task~8]
     public @Nullable String selectedTaskId() {
         Task previewed = previewedTask;
         return previewed == null ? null : previewed.id();
@@ -8991,7 +9057,7 @@ public class MainWindow {
         // see is no selection, and the browser-tab reporter has no other way
         // to say "this task". `rebuildRows` applies the pending selection
         // itself, so each step only has to reveal.
-        // [impl->dsn~browser-tab-selects-task~7]
+        // [impl->dsn~browser-tab-selects-task~8]
         if (collapsedGroups.remove(groupOf(taskId)) | collapsedWhileFinding.remove(groupOf(taskId))) {
             rebuildRows();
         }

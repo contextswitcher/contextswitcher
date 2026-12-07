@@ -278,7 +278,7 @@ That last condition is what paces the janitor: a pull request already known merg
 An **active** task whose window the status poll has not reported on is skipped whatever its pull requests say (`~1`→`~2`).
 The janitor judges a session by its screen, and a window the poll has never seen is one of two things: seconds old, created between two rounds, or gone — neither is a session that ended.
 Field report 2026-09-12: a task created from a prompt that merely *quoted* a long-merged pull request was archived, its window killed and its file deleted **three seconds after "Add task"** — the quoted URL was seeded as the task's own PR, and Claude was still booting in the new window, so its screen had nothing alarming on it yet.
-The selected-row condition should have caught that one and did not: a row that has only just appeared is selected through `pendingSelectionId`, and a list rebuild clears the `ListView` selection in between (`dsn~browser-tab-selects-task~7`), so the guard reads "nothing selected" exactly during the seconds a fresh task is most vulnerable.
+The selected-row condition should have caught that one and did not: a row that has only just appeared is selected through `pendingSelectionId`, and a list rebuild clears the `ListView` selection in between (`dsn~browser-tab-selects-task~8`), so the guard reads "nothing selected" exactly during the seconds a fresh task is most vulnerable.
 It is kept — it is the right rule for an established row — but it is no longer the only thing standing between a new task and the janitor.
 A **suspended** task has no window left for the poll to see and keeps its own route: an unremarkable stored snapshot, or the grace period below.
 
@@ -885,7 +885,7 @@ Needs: impl, utest
 `dsn~auto-category-placeholder-row~2`
 
 An auto category (its `CONTEXTSWITCHER.md` carries an `auto:` section) is filled by its search, never by hand, so it gets neither the header's plus nor the `Add task…` row (`dsn~task-create-ui~15`): its `AddTaskRow` renders as a task-shaped placeholder instead — a sync icon, "Synced from a GitHub pull-request search", and the query as the muted second line.
-`MainWindow` emits that row as the **last** row of an auto category whether or not it has tasks (a hand-filled category shows its `Add task…` row only while selected, `dsn~category-action-rows~1`), so where the rows come from stays visible.
+`MainWindow` emits that row as the **last** row of an auto category whether or not it has tasks (a hand-filled category shows its `Add task…` row only while selected, `dsn~category-action-rows~2`), so where the rows come from stays visible.
 A click anywhere on the row opens `AutoPrLookup.searchUrl` — the same query with the forced `is:pr is:open`, URL-encoded into `https://github.com/search?…&type=pullrequests` — in the browser. The web search is approximate on purpose: `maxSloc` is this application's filter and has no GitHub equivalent.
 
 Tags: windows, linux

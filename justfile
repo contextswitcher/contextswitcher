@@ -29,18 +29,19 @@ jpackage:
 # Build the app image and launch the packaged executable.
 [unix]
 run: jpackage whats-new
-    app/build/jpackage/image/ContextSwitcher/bin/ContextSwitcher
+    CONTEXTSWITCHER_NEWS_SHOWN=1 app/build/jpackage/image/ContextSwitcher/bin/ContextSwitcher
 
 [windows]
 run: jpackage whats-new
-    app\build\jpackage\image\ContextSwitcher\ContextSwitcher.exe
+    set CONTEXTSWITCHER_NEWS_SHOWN=1&& app\build\jpackage\image\ContextSwitcher\ContextSwitcher.exe
 
-# The first run only records the commit; `--stdout` prints instead of opening
-# a window.
+# The first run only records the changelog; `--stdout` prints instead of opening
+# a window. The run recipes set CONTEXTSWITCHER_NEWS_SHOWN so the app counts the
+# bullets shown here as seen.
 #
-# Pop up the CHANGELOG bullets added since the previous run, by others and by me.
+# Pop up the CHANGELOG bullets new since the previous run, by others and by me.
 whats-new *ARGS:
-    jbang scripts/WhatsNew.java {{ARGS}}
+    jbang changelog-news@koppor/changelog-news {{ARGS}}
 
 # Run the app in a loop: the "Restart to update" button (exit code 55) pulls,
 # rebuilds and starts it again; a normal quit ends the loop.
@@ -62,7 +63,7 @@ pull-run: && run
 # Run from source via Gradle — fast, no packaging (development).
 [unix]
 run-debug: whats-new
-    ./gradlew run
+    CONTEXTSWITCHER_NEWS_SHOWN=1 ./gradlew run
 
 # Run the TestFX UI tests (MADR 0014) on JavaFX's headless glass platform — no
 # display, no Xvfb, nothing on the real desktop is touched.
@@ -85,4 +86,4 @@ uitest-xvfb:
 
 [windows]
 run-debug: whats-new
-    gradlew.bat run
+    set CONTEXTSWITCHER_NEWS_SHOWN=1&& gradlew.bat run

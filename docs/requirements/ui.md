@@ -423,7 +423,7 @@ Needs: dsn
 ### Coding agent per category and per task
 `req~task-agent~1`
 
-The user can choose per category, and per task, which coding-agent CLI a task's tmux window runs: Claude Code on the subscription, Claude Code on an API key (a separate limit), Mistral Vibe, OpenAI Codex or OpenCode.
+The user can choose per category, and per task, which coding-agent CLI a task's tmux window runs: Claude Code on the subscription, Claude Code on an API key (a separate limit), Mistral Vibe, OpenAI Codex or OpenCode — or none, a plain shell.
 Claude Code stays the default, so a category that says nothing behaves as before.
 
 Tags: windows, linux
@@ -1778,7 +1778,7 @@ Each slug is capped at 60 chars, cut at a `-` word boundary (trailing `-`/`.` st
 Attachment markers (`[image: …]`, `[file: …]`) are dropped before slugging, so a description that starts with a pasted image is named after its text, not the image's local path.
 Submitting the dialog (any of the three add buttons) moves the keyboard focus to the task list on the left, so the arrow keys and the switch chord act on the new task instead of on the toolbar button or `Add task…` row the dialog was opened from — the same move the row's play button makes (`dsn~task-row-hover-actions~7`). The focus request is deferred to the next pulse: the PR flow opens its host dialog from within this one, and the owner window claims the focus back as that closes.
 `TaskRepository` publishes the observable set of subfolder names — including empty folders — so an empty folder still renders as a group.
-Every hand-filled category offers it twice (`~14`, Carl, 2026-09-16): a plus icon at the right end of its header's hover gutter (`dsn~category-header-hover-actions~1`; always visible until 2026-11-28), and a slim, muted `Add task…` row (`TaskListCell.AddTaskRow`, a flat button with a plus icon, indented to the task titles) right under its header while the category is selected (`dsn~category-action-rows~1`) — both open the dialog for that group so the task lands in it (its per-group workdir defaults then apply).
+Every hand-filled category offers it twice (`~14`, Carl, 2026-09-16): a plus icon at the right end of its header's hover gutter (`dsn~category-header-hover-actions~1`; always visible until 2026-11-28), and a slim, muted `Add task…` row (`TaskListCell.AddTaskRow`, a flat button with a plus icon, indented to the task titles) right under its header while the category is selected (`dsn~category-action-rows~2`) — both open the dialog for that group so the task lands in it (its per-group workdir defaults then apply).
 They replaced the header's hover-only plus and the `Add…` row that only an empty group showed, so adding to a category never depends on hovering or on the category being empty; like the header, the row is a drop target for the category (`dsn~task-move-dnd~6`). An auto category has neither (`dsn~auto-category-placeholder-row~2`).
 
 Tags: windows, linux
@@ -1790,13 +1790,15 @@ Covers:
 Needs: impl, utest
 
 ### Find and add rows under the selected category
-`dsn~category-action-rows~1`
+`dsn~category-action-rows~2`
 
 A category's `Find task…` and `Add task…` rows show only while the category itself is selected — its header row, or one of these two rows — directly under its header, `Find task…` first (Oliver, 2026-11-26); `~14` of `dsn~task-create-ui~15` closed every expanded category with an `Add task…` row.
 `Find task…` (`TaskListCell.FindTaskRow`, magnifier icon, styled like the add row) scopes the find field to the category (`MainWindow.scopeToCategory`, `dsn~category-search~4`), it never lifts the scope; `Add task…` opens the dialog for the category as before.
 An auto category gets the `Find task…` row only; its synced-from placeholder stays its last row (`dsn~auto-category-placeholder-row~2`).
 The rows appear and go 400 ms after the selection settles, restarted by every press in the list: they shift the rows below them, and a shift between a double-click's two clicks would switch the task that moved under the mouse.
 A rebuild keeps the selected header selected, so the rows do not vanish with the next task-file write.
+Under nested grouping (`dsn~nested-grouping~2`) a *Folder* level header (`LabelHeader.folder`, e.g. a category inside *today*) acts the same (`~2`, Oliver, 2026-12-07): selecting it opens its category's two rows under it, marks the category current and names it in the window title; only its arrow collapses it, where a click anywhere on any other label header still does.
+As one category can head a sub-group under several parents, the open header is remembered by its collapse key, which the two rows carry along (`openKey`), so only the clicked sub-group opens.
 
 Tags: windows, linux
 
@@ -2118,6 +2120,33 @@ The *Add task* dialog's remote hint and the category form's *Agent* description 
 The *Start Claude* button shows when the pane runs something other than the task's agent (Vibe as `vibe-rs`, Codex as `codex` or `node`, OpenCode as `opencode`).
 
 Tags: windows, linux
+
+Covers:
+- req~task-agent~1
+
+Needs: impl, utest
+
+### No agent: a plain shell
+`dsn~shell-agent~1`
+
+The agent pickers offer `(none)` (`shell` in `agent:`/`claude.agent:`): the app creates the task's tmux window as for any agent but types nothing into it — no start line, no prompt paste, nothing on resurrect or restart — and never offers *Start Claude* there, whatever the pane runs.
+*Add local* runs a shell only on Windows (`dsn~local-shell~1`); elsewhere it stays disabled, as for the other non-Claude agents.
+
+Tags: windows, linux
+
+Covers:
+- req~task-agent~1
+
+Needs: impl, utest
+
+### Local shell without an agent on Windows
+`dsn~local-shell~1`
+
+With `(none)` picked on Windows, *Add task* shows a second picker with the Windows Terminal profiles of the machine (Store, Preview and unpackaged `settings.json`; hidden ones and generated ones without a command line except WSL and PowerShell 7 left out; `%VAR%` expanded), the most picked in ContextSwitcher first, else Windows PowerShell and Command Prompt.
+*Add local shell* runs the picked profile's command line in the app's terminal pane, rooted at the Claude folder, like a local Claude session (`dsn~terminal-owned-session~6`), and records `claude.agent: shell`.
+The profile per task and the pick counts are kept on this machine in `~/.contextswitcher/shell-profiles.properties`; a task whose shell is not running offers *open*, which starts its profile again (or the most picked one, if it is gone).
+
+Tags: windows
 
 Covers:
 - req~task-agent~1
@@ -2688,7 +2717,6 @@ Needs: impl, utest
 Every stage the app opens — the main window, the "What's new" window, the sync groups window, the diff viewer — carries the browser extension's target-rings mark at 16/32/64/128 px, so the title bar and the taskbar button show it, and the Settings dialog shows the same mark at 48 px beside its header text.
 A `Stage` does not inherit its owner's icons, so each one sets them itself; a stage without them showed the toolkit's default Duke in the taskbar (2026-10-25).
 The main window is an `EXTENDED` stage whose title bar the app draws itself (`dsn~shell-layout~3`), so the OS draws no icon there: the title bar shows the mark at 16 px left of the title.
-The pre-launch "What's new" gate of the run loop (`scripts/WhatsNew.java`) runs in its own `java` process, so it sets the mark too; without it the taskbar showed Java's icon (2026-11-25).
 `AppIcon` loads the extension's `icon-128.png`, which `processResources` copies into the app jar — one raster for the whole product, and no second drawing to keep in sync.
 Loading rather than drawing is what makes the window icon appear at all: `WindowStage.findBestImage` accepts only byte-based pixels (`BYTE_RGB`, `BYTE_BGRA_PRE`, `BYTE_GRAY`) and silently ignores the rest, so the `INT_ARGB_PRE` image a canvas snapshot produces was dropped and the window kept the toolkit's default icon — twice (2026-09-09, 2026-09-12).
 One mark for the app and its extension is what makes it recognizable as the same tool as the browser toolbar button.
@@ -2911,6 +2939,20 @@ Covers:
 
 Needs: impl, utest
 
+### An automatic suspend keeps the activity time
+`dsn~auto-suspend-keeps-activity~1`
+
+The idle auto-suspend (`dsn~auto-suspend-idle~2`) rewrites the task file, which would date it to the moment of the suspend: one round of them filed every suspended task under *today* (Oliver, 2026-12-07, 37 tasks suspended at 03:10).
+After its write, `MainWindow.autoSuspendIdle` sets the file's modification time back to `ActivityGroup.autoSuspendedMillis`: when the chat went quiet (now less the idle seconds of the same tick), or the file's previous time if that is later.
+The *Last update* sort and grouping then keep reading the last work on the task; the `suspended:` stamp still says when it was suspended.
+
+Tags: windows, linux
+
+Covers:
+- req~activity-grouping~1
+
+Needs: impl, utest
+
 ### Nested grouping
 `dsn~nested-grouping~2`
 
@@ -2959,7 +3001,7 @@ Needs: impl, utest
 `dsn~category-search~4`
 
 There is one filter field, the list's find bar (`dsn~task-find~9`); a category is searched by scoping that field to it (`~3`, Carl, 2026-09-16 — `~2` put a second search field in a row under a selected category header).
-The selected category's *Find task…* row (`dsn~category-action-rows~1`) calls `MainWindow.scopeToCategory`; `~3` also scoped on a press on the header's name, which now opens the go-to popup (`dsn~category-go-to~2`). The name appears as a chip inside the find field, between the magnifier and the text, the prompt becomes "Find in <name>…", and the keyboard moves into the field, so typing searches that category. The rest of the header still opens the category config (`dsn~group-config-create~9`); the press is consumed, and acts on press rather than click for the arrow's reason (`dsn~collapse-on-press~1`).
+The selected category's *Find task…* row (`dsn~category-action-rows~2`) calls `MainWindow.scopeToCategory`; `~3` also scoped on a press on the header's name, which now opens the go-to popup (`dsn~category-go-to~2`). The name appears as a chip inside the find field, between the magnifier and the text, the prompt becomes "Find in <name>…", and the keyboard moves into the field, so typing searches that category. The rest of the header still opens the category config (`dsn~group-config-create~9`); the press is consumed, and acts on press rather than click for the arrow's reason (`dsn~collapse-on-press~1`).
 While scoped, `rebuildRows` keeps only the category's entries (ungrouped tasks, other categories and other categories' done tasks leave the list) and force-expands it; the scoped category stays even when nothing in it matches. A query then narrows it like any find — the same `TaskSearch` matching on the search worker, the queue-message fallback included — and the find bar's match count counts its hits.
 The chip's × (`find-scope-remove`, tooltip "Search all categories"), or Backspace at the start of the field, removes the scope; the typed query stays and searches every category again. Escape clears the query as before and keeps the scope.
 Nothing about the scope appears or moves on hover. GemsFX's `TagsField` was considered for the chip, but it commits typed text into tags on Enter, while here Enter selects the first match and the typed text is always the query — so the chip is a plain `HBox` (`find-scope-chip`) inside the existing search box.
@@ -3048,7 +3090,7 @@ The task-list selection listener calls `recordHistory(id)` for every loaded task
 `navigateHistory(±1)` first drops every entry whose task no longer exists in `entries` (deleted or renamed since the visit), adjusting the cursor for each removal below it, then moves the cursor one step and hands the id to `selectTask` — which already reveals a row a collapsed group or a find query hides.
 Back is therefore never a no-op that looks like a dead button; `updateHistoryButtons` disables each arrow at its end of the trail.
 A visit replaced within `TRANSIENT_VISIT_NANOS` (1 s) of being appended is no visit: the next task takes its entry instead of being appended after it.
-A desktop switch re-selects that desktop's last task (`dsn~desktop-last-task-selection~6`) and the browser window it activates reports its tab a moment later (`dsn~browser-tab-selects-task~7`); Back then landed on the task that had only flashed, not on the one worked on before (field report 2026-09-13).
+A desktop switch re-selects that desktop's last task (`dsn~desktop-last-task-selection~6`) and the browser window it activates reports its tab a moment later (`dsn~browser-tab-selects-task~8`); Back then landed on the task that had only flashed, not on the one worked on before (field report 2026-09-13).
 Only an append stamps the time and `navigateHistory` clears it, so the replaced entry is always the newest one and a step taken with the arrows is never overwritten.
 
 The two icon buttons (`ARROW_LEFT`, `ARROW_RIGHT`) sit at the **left** end of the list toolbar (`dsn~task-list-toolbar~3`), before the add menu, where a browser puts them.
@@ -3679,7 +3721,7 @@ Needs: impl, utest
 ### A filter never costs a task its selection
 `dsn~selection-survives-a-filter~2`
 
-Every row rebuild replaces the list's items, which clears the `ListView` selection, so `MainWindow.rebuildRows` turns the task on screen into the pending selection first and re-applies it afterwards (`dsn~browser-tab-selects-task~7`).
+Every row rebuild replaces the list's items, which clears the `ListView` selection, so `MainWindow.rebuildRows` turns the task on screen into the pending selection first and re-applies it afterwards (`dsn~browser-tab-selects-task~8`).
 That preservation skipped a task the rebuilt rows do not contain, and the reason given was a **search**: a query that hides the selected task must not leave its id pending, or clearing the query would jump back to the pre-search task instead of the one the user just found.
 The guard, however, read `narrowed` — search *and* the tag, awaits-input, running and active-desktop filters.
 So a filter that hid the selected task for a moment dropped its selection for good: the row came back, the highlight did not, and no later rebuild had anything left to restore.
@@ -3809,7 +3851,7 @@ While the app is behind it does **not** announce the bullets: *Later* or closing
 It answers even when the fetch found nothing new (the body then says so), because a bar nobody ends reads as a hang; a window closed meanwhile is simply not filled in.
 When that fetch finds the app not behind (`commitsBehind` 0), there is nothing to restart into: *Restart to update* is removed and *Later* reads *Close* (added in `~8`; through `~7` the restart stayed offered and merely re-ran the build of the same commit), and having seen the bullets is what announces them.
 The restart is that second press, never automatic — the same `AppUpdate.requestRestart()`: a flag plus `Platform.exit()`, so `Main.stop` still runs (task git sync, window geometry) and `Launcher` — back from `launch` with the toolkit down — exits with **55**.
-That code is the whole protocol with `scripts/run-loop.sh` / `.cmd` (`just loop`), which loops `git pull --no-rebase` → `gradlew :app:jpackageImage` → run: 55 means "rebuild and start me again", every other code ends the loop, so a normal quit stays a quit.
+That code is the whole protocol with `scripts/run-loop.sh` / `.cmd` (`just loop`), which loops `git pull --no-rebase` → `gradlew :app:jpackageImage` → the "What's new" gate of [changelog-news](https://github.com/koppor/changelog-news) (its *Cancel* ends the loop) → run: 55 means "rebuild and start me again", every other code ends the loop, so a normal quit stays a quit.
 Rebuilding outside the app is what makes this safe — the process that is being replaced is gone before its image is overwritten.
 The press disables both buttons and relabels it *Closing …* before leaving (`~11`→`~12`): `Main.stop` blocks the FX thread for seconds — the task git sync commits and pushes — and until then the window sat there unchanged, reading as a hang.
 `Platform.exit` waits for the frame showing the label (`UpdateNews.afterNextFrame`: a post-layout pulse listener, then `runLater`), since the render thread draws what that pulse handed it while the FX thread is busy closing.
@@ -3858,12 +3900,13 @@ Needs: impl, utest
 ### What's new while the app runs
 `dsn~whats-new-upstream~8`
 
-Pending news is a projection that needs no commit: `WhatsNew.pending` diffs changelog *text* against the **last announced copy** of `CHANGELOG.md`, kept on disk as `~/.contextswitcher/whats-new-announced.md` next to the launch script's `whats-new-last-commit` — a bullet (its text: first line and continuation lines) present in a source but not in the copy is pending; `WhatsNew.announce` adds the bullets of every source seen to the copy, each once — a bullet announced once stays old whatever is checked out later, so stepping back to an older commit and forward again shows nothing twice (as in the JabRef prototype, JabRef/jabref#17104).
+Pending news is a projection that needs no commit: `WhatsNew.pending` diffs changelog *text* against the **last announced copy** of `CHANGELOG.md`, kept on disk as `~/.contextswitcher/whats-new-announced.md` — a bullet (its text: first line and continuation lines) present in a source but not in the copy is pending; `WhatsNew.announce` adds the bullets of every source seen to the copy, each once — a bullet announced once stays old whatever is checked out later, so stepping back to an older commit and forward again shows nothing twice (as in the JabRef prototype, JabRef/jabref#17104).
 Was, through `~7`, a replacement of the copy by the sources' text, so a bullet missing from an older checkout was news again on the way forward.
 A bullet's identity is its text alone, not its day or heading: the morning release renames `## [Unreleased]` to that day's version, and a bullet still under *Unreleased* locally is the same one upstream carries under the release.
 Was, through `~7`, day and heading as well, so after each release every bullet of it showed up again as pending — on `experimental`, where they had long been seen.
 The copy on disk is what makes "nothing missed, nothing twice" hold across restarts: three changes landing while the app is closed are three bullets in the update tooltip at the next start, and a bullet announced once is old for both triggers.
 Without a copy yet (first run) the current changelog becomes it silently — the app must not greet a fresh install with the whole changelog.
+Started by a `just` recipe (`run`, `run-debug`, `loop`; they set `CONTEXTSWITCHER_NEWS_SHOWN=1`), the app announces the local changelog at start as well: the recipes' "What's new" gate ([changelog-news](https://github.com/koppor/changelog-news)) has just shown those bullets and keeps its own record, which the app cannot read.
 Two triggers feed it and share the copy, so whichever sees a bullet first shows it and the other stays quiet:
 the local `CHANGELOG.md` of the checkout the app runs out of (`AppUpdate.repositoryRoot`) is watched — its parent directory through a `WatchService` filtered to the file, `TaskRepository`'s pattern, `ENTRY_CREATE` as well as `ENTRY_MODIFY` since an editor may write through a temp file and a rename, settled for two seconds because a session writes several times in a row — which sees a parallel session's edit seconds after the write, minutes before its commit, and a landing `git pull`; and the five-minute fetch tick of `dsn~restart-to-update~13`, which once behind reads `git blame --line-porcelain @{u} -- CHANGELOG.md` — the case where nobody edits locally and a plain push from elsewhere still surfaces.
 Both sources stay in the projection (`Main.newsSources`, the latest text per trigger), so upstream bullets arriving while a local edit is still pending neither hide it nor get hidden by it; a bullet in both counts once.
@@ -3871,7 +3914,7 @@ Was, in `~1`, `git blame` over `announced..@{u}` on the tick only: a working-tre
 Both sources are blamed (`WhatsNew.blame`; the local one on the working tree), so every bullet names who wrote it (`Item.by`) and the window groups *Changes by <author>* per other author, then *Changes by me — remotely*, then *Changes by me*.
 A bullet is *me* when its author mail is `git config user.email` or it is not committed yet; *me — remotely* is that same mail on a bullet only the fetched upstream holds, pushed from another machine or checkout.
 A bullet in both sources takes the local attribution.
-Was, in `~4`, *mine* for every local bullet and *by others* for every fetched one, so a bullet pushed from elsewhere read *by others* in the app and *by me* in the launch-time popup of `scripts/WhatsNew.java`, whose `collect` groups by the same blame.
+Was, in `~4`, *mine* for every local bullet and *by others* for every fetched one, so a bullet pushed from elsewhere read *by others* in the app and *by me* in the launch-time popup of the former `scripts/WhatsNew.java`, which grouped by the same blame.
 
 The signal never steals focus: there is no news button of its own (`~3` had a `BELL_RING` button with one dot per pending bullet as its text; `~2` had the dots without an icon) — `MainWindow.showPendingNews` puts the pending bullets into the tooltip of the `UPDATE` button of `dsn~restart-to-update~13`, whose blue already says that something waits.
 The tooltip is the same heading the window carries plus the bullets' first lines, each prefixed with its author (`WhatsNew.shortBy`, cut to 12 characters) — often all the user needs — followed, once the running app is behind, by *restart to update*; with neither it just offers the check.
