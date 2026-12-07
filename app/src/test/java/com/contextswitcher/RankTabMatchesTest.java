@@ -13,7 +13,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /// one checking why a workflow of it fails. Activating that PR's tab switched
 /// the app away from the selected task to the other one, terminal mirror
 /// included.
-// [utest->dsn~browser-tab-selects-task~7]
+// [utest->dsn~browser-tab-selects-task~8]
 class RankTabMatchesTest {
 
     private static final String PR = "https://github.com/JabRef/jabref/pull/17071";
@@ -27,10 +27,18 @@ class RankTabMatchesTest {
     }
 
     @Test
-    void aBetterMatchStillBeatsTheSelectedTask() {
+    void theSelectedTaskBeatsABetterMatch() {
         Task exact = task("g/exact", PR);
         Task subPage = task("g/sub", "https://github.com/JabRef/jabref");
-        assertThat(Main.rankTabMatches(List.of(subPage, exact), PR, "g/sub"))
+        assertThat(Main.rankTabMatches(List.of(exact, subPage), PR, "g/sub"))
+                .containsExactly(subPage, exact);
+    }
+
+    @Test
+    void withoutTheSelectedTaskTheBetterMatchWins() {
+        Task exact = task("g/exact", PR);
+        Task subPage = task("g/sub", "https://github.com/JabRef/jabref");
+        assertThat(Main.rankTabMatches(List.of(subPage, exact), PR, "g/other"))
                 .containsExactly(exact, subPage);
     }
 

@@ -149,7 +149,7 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
 
     /// Receives the URL of a tab the user activated in the browser; set by the
     /// app once its window exists.
-    // [impl->dsn~browser-tab-selects-task~7]
+    // [impl->dsn~browser-tab-selects-task~8]
     public void setTabActivatedHandler(Consumer<String> handler) {
         this.tabActivatedHandler = handler;
     }

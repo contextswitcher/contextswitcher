@@ -10,6 +10,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 ### Fixed
 
+- Loading a page in the browser keeps the task selected in ContextSwitcher when that task lists the page or a parent of it; another task listing the exact page no longer takes over.
 - A link written as `<https://…>` in the *What's new* window opens on click; it took the closing `>` along and did nothing on Windows.
 
 ## [2026-12-05] - 2026-12-05

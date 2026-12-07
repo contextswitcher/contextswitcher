@@ -649,11 +649,11 @@ public class MainWindow {
 
     /// The resurrecting switch of a task resumed from its browser tab — every
     /// action but the browser one; set by `Main`, a no-op until then.
-    /// [impl->dsn~browser-tab-selects-task~7]
+    /// [impl->dsn~browser-tab-selects-task~8]
     private Consumer<Task> onTabResume = task -> { };
 
     /// Installs the browser-less resume switch (see [#onTabResume]).
-    // [impl->dsn~browser-tab-selects-task~7]
+    // [impl->dsn~browser-tab-selects-task~8]
     public void setOnTabResume(Consumer<Task> handler) {
         this.onTabResume = handler;
     }
@@ -3363,7 +3363,7 @@ public class MainWindow {
         // at all, and only a click brought the highlight back (field report
         // 2026-09-10). The task still on screen keeps it instead; the id
         // stays pending and wins as soon as it has a row.
-        // [impl->dsn~browser-tab-selects-task~7]
+        // [impl->dsn~browser-tab-selects-task~8]
         if (onScreenId != null && list != null) {
             int row = rowOf(onScreenId);
             if (row >= 0) {
@@ -5109,7 +5109,7 @@ public class MainWindow {
     /// pages opening in front of it is what they did not ask for. The status
     /// on disk decides: a task no longer suspended (a second report of the
     /// same tab while the resume is in flight) is left as it is.
-    // [impl->dsn~browser-tab-selects-task~7]
+    // [impl->dsn~browser-tab-selects-task~8]
     public void resumeTaskFromTab(Task staleTask) {
         Task task = freshTask(staleTask);
         if (task.status() != TaskStatus.SUSPENDED) {
@@ -8841,7 +8841,7 @@ public class MainWindow {
     /// selection is a header, a corrupt file, or nothing. Survives the
     /// transient clear a row rebuild causes, so it answers "is this task
     /// already the one in view" even while a collapsed category hides its row.
-    // [impl->dsn~browser-tab-selects-task~7]
+    // [impl->dsn~browser-tab-selects-task~8]
     public @Nullable String selectedTaskId() {
         Task previewed = previewedTask;
         return previewed == null ? null : previewed.id();
@@ -8991,7 +8991,7 @@ public class MainWindow {
         // see is no selection, and the browser-tab reporter has no other way
         // to say "this task". `rebuildRows` applies the pending selection
         // itself, so each step only has to reveal.
-        // [impl->dsn~browser-tab-selects-task~7]
+        // [impl->dsn~browser-tab-selects-task~8]
         if (collapsedGroups.remove(groupOf(taskId)) | collapsedWhileFinding.remove(groupOf(taskId))) {
             rebuildRows();
         }

@@ -180,7 +180,7 @@ class ExtensionProtocolTest {
                 .isEqualTo(new ExtensionProtocol.Result("abc-1", false, ""));
     }
 
-    // [utest->dsn~browser-tab-selects-task~7]
+    // [utest->dsn~browser-tab-selects-task~8]
     @Test
     void tabActivatedParses() {
         assertThat(ExtensionProtocol.parse(
