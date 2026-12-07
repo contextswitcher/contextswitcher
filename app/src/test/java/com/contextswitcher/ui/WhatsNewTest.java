@@ -148,4 +148,19 @@ class WhatsNewTest {
         assertThat(WhatsNew.pending(copy, Map.of(true, source(newer, WhatsNew.ME, o, o, o, o, o)))).isEmpty();
         assertThat(Files.readAllLines(copy)).containsExactly("- Newer.", "  Continued.", "- Older.");
     }
+
+    private static List<String> links(String line) {
+        return WhatsNew.INLINE.matcher(line).results()
+                .map(r -> r.group(3) != null ? r.group(3) : r.group(4))
+                .filter(java.util.Objects::nonNull)
+                .toList();
+    }
+
+    @Test
+    void linksDropAutolinkBracketsAndTrailingPunctuation() {
+        assertThat(links("at <https://contextswitcher.github.io/contextswitcher/>; the README"))
+                .containsExactly("https://contextswitcher.github.io/contextswitcher/");
+        assertThat(links("see https://a.b/c. Then (https://x.y/z) and https://q.r/s?t=1"))
+                .containsExactly("https://a.b/c", "https://x.y/z", "https://q.r/s?t=1");
+    }
 }

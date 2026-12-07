@@ -305,8 +305,11 @@ public final class WhatsNew {
         return l;
     }
 
-    private static final Pattern INLINE =
-            Pattern.compile("\\*\\*(.+?)\\*\\*|`([^`]+)`|(https?://\\S+?)(?=[\\s)\\]]|$)");
+    /// A Markdown autolink `<url>` drops its brackets; a bare URL stops before
+    /// trailing sentence punctuation — `>` or `;` in the link made
+    /// `URI.create` refuse it, so the click did nothing.
+    static final Pattern INLINE = Pattern.compile(
+            "\\*\\*(.+?)\\*\\*|`([^`]+)`|<(https?://[^\\s<>]+)>|(https?://[^\\s<>]+?)(?=[.,;:!?]?(?:[\\s)\\]>]|$))");
 
     static TextFlow inline(String line, Consumer<String> openUrl) {
         TextFlow flow = new TextFlow();
@@ -324,7 +327,7 @@ public final class WhatsNew {
                 t.getStyleClass().add("monospace");
                 flow.getChildren().add(t);
             } else {
-                String url = m.group(3);
+                String url = m.group(3) != null ? m.group(3) : m.group(4);
                 Hyperlink h = new Hyperlink(url);
                 h.setPadding(Insets.EMPTY);
                 h.setOnAction(e -> openUrl.accept(url));
