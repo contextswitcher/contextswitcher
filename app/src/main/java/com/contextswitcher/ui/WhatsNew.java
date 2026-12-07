@@ -28,19 +28,12 @@ import javafx.scene.text.TextFlow;
 import org.jspecify.annotations.Nullable;
 import org.tinylog.Logger;
 
-/// The personalized "What's new": every `CHANGELOG.md` bullet whose first
-/// line `git blame` attributes to a commit in `since..until`, grouped by who
-/// wrote it — *changes by* each other author by name, then *changes by me*
-/// (`git config user.email`) — each bullet keeping its day and
-/// `### Added/Changed/Fixed` heading — a projection of the changelog, not a
-/// diff. The changelog is blamed **at** `until`, so `until` may be a fetched
-/// upstream commit the working tree does not have yet.
-///
-/// Shared by `scripts/WhatsNew.java` (news since the previous run, before
-/// the app starts) and the running app, whose [#pending] projection needs
-/// no commit at all: it diffs any blamed changelog — the working tree, a
-/// fetched `@{u}` — against the last announced copy on disk
-/// (`dsn~whats-new-upstream~8`).
+/// The personalized "What's new" of the running app: the `CHANGELOG.md`
+/// bullets of any blamed changelog — the working tree, a fetched `@{u}` —
+/// that the last announced copy on disk lacks ([#pending]), grouped by who
+/// wrote them — *changes by* each other author by name, then *changes by me*
+/// (`git config user.email`) — each keeping its day and
+/// `### Added/Changed/Fixed` heading (`dsn~whats-new-upstream~8`).
 // [impl->dsn~whats-new-upstream~8]
 public final class WhatsNew {
 
@@ -73,24 +66,6 @@ public final class WhatsNew {
     private static final Pattern BLAME_HEADER = Pattern.compile("[0-9a-f]{40} \\d+ \\d+.*");
 
     private WhatsNew() {
-    }
-
-    /// The bullets new in `since..until`, or an empty list when git cannot
-    /// answer (no commits, no changelog at `until`) — the news is an offer,
-    /// never an error.
-    public static List<Item> collect(Path repo, String since, String until) {
-        return collect(repo, since, until, new LocalCommandRunner()::run);
-    }
-
-    /// As [#collect(Path, String, String)], with the git runner injected for tests.
-    static List<Item> collect(Path repo, String since, String until,
-            Function<List<String>, LocalCommandRunner.LocalResult> git) {
-        List<String> fresh = lines(git, repo, "rev-list", since + ".." + until);
-        if (fresh == null || fresh.isEmpty()) {
-            return List.of();
-        }
-        Source source = blame(repo, until, ME, git);
-        return source == null ? List.of() : items(source, new HashSet<>(fresh));
     }
 
     /// The pure projection: the bullets of `source` whose first line a commit
@@ -337,36 +312,5 @@ public final class WhatsNew {
         }
         flow.getChildren().add(new Text(line.substring(pos)));
         return flow;
-    }
-
-    /// The same grouping as [#view] as text, for a terminal.
-    public static String plainText(List<Item> items) {
-        StringBuilder sb = new StringBuilder();
-        for (String group : groups(items)) {
-            String lastDay = "";
-            String lastHeading = "";
-            boolean first = true;
-            for (Item it : items) {
-                if (!it.by().equals(group)) {
-                    continue;
-                }
-                if (first) {
-                    sb.append(sb.isEmpty() ? "" : "\n").append("═══ ")
-                            .append("Changes by ").append(group).append(" ═══\n");
-                    first = false;
-                }
-                if (!it.day().equals(lastDay)) {
-                    sb.append("\n").append(it.day()).append("\n");
-                    lastDay = it.day();
-                    lastHeading = "";
-                }
-                if (!it.heading().equals(lastHeading)) {
-                    sb.append("  ").append(it.heading()).append("\n");
-                    lastHeading = it.heading();
-                }
-                sb.append("    - ").append(String.join("\n      ", it.lines()).replace("**", "")).append("\n");
-            }
-        }
-        return sb.toString();
     }
 }

@@ -37,6 +37,8 @@ fi
 
 # Tells the app a restart request will be acted on (`AppUpdate.RUN_LOOP_ENV`).
 export CONTEXTSWITCHER_RUN_LOOP=1
+# The changelog-news gate below shows the news, so the app counts it as seen.
+export CONTEXTSWITCHER_NEWS_SHOWN=1
 
 while :; do
     git pull --no-rebase

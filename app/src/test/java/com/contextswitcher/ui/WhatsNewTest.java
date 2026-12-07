@@ -65,20 +65,6 @@ class WhatsNewTest {
         assertThat(items).containsExactly(
                 new WhatsNew.Item("Them", "2026-09-12", "Added", List.of("**Theirs** landed.", "With a second line.")),
                 new WhatsNew.Item("me", "2026-09-12", "Added", List.of("Mine landed.")));
-        assertThat(WhatsNew.plainText(items)).isEqualTo("""
-                ═══ Changes by Them ═══
-
-                2026-09-12
-                  Added
-                    - Theirs landed.
-                      With a second line.
-
-                ═══ Changes by me ═══
-
-                2026-09-12
-                  Added
-                    - Mine landed.
-                """);
     }
 
     /// Pending = the bullets of every source the announced copy lacks, once
@@ -116,8 +102,6 @@ class WhatsNewTest {
                 new WhatsNew.Item("me", "2026-09-12", "Added", List.of("**Local** edit.", "Uncommitted.")),
                 new WhatsNew.Item("Them", "2026-09-12", "Added", List.of("Pushed.")),
                 new WhatsNew.Item("me — remotely", "2026-09-12", "Added", List.of("Pushed elsewhere.")));
-        assertThat(WhatsNew.plainText(pending)).containsSubsequence(
-                "Changes by Them", "Changes by me — remotely", "Changes by me ═══");
         WhatsNew.announce(copy, sources);
         assertThat(WhatsNew.pending(copy, sources)).isEmpty();
         assertThat(Files.readAllLines(copy)).contains("- Pushed.", "- **Local** edit.");

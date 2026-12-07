@@ -1468,10 +1468,10 @@ public class Main extends Application {
         window.setOnCheckRemote(() -> checkRemoteNow(window, repo));
         scheduler.execute(() -> {
             WhatsNew.Source local = WhatsNew.blame(repo, null, WhatsNew.ME);
-            // The run loop's changelog-news gate has just shown this checkout's
-            // news, so it is seen: without this the same bullets would wait as
-            // pending dots. [impl->dsn~whats-new-upstream~8]
-            if (local != null && AppUpdate.startedByLoop()) {
+            // The `just` recipes' changelog-news gate has just shown this
+            // checkout's news, so it is seen: without this the same bullets
+            // would wait as pending dots. [impl->dsn~whats-new-upstream~8]
+            if (local != null && "1".equals(System.getenv("CONTEXTSWITCHER_NEWS_SHOWN"))) {
                 newsSources.put(true, local);
                 announceNews(announcedChangelog());
             }
@@ -1496,8 +1496,7 @@ public class Main extends Application {
     }
 
     /// The last announced copy of `CHANGELOG.md`: the pending news is what the
-    /// current changelog holds beyond it. On disk next to the launch script's
-    /// `whats-new-last-commit`, so news that lands while the app is closed
+    /// current changelog holds beyond it. On disk, so news that lands while the app is closed
     /// waits for the next start — nothing is missed, nothing shown twice.
     private static Path announcedChangelog() {
         return configDir().resolve("whats-new-announced.md");

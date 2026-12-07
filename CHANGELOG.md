@@ -13,6 +13,10 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 - *Add task* offers `(none)` as agent: the task's remote tmux window opens a plain shell, nothing is started or typed into it.
 - On Windows, `(none)` with *Add local shell* opens a Windows Terminal profile (PowerShell, Git Bash, WSL, …) in the app's terminal pane; the profiles you pick most come first.
 
+### Changed
+
+- `just run`, `just run-debug` and `just loop` show what's new with [changelog-news](https://github.com/koppor/changelog-news); the news it has shown no longer waits again in the update button.
+
 ### Fixed
 
 - Loading a page in the browser keeps the task selected in ContextSwitcher when that task lists the page or a parent of it; another task listing the exact page no longer takes over.
