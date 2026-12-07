@@ -1778,7 +1778,7 @@ Each slug is capped at 60 chars, cut at a `-` word boundary (trailing `-`/`.` st
 Attachment markers (`[image: …]`, `[file: …]`) are dropped before slugging, so a description that starts with a pasted image is named after its text, not the image's local path.
 Submitting the dialog (any of the three add buttons) moves the keyboard focus to the task list on the left, so the arrow keys and the switch chord act on the new task instead of on the toolbar button or `Add task…` row the dialog was opened from — the same move the row's play button makes (`dsn~task-row-hover-actions~7`). The focus request is deferred to the next pulse: the PR flow opens its host dialog from within this one, and the owner window claims the focus back as that closes.
 `TaskRepository` publishes the observable set of subfolder names — including empty folders — so an empty folder still renders as a group.
-Every hand-filled category offers it twice (`~14`, Carl, 2026-09-16): a plus icon at the right end of its header's hover gutter (`dsn~category-header-hover-actions~1`; always visible until 2026-11-28), and a slim, muted `Add task…` row (`TaskListCell.AddTaskRow`, a flat button with a plus icon, indented to the task titles) right under its header while the category is selected (`dsn~category-action-rows~1`) — both open the dialog for that group so the task lands in it (its per-group workdir defaults then apply).
+Every hand-filled category offers it twice (`~14`, Carl, 2026-09-16): a plus icon at the right end of its header's hover gutter (`dsn~category-header-hover-actions~1`; always visible until 2026-11-28), and a slim, muted `Add task…` row (`TaskListCell.AddTaskRow`, a flat button with a plus icon, indented to the task titles) right under its header while the category is selected (`dsn~category-action-rows~2`) — both open the dialog for that group so the task lands in it (its per-group workdir defaults then apply).
 They replaced the header's hover-only plus and the `Add…` row that only an empty group showed, so adding to a category never depends on hovering or on the category being empty; like the header, the row is a drop target for the category (`dsn~task-move-dnd~6`). An auto category has neither (`dsn~auto-category-placeholder-row~2`).
 
 Tags: windows, linux
@@ -1790,13 +1790,15 @@ Covers:
 Needs: impl, utest
 
 ### Find and add rows under the selected category
-`dsn~category-action-rows~1`
+`dsn~category-action-rows~2`
 
 A category's `Find task…` and `Add task…` rows show only while the category itself is selected — its header row, or one of these two rows — directly under its header, `Find task…` first (Oliver, 2026-11-26); `~14` of `dsn~task-create-ui~15` closed every expanded category with an `Add task…` row.
 `Find task…` (`TaskListCell.FindTaskRow`, magnifier icon, styled like the add row) scopes the find field to the category (`MainWindow.scopeToCategory`, `dsn~category-search~4`), it never lifts the scope; `Add task…` opens the dialog for the category as before.
 An auto category gets the `Find task…` row only; its synced-from placeholder stays its last row (`dsn~auto-category-placeholder-row~2`).
 The rows appear and go 400 ms after the selection settles, restarted by every press in the list: they shift the rows below them, and a shift between a double-click's two clicks would switch the task that moved under the mouse.
 A rebuild keeps the selected header selected, so the rows do not vanish with the next task-file write.
+Under nested grouping (`dsn~nested-grouping~2`) a *Folder* level header (`LabelHeader.folder`, e.g. a category inside *today*) acts the same (`~2`, Oliver, 2026-12-07): selecting it opens its category's two rows under it, marks the category current and names it in the window title; only its arrow collapses it, where a click anywhere on any other label header still does.
+As one category can head a sub-group under several parents, the open header is remembered by its collapse key, which the two rows carry along (`openKey`), so only the clicked sub-group opens.
 
 Tags: windows, linux
 
@@ -2937,6 +2939,20 @@ Covers:
 
 Needs: impl, utest
 
+### An automatic suspend keeps the activity time
+`dsn~auto-suspend-keeps-activity~1`
+
+The idle auto-suspend (`dsn~auto-suspend-idle~2`) rewrites the task file, which would date it to the moment of the suspend: one round of them filed every suspended task under *today* (Oliver, 2026-12-07, 37 tasks suspended at 03:10).
+After its write, `MainWindow.autoSuspendIdle` sets the file's modification time back to `ActivityGroup.autoSuspendedMillis`: when the chat went quiet (now less the idle seconds of the same tick), or the file's previous time if that is later.
+The *Last update* sort and grouping then keep reading the last work on the task; the `suspended:` stamp still says when it was suspended.
+
+Tags: windows, linux
+
+Covers:
+- req~activity-grouping~1
+
+Needs: impl, utest
+
 ### Nested grouping
 `dsn~nested-grouping~2`
 
@@ -2985,7 +3001,7 @@ Needs: impl, utest
 `dsn~category-search~4`
 
 There is one filter field, the list's find bar (`dsn~task-find~9`); a category is searched by scoping that field to it (`~3`, Carl, 2026-09-16 — `~2` put a second search field in a row under a selected category header).
-The selected category's *Find task…* row (`dsn~category-action-rows~1`) calls `MainWindow.scopeToCategory`; `~3` also scoped on a press on the header's name, which now opens the go-to popup (`dsn~category-go-to~2`). The name appears as a chip inside the find field, between the magnifier and the text, the prompt becomes "Find in <name>…", and the keyboard moves into the field, so typing searches that category. The rest of the header still opens the category config (`dsn~group-config-create~9`); the press is consumed, and acts on press rather than click for the arrow's reason (`dsn~collapse-on-press~1`).
+The selected category's *Find task…* row (`dsn~category-action-rows~2`) calls `MainWindow.scopeToCategory`; `~3` also scoped on a press on the header's name, which now opens the go-to popup (`dsn~category-go-to~2`). The name appears as a chip inside the find field, between the magnifier and the text, the prompt becomes "Find in <name>…", and the keyboard moves into the field, so typing searches that category. The rest of the header still opens the category config (`dsn~group-config-create~9`); the press is consumed, and acts on press rather than click for the arrow's reason (`dsn~collapse-on-press~1`).
 While scoped, `rebuildRows` keeps only the category's entries (ungrouped tasks, other categories and other categories' done tasks leave the list) and force-expands it; the scoped category stays even when nothing in it matches. A query then narrows it like any find — the same `TaskSearch` matching on the search worker, the queue-message fallback included — and the find bar's match count counts its hits.
 The chip's × (`find-scope-remove`, tooltip "Search all categories"), or Backspace at the start of the field, removes the scope; the typed query stays and searches every category again. Escape clears the query as before and keeps the scope.
 Nothing about the scope appears or moves on hover. GemsFX's `TagsField` was considered for the chip, but it commits typed text into tags on Enter, while here Enter selects the first match and the typed text is always the query — so the chip is a plain `HBox` (`find-scope-chip`) inside the existing search box.

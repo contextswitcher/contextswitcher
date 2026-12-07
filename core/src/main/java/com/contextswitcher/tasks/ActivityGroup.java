@@ -20,6 +20,15 @@ public final class ActivityGroup {
     private ActivityGroup() {
     }
 
+    /// The modification time an automatic suspend leaves on a task file: when
+    /// its chat went quiet (`nowMillis` less `idleSeconds`), or the file's
+    /// previous time if that is later (the notes were edited since). The
+    /// suspend is no work on the task, so it must not move it to "today".
+    // [impl->dsn~auto-suspend-keeps-activity~1]
+    public static long autoSuspendedMillis(long previousMillis, long nowMillis, long idleSeconds) {
+        return Math.max(previousMillis, nowMillis - idleSeconds * 1000L);
+    }
+
     /// The bucket for a task last modified at `modifiedMillis` (0: unknown,
     /// files as "older"), seen on `today` in `zone`.
     public static String bucket(long modifiedMillis, LocalDate today, ZoneId zone) {

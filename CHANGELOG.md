@@ -15,11 +15,13 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 ### Changed
 
+- Grouped by a first grouping and then by *Folder* (such as *Last update*, then *Folder*), a click on a category header inside a group shows *Find task…* and *Add task…* under it, as in the plain folder view; its arrow collapses it.
 - `just run`, `just run-debug` and `just loop` show what's new with [changelog-news](https://github.com/koppor/changelog-news); the news it has shown no longer waits again in the update button.
 
 ### Fixed
 
 - Loading a page in the browser keeps the task selected in ContextSwitcher when that task lists the page or a parent of it; another task listing the exact page no longer takes over.
+- Grouped by *Last update*, the automatic suspend of idle tasks no longer moves every suspended task to *today*: the task file keeps the time its chat went quiet.
 - A link written as `<https://…>` in the *What's new* window opens on click; it took the closing `>` along and did nothing on Windows.
 
 ## [2026-12-05] - 2026-12-05

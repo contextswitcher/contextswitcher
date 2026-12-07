@@ -39,4 +39,13 @@ class ActivityGroupTest {
         List.of("older", "last week", "today", "last month", "yesterday").forEach(name -> buckets.put(name, 0));
         assertThat(buckets.keySet()).containsExactlyElementsOf(ActivityGroup.ORDER);
     }
+
+    // [utest->dsn~auto-suspend-keeps-activity~1]
+    @Test
+    void autoSuspendDatesTheFileToWhenTheChatWentQuiet() {
+        long now = 1_000_000_000L;
+        assertThat(ActivityGroup.autoSuspendedMillis(0, now, 3600)).isEqualTo(now - 3_600_000L);
+        assertThat(ActivityGroup.autoSuspendedMillis(now - 60_000L, now, 3600))
+                .as("notes edited after the chat went quiet").isEqualTo(now - 60_000L);
+    }
 }

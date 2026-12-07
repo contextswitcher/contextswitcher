@@ -109,14 +109,28 @@ public class TaskListCell extends ListCell<Object> {
 
     /// The slim "Add task…" row under a selected category's header (an auto
     /// category's synced-from placeholder, closing its tasks, instead).
+    /// `openKey` names the header it opened under: the category itself, or a
+    /// nested category header's collapse key (the same category can head a
+    /// sub-group under several parents, `dsn~nested-grouping~2`).
     // [impl->dsn~task-create-ui~15]
-    public record AddTaskRow(String group) {
+    // [impl->dsn~category-action-rows~2]
+    public record AddTaskRow(String group, String openKey) {
+
+        /// Under the category's own (top-level) header.
+        public AddTaskRow(String group) {
+            this(group, group);
+        }
     }
 
     /// The slim "Find task…" row under a selected category's header: scopes
-    /// the find field to the category.
-    // [impl->dsn~category-action-rows~1]
-    public record FindTaskRow(String group) {
+    /// the find field to the category. `openKey` as in [AddTaskRow].
+    // [impl->dsn~category-action-rows~2]
+    public record FindTaskRow(String group, String openKey) {
+
+        /// Under the category's own (top-level) header.
+        public FindTaskRow(String group) {
+            this(group, group);
+        }
     }
 
     /// A task whose remote half is still being set up: the file is already on
@@ -174,10 +188,20 @@ public class TaskListCell extends ListCell<Object> {
     /// One collapsible label-group header while the list groups by labels
     /// instead of folders; `count` is how many tasks carry the tag. `key` is
     /// what collapses it (the name at the top level, the path below) and
-    /// `depth` how far a nested sub-header is indented.
+    /// `depth` how far a nested sub-header is indented. `folder` is the
+    /// category a nested *Folder* level header stands for (null for a label,
+    /// PR-status or activity bucket): selecting it opens the category's
+    /// `Find task…`/`Add task…` rows like a category header.
     // [impl->dsn~task-label-grouping~3]
     // [impl->dsn~nested-grouping~2]
-    public record LabelHeader(String name, String key, boolean expanded, int count, int depth) {
+    // [impl->dsn~category-action-rows~2]
+    public record LabelHeader(String name, String key, boolean expanded, int count, int depth,
+            @Nullable String folder) {
+
+        /// A header that stands for no category.
+        public LabelHeader(String name, String key, boolean expanded, int count, int depth) {
+            this(name, key, expanded, count, depth, null);
+        }
 
         /// A top-level header.
         public LabelHeader(String name, boolean expanded, int count) {
@@ -259,7 +283,7 @@ public class TaskListCell extends ListCell<Object> {
     /// [impl->dsn~category-go-to~2]
     private final Consumer<String> onCategoryName;
     /// Scopes the find field to a category (never lifts the scope) — the
-    /// "Find task…" row. [impl->dsn~category-action-rows~1]
+    /// "Find task…" row. [impl->dsn~category-action-rows~2]
     private final Consumer<String> onFindInCategory;
     /// The directory a category's task workspaces live under, null when its
     /// config names none — shown on the header, and stripped from its tasks'
@@ -541,9 +565,12 @@ public class TaskListCell extends ListCell<Object> {
             // A category header acts on release (below), not here.
             if (getItem() instanceof DoneHeader) {
                 onToggleDone.run();
-            } else if (getItem() instanceof LabelHeader label) {
+            } else if (getItem() instanceof LabelHeader label && label.folder() == null) {
                 // No config file behind a label — a click anywhere on the
                 // header just collapses/expands it, like the Done header.
+                // A nested category header instead selects, like a category
+                // header: its arrow toggles, and the selection opens the
+                // category's Find/Add rows. [impl->dsn~category-action-rows~2]
                 // [impl->dsn~task-label-grouping~3]
                 onToggleGroup.accept(label.key());
             } else if (getItem() instanceof AddTaskRow add
@@ -558,7 +585,7 @@ public class TaskListCell extends ListCell<Object> {
                 // [impl->dsn~task-create-ui~15]
                 onAddTask.accept(add.group());
             } else if (getItem() instanceof FindTaskRow find) {
-                // [impl->dsn~category-action-rows~1]
+                // [impl->dsn~category-action-rows~2]
                 onFindInCategory.accept(find.group());
             } else if (getItem() instanceof TaskEntry.Loaded loaded) {
                 if (event.getClickCount() == 2) {
@@ -1255,6 +1282,19 @@ public class TaskListCell extends ListCell<Object> {
         Label arrow = new Label(header.expanded() ? "▾" : "▸");
         arrow.getStyleClass().add(Styles.TEXT_MUTED);
         arrow.setPadding(new Insets(0, 6, 0, 2));
+        // A nested category header collapses by its arrow only (on press, for
+        // the category header's reason); the rest of it selects.
+        // [impl->dsn~category-action-rows~2] [impl->dsn~collapse-on-press~1]
+        if (header.folder() != null) {
+            arrow.setOnMousePressed(event -> {
+                if (event.getButton() == MouseButton.PRIMARY) {
+                    onToggleGroup.accept(header.key());
+                    event.consume();
+                }
+            });
+            arrow.setOnMouseClicked(javafx.event.Event::consume);
+            arrow.setOnMouseReleased(javafx.event.Event::consume);
+        }
 
         Label count = new Label("(" + header.count() + ")");
         count.getStyleClass().add(Styles.TEXT_MUTED);
@@ -1351,7 +1391,7 @@ public class TaskListCell extends ListCell<Object> {
     }
 
     /// The "Find task…" row, shaped like the "Add task…" row below it.
-    // [impl->dsn~category-action-rows~1]
+    // [impl->dsn~category-action-rows~2]
     private HBox findTaskRow(FindTaskRow find) {
         Button button = new Button("Find task…", new SvgNode(MDIInterface.MAGNIFY.path(), 12));
         button.setId("group-find-task-button");

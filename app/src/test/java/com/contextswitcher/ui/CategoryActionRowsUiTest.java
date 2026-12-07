@@ -25,7 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /// A category's "Find task…" and "Add task…" rows show right under its header
 /// only while the header is selected, and "Find task…" scopes the find field.
-// [utest->dsn~category-action-rows~1]
+// [utest->dsn~category-action-rows~2]
 @Tag("ui")
 @TestFxApplication(UiTestSupport.TestApp.class)
 class CategoryActionRowsUiTest {
@@ -59,6 +59,58 @@ class CategoryActionRowsUiTest {
         awaitPresent(() -> FX_ROBOT.selectNodes(Node.class).fromAll()
                 .filter(node -> "find-scope-chip".equals(node.getId()) && node.isVisible())
                 .findFirst(), "the scope chip");
+    }
+
+    /// Grouped by *Last update*, then *Folder*: the category header nested in
+    /// "today" opens its rows like a top-level one, and they act on the category.
+    @Test
+    void nestedCategoryHeaderOpensTheRows() throws Exception {
+        Path work = Files.createDirectories(UiTestSupport.tasksDir.resolve("nested-rows"));
+        Files.writeString(work.resolve("two.md"), "---\ntitle: two\nstatus: active\n---\n");
+        ListView<Object> list = awaitPresent(() -> FX_ROBOT.selectNodes(ListView.class).fromAll()
+                .<ListView<Object>>map(view -> (ListView<Object>) view).findFirst(), "the task ListView");
+        awaitPresent(() -> hasTask(list, "nested-rows/two") ? Optional.of(true) : Optional.empty(), "the task");
+        try {
+            // Folder is ticked by default: off and on again nests it inside.
+            clickGrouping("Last update");
+            clickGrouping("Folder");
+            clickGrouping("Folder");
+            int header = awaitPresent(() -> Optional.of(nestedHeaderIndex(list)).filter(i -> i >= 0),
+                    "nested-rows nested in today");
+            runFx(() -> list.getSelectionModel().select(header));
+            awaitPresent(() -> Optional.of(nestedHeaderIndex(list)).filter(i -> i >= 0
+                    && list.getItems().get(i + 1) instanceof TaskListCell.FindTaskRow find
+                    && "nested-rows".equals(find.group())
+                    && list.getItems().get(i + 2) instanceof TaskListCell.AddTaskRow add
+                    && "nested-rows".equals(add.group())), "the rows under the nested header");
+        } finally {
+            clickGrouping("Last update");
+            UiTestSupport.clearStoredFilters();
+        }
+    }
+
+    private static int nestedHeaderIndex(ListView<Object> list) {
+        List<Object> items = list.getItems();
+        for (int i = 0; i < items.size(); i++) {
+            if (items.get(i) instanceof TaskListCell.LabelHeader h && "nested-rows".equals(h.folder())) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private static void clickGrouping(String label) {
+        javafx.scene.control.MenuButton button = awaitPresent(() -> FX_ROBOT
+                .selectNodes(javafx.scene.control.MenuButton.class).fromAll()
+                .filter(menu -> menu.getTooltip() != null
+                        && "Group the task list by".equals(menu.getTooltip().getText()))
+                .findFirst(), "group menu button");
+        Platform.runLater(() -> {
+            javafx.scene.control.CheckMenuItem item = (javafx.scene.control.CheckMenuItem) button.getItems()
+                    .stream().filter(candidate -> label.equals(candidate.getText())).findFirst().orElseThrow();
+            item.setSelected(!item.isSelected());
+            item.getOnAction().handle(new javafx.event.ActionEvent());
+        });
     }
 
     private static int headerIndex(ListView<Object> list) {

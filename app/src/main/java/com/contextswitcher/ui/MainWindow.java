@@ -1027,13 +1027,13 @@ public class MainWindow {
 
     /// The category whose `Find task…`/`Add task…` rows show under its
     /// header: the one whose header (or one of those rows) is selected.
-    // [impl->dsn~category-action-rows~1]
+    // [impl->dsn~category-action-rows~2]
     private @Nullable String openCategory;
     /// Opens/closes [#openCategory] a moment after the selection settles:
     /// the rows shift every row below them, and a shift between the two
     /// clicks of a double-click would switch the task that moved under the
     /// mouse instead of the one clicked. Each press restarts it.
-    // [impl->dsn~category-action-rows~1]
+    // [impl->dsn~category-action-rows~2]
     private final javafx.animation.PauseTransition openCategoryDelay =
             new javafx.animation.PauseTransition(Duration.millis(400));
 
@@ -1424,7 +1424,7 @@ public class MainWindow {
             applySelection(selected);
             openCategoryDelay.playFromStart();
         });
-        // [impl->dsn~category-action-rows~1]
+        // [impl->dsn~category-action-rows~2]
         openCategoryDelay.setOnFinished(event -> {
             String open = openCategoryOf(list.getSelectionModel().getSelectedItem());
             if (!Objects.equals(open, openCategory)) {
@@ -2051,14 +2051,16 @@ public class MainWindow {
         }
     }
 
-    /// The category a selected row opens: a category header's, or that of
-    /// its own `Find task…`/`Add task…` row; null for anything else.
-    // [impl->dsn~category-action-rows~1]
+    /// The header a selected row opens: a category header's name, a nested
+    /// category header's key, or that of its own `Find task…`/`Add task…`
+    /// row; null for anything else.
+    // [impl->dsn~category-action-rows~2]
     private static @Nullable String openCategoryOf(@Nullable Object selected) {
         return switch (selected) {
             case GroupHeader header -> header.name();
-            case TaskListCell.FindTaskRow find -> find.group();
-            case TaskListCell.AddTaskRow add -> add.group();
+            case LabelHeader header when header.folder() != null -> header.key();
+            case TaskListCell.FindTaskRow find -> find.openKey();
+            case TaskListCell.AddTaskRow add -> add.openKey();
             case null, default -> null;
         };
     }
@@ -2903,7 +2905,17 @@ public class MainWindow {
         for (Map.Entry<String, List<TaskEntry>> bucket : buckets.entrySet()) {
             String key = parentKey + NESTED_KEY_SEPARATOR + bucket.getKey();
             boolean expanded = !(finding ? collapsedWhileFinding : collapsedGroups).contains(key);
-            rows.add(new LabelHeader(bucket.getKey(), key, expanded, bucket.getValue().size(), depth));
+            // A nested *Folder* level header stands for its category: selected,
+            // it opens the category's Find/Add rows like a category header.
+            // [impl->dsn~category-action-rows~2]
+            String folder = level == Grouping.FOLDER ? bucket.getKey() : null;
+            rows.add(new LabelHeader(bucket.getKey(), key, expanded, bucket.getValue().size(), depth, folder));
+            if (expanded && folder != null && key.equals(openCategory)) {
+                rows.add(new TaskListCell.FindTaskRow(folder, key));
+                if (groupAutoQuery(folder) == null) {
+                    rows.add(new TaskListCell.AddTaskRow(folder, key));
+                }
+            }
             if (expanded) {
                 addNestedRows(rows, key, bucket.getValue(), levels.subList(1, levels.size()),
                         order, labelRepos, finding);
@@ -3216,7 +3228,7 @@ public class MainWindow {
                 boolean auto = groupAutoQuery(name) != null;
                 // The selected category offers finding in it and adding to it
                 // right under its header; an auto category takes no tasks by hand.
-                // [impl->dsn~category-action-rows~1]
+                // [impl->dsn~category-action-rows~2]
                 // [impl->dsn~task-create-ui~15]
                 if (name.equals(openCategory)) {
                     rows.add(new TaskListCell.FindTaskRow(name));
@@ -3397,11 +3409,13 @@ public class MainWindow {
         }
         // A selected header is no task, so nothing above keeps it: the open
         // category's header takes the highlight back, without scrolling.
-        // [impl->dsn~category-action-rows~1]
+        // [impl->dsn~category-action-rows~2]
         String open = openCategory;
         if (list != null && open != null && list.getSelectionModel().getSelectedItem() == null) {
             for (int i = 0; i < visibleRows.size(); i++) {
-                if (visibleRows.get(i) instanceof GroupHeader header && header.name().equals(open)) {
+                if (visibleRows.get(i) instanceof GroupHeader header && header.name().equals(open)
+                        || visibleRows.get(i) instanceof LabelHeader label && label.folder() != null
+                                && label.key().equals(open)) {
                     list.getSelectionModel().select(i);
                     break;
                 }
@@ -3497,6 +3511,15 @@ public class MainWindow {
             }
             // A label header has no file behind it either.
             // [impl->dsn~task-label-grouping~3]
+            // A nested category header stands for its category.
+            // [impl->dsn~category-action-rows~2]
+            case LabelHeader header when header.folder() != null -> {
+                markCurrentGroup(header.folder());
+                previewedTask = null;
+                showCategoryInTitle(header.folder());
+                onPreviewCleared.run();
+                renderPrHeader();
+            }
             case LabelHeader header -> {
                 markCurrentGroup("");
                 previewedTask = null;
@@ -6308,8 +6331,23 @@ public class MainWindow {
         }
         Task task = due.getFirst();
         Logger.info("Auto-suspending {} ({} due)", task.id(), due.size());
+        long previousModified = lastModifiedMillis(task.id());
         rewriteFrontmatter(task, content ->
                 TaskFileParser.withoutTmuxWindow(TaskFileParser.withStatus(content, TaskStatus.SUSPENDED)));
+        // The write is no work on the task: date the file back to when its
+        // chat went quiet, or a round of auto-suspends files every task under
+        // "today" (field report 2026-12-07: 37 tasks suspended at 03:10).
+        // [impl->dsn~auto-suspend-keeps-activity~1]
+        Long idle = idleByKey.get(task.remote() + " " + Objects.requireNonNull(task.tmux()).window());
+        if (idle != null) {
+            try {
+                Files.setLastModifiedTime(tasksDir.resolve(task.id() + ".md"), java.nio.file.attribute.FileTime
+                        .fromMillis(ActivityGroup.autoSuspendedMillis(previousModified,
+                                System.currentTimeMillis(), idle)));
+            } catch (IOException e) {
+                Logger.warn("Cannot keep the activity time of {}: {}", task.id(), e.getMessage());
+            }
+        }
         onSuspend.accept(task);
         statusBar.retitle("Auto-suspend, %d to go: %s (suspend)".formatted(due.size() - 1, task.title()));
     }
