@@ -1467,7 +1467,15 @@ public class Main extends Application {
         });
         window.setOnCheckRemote(() -> checkRemoteNow(window, repo));
         scheduler.execute(() -> {
-            refreshNews(window, repo, true, WhatsNew.blame(repo, null, WhatsNew.ME));
+            WhatsNew.Source local = WhatsNew.blame(repo, null, WhatsNew.ME);
+            // The run loop's changelog-news gate has just shown this checkout's
+            // news, so it is seen: without this the same bullets would wait as
+            // pending dots. [impl->dsn~whats-new-upstream~8]
+            if (local != null && AppUpdate.startedByLoop()) {
+                newsSources.put(true, local);
+                announceNews(announcedChangelog());
+            }
+            refreshNews(window, repo, true, local);
             watchChangelog(repo, window);
         });
         // [impl->dsn~poll-no-wake-backlog~1]

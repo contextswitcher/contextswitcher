@@ -41,7 +41,7 @@ export CONTEXTSWITCHER_RUN_LOOP=1
 while :; do
     git pull --no-rebase
     ./gradlew :app:jpackageImage
-    jbang scripts/WhatsNew.java
+    jbang changelog-news@koppor/changelog-news
     set +e
     app/build/jpackage/image/ContextSwitcher/bin/ContextSwitcher
     code=$?
