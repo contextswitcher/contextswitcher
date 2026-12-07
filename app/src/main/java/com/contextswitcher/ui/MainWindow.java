@@ -4086,12 +4086,12 @@ public class MainWindow {
         agentBox.setConverter(new javafx.util.StringConverter<>() {
             @Override
             public String toString(@Nullable Agent agent) {
-                return agent == null ? "" : agent.id();
+                return agent == null ? "" : agent.pickerName();
             }
 
             @Override
             public @Nullable Agent fromString(String text) {
-                return Agent.parse(text);
+                return "(none)".equals(text) ? Agent.SHELL : Agent.parse(text);
             }
         });
         agentBox.valueProperty().addListener((obs, old, agent) -> {

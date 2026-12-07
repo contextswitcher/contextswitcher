@@ -423,7 +423,7 @@ Needs: dsn
 ### Coding agent per category and per task
 `req~task-agent~1`
 
-The user can choose per category, and per task, which coding-agent CLI a task's tmux window runs: Claude Code on the subscription, Claude Code on an API key (a separate limit), Mistral Vibe, OpenAI Codex or OpenCode.
+The user can choose per category, and per task, which coding-agent CLI a task's tmux window runs: Claude Code on the subscription, Claude Code on an API key (a separate limit), Mistral Vibe, OpenAI Codex or OpenCode — or none, a plain shell.
 Claude Code stays the default, so a category that says nothing behaves as before.
 
 Tags: windows, linux
@@ -2116,6 +2116,19 @@ Without a recorded session id, Vibe, Codex and OpenCode continue their last sess
 `claude-api` is Claude Code with `ANTHROPIC_API_KEY=${CS_TASK_KEY:-${CS_ANTHROPIC_API_KEY:?<what to do>}}` in front: the key is the task's own (`dsn~task-api-key~2`), else comes from the window's shell (direnv, `.bashrc`), a plain `claude` in the same folder keeps the subscription, and an unset variable stops the line with the shell printing how to set it instead of falling back silently — the check runs in the shell the session starts in, so no separate probe of the host is needed.
 The *Add task* dialog's remote hint and the category form's *Agent* description say where the key goes while `claude-api` is picked.
 The *Start Claude* button shows when the pane runs something other than the task's agent (Vibe as `vibe-rs`, Codex as `codex` or `node`, OpenCode as `opencode`).
+
+Tags: windows, linux
+
+Covers:
+- req~task-agent~1
+
+Needs: impl, utest
+
+### No agent: a plain shell
+`dsn~shell-agent~1`
+
+The agent pickers offer `(none)` (`shell` in `agent:`/`claude.agent:`): the app creates the task's tmux window as for any agent but types nothing into it — no start line, no prompt paste, nothing on resurrect or restart — and never offers *Start Claude* there, whatever the pane runs.
+As for the other non-Claude agents, *Add local* stays disabled.
 
 Tags: windows, linux
 

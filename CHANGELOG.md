@@ -8,6 +8,10 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 ## [Unreleased]
 
+### Added
+
+- *Add task* offers `(none)` as agent: the task's remote tmux window opens a plain shell, nothing is started or typed into it.
+
 ### Fixed
 
 - Loading a page in the browser keeps the task selected in ContextSwitcher when that task lists the page or a parent of it; another task listing the exact page no longer takes over.

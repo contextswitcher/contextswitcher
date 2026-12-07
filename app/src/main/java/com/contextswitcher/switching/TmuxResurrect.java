@@ -88,6 +88,9 @@ public class TmuxResurrect {
     /// As [#startClaude(String, String, String)], for `agent`'s CLI.
     // [impl->dsn~task-agent~1]
     public boolean startClaude(String remote, String windowId, @Nullable String sessionId, Agent agent) {
+        if (agent.startsNothing()) {
+            return true;
+        }
         return ssh.run(remote, startCommand(windowId, sessionId, claudeAuto, agent)).ok();
     }
 
@@ -150,7 +153,9 @@ public class TmuxResurrect {
             set.addAll(keyOption.subList(0, keyOption.size() - 1));
             ssh.run(remote, set);
         }
-        if (claude != null && (claude.sessionId() != null || !claude.agentOrDefault().isClaude())) {
+        // [impl->dsn~shell-agent~1]
+        if (claude != null && !claude.agentOrDefault().startsNothing()
+                && (claude.sessionId() != null || !claude.agentOrDefault().isClaude())) {
             resumed = ssh.run(remote, startCommand(windowId, claude.sessionId(), claudeAuto,
                     claude.agentOrDefault())).ok();
         }
