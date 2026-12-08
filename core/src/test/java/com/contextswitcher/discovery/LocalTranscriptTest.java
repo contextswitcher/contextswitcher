@@ -83,6 +83,20 @@ class LocalTranscriptTest {
                 .isEqualTo(Path.of(System.getProperty("user.home"), ".claude", "projects", "C--work-x", "abc.jsonl"));
     }
 
+    @Test
+    void aTranscriptFiledUnderAnotherFolderIsFoundBySessionId(@TempDir Path home) throws Exception {
+        String before = System.getProperty("user.home");
+        System.setProperty("user.home", home.toString());
+        try {
+            Path elsewhere = home.resolve(".claude/projects/-home-o-C--work-x/abc.jsonl");
+            Files.createDirectories(elsewhere.getParent());
+            Files.writeString(elsewhere, "{}\n");
+            assertThat(LocalTranscript.file("C:\\work\\x", "abc")).isEqualTo(elsewhere);
+        } finally {
+            System.setProperty("user.home", before);
+        }
+    }
+
     private static Path write(Path dir, String... lines) throws Exception {
         Path file = dir.resolve("s.jsonl");
         Files.writeString(file, String.join("\n", lines) + "\n", StandardCharsets.UTF_8);

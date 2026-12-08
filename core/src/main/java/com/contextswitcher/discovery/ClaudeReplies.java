@@ -42,10 +42,9 @@ public class ClaudeReplies {
     /// The assistant text lines of the transcript, newest last. The patterns
     /// use `.` for the JSON quotes (no double quotes survive Windows
     /// `ssh.exe`), and a tool result quoting `"role":"assistant"` is escaped
-    /// (`\"`) so it does not match. `~` is left for the remote shell.
-    static List<String> command(String cwd, String sessionId) {
-        return List.of("grep", "-a", "'role.:.assistant'", "~/.claude/projects/"
-                        + ClaudeSessionLookup.encodeProjectDir(cwd) + "/" + sessionId + ".jsonl",
+    /// (`\"`) so it does not match. `~` and the glob ([LocalTranscript#REMOTE_DIR]) are left for the remote shell.
+    static List<String> command(String sessionId) {
+        return List.of("grep", "-a", "'role.:.assistant'", LocalTranscript.REMOTE_DIR + sessionId + ".jsonl",
                 "|", "grep", "-a", "'type.:.text'", "|", "tail", "-n", String.valueOf(TAIL_LINES));
     }
 
@@ -63,7 +62,7 @@ public class ClaudeReplies {
         if (TmuxHost.isLocal(host)) {
             return parse(local(LocalTranscript.file(cwd, sessionId)));
         }
-        SshCommandRunner.SshResult result = ssh.run(host, command(cwd, sessionId));
+        SshCommandRunner.SshResult result = ssh.run(host, command(sessionId));
         if (!result.ok()) {
             Logger.debug("Cannot read transcript {} on {}: {}", sessionId, host, result.stderr().strip());
         }

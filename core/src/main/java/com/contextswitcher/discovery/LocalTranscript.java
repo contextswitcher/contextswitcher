@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
@@ -16,6 +17,7 @@ import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import org.tinylog.Logger;
 
@@ -30,10 +32,26 @@ final class LocalTranscript {
     private LocalTranscript() {
     }
 
-    /// `~/.claude/projects/<encoded cwd>/<session>.jsonl` on this machine.
+    /// Where a remote's transcripts are, any project folder: Claude Code files a
+    /// session under the folder it started in, which need not be the task's
+    /// (a Windows path on a Linux host starts it in `~/C:\…`), and a session
+    /// id is unique anyway.
+    static final String REMOTE_DIR = "~/.claude/projects/*/";
+
+    /// `~/.claude/projects/<encoded cwd>/<session>.jsonl` on this machine, or
+    /// the session's transcript in another project folder when that is missing
+    /// (as [#REMOTE_DIR]).
     static Path file(String cwd, String sessionId) {
-        return Path.of(System.getProperty("user.home"), ".claude", "projects",
-                ClaudeSessionLookup.encodeProjectDir(cwd), sessionId + ".jsonl");
+        Path projects = Path.of(System.getProperty("user.home"), ".claude", "projects");
+        Path file = projects.resolve(ClaudeSessionLookup.encodeProjectDir(cwd)).resolve(sessionId + ".jsonl");
+        if (Files.isRegularFile(file)) {
+            return file;
+        }
+        try (Stream<Path> dirs = Files.list(projects)) {
+            return dirs.map(dir -> dir.resolve(sessionId + ".jsonl")).filter(Files::isRegularFile).findFirst().orElse(file);
+        } catch (IOException e) {
+            return file;
+        }
     }
 
     /// `grep` with the pipelines' patterns: `.` stands for any character,

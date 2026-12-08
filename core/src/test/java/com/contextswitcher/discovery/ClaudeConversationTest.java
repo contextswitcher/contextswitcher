@@ -13,8 +13,8 @@ class ClaudeConversationTest {
 
     @Test
     void commandKeepsUserAndAssistantLinesWithoutTheBulk() {
-        assertThat(String.join(" ", ClaudeConversation.command("/home/o/repo", "abc", 41)))
-                .isEqualTo("tail -n +42 ~/.claude/projects/-home-o-repo/abc.jsonl"
+        assertThat(String.join(" ", ClaudeConversation.command("abc", 41)))
+                .isEqualTo("tail -n +42 ~/.claude/projects/*/abc.jsonl"
                         + " | grep -a -n -e 'role.:.assistant' -e 'role.:.user'"
                         + " | grep -a -v -e '{.tool_use_id.:' -e '{.type.:.tool_' -e '{.type.:.thinking.'"
                         + " -e '.type.:.api-request' | tail -n 500");

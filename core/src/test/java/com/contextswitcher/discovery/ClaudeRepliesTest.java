@@ -20,8 +20,8 @@ class ClaudeRepliesTest {
 
     @Test
     void commandGrepsAssistantTextLinesOfTheTranscript() {
-        assertThat(String.join(" ", ClaudeReplies.command("/home/o/repo", "abc")))
-                .isEqualTo("grep -a 'role.:.assistant' ~/.claude/projects/-home-o-repo/abc.jsonl"
+        assertThat(String.join(" ", ClaudeReplies.command("abc")))
+                .isEqualTo("grep -a 'role.:.assistant' ~/.claude/projects/*/abc.jsonl"
                         + " | grep -a 'type.:.text' | tail -n 40");
     }
 

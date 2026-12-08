@@ -59,10 +59,9 @@ public class ClaudeConversation {
     /// calls and their results, thinking, the logged API requests — newest
     /// last. `.` stands for the JSON quotes (no double quotes survive Windows
     /// `ssh.exe`); a message quoting such a line has them escaped (`\"`), so
-    /// it stays. `~` is left for the remote shell.
-    static List<String> command(String cwd, String sessionId, int skip) {
-        return List.of("tail", "-n", "+" + (skip + 1),
-                "~/.claude/projects/" + ClaudeSessionLookup.encodeProjectDir(cwd) + "/" + sessionId + ".jsonl",
+    /// it stays. `~` and the glob ([LocalTranscript#REMOTE_DIR]) are left for the remote shell.
+    static List<String> command(String sessionId, int skip) {
+        return List.of("tail", "-n", "+" + (skip + 1), LocalTranscript.REMOTE_DIR + sessionId + ".jsonl",
                 "|", "grep", "-a", "-n", "-e", "'role.:.assistant'", "-e", "'role.:.user'",
                 "|", "grep", "-a", "-v", "-e", "'{.tool_use_id.:'", "-e", "'{.type.:.tool_'",
                 "-e", "'{.type.:.thinking.'", "-e", "'.type.:.api-request'",
@@ -94,7 +93,7 @@ public class ClaudeConversation {
         if (TmuxHost.isLocal(host)) {
             output = local(LocalTranscript.file(cwd, sessionId), skip);
         } else {
-            SshCommandRunner.SshResult result = ssh.run(host, command(cwd, sessionId, skip));
+            SshCommandRunner.SshResult result = ssh.run(host, command(sessionId, skip));
             if (!result.ok()) {
                 Logger.debug("Cannot read transcript {} on {}: {}", sessionId, host, result.stderr().strip());
             }
