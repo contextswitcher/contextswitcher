@@ -40,6 +40,7 @@ A stamped `@cs_session_id` then differs from that task's recorded one, `TmuxWind
 
 `UserPromptSubmit` → **working**, `Stop` (Claude finished responding) → **waiting**, `Notification` (Claude asks a question or waits for a permission) → **attention**; the matcher keeps out the *idle* notification Claude sends a minute after a finished turn, which would turn every idle task into "attention".
 The row's dot follows traffic-light semantics: yellow while working, green once Claude is done and waits for the next prompt, cyan when it asks you a question or a permission, dark red when it is blocked — the usage limit or a missing `/login`. A legend at the left of the status bar names the colours.
+Click a legend entry to show only the tasks of that color; click it again to remove it.
 
 No hook fires when a session runs into its **usage limit** — the turn just ends, so the `Stop` hook reports the ordinary "waiting".
 The app therefore greps the tail of each Claude pane for Claude Code's limit message and marks those tasks as **limit**, sorted and counted as awaiting your input.

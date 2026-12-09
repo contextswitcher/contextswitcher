@@ -1831,6 +1831,21 @@ public class TaskListCell extends ListCell<Object> {
         return TagChips.chip(name, tagColor.apply(name));
     }
 
+    /// The running dot's state style class for `status`, or null (no
+    /// colour) when the status is unknown. The status-bar legend filters
+    /// by the same classes (`dsn~running-dot-legend-filter~1`).
+    // [impl->dsn~task-running-indicator~11]
+    static @Nullable String dotClass(@Nullable String status) {
+        return switch (status == null ? "" : status.toLowerCase(Locale.ROOT)) {
+            case "working" -> "running-dot-working";
+            case "attention" -> "running-dot-needs-you";
+            case "limit", NOT_RUNNING -> "running-dot-problem";
+            case "interrupted" -> "running-dot-interrupted";
+            case "waiting", "done" -> "running-dot-done";
+            default -> null;
+        };
+    }
+
     /// A small dot showing the window's live self-reported state (the
     /// `@cs_status` tmux option): yellow while working, green once the turn
     /// is done (waiting for the next prompt), cyan while it asks a question or
@@ -1849,14 +1864,7 @@ public class TaskListCell extends ListCell<Object> {
         // Colours named in main.css: green done, yellow working, cyan asks
         // you, red a real problem. No state class leaves the dot transparent.
         dot.getStyleClass().add("running-dot");
-        @Nullable String state = switch (normalized) {
-            case "working" -> "running-dot-working";
-            case "attention" -> "running-dot-needs-you";
-            case "limit", NOT_RUNNING -> "running-dot-problem";
-            case "interrupted" -> "running-dot-interrupted";
-            case "waiting", "done" -> "running-dot-done";
-            default -> null;
-        };
+        @Nullable String state = dotClass(status);
         if (state != null) {
             dot.getStyleClass().add(state);
         }

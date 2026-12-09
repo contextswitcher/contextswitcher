@@ -62,6 +62,20 @@ Covers:
 
 Needs: dsn
 
+### Filter by running-dot colour from the legend
+`req~running-dot-legend-filter~1`
+
+A click on an entry of the running dot's legend in the status bar narrows the task list to the tasks whose dot shows that colour; a second click removes it again.
+Several selected entries combine: the list shows the tasks of any selected colour.
+The selection is not persisted — the app always starts without it.
+
+Tags: windows, linux
+
+Covers:
+- feat~task-context-switching~1
+
+Needs: dsn
+
 ### Filter the task list to the active desktop's categories
 `req~active-desktop-filter~2`
 
@@ -3156,6 +3170,20 @@ Covers:
 - req~awaits-input-filter~1
 
 Needs: impl
+
+### Legend entries as a dot-colour filter
+`dsn~running-dot-legend-filter~1`
+
+Each legend entry in the status bar (`dsn~task-running-indicator~11`) is clickable: a click toggles its dot class in `MainWindow.legendFilter` and marks the entry with the `:selected` pseudo-class (`main.css` underlines it).
+`MainWindow.rebuildRows` treats a non-empty selection like the awaits-input filter: suspended by a search, it keeps only active tasks whose `TaskListCell.dotClass(dotStatusFor(task))` is selected (OR across entries).
+`updateRunningStatuses` rebuilds the rows while it is on, since a status change alters membership, and the filter button's badge counts it as one narrowing filter.
+
+Tags: windows, linux
+
+Covers:
+- req~running-dot-legend-filter~1
+
+Needs: impl, utest
 
 ### Active-desktop filter
 `dsn~active-desktop-filter~6`

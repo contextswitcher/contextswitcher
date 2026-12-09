@@ -110,6 +110,56 @@ class FilterAndCombineUiTest {
         resetFilters();
     }
 
+    /// Clicking a status-bar legend entry narrows the list to the tasks whose
+    /// dot has that colour; a second entry adds its colour (OR), a second
+    /// click on an entry removes it again.
+    // [utest->dsn~running-dot-legend-filter~1]
+    @Test
+    void clickingALegendEntryTogglesItAsAFilter() throws Exception {
+        Path dir = UiTestSupport.tasksDir;
+        Files.createDirectories(dir.resolve("legend"));
+        for (String[] task : new String[][] {{"busy", "@71"}, {"asks", "@72"}, {"idle", "@73"}}) {
+            Files.writeString(dir.resolve("legend/" + task[0] + ".md"), """
+                    ---
+                    title: %s
+                    status: active
+                    remote: nosuchhost.invalid
+                    tmux:
+                      session: "0"
+                      window: "%s"
+                    ---
+                    notes
+                    """.formatted(task[0], task[1]));
+        }
+        ListView<Object> list = awaitListView();
+        resetFilters();
+        awaitTasks(list, List.of("legend/asks", "legend/busy", "legend/idle"));
+        Platform.runLater(() -> mainWindow().updateRunningStatuses(java.util.Map.of(
+                "nosuchhost.invalid @71", "working",
+                "nosuchhost.invalid @72", "attention",
+                "nosuchhost.invalid @73", "waiting")));
+
+        clickLegend("working");
+        awaitTasks(list, List.of("legend/busy"));
+        clickLegend("asks you");
+        awaitTasks(list, List.of("legend/asks", "legend/busy"));
+        clickLegend("working");
+        awaitTasks(list, List.of("legend/asks"));
+        clickLegend("asks you");
+        awaitTasks(list, List.of("legend/asks", "legend/busy", "legend/idle"));
+    }
+
+    private static void clickLegend(String text) {
+        Label entry = awaitPresent(() -> FX_ROBOT.selectNodes(Label.class).fromAll()
+                .filter(label -> label.getStyleClass().contains("legend-entry"))
+                .filter(label -> text.equals(label.getText()))
+                .findFirst(), "legend entry " + text);
+        Platform.runLater(() -> javafx.event.Event.fireEvent(entry, new javafx.scene.input.MouseEvent(
+                javafx.scene.input.MouseEvent.MOUSE_CLICKED, 0, 0, 0, 0,
+                javafx.scene.input.MouseButton.PRIMARY, 1, false, false, false, false,
+                true, false, false, false, false, true, null)));
+    }
+
     /// A category with no task file at all is exempt from the *content* filters
     /// — it has nothing to hide — but not from the desktop filter, which narrows
     /// by a property of the category itself. Field report 2026-07-29: `cloudref`

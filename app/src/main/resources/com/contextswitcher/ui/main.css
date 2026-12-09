@@ -369,6 +369,11 @@
 .running-dot.running-dot-done {
     -fx-text-fill: -cs-done;
 }
+/* A status-bar legend entry selected as a filter (dsn~running-dot-legend-filter~1). */
+.legend-entry:selected {
+    -fx-text-fill: -color-fg-default;
+    -fx-underline: true;
+}
 
 /* The switch status bar's per-action chips. Prefixed class names: AtlantaFX
    already colours a `.label.success`/`.label.danger`. */

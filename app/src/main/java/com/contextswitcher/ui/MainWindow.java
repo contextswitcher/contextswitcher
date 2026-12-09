@@ -108,6 +108,7 @@ import javafx.collections.ListChangeListener;
 import javafx.collections.ObservableList;
 import javafx.collections.ObservableSet;
 import javafx.collections.SetChangeListener;
+import javafx.css.PseudoClass;
 import javafx.geometry.Bounds;
 import javafx.geometry.Insets;
 import javafx.geometry.Orientation;
@@ -1283,12 +1284,37 @@ public class MainWindow {
         updateNews.newsChecked(items, upstream, behind);
     }
 
-    private static Label legendEntry(String dotClass, String text) {
+    /// A legend entry; a click toggles its colour in [#legendFilter].
+    // [impl->dsn~running-dot-legend-filter~1]
+    private Label legendEntry(String dotClass, String text) {
         Label dot = new Label("●");
         dot.getStyleClass().addAll("running-dot", dotClass);
         Label entry = new Label(text, dot);
-        entry.getStyleClass().add(Styles.TEXT_MUTED);
+        entry.getStyleClass().addAll(Styles.TEXT_MUTED, "legend-entry");
+        entry.setCursor(Cursor.HAND);
+        entry.setTooltip(new Tooltip("Show only \"" + text + "\" tasks — click again to remove"));
+        entry.setOnMouseClicked(event -> {
+            boolean on = !legendFilter.remove(dotClass);
+            if (on) {
+                legendFilter.add(dotClass);
+            }
+            entry.pseudoClassStateChanged(LEGEND_SELECTED, on);
+            updateFilterButton();
+            rebuildRows();
+        });
         return entry;
+    }
+
+    private static final PseudoClass LEGEND_SELECTED = PseudoClass.getPseudoClass("selected");
+    /// The running-dot classes the legend narrows the list to (OR); empty =
+    /// no legend filter. Not persisted: a quick look, not a standing view.
+    // [impl->dsn~running-dot-legend-filter~1]
+    private final Set<String> legendFilter = new HashSet<>();
+
+    // [impl->dsn~running-dot-legend-filter~1]
+    private boolean legendMatches(TaskEntry entry) {
+        return entry instanceof TaskEntry.Loaded loaded && loaded.task().status() == TaskStatus.ACTIVE
+                && legendFilter.contains(TaskListCell.dotClass(dotStatusFor(loaded.task())));
     }
 
     public SwitchStatusBar statusBar() {
@@ -2884,7 +2910,8 @@ public class MainWindow {
         // suffices but the count badge still has to follow.
         // [impl->dsn~awaits-input-filter~1]
         // [impl->dsn~task-sort-modes~2]
-        if (awaitsInputOnly || sortMode == TaskOrder.ACTION_NEEDED) {
+        // [impl->dsn~running-dot-legend-filter~1]
+        if (awaitsInputOnly || !legendFilter.isEmpty() || sortMode == TaskOrder.ACTION_NEEDED) {
             rebuildRows();
         } else {
             updateAwaitsInputButton();
@@ -3033,6 +3060,8 @@ public class MainWindow {
         boolean awaiting = !searching && awaitsInputOnly;
         // [impl->dsn~running-tasks-filter~2]
         boolean running = !searching && runningTasksOnly;
+        // [impl->dsn~running-dot-legend-filter~1]
+        boolean legend = !searching && !legendFilter.isEmpty();
         // [impl->dsn~koppter-sync~1]
         KoppterSync.Selection projectContext = searching ? KoppterSync.Selection.EMPTY : projectContextFilter;
         Map<String, Boolean> inProjectContext = new HashMap<>();
@@ -3053,7 +3082,7 @@ public class MainWindow {
         // The find field's category chip narrows the list to that category.
         // [impl->dsn~category-search~4]
         String scope = scopeCategory;
-        boolean narrowed = searching || filtering || awaiting || running || !projectContext.isEmpty()
+        boolean narrowed = searching || filtering || awaiting || running || legend || !projectContext.isEmpty()
                 || activeDesktopFilter != null || scope != null || !inactiveHosts.isEmpty();
         // Force-expanding every group belongs to a *find* — a query or a tag
         // selection, where the point is to see every match without extra
@@ -3120,6 +3149,10 @@ public class MainWindow {
             }
             // [impl->dsn~awaits-input-filter~1]
             if (awaiting && !awaitsInput(entry)) {
+                continue;
+            }
+            // [impl->dsn~running-dot-legend-filter~1]
+            if (legend && !legendMatches(entry)) {
                 continue;
             }
             // [impl->dsn~koppter-sync~1]
@@ -3356,7 +3389,7 @@ public class MainWindow {
         // categories must not claim the desktop has none.
         if (list != null && rows.isEmpty()) {
             boolean desktopOnly = activeDesktopFilter != null
-                    && !(searching || filtering || awaiting || running || scope != null);
+                    && !(searching || filtering || awaiting || running || legend || scope != null);
             list.setPlaceholder(searching && searchPending
                     ? new Label("Searching…")
                     : narrowed
@@ -8485,6 +8518,8 @@ public class MainWindow {
         // [impl->dsn~host-on-off~2]
         int active = (awaitsInputOnly ? 1 : 0) + (activeDesktopOnly ? 1 : 0)
                 + (runningTasksOnly ? 1 : 0) + (activeTags.isEmpty() ? 0 : 1)
+                // [impl->dsn~running-dot-legend-filter~1]
+                + (legendFilter.isEmpty() ? 0 : 1)
                 + (inactiveHosts.isEmpty() ? 0 : 1)
                 // [impl->dsn~koppter-sync~1]
                 + (projectContextFilter.isEmpty() ? 0 : 1);
