@@ -85,6 +85,28 @@ class ConversationInWindowUiTest {
                 .isCloseTo(bubbleBottom[0], within(replyHeight[0]));
     }
 
+    /// An edit's diff: added lines green, removed ones red, the context line as other text.
+    // [utest->dsn~conversation-tools~1]
+    @Test
+    void diffLinesAreColoured() throws Exception {
+        ChatPane chat = openConversation();
+        onFx(() -> chat.getMessages().setAll(new ChatMessage(ConversationPane.CLAUDE,
+                "**Update** `a.txt`\n\n```diff\n same\n-old\n+new\n```", Instant.now(), ChatMessage.Direction.INCOMING)));
+        Thread.sleep(500);
+
+        List<Object> fills = new ArrayList<>();
+        onFx(() -> {
+            for (String token : List.of(".token-inserted", ".token-deleted")) {
+                fills.add(((javafx.scene.text.Text) chat.lookup(token)).getFill());
+            }
+            chat.lookupAll(".line-code-block").stream()
+                    .flatMap(line -> line.lookupAll(".message-text").stream())
+                    .filter(text -> text.getStyleClass().stream().noneMatch(name -> name.startsWith("token-")))
+                    .findFirst().ifPresent(text -> fills.add(((javafx.scene.text.Text) text).getFill()));
+        });
+        assertThat(fills).as("fills of the added, the removed and a plain code line").hasSize(3).doesNotHaveDuplicates();
+    }
+
     private static final String LONG_TEXT = "A reply long enough to wrap over several lines in a lane this narrow, "
             + "so that a cell of one fixed line height cannot hold it.\n\n- one\n- two\n- three";
 
