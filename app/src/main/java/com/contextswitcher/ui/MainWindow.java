@@ -62,6 +62,7 @@ import com.contextswitcher.discovery.ClaudeSessionCleanup;
 import com.contextswitcher.discovery.LocalClaudeSessions;
 import com.contextswitcher.local.AppUpdate;
 import com.contextswitcher.local.LocalCommandRunner;
+import com.contextswitcher.local.OpenWindows;
 import com.contextswitcher.local.WindowsVirtualDesktopFocus;
 import com.contextswitcher.queue.Attachments;
 import com.contextswitcher.queue.ClaudeMode;
@@ -96,6 +97,7 @@ import com.contextswitcher.tasks.TaskStatus;
 import com.contextswitcher.tasks.TaskSync;
 import com.contextswitcher.tasks.TaskTags;
 import com.contextswitcher.tasks.TodoTxt;
+import com.contextswitcher.tasks.WindowTitleMatch;
 import com.contextswitcher.terminal.TmuxHost;
 import com.contextswitcher.ui.TaskListCell.GroupHeader;
 import com.contextswitcher.ui.TaskListCell.LabelHeader;
@@ -603,6 +605,40 @@ public class MainWindow {
     // [impl->dsn~desktop-last-task-selection~6]
     static final Preferences LAST_TASK_BY_DESKTOP =
             Preferences.userNodeForPackage(MainWindow.class).node("lastTaskByDesktop");
+    /// The task last selected in each category, which the docked window's
+    /// go-to-category lands on. Kept across restarts like the desktops' memory.
+    // [impl->dsn~docked-window~1]
+    static final Preferences LAST_TASK_BY_CATEGORY =
+            Preferences.userNodeForPackage(MainWindow.class).node("lastTaskByCategory");
+    /// Whether the docked window was open when the app last ran.
+    // [impl->dsn~docked-window~1]
+    private static final String DOCK_WINDOW_SHOWN = "dockWindowShown";
+    /// The docked window; null until its toolbar button first opens it.
+    // [impl->dsn~docked-window~1]
+    private @Nullable DockWindow dock;
+    private @Nullable ToggleButton dockToggle;
+    /// Told each time the docked window opens; set by `Main`, which pins it
+    /// to every virtual desktop like the main window.
+    private Runnable onDockShown = () -> { };
+
+    /// Installs the handler run each time the docked window opens.
+    // [impl->dsn~docked-window~1]
+    public void setOnDockShown(Runnable handler) {
+        this.onDockShown = handler;
+    }
+
+    /// Reopens the docked window when it was open as the app last ran. `Main`
+    /// calls this once the main window is pinned to the virtual desktops: the
+    /// pin goes to the process's first top-level window, and the docked
+    /// window, always on top, would be that one.
+    // [impl->dsn~docked-window~1]
+    public void restoreDock() {
+        ToggleButton toggle = dockToggle;
+        if (toggle != null && PREFERENCES.getBoolean(DOCK_WINDOW_SHOWN, false)) {
+            // After the main window is up: the dock sits on its screen.
+            Platform.runLater(() -> toggle.setSelected(true));
+        }
+    }
     /// When on, the list shows only running (active) tasks — suspended and done
     /// ones drop out. Kept across restarts like the other filters.
     // [impl->dsn~running-tasks-filter~2]
@@ -1879,10 +1915,20 @@ public class MainWindow {
     // [impl->dsn~category-jump~3]
     // [impl->dsn~category-go-to~2]
     private void openCategoryJump(boolean full) {
+        openCategoryJump(full, null);
+    }
+
+    /// As above; over `dockAnchor` — the docked window's category button —
+    /// the light go-to lands on the category's last selected task instead of
+    /// its header, so the docked window shows a task again.
+    // [impl->dsn~docked-window~1]
+    private void openCategoryJump(boolean full, @Nullable Node dockAnchor) {
         ListView<Object> list = taskList;
         if (list == null || list.getScene() == null) {
             return;
         }
+        Node over = dockAnchor != null ? dockAnchor : list;
+        boolean toLastTask = dockAnchor != null;
         TextField field = new TextField();
         field.setId("category-jump-field");
         field.setPromptText(full ? "Jump to category…" : "Go to category…");
@@ -1914,11 +1960,11 @@ public class MainWindow {
         VBox box = new VBox(4, field, choices, buttons);
         box.getStyleClass().add("category-jump");
         box.setPadding(new Insets(6));
-        box.setPrefWidth(Math.max(280, list.getWidth() - 16));
+        box.setPrefWidth(Math.max(280, (dockAnchor != null ? DockWindow.WIDTH : list.getWidth()) - 16));
         Popup popup = new Popup();
         popup.setAutoHide(true);
         popup.getContent().add(box);
-        popup.getScene().getStylesheets().setAll(list.getScene().getStylesheets());
+        popup.getScene().getStylesheets().setAll(over.getScene().getStylesheets());
 
         Runnable refill = () -> {
             CategoryJump.Row picked = choices.getSelectionModel().getSelectedItem();
@@ -1934,7 +1980,7 @@ public class MainWindow {
             switch (event.getCode()) {
                 case DOWN -> selectJumpRow(choices, at + 1, 1);
                 case UP -> selectJumpRow(choices, at - 1, -1);
-                case ENTER -> jumpToCategory(popup, choices.getSelectionModel().getSelectedItem(), full);
+                case ENTER -> jumpToCategory(popup, choices.getSelectionModel().getSelectedItem(), full, toLastTask);
                 case ESCAPE -> popup.hide();
                 default -> {
                     return;
@@ -1946,15 +1992,16 @@ public class MainWindow {
         // Go to is light enough to go on the first click, as on Android.
         choices.setOnMouseClicked(event -> {
             if (event.getClickCount() == (full ? 2 : 1)) {
-                jumpToCategory(popup, choices.getSelectionModel().getSelectedItem(), full);
+                jumpToCategory(popup, choices.getSelectionModel().getSelectedItem(), full, toLastTask);
             }
         });
-        jump.setOnAction(event -> jumpToCategory(popup, choices.getSelectionModel().getSelectedItem(), full));
+        jump.setOnAction(event ->
+                jumpToCategory(popup, choices.getSelectionModel().getSelectedItem(), full, toLastTask));
         cancel.setOnAction(event -> popup.hide());
         refill.run();
 
-        Bounds bounds = list.localToScreen(list.getBoundsInLocal());
-        popup.show(list.getScene().getWindow(), bounds.getMinX() + 8, bounds.getMinY() + 8);
+        Bounds bounds = over.localToScreen(over.getBoundsInLocal());
+        popup.show(over.getScene().getWindow(), bounds.getMinX() + 8, bounds.getMinY() + 8);
         field.requestFocus();
 
         CompletableFuture.supplyAsync(() -> new WindowsVirtualDesktopFocus(new LocalCommandRunner()).current())
@@ -1995,7 +2042,7 @@ public class MainWindow {
     /// on another one, and selects the header.
     // [impl->dsn~category-jump~3]
     // [impl->dsn~category-go-to~2]
-    private void jumpToCategory(Popup popup, CategoryJump.@Nullable Row row, boolean full) {
+    private void jumpToCategory(Popup popup, CategoryJump.@Nullable Row row, boolean full, boolean toLastTask) {
         if (row == null || row.header()) {
             return;
         }
@@ -2017,7 +2064,15 @@ public class MainWindow {
                 onSwitch.accept(task);
             };
         } else {
-            arrive = () -> selectJumpedCategory(group);
+            arrive = () -> {
+                // [impl->dsn~docked-window~1]
+                String last = toLastTask ? LAST_TASK_BY_CATEGORY.get(group, null) : null;
+                if (last != null && entries.stream().anyMatch(entry -> entry.id().equals(last))) {
+                    selectTask(last);
+                } else {
+                    selectJumpedCategory(group);
+                }
+            };
         }
         String desktop = groupDesktop(group);
         // Go to stays on this desktop when the category is already there.
@@ -3483,6 +3538,11 @@ public class MainWindow {
                 }
                 // [impl->dsn~desktop-last-task-selection~6]
                 rememberLastTask(activeDesktop, loaded.id());
+                // [impl->dsn~docked-window~1]
+                if (!loaded.group().isEmpty() && loaded.group().length() <= Preferences.MAX_KEY_LENGTH
+                        && loaded.id().length() <= Preferences.MAX_VALUE_LENGTH) {
+                    LAST_TASK_BY_CATEGORY.put(loaded.group(), loaded.id());
+                }
                 showCategoryInTitle(loaded.group());
                 onPreview.accept(loaded.task());
                 renderPrHeader();
@@ -3528,6 +3588,7 @@ public class MainWindow {
             }
             case null, default -> { }
         }
+        refreshDock();
     }
 
     /// The index of `taskId`'s row in the list as it stands, or `-1` when no
@@ -7259,6 +7320,7 @@ public class MainWindow {
         for (ConfigFormPane pane : formPanes) {
             pane.reload(!savingForm);
         }
+        refreshDock();
     }
 
     private static void setText(RichTextArea area, String text) {
@@ -7863,7 +7925,8 @@ public class MainWindow {
         bar.getStyleClass().add("list-toolbar");
         // The app-wide controls go to the shell's title bar; the list toolbar
         // keeps what acts on the task list. [impl->dsn~shell-layout~3]
-        return new ListToolbar(bar, List.of(energySaver, browser, syncGroupsButton(), update, settingsButton()));
+        return new ListToolbar(bar,
+                List.of(energySaver, browser, syncGroupsButton(), dockButton(), update, settingsButton()));
     }
 
     /// Reports a manual refresh in the info center: one notification naming the
@@ -8113,6 +8176,219 @@ public class MainWindow {
         }
         showSyncIncoming(syncIncoming.stream().filter(other -> !other.equals(incoming)).toList());
         syncRound.run();
+    }
+
+    /// The docked window's toggle: opens and closes it, and remembers
+    /// whether it was left open ([#restoreDock]).
+    // [impl->dsn~docked-window~1]
+    private ToggleButton dockButton() {
+        ToggleButton button = iconToggle(MDIInterface.DOCK_RIGHT,
+                "Docked window — the task in view and what it opens, at the screen's edge");
+        button.setId("dock-window-toggle");
+        button.selectedProperty().addListener((obs, was, selected) -> {
+            PREFERENCES.putBoolean(DOCK_WINDOW_SHOWN, selected);
+            Stage owner = stage;
+            if (owner == null) {
+                return;
+            }
+            DockWindow window = dock;
+            if (window == null) {
+                window = new DockWindow(owner, dockHost(), () -> button.setSelected(false));
+                dock = window;
+                // Ownerless, so it stays while the main window is minimized —
+                // and must not keep the app running once that one is closed.
+                DockWindow opened = window;
+                owner.showingProperty().addListener((shown, before, showing) -> {
+                    if (!showing) {
+                        opened.hide();
+                    }
+                });
+            }
+            if (selected) {
+                window.show();
+                onDockShown.run();
+            } else {
+                window.hide();
+            }
+        });
+        dockToggle = button;
+        return button;
+    }
+
+    private void refreshDock() {
+        DockWindow window = dock;
+        if (window != null) {
+            window.refresh();
+        }
+    }
+
+    /// The file the docked window shows: the task in view's, else the
+    /// config of the category in view; null for neither.
+    // [impl->dsn~docked-window~1]
+    private @Nullable String dockFile() {
+        Task task = previewedTask;
+        String group = currentGroup;
+        return task != null ? task.id() + ".md"
+                : group == null || group.isEmpty() ? null : groupConfigFileName(group);
+    }
+
+    // [impl->dsn~docked-window~1]
+    // [impl->dsn~docked-window-unassigned~1]
+    private DockWindow.Host dockHost() {
+        return new DockWindow.Host() {
+            @Override
+            public String category() {
+                String group = currentGroup;
+                return group == null ? "" : group;
+            }
+
+            @Override
+            public @Nullable Task task() {
+                return previewedTask;
+            }
+
+            @Override
+            public @Nullable String content() {
+                String name = dockFile();
+                // The editor's buffer when it holds the file: what was typed
+                // there counts before it is saved.
+                return name == null ? null : name.equals(editedFileName) ? editorText() : files.read(name);
+            }
+
+            @Override
+            public boolean categoryFile() {
+                String name = dockFile();
+                return name != null && isGroupConfig(name);
+            }
+
+            @Override
+            public void save(String updated) {
+                String name = dockFile();
+                if (name == null) {
+                    return;
+                }
+                if (name.equals(editedFileName)) {
+                    savingForm = true;
+                    try {
+                        setEditorText(updated);
+                    } finally {
+                        savingForm = false;
+                    }
+                    saveEditor();
+                    return;
+                }
+                String error = files.save(name, updated);
+                if (error != null) {
+                    Logger.warn("Cannot write {}: {}", name, error);
+                    statusBar.message("Cannot write " + name + ": " + error);
+                }
+            }
+
+            @Override
+            public void goToCategory(Node anchor) {
+                openCategoryJump(false, anchor);
+            }
+
+            @Override
+            public List<Task> tasksOf(String category) {
+                return entries.stream()
+                        .filter(entry -> entry instanceof TaskEntry.Loaded loaded && loaded.group().equals(category)
+                                && loaded.task().status() != TaskStatus.DONE)
+                        .map(entry -> ((TaskEntry.Loaded) entry).task()).toList();
+            }
+
+            @Override
+            public void selectTask(String id) {
+                MainWindow.this.selectTask(id);
+            }
+
+            @Override
+            public void switchTo() {
+                Task task = previewedTask;
+                String group = currentGroup;
+                if (task != null) {
+                    switchTask(task);
+                } else if (group != null && !group.isEmpty()) {
+                    switchCategory(group);
+                }
+            }
+
+            @Override
+            public void open(DockThings.Group group, DockThings.Thing thing) {
+                String category = category();
+                String action = switch (group.title()) {
+                    case "Local folders" -> "folder";
+                    case "PDFs" -> "pdf";
+                    case "IntelliJ" -> "intellij";
+                    case "VS Code" -> "vscode";
+                    case "Chat room" -> "chat";
+                    case "OneNote" -> "note";
+                    case "Windows Terminal" -> "terminal";
+                    case "Environment profile" -> "profile";
+                    default -> null;
+                };
+                if (group.title().equals("Browser URLs")) {
+                    openInBrowser(ConfigForm.urlEntry(thing.line()), category);
+                } else if (group.title().equals("Virtual desktop") && thing.field().key().equals("desktop")) {
+                    onFocusDesktop.accept(thing.line(), () -> { });
+                } else if (action != null) {
+                    Task task = previewedTask;
+                    Task effective = switchTargets.apply(task != null ? task
+                            : Task.forCategory(category, groupDefaults(category).remote())).task();
+                    onSwitchOnly.accept(action.equals("folder")
+                            ? effective.withOnly(List.of(thing.line()), effective.browser()) : effective,
+                            Set.of(action));
+                }
+            }
+
+            @Override
+            public void unassigned(Consumer<DockWindow.Unassigned> answer) {
+                List<Task> tasks = entries.stream().filter(TaskEntry.Loaded.class::isInstance)
+                        .map(entry -> ((TaskEntry.Loaded) entry).task()).toList();
+                List<String> names = new ArrayList<>(tasks.stream().map(task -> task.id() + ".md").toList());
+                folders.forEach(folder -> names.add(groupConfigFileName(folder)));
+                BrowserTabs tabs = browserTabs;
+                CompletableFuture.supplyAsync(() -> {
+                    List<String> patterns = new ArrayList<>();
+                    for (String name : names) {
+                        String content = files.read(name);
+                        if (content != null) {
+                            patterns.addAll(TaskFileParser.frontmatterStrings(content, WindowTitleMatch.KEY));
+                        }
+                    }
+                    return DockThings.unassignedWindows(new OpenWindows(new LocalCommandRunner()).list(), patterns);
+                }).thenAccept(windows -> Platform.runLater(() -> {
+                    if (tabs == null) {
+                        answer.accept(new DockWindow.Unassigned(List.of(), windows));
+                        return;
+                    }
+                    tabs.list(result -> {
+                        List<ExtensionProtocol.TabWindow> open = result.ok() ? result.windows() : null;
+                        if (open == null) {
+                            answer.accept(new DockWindow.Unassigned(List.of(), windows));
+                            return;
+                        }
+                        // The browser's windows are listed by their tabs.
+                        answer.accept(new DockWindow.Unassigned(
+                                DockThings.unassignedTabs(open,
+                                        url -> tasks.stream().anyMatch(task -> task.tabUrlMatch(url) > 0)),
+                                windows.stream().filter(window -> java.util.Arrays.stream(Browser.values())
+                                        .noneMatch(browser -> browser.processName().equalsIgnoreCase(window.app())))
+                                        .toList()));
+                    });
+                }));
+            }
+
+            @Override
+            public void focusTab(String url) {
+                openInBrowser(new Task.UrlEntry(url, null, null), category());
+            }
+
+            @Override
+            public void message(String text) {
+                statusBar.message(text);
+            }
+        };
     }
 
     /// The settings control: the gear icon at the right end of the list

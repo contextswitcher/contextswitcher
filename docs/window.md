@@ -24,3 +24,20 @@ It auto-saves when it loses focus, `Ctrl+S` saves manually, **Revert** reloads f
 **Status bar** — the per-action chips of the last switch, one-line outcomes of everything asynchronous, the URL a hovered terminal link would open, and a button that opens the log.
 
 The window remembers its geometry across restarts; `showOnAllDesktops` pins it to every Windows virtual desktop, and each desktop then keeps its own position and size.
+
+## Docked window
+
+The dock button in the title bar opens a narrow window at the right edge of the screen that stays on top of other windows, like OneNote's *Dock to Desktop*.
+It stays there while the main window is minimized, and comes back at the next start when you left it open.
+
+At its top it names the category and the task in view.
+Click the category to go to another one; the window then shows the task you last worked on there.
+Click the task to pick another task of the category, and the play button beside it to switch to it.
+
+Below that, the window lists what the task opens, one group per application: browser URLs, local folders, PDFs, the OneNote page, and so on.
+Click an entry to open it alone, drag it to another place in its list, or remove it with the trash can that shows while the mouse is over it.
+Drop a link, a file or a folder on an application to add it to the task.
+
+The lower half lists what's open on your machine and belongs to no task: browser tabs, by browser window, and on Windows the other open windows, by application.
+Drag a row up to file it under the task in view.
+A window is filed by its title, which is also what the switch-by-window hotkey goes by.

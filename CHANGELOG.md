@@ -8,6 +8,10 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 ## [Unreleased]
 
+### Added
+
+- A docked window, opened from the title bar, stays on top at the right edge of the screen: it names the category and the task in view, lists what the task opens per application — click to open, drag to reorder, drop a link, file or folder to add, trash can to remove — and below that the browser tabs and windows that belong to no task, to drag up.
+
 ### Fixed
 
 - The conversation of a task whose folder is a Windows path while Claude runs on a Linux host shows again; it stayed empty on the desktop and on Android.

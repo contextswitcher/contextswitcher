@@ -229,6 +229,21 @@ Covers:
 
 Needs: dsn
 
+### Docked window
+`req~docked-window~1`
+
+Beside the main window the user can keep a narrow window at the edge of the screen, like OneNote's *Dock to Desktop*, to work with the main window out of sight.
+It names the category and the task in view, lets the user go to another category and pick another task of the category, and lists what the task opens, grouped by application.
+Each of those things can be opened alone, removed and moved; whatever is dropped on an application is added to it.
+Below that it lists the browser tabs and open windows that belong to no task, so they can be filed under the task in view.
+
+Tags: windows, linux
+
+Covers:
+- feat~task-context-switching~1
+
+Needs: dsn
+
 ### Back and forward through visited tasks
 `req~task-history-navigation~1`
 
@@ -3965,5 +3980,58 @@ Tags: windows, linux
 
 Covers:
 - req~todo-txt-line~1
+
+Needs: impl, utest
+
+### Docked window
+`dsn~docked-window~1`
+
+A toggle in the title bar (`dock-window-toggle`, `MDIInterface.DOCK_RIGHT`) opens `DockWindow`: a stage of its own, 320 px wide, always on top, over the full height of the work area at the right edge of the screen the main window is on.
+It has no owner, so it stays while the main window is minimized; it closes with the main window, and the app reopens it at the next start when it was left open (Java Preferences `dockWindowShown`).
+With `showOnAllDesktops` the reopening waits for the main window's pin (`dsn~window-desktop-pin~2`), which goes to the process's first top-level window and would otherwise go to the docked window, always on top; each opening of the docked window then runs the pin again, so that it is on every virtual desktop too.
+It lies on top of what is at that edge: reserving the strip the way OneNote does takes a Windows app bar and is left out until the window has been seen in use.
+
+The window holds no state; `MainWindow` hands it a `DockWindow.Host` and rebuilds it on every selection and every replacement of the editor buffer.
+From the top:
+
+- the **category** in view (`dock-category`): a press opens the go-to popup of `dsn~category-go-to~2` over the docked window. Unlike a press on a header's name it lands on the task last selected in that category (Java Preferences node `lastTaskByCategory`, written on every task selection), falling back to the header, so the docked window shows a task again;
+- the **task** in view (`dock-task`, a menu button): its menu lists the category's tasks that are not done, the one in view greyed, and a pick selects that task in the main window. The play button beside it (`dock-play`) switches to the task, or into the category while a header is selected, as the list's play does;
+- one **group per application**, in the order and under the names of the *Switch actions* pane (`dsn~switch-action-sections~1`), then *Other windows* for the `windowTitle:` entries (`dsn~switch-by-window-title~1`): `DockThings.groups` of the task's file, or of the category's `CONTEXTSWITCHER.md` while a header is selected. A group the file does not use shows its muted name only and still takes drops.
+
+A **thing** is one list entry, one filled text field or one ticked flag (*Open in IntelliJ*); its row shows a URL's title, else the address without the scheme, and of a path the last segment, with the whole entry as tooltip.
+A click opens it alone: a browser URL through `openInBrowser` (`dsn~browser-url-links~1`), a virtual desktop by focusing it, anything else by running its one switch action, a folder narrowed to itself, as the row menu's *Switch* submenu does (`dsn~switch-submenu~1`).
+The trash can a row shows while hovered removes the entry, empties the field or unticks the flag (`DockThings.remove`).
+Dragged onto another line of its list a line lands in front of it, dropped on the group itself at the end (`DockThings.move`); dragged out of the app it carries its address, path or text.
+
+A **drop** on a group adds to it when it fits (`DockThings.accepts`): a web address to *Browser URLs* or *Chat room*, a path to *Local folders* or *IntelliJ* (which turns the action on), a `.pdf` path to *PDFs*, any link to *OneNote*.
+A drop that does not fit the group under it, or lands beside the groups, goes by its shape (`DockThings.route`): a `.pdf` path to *PDFs*, any other path to *Local folders*, a `matrix.to` link to *Chat room*, an `onenote:` link to *OneNote*, any other web address to *Browser URLs*.
+Files are taken as their paths, a `file://` URL as its path, text line by line; a URL already listed is not added twice, and what nothing takes is named in the status bar.
+
+Every edit goes through the configuration form's `ConfigForm.seeds` and `ConfigForm.merge` over the group's catalog fields, so only the changed keys are patched, in the shapes `dsn~task-field-form~7` writes; it is written into the editor buffer and saved when the editor holds the file, else straight to the file.
+
+Tags: windows, linux
+
+Covers:
+- req~docked-window~1
+
+Needs: impl, utest
+
+### Tabs and windows of no task in the docked window
+`dsn~docked-window-unassigned~1`
+
+Below a divider the docked window lists, scrollable, what is open and belongs to no task.
+Browser tabs come from the extension's tab list (`BrowserTabs.list`), under *Browser* and the title of their browser window: `DockThings.unassignedTabs` keeps the `http(s)` and `file` pages no task matches by `Task.tabUrlMatch`, the rule a loaded page selects its task by (`dsn~browser-tab-selects-task~8`).
+A click on a tab's row brings that tab up.
+The other windows come from `OpenWindows.list`, one `powershell` round with `EnumWindows` and the window filter of `dsn~environment-profile-gather-windows~4` — visible, titled top-level windows, minimized ones and those on other virtual desktops included, without tool windows, owned dialogs, the shell's and the app's own — grouped under their process name.
+`DockThings.unassignedWindows` drops those whose title contains a `windowTitle:` entry of any task or category, compared as the switch-by-window hotkey does (`dsn~switch-by-window-title~1`); while the extension answers, the browsers' own windows are left out, their tabs standing for them.
+Off Windows the list holds tabs only.
+
+A row dragged onto the upper half files it under the task in view: a tab as a `url — title` entry of *Browser URLs*, a window as its title in *Other windows* — after which it leaves the list.
+The list is read when the window opens, by its refresh button (disabled for the round-trip), after a drop, and when the mouse enters the window more than ten seconds after the last read.
+
+Tags: windows, linux
+
+Covers:
+- req~docked-window~1
 
 Needs: impl, utest

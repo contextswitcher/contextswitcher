@@ -635,3 +635,29 @@
 .chat-pane .line-code-block {
     -fx-font-family: monospace;
 }
+
+/* The docked window: a row of a thing lights up under the mouse, a group
+   (or the space beside the groups) while a drag is over it.
+   [impl->dsn~docked-window~1] */
+/* The category reads as the heading of the window, at the task's size. */
+.dock-window #dock-category {
+    -fx-font-size: 1em;
+}
+
+.dock-thing {
+    -fx-padding: 0 0 0 8;
+    -fx-background-radius: 4;
+}
+
+.dock-thing:hover {
+    -fx-background-color: -color-accent-subtle;
+}
+
+.dock-group {
+    -fx-padding: 2 0 2 4;
+    -fx-background-radius: 4;
+}
+
+.dock-drop {
+    -fx-background-color: -color-accent-muted;
+}

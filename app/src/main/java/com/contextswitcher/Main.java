@@ -1195,7 +1195,11 @@ public class Main extends Application {
         // View pin with the window handle, so it cannot survive a restart on
         // its own. Off the FX thread; the script waits for the window itself.
         // [impl->dsn~window-desktop-pin~2]
-        applyDesktopPin(settings);
+        // The docked window comes back after the pin, which would otherwise
+        // go to it instead of the main window; opened later, it is pinned too.
+        // [impl->dsn~docked-window~1]
+        applyDesktopPin(settings, window::restoreDock);
+        window.setOnDockShown(() -> applyDesktopPin(settings));
         // One immediate desktop read, so the window jumps to this desktop's
         // remembered position right after showing instead of on the next tick.
         // [impl->dsn~window-position-per-desktop~2]
@@ -2676,8 +2680,16 @@ public class Main extends Application {
     /// interface a Windows build moved) is visible, not just a log line.
     // [impl->dsn~window-desktop-pin~2]
     private void applyDesktopPin(AppSettings settings) {
+        applyDesktopPin(settings, () -> { });
+    }
+
+    /// As above; `then` runs on the FX thread once the attempt is over, at
+    /// once when there is nothing to pin.
+    // [impl->dsn~window-desktop-pin~2]
+    private void applyDesktopPin(AppSettings settings, Runnable then) {
         if (!settings.showOnAllDesktops()
                 || !System.getProperty("os.name").toLowerCase(java.util.Locale.ROOT).contains("windows")) {
+            then.run();
             return;
         }
         actionExecutor.execute(() -> {
@@ -2688,9 +2700,12 @@ public class Main extends Application {
             } else {
                 Logger.warn("Cannot pin the window to all desktops: {}", pin.detail());
             }
-            Platform.runLater(() -> window.statusBar().message(pin.ok()
-                    ? "Window " + pin.detail()
-                    : "Cannot pin to all desktops: " + pin.detail()));
+            Platform.runLater(() -> {
+                window.statusBar().message(pin.ok()
+                        ? "Window " + pin.detail()
+                        : "Cannot pin to all desktops: " + pin.detail());
+                then.run();
+            });
         });
     }
 

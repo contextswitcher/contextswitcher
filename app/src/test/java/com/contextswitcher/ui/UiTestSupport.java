@@ -299,6 +299,8 @@ final class UiTestSupport {
         sleep();
         return onFxThread(() -> node.getScene().getRoot().lookupAll("*").stream()
                 .filter(Labeled.class::isInstance).map(Labeled.class::cast)
+                // A menu button draws through an inner label, checked on its own.
+                .filter(labeled -> !(labeled instanceof javafx.scene.control.MenuButton))
                 .filter(labeled -> shown(labeled)
                         && !drawn(labeled).equals(java.util.Objects.toString(labeled.getText(), "")))
                 .map(Labeled::getText)
