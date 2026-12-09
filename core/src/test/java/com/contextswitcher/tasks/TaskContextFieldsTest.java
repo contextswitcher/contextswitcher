@@ -171,4 +171,13 @@ class TaskContextFieldsTest {
                 .isEqualTo("/ws");
         assertThat(TaskContextFields.claudeFolder(GroupConfig.EMPTY, List.of())).isNull();
     }
+
+    /// A category with a `remote` gets no local Claude folder from the task's
+    /// Folders either (field report 2026-12-09: a clipboard folder filled it).
+    // [utest->dsn~task-create-claude-folder~5]
+    @Test
+    void claudeFolderIgnoresTheTaskFoldersOfARemoteCategory() {
+        assertThat(TaskContextFields.claudeFolder(new GroupConfig("box", null, null, null), List.of("C:\\x")))
+                .isNull();
+    }
 }
