@@ -360,7 +360,7 @@ public class MainWindow {
     /// that also becomes the task's title, file name and tmux window name.
     // [impl->dsn~task-create-live~8]
     /// `context` adds the Add-task dialog's context fields to the new file's
-    /// content (`dsn~task-create-context-fields~1`).
+    /// content (`dsn~task-create-context-fields~2`).
     public interface LiveTaskCreator {
         void create(String title, String remote, @Nullable String workdir,
                 @Nullable String repo, boolean bootstrapWorktree, String group, ClaudeMode mode,
@@ -4009,7 +4009,7 @@ public class MainWindow {
         lastSubmissionFailed = false;
         // A folder or a OneNote link on the clipboard pre-fills its context
         // field instead of the title, which it would make no sense as.
-        // [impl->dsn~task-create-context-fields~1]
+        // [impl->dsn~task-create-context-fields~2]
         Clipboard clipboard = Clipboard.getSystemClipboard();
         List<java.io.File> clipFiles = clipboard.hasFiles() ? clipboard.getFiles() : List.of();
         @Nullable String clipFolder = clipFiles.size() == 1
@@ -4031,13 +4031,26 @@ public class MainWindow {
         // Optional context for the new task — local folders, a note and a
         // chat link — each written into its frontmatter when filled; the
         // category's own values show as prompt text, since a task falls back
-        // to them anyway. [impl->dsn~task-create-context-fields~1]
+        // to them anyway. [impl->dsn~task-create-context-fields~2]
         TextArea foldersField = new TextArea();
         foldersField.setId("add-task-folders");
         foldersField.setPrefRowCount(2);
         foldersField.setMinHeight(Region.USE_PREF_SIZE);
+        // A clipboard folder is of this machine: a category whose Claude runs
+        // on a remote does not get it, and switching category adds or drops
+        // it while the field still holds just that. [impl->dsn~task-create-context-fields~2]
         if (clipFolder != null) {
-            foldersField.setText(clipFolder);
+            Runnable clipFolders = () -> {
+                boolean remote = groupDefaults(categoryBox.getValue()).remote() != null;
+                String text = foldersField.getText();
+                if (remote && clipFolder.equals(text)) {
+                    foldersField.clear();
+                } else if (!remote && text.isEmpty()) {
+                    foldersField.setText(clipFolder);
+                }
+            };
+            clipFolders.run();
+            categoryBox.valueProperty().addListener((obs, old, value) -> clipFolders.run());
         }
         // A pasted `file://` URL (Explorer's address bar) becomes its path.
         foldersField.setTextFormatter(new TextFormatter<String>(change -> {
@@ -4364,7 +4377,7 @@ public class MainWindow {
         String remote = target.remote();
         String claudeFolder = effectiveClaudeFolder.get();
         // The context fields, applied to whichever file the flow writes.
-        // [impl->dsn~task-create-context-fields~1]
+        // [impl->dsn~task-create-context-fields~2]
         List<String> pickedFolders = TaskContextFields.folders(foldersField.getText());
         @Nullable String pickedNote = TaskContextFields.note(noteField.getText());
         @Nullable String pickedChat = TaskContextFields.chat(chatField.getText());
@@ -4679,7 +4692,7 @@ public class MainWindow {
     }
 
     /// As above; `context` adds the dialog's context fields
-    /// (`dsn~task-create-context-fields~1`).
+    /// (`dsn~task-create-context-fields~2`).
     private @Nullable String createTitleTask(String title, String group, @Nullable String notes,
             boolean autoRemove, UnaryOperator<String> context) {
         return createTitleTask(title, group, notes, autoRemove, context, null);
@@ -5935,7 +5948,7 @@ public class MainWindow {
     }
 
     /// The group's `chat:` link from its `CONTEXTSWITCHER.md`, null without one
-    /// — the Add-task dialog's inherited chat (`dsn~task-create-context-fields~1`).
+    /// — the Add-task dialog's inherited chat (`dsn~task-create-context-fields~2`).
     private @Nullable String groupChatUrl(String group) {
         if (group.isEmpty()) {
             return null;

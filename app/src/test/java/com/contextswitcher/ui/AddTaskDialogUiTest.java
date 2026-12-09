@@ -385,7 +385,7 @@ class AddTaskDialogUiTest {
     /// context fields land in the new file: the folders under this machine's
     /// host-scoped key, note and chat as plain keys; a web link alone shows
     /// the desktop-link hint.
-    // [utest->dsn~task-create-context-fields~1]
+    // [utest->dsn~task-create-context-fields~2]
     @Test
     void contextFieldsPrefillFromTheClipboardAndLandInTheFile() throws Exception {
         String web = "https://onedrive.live.com/view.aspx?resid=D7087D4BC5300FA4%21514904&id=documents&end";
@@ -438,6 +438,38 @@ class AddTaskDialogUiTest {
             assertThat(parsed.note()).isEqualTo(desktop);
             assertThat(parsed.folders()).containsExactly(UiTestSupport.tasksDir.toString());
             assertThat(parsed.chat()).isEqualTo("https://matrix.to/#/!room:matrix.org");
+        } finally {
+            setClipboard("");
+        }
+    }
+
+    /// A folder on the clipboard does not pre-fill Folders for a category
+    /// whose Claude runs on a remote, and comes back for one without.
+    // [utest->dsn~task-create-context-fields~2]
+    @Test
+    void clipboardFolderSkipsARemoteCategory() throws Exception {
+        Path category = Files.createDirectories(UiTestSupport.tasksDir.resolve("remotefolders"));
+        Files.writeString(category.resolve("CONTEXTSWITCHER.md"), "---\nremote: me@devbox\n---\n");
+        Files.writeString(category.resolve("one.md"), "---\ntitle: one\nstatus: active\n---\n");
+        awaitPresent(() -> FX_ROBOT.selectNodes(javafx.scene.control.Labeled.class).fromAll()
+                .filter(node -> "remotefolders".equals(node.getText())).findFirst(), "the remote category");
+        String folder = UiTestSupport.tasksDir.toString();
+        setClipboard(folder);
+        try {
+            openAddTask();
+            Button plain = awaitButton("Add plain task");
+            @SuppressWarnings("unchecked")
+            ComboBox<String> categoryBox = (ComboBox<String>) plain.getScene().lookup("#add-task-category");
+            TextArea folders = (TextArea) plain.getScene().lookup("#add-task-folders");
+            TextField claudeFolder = (TextField) plain.getScene().lookup("#add-task-claude-folder");
+            Platform.runLater(() -> categoryBox.setValue("remotefolders"));
+            waitForFx();
+            assertThat(folders.getText()).isEmpty();
+            assertThat(claudeFolder.getText()).isEmpty();
+            Platform.runLater(() -> categoryBox.setValue(""));
+            waitForFx();
+            assertThat(folders.getText()).isEqualTo(folder);
+            FX_ROBOT.keyboard().type(KeyCode.ESCAPE);
         } finally {
             setClipboard("");
         }
