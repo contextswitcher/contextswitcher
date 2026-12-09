@@ -19,6 +19,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
+import javafx.scene.control.ToggleButton;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
@@ -57,6 +58,7 @@ class DockWindowUiTest {
     private static final List<String> OPENED = new ArrayList<>();
     private static final List<String> SELECTED = new ArrayList<>();
     private static final List<String> FOCUSED = new ArrayList<>();
+    private static final List<Boolean> RESERVED = new ArrayList<>();
     private static int switches;
     private static DockWindow dock;
 
@@ -135,6 +137,11 @@ class DockWindowUiTest {
                 @Override
                 public void message(String text) {
                 }
+
+                @Override
+                public void reserve(boolean on) {
+                    RESERVED.add(on);
+                }
             }, () -> { });
             dock.show();
         }
@@ -198,6 +205,30 @@ class DockWindowUiTest {
         });
         assertThat(rowTexts(".dock-thing-field-folders")).containsExactly("more");
         assertThat(content).doesNotContain("/data/notes");
+    }
+
+    // [utest->dsn~docked-window-pin~1]
+    @Test
+    void thePinReservesTheStripWhileTheWindowShows() {
+        ToggleButton pin = node("#dock-pin");
+        try {
+            onFxThread(() -> {
+                pin.setSelected(false);
+                RESERVED.clear();
+                pin.setSelected(true);
+                // Hidden, the window gives the strip back; shown again, it takes it again.
+                dock.hide();
+                dock.show();
+                pin.setSelected(false);
+                return null;
+            });
+            assertThat(RESERVED).containsExactly(true, false, true, false);
+        } finally {
+            onFxThread(() -> {
+                pin.setSelected(false);
+                return null;
+            });
+        }
     }
 
     @Test

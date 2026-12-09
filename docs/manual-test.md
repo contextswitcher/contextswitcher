@@ -547,7 +547,7 @@ Windows only — ConPTY exists nowhere else, so none of this can be checked on L
       that travels the same way.
       *Verified live by Oliver, 2026-07-19 (devbox).*
 
-### Add-task context fields (`dsn~task-create-context-fields~1`)
+### Add-task context fields (`dsn~task-create-context-fields~2`)
 
 - [ ] In OneNote, **Copy Link to Page**, then **Add task…** → the *Note* field holds the `onenote:` link, the description is empty.
       Type a title, **Add plain task** → the task's note icon opens the page in the OneNote desktop app.
@@ -1642,13 +1642,15 @@ Needs a real desktop: the window frame is the window manager's business.
 - [ ] Every icon in the title bar reacts to a click, and their tooltips show.
 - [ ] With an app-owned session running, × asks before closing, and so does Alt+F4.
 
-## Docked window (`dsn~docked-window~1` / `dsn~docked-window-unassigned~1`)
+## Docked window (`dsn~docked-window~1` / `dsn~docked-window-pin~1` / `dsn~docked-window-unassigned~1`)
 
 Needs a real desktop: window placement, drags from other applications and the list of open windows.
 
 - [ ] The dock button in the title bar opens a narrow window at the right edge of the screen the main window is on, over its full height above the taskbar; it stays on top, and stays when the main window is minimized.
 - [ ] Close the app with the docked window open and start it again → the docked window is back; closed by its own ×, it stays closed.
 - [ ] Windows, `showOnAllDesktops: true`: after that restart the main window is on every virtual desktop as before, and so is the docked window; opened by its button, the docked window follows to the other desktops too.
+- [ ] Windows: turn the pin on → a maximized window ends at the docked window's left edge, with no gap between them and none at the screen's edge; the docked window ends above the taskbar. Turn it off → the maximized window fills the screen again, the docked window on top of it.
+- [ ] Windows, pinned: close the docked window by its ×, by its title-bar button, and by quitting the app → each time the strip is free again within a second or two. Start the app again → the docked window is back and the strip reserved.
 - [ ] Drag a tab's address from Firefox onto *Browser URLs* → the task lists it; drag a folder from Explorer onto *Local folders* and onto *IntelliJ*, a PDF onto the space beside the groups → each lands in its group.
 - [ ] Drag an entry of *Browser URLs* onto another one → it moves in front of it; drag it into a text editor → its address arrives.
 - [ ] Windows: the lower half lists the open windows by application, without ContextSwitcher's own and without taskbar or desktop; drag one onto the upper half → its title is under *Other windows* and the row is gone.

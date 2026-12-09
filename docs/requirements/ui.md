@@ -1840,7 +1840,7 @@ Covers:
 Needs: impl, utest
 
 ### The Add-task dialog takes folders, a note and a chat link
-`dsn~task-create-context-fields~1`
+`dsn~task-create-context-fields~2`
 
 Under the description field of the Add-task dialog (`dsn~task-create-ui~15`) sit three optional context fields, general rather than tied to any kind of task: **Folders** (`add-task-folders`, one per line), **Note** (`add-task-note`) and **Chat** (`add-task-chat`).
 Each filled one is written into the new task file's frontmatter by `TaskContextFields.apply` — for the plain, the local and the remote flow alike (a pasted PR URL takes its own path and ignores them); an empty field writes no key, and neither does a value equal to the category's own, which the task falls back to anyway.
@@ -1856,6 +1856,8 @@ The category's values show as each field's prompt text and follow the category p
 The Folders are context only — a local Claude session starts in the separate **Claude folder** field below them (`dsn~task-create-claude-folder~5`).
 
 The clipboard pre-fills them like the description: a folder of this machine (one absolute path to an existing directory, optionally quoted, or the folder itself copied in Explorer — `TaskContextFields.clipboardFolder`, shared with the setup wizard, `dsn~category-from-folder~3`) fills Folders, and a clipboard of nothing but links that holds OneNote's (`TaskContextFields.clipboardNote`) fills Note; either one then leaves the description empty instead of making the path or link the title.
+A category whose Claude runs on a remote (its `remote:`) gets no clipboard folder (`~1`→`~2`; Oliver, 2026-12-09: "local folder should not be filled if remote task"): the folder is of this machine, and through the Claude folder's fallback it looked like where the remote session would run.
+Switching category adds or drops the clipboard folder while the field holds nothing else.
 
 Tags: windows, linux
 
@@ -1867,7 +1869,7 @@ Needs: impl, utest
 ### The Add-task dialog names the folder a local Claude starts in
 `dsn~task-create-claude-folder~5`
 
-The Folders field (`dsn~task-create-context-fields~1`) looked like the place to say where a local session runs, but it is only the task's context; the session started in the category's directory, and without one `Add local Claude` stayed disabled however many folders were typed (Oliver, 2026-11-28).
+The Folders field (`dsn~task-create-context-fields~2`) looked like the place to say where a local session runs, but it is only the task's context; the session started in the category's directory, and without one `Add local Claude` stayed disabled however many folders were typed (Oliver, 2026-11-28).
 The dialog therefore has its own **Claude folder** field (`add-task-claude-folder`) under the context fields: `Add local Claude` (`dsn~task-create-local~5`) is enabled exactly while it holds a folder (and the agent is Claude), starts the session there and writes it as the new task's `folder:`.
 `Files.createDirectories` makes a folder that does not exist yet, as before.
 
@@ -1875,8 +1877,9 @@ The field suggests a folder from the category (`TaskContextFields.claudeFolder`)
 The description names no folder (`~3`→`~4`; Oliver, 2026-12-02: "Why text to path still added while typing?"): `~2` added a subfolder named after the slugged description, and `~3` dropped it only for folder categories — but in a repository's workspaces root that subfolder was a new, empty directory, neither a clone nor a worktree, so the session started with nothing to work on.
 The suggestion follows the category picked; once the user edits the field, it is theirs.
 Emptied, the field is the category's again (Oliver, 2026-11-30: clearing it disabled `Add local Claude` instead of falling back): it shows the suggestion as its prompt, `Add local Claude` uses that suggestion, and the next change of category fills it in again.
-A category that names no directory suggests the first of the dialog's **Folders** instead, else the first of the category's own folders (`~4`→`~5`; Oliver, 2026-12-04: "just offer local claude and use that folder"): a folder pasted for the task's context is where its Claude is expected to run, and the user had given it once already.
+A category that names no directory and has no `remote:` suggests the first of the dialog's **Folders** instead, else the first of the category's own folders (`~4`→`~5`; Oliver, 2026-12-04: "just offer local claude and use that folder"): a folder pasted for the task's context is where its Claude is expected to run, and the user had given it once already.
 The suggestion follows the Folders field as it is edited, as long as the Claude folder itself is not typed into.
+A remote category takes no such fallback (field report 2026-12-09): a folder of this machine on the clipboard filled the Claude folder of a task whose sessions run on the remote.
 With such a folder the default button is `Add local Claude` too, unless the category has its own `remote:` — before, `Add local Claude` stayed disabled, three Enters made a plain task, and the Claude started later from its placeholder knew nothing of the description (field report 2026-12-04, `dsn~owned-start-sends-description~1`).
 Remote and plain tasks ignore it; without Claude (`dsn~contexts-only~1`) it is hidden.
 
@@ -3990,7 +3993,7 @@ Needs: impl, utest
 A toggle in the title bar (`dock-window-toggle`, `MDIInterface.DOCK_RIGHT`) opens `DockWindow`: a stage of its own, 320 px wide, always on top, over the full height of the work area at the right edge of the screen the main window is on.
 It has no owner, so it stays while the main window is minimized; it closes with the main window, and the app reopens it at the next start when it was left open (Java Preferences `dockWindowShown`).
 With `showOnAllDesktops` the reopening waits for the main window's pin (`dsn~window-desktop-pin~2`), which goes to the process's first top-level window and would otherwise go to the docked window, always on top; each opening of the docked window then runs the pin again, so that it is on every virtual desktop too.
-It lies on top of what is at that edge: reserving the strip the way OneNote does takes a Windows app bar and is left out until the window has been seen in use.
+It lies on top of what is at that edge unless it is pinned (`dsn~docked-window-pin~1`).
 
 The window holds no state; `MainWindow` hands it a `DockWindow.Host` and rebuilds it on every selection and every replacement of the editor buffer.
 From the top:
@@ -4011,6 +4014,25 @@ Files are taken as their paths, a `file://` URL as its path, text line by line; 
 Every edit goes through the configuration form's `ConfigForm.seeds` and `ConfigForm.merge` over the group's catalog fields, so only the changed keys are patched, in the shapes `dsn~task-field-form~8` writes; it is written into the editor buffer and saved when the editor holds the file, else straight to the file.
 
 Tags: windows, linux
+
+Covers:
+- req~docked-window~1
+
+Needs: impl, utest
+
+### Pinning the docked window
+`dsn~docked-window-pin~1`
+
+A toggle beside the category (`dock-pin`, `MDIInterface.PIN`, Java Preferences `dockWindowPinned`, off at first) makes the docked window keep its strip of the screen to itself, as OneNote's docked window does: maximized windows end beside it.
+Off, the window lies on top of what is at that edge, and a tool such as PowerToys FancyZones can lay the other windows out beside it.
+
+`DockWindow` asks its host to reserve the strip when it is shown pinned and when the pin goes on while it shows, and to give the strip back when it is hidden pinned and when the pin goes off.
+`WindowsAppBar` does that on Windows through `powershell` with inline C#, one round after the other in the order asked for; elsewhere the pin is hidden.
+Reserving finds the window by the process id and the stage's title, registers it as an app bar (`SHAppBarMessage`, `ABM_NEW`), has the shell move a rectangle of the window's visible width at the right edge of its monitor off the taskbar and other bars (`ABM_QUERYPOS`), claims it (`ABM_SETPOS`) and moves the window onto it, the invisible resize border hanging over; the script prints the window handle.
+Giving back is `ABM_REMOVE` with that handle, which also works once the native window is gone; a shutdown hook does it for a strip still reserved as the app exits.
+The window ignores the shell's app-bar notifications, so a taskbar that moves or a resolution that changes shows only after the pin is set again.
+
+Tags: windows
 
 Covers:
 - req~docked-window~1

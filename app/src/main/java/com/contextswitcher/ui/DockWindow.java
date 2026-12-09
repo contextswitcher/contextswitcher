@@ -5,10 +5,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.prefs.Preferences;
 
 import atlantafx.base.theme.Styles;
 
 import com.contextswitcher.extension.ExtensionProtocol.TabWindow;
+import com.contextswitcher.local.LocalCommandRunner;
 import com.contextswitcher.local.OpenWindows;
 import com.contextswitcher.tasks.FrontmatterCatalog;
 import com.contextswitcher.tasks.FrontmatterCatalog.Type;
@@ -29,6 +31,7 @@ import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.SplitPane;
+import javafx.scene.control.ToggleButton;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.Dragboard;
@@ -59,14 +62,24 @@ import tools.maran.svg.materialdesign.MDIInterface;
 /// Bottom, under a divider: the browser tabs and open windows no task lists,
 /// by application, to be dragged up.
 ///
-/// The window owns no state: every row is rebuilt from the [Host].
+/// The pin beside the category makes the window keep its strip of the screen
+/// to itself ([Host#reserve]); unpinned it lies on top of what is there.
+///
+/// The window owns no state but the pin: every row is rebuilt from the [Host].
 // [impl->dsn~docked-window~1]
+// [impl->dsn~docked-window-pin~1]
 // [impl->dsn~docked-window-unassigned~1]
 final class DockWindow {
 
     /// Wide enough for the go-to-category popup, narrow enough to sit beside
     /// the work.
     static final double WIDTH = 320;
+
+    /// The stage's title, by which the strip is reserved for it.
+    static final String TITLE = "ContextSwitcher dock";
+
+    /// Whether the window keeps its strip of the screen to itself.
+    private static final String PINNED = "dockWindowPinned";
 
     /// The mouse entering the window refreshes the lower list, this often at most.
     private static final long REFRESH_MILLIS = 10_000;
@@ -111,6 +124,10 @@ final class DockWindow {
         void focusTab(String url);
 
         void message(String text);
+
+        /// Reserves the window's strip of the screen, so that other windows
+        /// end beside it, or gives the strip back.
+        void reserve(boolean on);
     }
 
     /// The lower list's content: the browser windows with their unlisted
@@ -126,6 +143,8 @@ final class DockWindow {
     private final Host host;
     private final Stage stage = new Stage();
     private final Button category = new Button();
+    private final ToggleButton pin = MainWindow.iconToggle(MDIInterface.PIN,
+            "Keep this strip of the screen free: other windows end beside the docked window");
     private final MenuButton task = new MenuButton();
     private final VBox groups = new VBox(2);
     private final VBox loose = new VBox(2);
@@ -157,12 +176,27 @@ final class DockWindow {
         HBox.setHgrow(task, Priority.ALWAYS);
         HBox taskRow = new HBox(task, play);
         taskRow.setAlignment(Pos.CENTER_LEFT);
+        Preferences preferences = Preferences.userNodeForPackage(DockWindow.class);
+        pin.setId("dock-pin");
+        // Only Windows has a strip to reserve.
+        pin.setVisible(LocalCommandRunner.onWindows());
+        pin.setManaged(pin.isVisible());
+        pin.setSelected(preferences.getBoolean(PINNED, false));
+        pin.selectedProperty().addListener((obs, was, pinned) -> {
+            preferences.putBoolean(PINNED, pinned);
+            if (stage.isShowing()) {
+                host.reserve(pinned);
+            }
+        });
+        HBox.setHgrow(category, Priority.ALWAYS);
+        HBox categoryRow = new HBox(category, pin);
+        categoryRow.setAlignment(Pos.CENTER_LEFT);
 
         groups.setId("dock-groups");
         groups.setPadding(new Insets(4));
         // A drop beside every group goes where its shape says.
         acceptDrops(groups, null);
-        VBox top = new VBox(category, taskRow, scroll(groups));
+        VBox top = new VBox(categoryRow, taskRow, scroll(groups));
 
         Label looseTitle = new Label("In no task");
         looseTitle.getStyleClass().add(Styles.TEXT_CAPTION);
@@ -188,13 +222,12 @@ final class DockWindow {
             }
         });
 
-        stage.setTitle("ContextSwitcher dock");
+        stage.setTitle(TITLE);
         stage.getIcons().setAll(owner.getIcons());
         stage.setAlwaysOnTop(true);
         stage.setScene(new Scene(split));
-        // ponytail: always the right edge of the main window's screen, and on
-        // top of what is there. Reserving the strip like OneNote does takes a
-        // Windows app bar (SHAppBarMessage) — add it once this is seen in use.
+        // ponytail: always the right edge of the main window's screen; a
+        // remembered edge once somebody wants the left one.
         Rectangle2D area = Screen.getScreensForRectangle(owner.getX(), owner.getY(), owner.getWidth(),
                 owner.getHeight()).stream().findFirst().orElse(Screen.getPrimary()).getVisualBounds();
         stage.setWidth(WIDTH);
@@ -204,6 +237,15 @@ final class DockWindow {
         stage.setOnShown(event -> {
             refresh();
             refreshUnassigned();
+            if (pin.isSelected()) {
+                host.reserve(true);
+            }
+        });
+        // The native window is gone by now; the strip goes by its handle.
+        stage.setOnHidden(event -> {
+            if (pin.isSelected()) {
+                host.reserve(false);
+            }
         });
         stage.setOnCloseRequest(event -> onClosed.run());
     }
