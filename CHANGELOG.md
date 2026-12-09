@@ -16,7 +16,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 ### Fixed
 
 - The conversation of a task whose folder is a Windows path while Claude runs on a Linux host shows again; it stayed empty on the desktop and on Android.
-- The Add-task dialog no longer fills the Claude folder with a folder of this machine for a category whose Claude runs on a remote.
+- The Add-task dialog no longer fills the Folders and the Claude folder with a folder of this machine (from the clipboard) for a category whose Claude runs on a remote.
 
 ## [2026-12-07] - 2026-12-07
 

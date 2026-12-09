@@ -4291,7 +4291,7 @@ public class Main extends Application {
         // Any URL inside the description also becomes a browser tab.
         // [impl->dsn~task-url-collect~2]
         // [impl->dsn~idle-task-removal~3]
-        // The Add-task dialog's context fields. [impl->dsn~task-create-context-fields~1]
+        // The Add-task dialog's context fields. [impl->dsn~task-create-context-fields~2]
         String withPrs = context.apply(TaskFileParser.withFlag(TaskFileParser.addUrlsFrom(content, title),
                 IdleRemoval.KEY, autoRemove));
         // Dated like the per-task worktrees; the description slug is

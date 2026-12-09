@@ -1840,7 +1840,7 @@ Covers:
 Needs: impl, utest
 
 ### The Add-task dialog takes folders, a note and a chat link
-`dsn~task-create-context-fields~1`
+`dsn~task-create-context-fields~2`
 
 Under the description field of the Add-task dialog (`dsn~task-create-ui~15`) sit three optional context fields, general rather than tied to any kind of task: **Folders** (`add-task-folders`, one per line), **Note** (`add-task-note`) and **Chat** (`add-task-chat`).
 Each filled one is written into the new task file's frontmatter by `TaskContextFields.apply` — for the plain, the local and the remote flow alike (a pasted PR URL takes its own path and ignores them); an empty field writes no key, and neither does a value equal to the category's own, which the task falls back to anyway.
@@ -1856,6 +1856,8 @@ The category's values show as each field's prompt text and follow the category p
 The Folders are context only — a local Claude session starts in the separate **Claude folder** field below them (`dsn~task-create-claude-folder~5`).
 
 The clipboard pre-fills them like the description: a folder of this machine (one absolute path to an existing directory, optionally quoted, or the folder itself copied in Explorer — `TaskContextFields.clipboardFolder`, shared with the setup wizard, `dsn~category-from-folder~3`) fills Folders, and a clipboard of nothing but links that holds OneNote's (`TaskContextFields.clipboardNote`) fills Note; either one then leaves the description empty instead of making the path or link the title.
+A category whose Claude runs on a remote (its `remote:`) gets no clipboard folder (`~1`→`~2`; Oliver, 2026-12-09: "local folder should not be filled if remote task"): the folder is of this machine, and through the Claude folder's fallback it looked like where the remote session would run.
+Switching category adds or drops the clipboard folder while the field holds nothing else.
 
 Tags: windows, linux
 
@@ -1867,7 +1869,7 @@ Needs: impl, utest
 ### The Add-task dialog names the folder a local Claude starts in
 `dsn~task-create-claude-folder~5`
 
-The Folders field (`dsn~task-create-context-fields~1`) looked like the place to say where a local session runs, but it is only the task's context; the session started in the category's directory, and without one `Add local Claude` stayed disabled however many folders were typed (Oliver, 2026-11-28).
+The Folders field (`dsn~task-create-context-fields~2`) looked like the place to say where a local session runs, but it is only the task's context; the session started in the category's directory, and without one `Add local Claude` stayed disabled however many folders were typed (Oliver, 2026-11-28).
 The dialog therefore has its own **Claude folder** field (`add-task-claude-folder`) under the context fields: `Add local Claude` (`dsn~task-create-local~5`) is enabled exactly while it holds a folder (and the agent is Claude), starts the session there and writes it as the new task's `folder:`.
 `Files.createDirectories` makes a folder that does not exist yet, as before.
 

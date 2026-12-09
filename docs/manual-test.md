@@ -547,7 +547,7 @@ Windows only — ConPTY exists nowhere else, so none of this can be checked on L
       that travels the same way.
       *Verified live by Oliver, 2026-07-19 (devbox).*
 
-### Add-task context fields (`dsn~task-create-context-fields~1`)
+### Add-task context fields (`dsn~task-create-context-fields~2`)
 
 - [ ] In OneNote, **Copy Link to Page**, then **Add task…** → the *Note* field holds the `onenote:` link, the description is empty.
       Type a title, **Add plain task** → the task's note icon opens the page in the OneNote desktop app.

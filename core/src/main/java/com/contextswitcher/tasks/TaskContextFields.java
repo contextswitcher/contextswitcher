@@ -13,8 +13,8 @@ import org.jspecify.annotations.Nullable;
 
 /// The Add-task dialog's optional context fields — local folders, a note
 /// link and a chat link — read from what the user typed or pasted, and
-/// written into a new task file's frontmatter (`dsn~task-create-context-fields~1`).
-// [impl->dsn~task-create-context-fields~1]
+/// written into a new task file's frontmatter (`dsn~task-create-context-fields~2`).
+// [impl->dsn~task-create-context-fields~2]
 public final class TaskContextFields {
 
     private TaskContextFields() {
