@@ -486,7 +486,8 @@ Needs: impl, utest
 `dsn~conversation-pane~5`
 
 A **Conversation** lane (a dock tab behind **Terminal**, movable like every lane) shows the chat of the session the terminal shows as bubbles: the user's messages right, in the accent tint, Claude's replies left with their Markdown rendered (`ConversationPane`, a JabRef ChatPane, MADR 0040).
-Nothing is taken off the screen: the source is the session transcript, as for `dsn~terminal-markdown-copy~1`, read over the side channel with `grep` for user and assistant lines minus tool calls, tool results, thinking and logged API requests (`ClaudeConversation`).
+Nothing is taken off the screen: the source is the session transcript, as for `dsn~terminal-markdown-copy~1`, read over the side channel with `grep` for user and assistant lines minus thinking, logged API requests and the tool results that are no command's output (`ClaudeConversation`; what the tool lines show: `dsn~conversation-tools~1`).
+The transcript is looked up by session id in any project folder, not only the one of the task's folder: Claude Code files it under the folder it started in, which differs when the task's folder is no path on that host (a Windows path on Linux starts it in `~/C:\…`).
 The first read of a session brings the last 500 such lines; `ClaudeConversation` keeps what it read per host and session for the app run, and every later read starts at the transcript line of the last known message (`tail -n +<line>`, the lines numbered by `grep -n`) — that message may have grown, so it is replaced — and so fetches exactly what came since, however much that is.
 Consecutive text lines of one assistant message id form one reply; subagent lines and meta lines are skipped.
 A user line shows what the user typed: the `<system-reminder>` blocks Claude Code appends and the `<pasted_content>` tags around a paste are removed, and a line that is Claude Code's own — it starts with a tag: a background task's notification, a slash or `!` command and its output — or the summary a compaction leaves (`isCompactSummary`) is no message.
@@ -545,6 +546,28 @@ The conversation lane's messages are rendered by ChatPane's Markdown renderer, t
   JavaFX's list scrolls by "lines" where the platform reports the wheel in lines (Windows), and a line there is a cell — a whole reply per notch.
 * **Zoom.** `Ctrl`+wheel changes the chat's font size by 10 % of the app's per notch (60–300 %), `Ctrl`+`0` puts it back — the terminal's gesture (`dsn~terminal-zoom~4`).
   One size for every conversation, kept in `Preferences` so it survives a restart; the gaps are in `em` and grow with it.
+
+Tags: windows, linux
+
+Covers:
+- req~conversation-view~1
+
+Needs: impl, utest
+
+### Conversation tools
+`dsn~conversation-tools~1`
+
+Claude's replies in the conversation lane show what Claude did between its words, as the terminal does: its tool calls and its commands' output join the reply they belong to (`ToolMarkdown`).
+
+* A command (`Bash`) shows as a code block (`$ <command>`), its output (stdout, then stderr, colour codes removed) as a code block after it.
+* An edit (`Edit`) shows the file, then a `diff` block: the removed lines with `-`, the added ones with `+`, one unchanged line of context on each side; the lines both versions share at the start and end are left out.
+  A written file (`Write`) shows its lines with `+`.
+  ChatPane colours a `diff` block's lines through the code highlighter (`ConversationPane.highlight`): added lines green, removed ones red (`main.css`, the theme's success and danger colours).
+* Output and written files show their first 20 lines, then how many more there are.
+* Any other tool call shows as one line: its name and its first text argument (a path, a pattern, a URL), cut at 120 characters.
+
+The diff comes from the edit's call, not from its result: the result carries a copy of the whole file, which the read leaves out with the other bulky results (file reads), so a remote read stays small.
+A code block is fenced with more backticks than the text holds in a row, so the text cannot close it.
 
 Tags: windows, linux
 

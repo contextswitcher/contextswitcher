@@ -13,11 +13,12 @@ class ClaudeConversationTest {
 
     @Test
     void commandKeepsUserAndAssistantLinesWithoutTheBulk() {
-        assertThat(String.join(" ", ClaudeConversation.command("/home/o/repo", "abc", 41)))
-                .isEqualTo("tail -n +42 ~/.claude/projects/-home-o-repo/abc.jsonl"
+        assertThat(String.join(" ", ClaudeConversation.command("abc", 41)))
+                .isEqualTo("tail -n +42 ~/.claude/projects/*/abc.jsonl"
                         + " | grep -a -n -e 'role.:.assistant' -e 'role.:.user'"
-                        + " | grep -a -v -e '{.tool_use_id.:' -e '{.type.:.tool_' -e '{.type.:.thinking.'"
-                        + " -e '.type.:.api-request' | tail -n 500");
+                        + " | grep -a -v -e '{.type.:.thinking.' -e '.type.:.api-request'"
+                        + " | sed -e '/.toolUseResult.:{.stdout./b' -e '/{.tool_use_id.:/d' -e '/{.type.:.tool_result/d'"
+                        + " | tail -n 500");
     }
 
     @Test
@@ -26,9 +27,10 @@ class ClaudeConversationTest {
                 {"type":"user","timestamp":"2026-11-28T11:50:00Z","message":{"role":"user","content":"Sort the list"}}
                 {"type":"user","isMeta":true,"message":{"role":"user","content":"Caveat: local commands"}}
                 {"type":"user","message":{"role":"user","content":"<command-name>/model</command-name>"}}
-                {"type":"user","message":{"role":"user","content":[{"tool_use_id":"toolu_1","type":"tool_result","content":"x"}]}}
+                {"type":"user","message":{"role":"user","content":[{"tool_use_id":"toolu_1","type":"tool_result","content":"x"}]},"toolUseResult":{"type":"text","file":{}}}
                 {"type":"assistant","timestamp":"2026-11-28T11:51:00Z","message":{"id":"m1","role":"assistant","content":[{"type":"text","text":"Done."}]}}
-                {"type":"assistant","message":{"id":"m1","role":"assistant","content":[{"type":"tool_use"}]}}
+                {"type":"assistant","message":{"id":"m1","role":"assistant","content":[{"type":"tool_use","name":"Bash","input":{"command":"ls"}}]}}
+                {"type":"user","message":{"role":"user","content":[{"tool_use_id":"toolu_2","type":"tool_result","content":"a.txt"}]},"toolUseResult":{"stdout":"\\u001b[31ma.txt\\u001b[0m","stderr":""}}
                 {"type":"assistant","message":{"id":"m1","role":"assistant","content":[{"type":"text","text":"**P1** first."}]}}
                 {"type":"assistant","isSidechain":true,"message":{"id":"s","role":"assistant","content":[{"type":"text","text":"sub"}]}}
                 {"type":"api-request-blob","message":{"role":"user","content":[{"type":"text","text":"reminder"}]}}
@@ -37,8 +39,22 @@ class ClaudeConversationTest {
                 """;
         assertThat(ClaudeConversation.parse(jsonl)).containsExactly(
                 new Message(true, "Sort the list", Instant.parse("2026-11-28T11:50:00Z")),
-                new Message(false, "Done.\n\n**P1** first.", Instant.parse("2026-11-28T11:51:00Z")),
+                new Message(false, "Done.\n\n```sh\n$ ls\n```\n\n```\na.txt\n```\n\n**P1** first.", Instant.parse("2026-11-28T11:51:00Z")),
                 new Message(true, "And this?", Instant.parse("2026-11-28T11:52:00Z")));
+    }
+
+    @Test
+    // [utest->dsn~conversation-tools~1]
+    void toolCallsBecomeMarkdown() {
+        com.fasterxml.jackson.databind.ObjectMapper json = new com.fasterxml.jackson.databind.ObjectMapper();
+        assertThat(ToolMarkdown.call("Edit", json.createObjectNode().put("file_path", "/a.txt")
+                .put("old_string", "one\ntwo\nthree\nfour").put("new_string", "one\ntwo\n3\nfour")))
+                .isEqualTo("**Update** `/a.txt`\n\n```diff\n two\n-three\n+3\n four\n```");
+        assertThat(ToolMarkdown.call("Read", json.createObjectNode().put("file_path", "/b.md")))
+                .isEqualTo("**Read** `/b.md`");
+        assertThat(ToolMarkdown.output(json.createObjectNode().put("stdout", "x\n".repeat(25)).put("stderr", "")))
+                .isEqualTo("```\n" + "x\n".repeat(20) + "… 5 more lines\n```");
+        assertThat(ToolMarkdown.fence("", "a ``` b")).isEqualTo("````\na ``` b\n````");
     }
 
     @Test

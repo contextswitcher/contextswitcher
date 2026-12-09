@@ -28,6 +28,12 @@ public class ClaudeConversation {
     public record Message(boolean fromUser, String text, Instant at) {
     }
 
+    /// The mark of a tool result that is a command's output (Bash), in the pipelines' pattern dialect.
+    static final String COMMAND_OUTPUT = ".toolUseResult.:{.stdout.";
+
+    /// How many lines of a command's output or a written file a message shows.
+    static final int OUTPUT_LINES = 20;
+
     /// How many transcript lines one read hands back at most.
     // ponytail: a chat longer than this starts in the middle at its first read; a "load earlier" when someone scrolls for more
     static final int TAIL_LINES = 500;
@@ -55,17 +61,17 @@ public class ClaudeConversation {
         this.ssh = ssh;
     }
 
-    /// The transcript's user and assistant lines after its first `skip` lines, numbered (`<n>:<json>`, counted from there), without the bulk — tool
-    /// calls and their results, thinking, the logged API requests — newest
-    /// last. `.` stands for the JSON quotes (no double quotes survive Windows
+    /// The transcript's user and assistant lines after its first `skip` lines, numbered (`<n>:<json>`, counted from there), without the bulk —
+    /// tool results other than a command's output (a file read, an edit's
+    /// copy of the whole file), thinking, the logged API requests — newest
+    /// last. Tool calls stay: they carry the edits' diffs. `.` stands for the JSON quotes (no double quotes survive Windows
     /// `ssh.exe`); a message quoting such a line has them escaped (`\"`), so
-    /// it stays. `~` is left for the remote shell.
-    static List<String> command(String cwd, String sessionId, int skip) {
-        return List.of("tail", "-n", "+" + (skip + 1),
-                "~/.claude/projects/" + ClaudeSessionLookup.encodeProjectDir(cwd) + "/" + sessionId + ".jsonl",
+    /// it stays. `~` and the glob ([LocalTranscript#REMOTE_DIR]) are left for the remote shell.
+    static List<String> command(String sessionId, int skip) {
+        return List.of("tail", "-n", "+" + (skip + 1), LocalTranscript.REMOTE_DIR + sessionId + ".jsonl",
                 "|", "grep", "-a", "-n", "-e", "'role.:.assistant'", "-e", "'role.:.user'",
-                "|", "grep", "-a", "-v", "-e", "'{.tool_use_id.:'", "-e", "'{.type.:.tool_'",
-                "-e", "'{.type.:.thinking.'", "-e", "'.type.:.api-request'",
+                "|", "grep", "-a", "-v", "-e", "'{.type.:.thinking.'", "-e", "'.type.:.api-request'",
+                "|", "sed", "-e", "'/" + COMMAND_OUTPUT + "/b'", "-e", "'/{.tool_use_id.:/d'", "-e", "'/{.type.:.tool_result/d'",
                 "|", "tail", "-n", String.valueOf(TAIL_LINES));
     }
 
@@ -73,10 +79,10 @@ public class ClaudeConversation {
     static String local(java.nio.file.Path file, int skip) {
         java.util.function.Predicate<String> role = LocalTranscript.matching("role.:.assistant")
                 .or(LocalTranscript.matching("role.:.user"));
-        java.util.function.Predicate<String> bulk = LocalTranscript.matching("{.tool_use_id.:")
-                .or(LocalTranscript.matching("{.type.:.tool_"))
-                .or(LocalTranscript.matching("{.type.:.thinking."))
-                .or(LocalTranscript.matching(".type.:.api-request"));
+        java.util.function.Predicate<String> bulk = LocalTranscript.matching("{.type.:.thinking.")
+                .or(LocalTranscript.matching(".type.:.api-request"))
+                .or(LocalTranscript.matching("{.tool_use_id.:").or(LocalTranscript.matching("{.type.:.tool_result"))
+                        .and(LocalTranscript.matching(COMMAND_OUTPUT).negate()));
         return LocalTranscript.lines(file, skip, role.and(bulk.negate()), true, TAIL_LINES, LOCAL_FIRST_BYTES);
     }
 
@@ -94,7 +100,7 @@ public class ClaudeConversation {
         if (TmuxHost.isLocal(host)) {
             output = local(LocalTranscript.file(cwd, sessionId), skip);
         } else {
-            SshCommandRunner.SshResult result = ssh.run(host, command(cwd, sessionId, skip));
+            SshCommandRunner.SshResult result = ssh.run(host, command(sessionId, skip));
             if (!result.ok()) {
                 Logger.debug("Cannot read transcript {} on {}: {}", sessionId, host, result.stderr().strip());
             }
@@ -155,15 +161,26 @@ public class ClaudeConversation {
                 text.append(content.asText());
             }
             for (JsonNode block : content) {
-                if ("text".equals(block.path("type").asText())) {
-                    text.append(text.length() == 0 ? "" : "\n\n").append(block.path("text").asText());
+                String part = switch (block.path("type").asText()) {
+                    case "text" -> block.path("text").asText();
+                    case "tool_use" -> ToolMarkdown.call(block.path("name").asText(), block.path("input"));
+                    default -> "";
+                };
+                if (!part.isEmpty()) {
+                    text.append(text.length() == 0 ? "" : "\n\n").append(part);
                 }
+            }
+            // A command's output is Claude's: it joins the reply that ran the command.
+            boolean output = fromUser && entry.path("toolUseResult").has("stdout");
+            if (output) {
+                fromUser = false;
+                text.append(ToolMarkdown.output(entry.path("toolUseResult")));
             }
             String body = fromUser ? typed(text.toString()) : text.toString().strip();
             if (body.isEmpty()) {
                 continue;
             }
-            String id = fromUser ? null : entry.path("message").path("id").asText(null);
+            String id = output ? lastId : fromUser ? null : entry.path("message").path("id").asText(null);
             if (id != null && Objects.equals(id, lastId) && !messages.isEmpty()) {
                 // Not removeLast(): the phone runs this, and that is Android 15 or later.
                 Message last = messages.remove(messages.size() - 1);

@@ -230,7 +230,7 @@ public final class SetupWizard {
     /// absolute path to an existing directory — say
     /// `c:\git-repositories\git.overleaf.com\6aad3ebf9a43af8873645708`.
     // [impl->dsn~category-from-folder~3]
-    /// Shared with the Add-task dialog's Folders field (`dsn~task-create-context-fields~1`).
+    /// Shared with the Add-task dialog's Folders field (`dsn~task-create-context-fields~2`).
     static @Nullable String clipboardFolder(@Nullable String clip) {
         return com.contextswitcher.tasks.TaskContextFields.clipboardFolder(clip);
     }

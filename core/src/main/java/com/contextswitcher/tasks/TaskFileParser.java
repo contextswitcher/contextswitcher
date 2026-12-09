@@ -1331,7 +1331,7 @@ public class TaskFileParser {
     /// stays one item. An existing `key:` is replaced along with its indented
     /// item lines; a missing one is inserted after `title:` (else at the
     /// fence top), like [#withScalar]. An empty list leaves `content` as is.
-    // [impl->dsn~task-create-context-fields~1]
+    // [impl->dsn~task-create-context-fields~2]
     public static String withBlockList(String content, String key, List<String> values) {
         String normalized = content.replace("\r\n", "\n");
         String[] lines = normalized.split("\n", -1);

@@ -20,6 +20,8 @@ class LocalTranscriptTest {
             "{\"type\":\"user\",\"timestamp\":\"2026-12-01T15:00:00Z\",\"message\":{\"role\":\"user\",\"content\":\"Sort\"}}";
     private static final String TOOL =
             "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"tool_use_id\":\"t\",\"type\":\"tool_result\",\"content\":\"x\"}]}}";
+    private static final String OUTPUT =
+            "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[{\"tool_use_id\":\"b\",\"type\":\"tool_result\",\"content\":\"ok\"}]},\"toolUseResult\":{\"stdout\":\"ok\",\"stderr\":\"\"}}";
     private static final String THINKING =
             "{\"type\":\"assistant\",\"message\":{\"id\":\"m1\",\"role\":\"assistant\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"hm\"}]}}";
     private static final String REPLY =
@@ -28,13 +30,13 @@ class LocalTranscriptTest {
 
     @Test
     void conversationLinesAreNumberedFromTheSkipOnWithoutTheBulk(@TempDir Path dir) throws Exception {
-        Path file = write(dir, OTHER, USER, TOOL, THINKING, REPLY);
+        Path file = write(dir, OTHER, USER, TOOL, THINKING, REPLY, OUTPUT);
 
-        assertThat(ClaudeConversation.local(file, 0)).isEqualTo("2:" + USER + "\n5:" + REPLY + "\n");
-        assertThat(ClaudeConversation.local(file, 4)).isEqualTo("1:" + REPLY + "\n");
+        assertThat(ClaudeConversation.local(file, 0)).isEqualTo("2:" + USER + "\n5:" + REPLY + "\n6:" + OUTPUT + "\n");
+        assertThat(ClaudeConversation.local(file, 4)).isEqualTo("1:" + REPLY + "\n2:" + OUTPUT + "\n");
         assertThat(ClaudeConversation.read(ClaudeConversation.local(file, 0), 0).messages()).containsExactly(
                 new Message(true, "Sort", Instant.parse("2026-12-01T15:00:00Z")),
-                new Message(false, "Done.", Instant.parse("2026-12-01T15:01:00Z")));
+                new Message(false, "Done.\n\n```\nok\n```", Instant.parse("2026-12-01T15:01:00Z")));
     }
 
     @Test
@@ -81,6 +83,20 @@ class LocalTranscriptTest {
     void theFileIsWhereClaudeCodeKeepsItForTheFolder() {
         assertThat(LocalTranscript.file("C:\\work\\x", "abc"))
                 .isEqualTo(Path.of(System.getProperty("user.home"), ".claude", "projects", "C--work-x", "abc.jsonl"));
+    }
+
+    @Test
+    void aTranscriptFiledUnderAnotherFolderIsFoundBySessionId(@TempDir Path home) throws Exception {
+        String before = System.getProperty("user.home");
+        System.setProperty("user.home", home.toString());
+        try {
+            Path elsewhere = home.resolve(".claude/projects/-home-o-C--work-x/abc.jsonl");
+            Files.createDirectories(elsewhere.getParent());
+            Files.writeString(elsewhere, "{}\n");
+            assertThat(LocalTranscript.file("C:\\work\\x", "abc")).isEqualTo(elsewhere);
+        } finally {
+            System.setProperty("user.home", before);
+        }
     }
 
     private static Path write(Path dir, String... lines) throws Exception {

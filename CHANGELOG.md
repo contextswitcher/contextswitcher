@@ -6,6 +6,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions are release dates ([CalVer](https://calver.org/), `YYYY-MM-DD`), tagged `v<date>` on GitHub.
 Changes collect under *Unreleased* until the next morning's automatic release turns them into that day's version.
 
+## [2026-12-09] - 2026-12-09
+
+### Added
+
+- A docked window, opened from the title bar, stays on top at the right edge of the screen: it names the category and the task in view, lists what the task opens per application — click to open, drag to reorder, drop a link, file or folder to add, trash can to remove — and below that the browser tabs and windows that belong to no task, to drag up.
+- In *Switch actions*, each *Local folders* entry and the *OneNote* and *Chat room* fields have a go-to button that opens them as a switch does, and every row's go-to, copy and browse buttons stand in the same columns.
+- A click on an entry of the status bar's colour legend (done, working, asks you, blocked) shows only the tasks of that color; a second click removes it.
+- The *Conversation* tab shows what Claude did between its words: the commands it ran with their output and its edits as diffs, added lines green and removed ones red.
+- Windows: the pin in the docked window reserves its strip of the screen, so that maximized windows end beside it instead of under it.
+
+### Fixed
+
+- The conversation of a task whose folder is a Windows path while Claude runs on a Linux host shows again; it stayed empty on the desktop and on Android.
+- The Add-task dialog no longer fills the Folders and the Claude folder with a folder of this machine (from the clipboard) for a category whose Claude runs on a remote.
+
 ## [2026-12-07] - 2026-12-07
 
 ### Added
@@ -684,6 +699,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 - *Restart to update* in the "What's new" window works while "Checking remote …" is still running.
 - "Review comments sync" no longer queues qodo findings with a stack of repeated "The issue below was found during a code review…" lines: the preamble is stripped again now that qodo writes its headings without `##`.
 
+[2026-12-09]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-07...v2026-12-09
 [2026-12-07]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-05...v2026-12-07
 [2026-12-05]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-04...v2026-12-05
 [2026-12-04]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-03...v2026-12-04

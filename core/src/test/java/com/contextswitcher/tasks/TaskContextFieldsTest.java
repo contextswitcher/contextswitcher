@@ -10,7 +10,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-// [utest->dsn~task-create-context-fields~1]
+// [utest->dsn~task-create-context-fields~2]
 class TaskContextFieldsTest {
 
     private static final String WEB = "https://onedrive.live.com/view.aspx?resid=D7087D4BC5300FA4%21514904"
@@ -170,5 +170,14 @@ class TaskContextFieldsTest {
         assertThat(TaskContextFields.claudeFolder(new GroupConfig(null, "/ws", null, null), List.of(thesis)))
                 .isEqualTo("/ws");
         assertThat(TaskContextFields.claudeFolder(GroupConfig.EMPTY, List.of())).isNull();
+    }
+
+    /// A category with a `remote` gets no local Claude folder from the task's
+    /// Folders either (field report 2026-12-09: a clipboard folder filled it).
+    // [utest->dsn~task-create-claude-folder~5]
+    @Test
+    void claudeFolderIgnoresTheTaskFoldersOfARemoteCategory() {
+        assertThat(TaskContextFields.claudeFolder(new GroupConfig("box", null, null, null), List.of("C:\\x")))
+                .isNull();
     }
 }

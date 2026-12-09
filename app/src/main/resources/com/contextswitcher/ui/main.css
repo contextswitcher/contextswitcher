@@ -369,6 +369,11 @@
 .running-dot.running-dot-done {
     -fx-text-fill: -cs-done;
 }
+/* A status-bar legend entry selected as a filter (dsn~running-dot-legend-filter~1). */
+.legend-entry:selected {
+    -fx-text-fill: -color-fg-default;
+    -fx-underline: true;
+}
 
 /* The switch status bar's per-action chips. Prefixed class names: AtlantaFX
    already colours a `.label.success`/`.label.danger`. */
@@ -626,6 +631,13 @@
 .chat-pane .message-table-cell {
     -fx-padding: 0.3em 1em 0.3em 0;
 }
+/* An edit's diff in the chat (dsn~conversation-tools~1): added lines green, removed ones red. */
+.chat-pane .message-bubble .message-text.token-inserted {
+    -fx-fill: -color-success-fg;
+}
+.chat-pane .message-bubble .message-text.token-deleted {
+    -fx-fill: -color-danger-fg;
+}
 /* Claude's spinner line and tip under the bubbles. */
 .conversation-activity {
     -fx-padding: 0.2em 1em 0.2em 1em;
@@ -634,4 +646,30 @@
 .chat-pane .span-code,
 .chat-pane .line-code-block {
     -fx-font-family: monospace;
+}
+
+/* The docked window: a row of a thing lights up under the mouse, a group
+   (or the space beside the groups) while a drag is over it.
+   [impl->dsn~docked-window~1] */
+/* The category reads as the heading of the window, at the task's size. */
+.dock-window #dock-category {
+    -fx-font-size: 1em;
+}
+
+.dock-thing {
+    -fx-padding: 0 0 0 8;
+    -fx-background-radius: 4;
+}
+
+.dock-thing:hover {
+    -fx-background-color: -color-accent-subtle;
+}
+
+.dock-group {
+    -fx-padding: 2 0 2 4;
+    -fx-background-radius: 4;
+}
+
+.dock-drop {
+    -fx-background-color: -color-accent-muted;
 }

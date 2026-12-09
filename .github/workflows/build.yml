@@ -150,6 +150,16 @@ jobs:
           echo "$findings"
           test -z "$findings"
 
+  spelling:
+    runs-on: ubuntu-latest
+    if: "!startsWith(github.ref, 'refs/tags/')"
+    steps:
+      - uses: actions/checkout@v7
+
+      # Words it does not know go into `.typos.toml`.
+      - name: Check the spelling
+        uses: crate-ci/typos@530a344fe896d73d3051f14d9985d10463c95fba # v1.53.0
+
   # TestFX UI tests on JavaFX's headless glass platform (MADR 0014) — no
   # display needed; Linux for the cheap runner, the app itself stays
   # Windows-first. Fallback if the headless platform misbehaves:

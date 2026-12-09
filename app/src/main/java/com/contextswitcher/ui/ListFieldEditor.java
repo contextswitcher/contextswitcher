@@ -3,6 +3,7 @@ package com.contextswitcher.ui;
 import java.io.File;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.BiConsumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -39,7 +40,7 @@ import tools.maran.svg.materialdesign.MDIInterface;
 import tools.maran.svg.materialdesign.MDITechnology;
 import tools.maran.svgnode.SvgNode;
 
-/// A list field of the configuration forms (`dsn~task-field-form~7`): one
+/// A list field of the configuration forms (`dsn~task-field-form~8`): one
 /// single-line text field per entry, plus one empty field at the end to add
 /// the next entry. Typing into that last field adds a fresh empty one below
 /// it; a row's trash can, shown while the row is hovered, removes the entry —
@@ -52,7 +53,7 @@ import tools.maran.svgnode.SvgNode;
 /// row reads as a link that shows the page in the browser and drags to another
 /// place, its text field only appears for adding an entry or through the row's
 /// edit button.
-// [impl->dsn~task-field-form~7]
+// [impl->dsn~task-field-form~8]
 final class ListFieldEditor extends VBox {
 
     /// A row showing the page of the browser's tab in view (`main.css`).
@@ -70,6 +71,8 @@ final class ListFieldEditor extends VBox {
     /// The row being dragged, so a drag from anywhere else is not accepted.
     private @Nullable HBox dragged;
     private Runnable onReordered = () -> { };
+    /// Opens a folder entry as a switch does, then runs the callback.
+    private BiConsumer<String, Runnable> onOpenFolder = (path, done) -> done.run();
     /// The first row's hint, shown while the list is empty.
     private @Nullable String prompt;
 
@@ -151,7 +154,9 @@ final class ListFieldEditor extends VBox {
         // A click must not pull the focus out of the form: leaving it applies.
         delete.setFocusTraversable(false);
         delete.setTooltip(new Tooltip("Remove this entry"));
-        HBox row = new HBox(4, field, delete);
+        // Spaced as [FieldForm#row]'s line, so the icon columns of a list
+        // and of a text field line up.
+        HBox row = new HBox(6, field, delete);
         row.getStyleClass().add("list-field-row");
         row.setAlignment(Pos.CENTER_LEFT);
         // The trailing empty row has nothing to delete; it keeps the slot so
@@ -186,7 +191,7 @@ final class ListFieldEditor extends VBox {
 
     /// A `/c/…`, `/cygdrive/c/…` or `/mnt/c/…` path as Windows writes it
     /// (`C:\\…`); anything else unchanged.
-    // [impl->dsn~task-field-form~7]
+    // [impl->dsn~task-field-form~8]
     static String windowsPath(String text) {
         Matcher m = POSIX_DRIVE.matcher(text.strip());
         if (!m.matches()) {
@@ -201,7 +206,7 @@ final class ListFieldEditor extends VBox {
     /// A pasted `file://` URL converted to its path, a POSIX drive path to
     /// the Windows form while `windows` holds (typing goes char by char, so
     /// only an insertion longer than one char — a paste — is touched).
-    // [impl->dsn~task-field-form~7]
+    // [impl->dsn~task-field-form~8]
     static void convertPastedPaths(TextField field, java.util.function.BooleanSupplier windows) {
         field.setTextFormatter(new TextFormatter<String>(change -> {
             if (change.getText().length() > 1) {
@@ -212,16 +217,26 @@ final class ListFieldEditor extends VBox {
         }));
     }
 
-    /// A folder row: a browse button at the right end, pasted paths
+    /// Opens a folder entry (`path`, then `done`) as a switch does.
+    void setOnOpenFolder(BiConsumer<String, Runnable> onOpenFolder) {
+        this.onOpenFolder = onOpenFolder;
+    }
+
+    /// A folder row: go to, copy and browse buttons before the trash can —
+    /// the columns a text field's row has ([ConfigForm]) — and pasted paths
     /// converted ([#convertPastedPaths]).
-    // [impl->dsn~task-field-form~7]
+    // [impl->dsn~task-field-form~8]
     private void addBrowse(HBox row, TextField field) {
         boolean windows = LocalCommandRunner.onWindows();
         convertPastedPaths(field, () -> windows);
-        Button browse = new Button(null, new SvgNode(MDITechnology.FOLDER_OPEN_OUTLINE.path(), 14));
-        browse.getStyleClass().addAll(Styles.BUTTON_ICON, Styles.FLAT, Styles.SMALL);
-        browse.setFocusTraversable(false);
-        browse.setTooltip(new Tooltip("Choose a folder"));
+        Button goTo = ConfigForm.goToButton(field, "Open this folder, as a switch does");
+        goTo.setOnAction(event -> {
+            if (!field.getText().isBlank()) {
+                goTo.setDisable(true);
+                onOpenFolder.accept(field.getText().strip(), () -> goTo.setDisable(false));
+            }
+        });
+        Button browse = ConfigForm.iconButton(MDITechnology.FOLDER_OPEN_OUTLINE.path(), "Choose a folder");
         browse.setOnAction(event -> {
             DirectoryChooser chooser = new DirectoryChooser();
             chooser.setTitle("Local folder");
@@ -236,7 +251,7 @@ final class ListFieldEditor extends VBox {
                 onReordered.run();
             }
         });
-        row.getChildren().add(browse);
+        row.getChildren().addAll(1, List.of(goTo, ConfigForm.copyButton(field), browse));
     }
 
     /// Turns the row into a link with an edit button next to the delete one,

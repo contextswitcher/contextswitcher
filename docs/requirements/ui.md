@@ -62,6 +62,20 @@ Covers:
 
 Needs: dsn
 
+### Filter by running-dot colour from the legend
+`req~running-dot-legend-filter~1`
+
+A click on an entry of the running dot's legend in the status bar narrows the task list to the tasks whose dot shows that colour; a second click removes it again.
+Several selected entries combine: the list shows the tasks of any selected colour.
+The selection is not persisted — the app always starts without it.
+
+Tags: windows, linux
+
+Covers:
+- feat~task-context-switching~1
+
+Needs: dsn
+
 ### Filter the task list to the active desktop's categories
 `req~active-desktop-filter~2`
 
@@ -221,6 +235,21 @@ It offers, left to right: an add menu (add task, add category), a filter menu (t
 Whatever is used only now and then goes into the "more" menu rather than a button of its own, so the bar does not grow with every new action.
 Every control is icon-only so the whole bar stays no larger than its glyph; the filter button shows a small count badge while any narrowing (including a tag selection) is active, and hovering any control names it.
 Settings is not part of this toolbar: it is the window's own gear pinned at the top-right corner.
+
+Tags: windows, linux
+
+Covers:
+- feat~task-context-switching~1
+
+Needs: dsn
+
+### Docked window
+`req~docked-window~1`
+
+Beside the main window the user can keep a narrow window at the edge of the screen, like OneNote's *Dock to Desktop*, to work with the main window out of sight.
+It names the category and the task in view, lets the user go to another category and pick another task of the category, and lists what the task opens, grouped by application.
+Each of those things can be opened alone, removed and moved; whatever is dropped on an application is added to it.
+Below that it lists the browser tabs and open windows that belong to no task, so they can be filed under the task in view.
 
 Tags: windows, linux
 
@@ -1012,7 +1041,7 @@ The session is optional (`~1`→`~2`): someone who does not use Claude for that 
 For the same person the local check on page one is no longer a wall: after *Next* found Claude (or tmux) missing once, the verdict says so, and *Next* once more checks again and moves on either way; the last page then starts with the session unticked.
 For a session on this machine the folder must be an existing, readable directory (`~2`→`~3`): otherwise *Finish* and *Finish and check up* stay disabled and a hint under the field says so; a remote or WSL folder is not checked, that would take a round-trip.
 A folder of this machine on the clipboard as the wizard opens — one line, optionally in the double quotes of Windows' *Copy as path*, an absolute path to an existing directory (`SetupWizard.clipboardFolder`), say `c:\git-repositories\git.overleaf.com\6aad3ebf9a43af8873645708` — is what the wizard was opened for; so is a single folder copied as a file (Explorer's Ctrl+C on the folder, no text): page one preselects *this machine*, and the last page opens on *A local folder* with the path in the folder field.
-On Windows, for a session on this machine, a Cygwin/Git-Bash path (`/c/…`, `/cygdrive/c/…`, `/mnt/c/…`) — on the clipboard as the wizard opens, or pasted into the folder or workspaces-root field — becomes its Windows form (`ListFieldEditor.windowsPath`), as in a task's folder list (`dsn~task-field-form~7`).
+On Windows, for a session on this machine, a Cygwin/Git-Bash path (`/c/…`, `/cygdrive/c/…`, `/mnt/c/…`) — on the clipboard as the wizard opens, or pasted into the folder or workspaces-root field — becomes its Windows form (`ListFieldEditor.windowsPath`), as in a task's folder list (`dsn~task-field-form~8`).
 
 Tags: windows, linux
 
@@ -1128,7 +1157,7 @@ That is decided once, at open, so *Back* never loses a page the user just saw; o
 Page five is the old clone offer as a field: a task-repository URL, empty to start fresh.
 Next to *Next*, it offers *Start right away*, which finishes the wizard there without a first project: a cloned task repository already holds its projects.
 Page six ends with the category's virtual desktop, a text field pre-filled with the current one (`Prefill.desktop`, from `MainWindow.activeDesktop`; empty on the first start) and handed on as `Result.desktop`; emptied, the config names no desktop and the fallback desktop applies (`~12`→`~13`).
-The field suggests the known desktops (`Prefill.desktops`, from `MainWindow.knownDesktops`) with the configuration form's type-ahead (`dsn~task-field-form~7`).
+The field suggests the known desktops (`Prefill.desktops`, from `MainWindow.knownDesktops`) with the configuration form's type-ahead (`dsn~task-field-form~8`).
 Page six is a category from a repository — headed *First category*, or *Add a category* on a re-run when categories already exist (`Prefill.categoriesExist`, from `MainWindow.hasCategories`), the same wording as the toolbar's *Add category* — with the repository URL (clipboard-prefilled like `dsn~category-from-url~5`), the workspaces root following it as `<remote home or user.home>/<name>-workspaces` until edited, and the `RepoType` — all optional.
 A radio pair above the fields switches it to a plain folder instead (*A local folder — no remote, no git*, `dsn~category-from-folder~3`, `~10`→`~11`): the folder's path, with *Browse…* (a `DirectoryChooser`, enabled only for local sessions, since it shows this machine's folders), and the category name following the path's last segment, slugged, until typed into; the `Result` then carries that name as `folderCategory` and the path as `workspacesRoot`, `repoUrl` null.
 Only a session on Windows itself gets Windows path separators there: a WSL root lives on the Linux side of the boundary and is proposed under the probed `$HOME` like a remote one.
@@ -1825,7 +1854,7 @@ Covers:
 Needs: impl, utest
 
 ### The Add-task dialog takes folders, a note and a chat link
-`dsn~task-create-context-fields~1`
+`dsn~task-create-context-fields~2`
 
 Under the description field of the Add-task dialog (`dsn~task-create-ui~15`) sit three optional context fields, general rather than tied to any kind of task: **Folders** (`add-task-folders`, one per line), **Note** (`add-task-note`) and **Chat** (`add-task-chat`).
 Each filled one is written into the new task file's frontmatter by `TaskContextFields.apply` — for the plain, the local and the remote flow alike (a pasted PR URL takes its own path and ignores them); an empty field writes no key, and neither does a value equal to the category's own, which the task falls back to anyway.
@@ -1841,6 +1870,8 @@ The category's values show as each field's prompt text and follow the category p
 The Folders are context only — a local Claude session starts in the separate **Claude folder** field below them (`dsn~task-create-claude-folder~5`).
 
 The clipboard pre-fills them like the description: a folder of this machine (one absolute path to an existing directory, optionally quoted, or the folder itself copied in Explorer — `TaskContextFields.clipboardFolder`, shared with the setup wizard, `dsn~category-from-folder~3`) fills Folders, and a clipboard of nothing but links that holds OneNote's (`TaskContextFields.clipboardNote`) fills Note; either one then leaves the description empty instead of making the path or link the title.
+A category whose Claude runs on a remote (its `remote:`) gets no clipboard folder (`~1`→`~2`; Oliver, 2026-12-09: "local folder should not be filled if remote task"): the folder is of this machine, and through the Claude folder's fallback it looked like where the remote session would run.
+Switching category adds or drops the clipboard folder while the field holds nothing else.
 
 Tags: windows, linux
 
@@ -1852,7 +1883,7 @@ Needs: impl, utest
 ### The Add-task dialog names the folder a local Claude starts in
 `dsn~task-create-claude-folder~5`
 
-The Folders field (`dsn~task-create-context-fields~1`) looked like the place to say where a local session runs, but it is only the task's context; the session started in the category's directory, and without one `Add local Claude` stayed disabled however many folders were typed (Oliver, 2026-11-28).
+The Folders field (`dsn~task-create-context-fields~2`) looked like the place to say where a local session runs, but it is only the task's context; the session started in the category's directory, and without one `Add local Claude` stayed disabled however many folders were typed (Oliver, 2026-11-28).
 The dialog therefore has its own **Claude folder** field (`add-task-claude-folder`) under the context fields: `Add local Claude` (`dsn~task-create-local~5`) is enabled exactly while it holds a folder (and the agent is Claude), starts the session there and writes it as the new task's `folder:`.
 `Files.createDirectories` makes a folder that does not exist yet, as before.
 
@@ -1860,8 +1891,9 @@ The field suggests a folder from the category (`TaskContextFields.claudeFolder`)
 The description names no folder (`~3`→`~4`; Oliver, 2026-12-02: "Why text to path still added while typing?"): `~2` added a subfolder named after the slugged description, and `~3` dropped it only for folder categories — but in a repository's workspaces root that subfolder was a new, empty directory, neither a clone nor a worktree, so the session started with nothing to work on.
 The suggestion follows the category picked; once the user edits the field, it is theirs.
 Emptied, the field is the category's again (Oliver, 2026-11-30: clearing it disabled `Add local Claude` instead of falling back): it shows the suggestion as its prompt, `Add local Claude` uses that suggestion, and the next change of category fills it in again.
-A category that names no directory suggests the first of the dialog's **Folders** instead, else the first of the category's own folders (`~4`→`~5`; Oliver, 2026-12-04: "just offer local claude and use that folder"): a folder pasted for the task's context is where its Claude is expected to run, and the user had given it once already.
+A category that names no directory and has no `remote:` suggests the first of the dialog's **Folders** instead, else the first of the category's own folders (`~4`→`~5`; Oliver, 2026-12-04: "just offer local claude and use that folder"): a folder pasted for the task's context is where its Claude is expected to run, and the user had given it once already.
 The suggestion follows the Folders field as it is edited, as long as the Claude folder itself is not typed into.
+A remote category takes no such fallback (field report 2026-12-09): a folder of this machine on the clipboard filled the Claude folder of a task whose sessions run on the remote.
 With such a folder the default button is `Add local Claude` too, unless the category has its own `remote:` — before, `Add local Claude` stayed disabled, three Enters made a plain task, and the Claude started later from its placeholder knew nothing of the description (field report 2026-12-04, `dsn~owned-start-sends-description~1`).
 Remote and plain tasks ignore it; without Claude (`dsn~contexts-only~1`) it is hidden.
 
@@ -2500,15 +2532,16 @@ Covers:
 Needs: impl
 
 ### Editor configuration form
-`dsn~task-field-form~7`
+`dsn~task-field-form~8`
 
 A **configure icon button** in the Notes pane header (left of *Revert*, `MDIInterface.TUNE`) puts the **Configuration** pane in front — reopening it when closed, raising its window when popped out — which shows the frontmatter of the open file as a generated key/value form (`ConfigFormPane`, generated and written back by `ConfigForm`), so a task or a category is set up by filling fields instead of hand-writing YAML — the raw YAML stays reachable, as the form's fallback rather than the only way in.
 The form is generated from `FrontmatterCatalog` — one control per key a user hand-edits, grouped into sections — the way the settings dialog is generated from `SettingsCatalog` (`dsn~settings-editor~5`); both render through the shared `FieldForm` (bold section header, label above a full-width control, hover highlight, the field's help as the row tooltip).
 A task file gets the `TASK` catalog, a category's `CONTEXTSWITCHER.md` the `CATEGORY` one.
 The catalog is split over two panes built the same way (`ConfigFormPane`): **Switch actions**, between *Notes* and *Configuration*, holds what a switch opens — `FrontmatterCatalog.SWITCH_ACTION_KEYS`: `intellij`, `intellij.projectPath`, `vscode`, `browser.urls`, `folders`, `pdfs` (`dsn~pdf-viewer-action~1`), `chat`, `note` (labelled *OneNote*), `terminal.tabTitle` (a local Windows Terminal tab, e.g. a shell for `gradlew`), and for a category `desktop`, `completeControl` (local to this machine, like the rest) and `profile` (its environment profile, `dsn~environment-profiles~1`) — and **Configuration** every other field; a form of a single section goes without its section header, the tab names it.
-Each *Local folders* row has a browse button (`DirectoryChooser`, saved at once), and a pasted `file://` URL becomes its path (`TaskContextFields.fromFileUrl`) and on Windows a pasted `/c/…`, `/cygdrive/c/…` or `/mnt/c/…` path is converted to `C:\…` (`ListFieldEditor.windowsPath`); only an insertion of more than one character counts as a paste, so typing a path by hand is left alone.
+Each *Local folders* row has a go-to button opening that folder as a switch does (`ExplorerFolderAction`, disabled for the round-trip), a copy button and a browse button (`DirectoryChooser`, saved at once), and a pasted `file://` URL becomes its path (`TaskContextFields.fromFileUrl`) and on Windows a pasted `/c/…`, `/cygdrive/c/…` or `/mnt/c/…` path is converted to `C:\…` (`ListFieldEditor.windowsPath`); only an insertion of more than one character counts as a paste, so typing a path by hand is left alone.
 A task's empty *Local folders* field shows the category's folders as its hint, since a switch opens those instead (`Task.withCategoryDefaults`).
-Text fields are strings, each with a copy icon button on its right (`~6`→`~7`; a session id or path is copied more often than edited), a checkbox is a flag, a drop-down the fixed sets (`status`), and a list (`tags`, `folders`, `browser.urls`) is a `ListFieldEditor`: a single-line field per entry plus an empty one at the end — typing into it adds the next empty one, Enter moves to the next field — and a trash can, shown while a row is hovered, removing that entry (the queue's delete-on-hover, `dsn~message-queue-ui~31`); `browser.urls` entries read as links (`dsn~browser-url-links~1`).
+Text fields are strings, each with a copy icon button on its right (`~6`→`~7`; a session id or path is copied more often than edited); *OneNote* and *Chat room* also have a go-to button before it, opening the link as a switch does (`~7`→`~8`).
+A text field's buttons stand in the columns of a folder row's — go to, copy, browse, then the trash can — with invisible stand-ins where it has none, so the icons of a pane line up; a checkbox is a flag, a drop-down the fixed sets (`status`), and a list (`tags`, `folders`, `browser.urls`) is a `ListFieldEditor`: a single-line field per entry plus an empty one at the end — typing into it adds the next empty one, Enter moves to the next field — and a trash can, shown while a row is hovered, removing that entry (the queue's delete-on-hover, `dsn~message-queue-ui~31`); `browser.urls` entries read as links (`dsn~browser-url-links~1`).
 The `remote` field is labelled *Host* and is an **editable** drop-down offering the settings' host destinations (`dsn~host-table~1`) — any other destination typed in is kept, blank removes the key; the frontmatter key stays `remote:`, which every task file, the tmux sync and the Android app read.
 A category's *Virtual desktop* field suggests while typing (`Suggestions`): a popup under it lists the desktop names the app knows — this machine's named desktops as the desktop watcher last read them, those the categories name, the active desktop and the fallback desktop (`dsn~fallback-desktop~2`) — matching what is typed, names starting with it first; **Down** opens it on an empty field, picking an entry fills the field, and any other name typed in is kept.
 A refresh icon button beside the field reads the named desktops once more (`WindowsVirtualDesktopFocus.names`, a one-shot `powershell` read that works without the watcher), disabled for the round-trip with the status bar saying how it went, and opens the suggestions with the result — for a desktop created or renamed while the form is open.
@@ -2686,7 +2719,7 @@ The window's title bar holds the app-wide controls (energy saver, browser status
 The title bar is ShellFX's own — a JavaFX `HeaderBar` on an `EXTENDED` stage, with ShellFX's minimize, maximize and close buttons instead of the OS frame's — so the six icons no longer cost a toolbar row of their own (`~2`→`~3`: the window had the OS frame and a main toolbar below it).
 Its close button sends a close request like the OS frame's did, so the confirmation of `dsn~owned-session-close-confirm~1` still comes first.
 The Switch actions and Configuration panes can each pop out into a window of its own and dock back (**Dock back**, closing the window, or dragging its title over the main window).
-`ShellFxHost.Hosted` hands `MainWindow` the one way the editor brings a pane forward: showing Configuration on request (`dsn~task-field-form~7`).
+`ShellFxHost.Hosted` hands `MainWindow` the one way the editor brings a pane forward: showing Configuration on request (`dsn~task-field-form~8`).
 The shell needs JavaFX's `HeaderBar` preview API, so `-Djavafx.enablePreview=true` is in the app's, the packaged app's and `uiTest`'s JVM arguments; ShellFX is a pinned `2.0.0-SNAPSHOT`, and `ShellFxHost` works around its known bugs in place.
 
 Tags: windows, linux
@@ -3137,6 +3170,20 @@ Covers:
 - req~awaits-input-filter~1
 
 Needs: impl
+
+### Legend entries as a dot-colour filter
+`dsn~running-dot-legend-filter~1`
+
+Each legend entry in the status bar (`dsn~task-running-indicator~11`) is clickable: a click toggles its dot class in `MainWindow.legendFilter` and marks the entry with the `:selected` pseudo-class (`main.css` underlines it).
+`MainWindow.rebuildRows` treats a non-empty selection like the awaits-input filter: suspended by a search, it keeps only active tasks whose `TaskListCell.dotClass(dotStatusFor(task))` is selected (OR across entries).
+`updateRunningStatuses` rebuilds the rows while it is on, since a status change alters membership, and the filter button's badge counts it as one narrowing filter.
+
+Tags: windows, linux
+
+Covers:
+- req~running-dot-legend-filter~1
+
+Needs: impl, utest
 
 ### Active-desktop filter
 `dsn~active-desktop-filter~6`
@@ -3965,5 +4012,77 @@ Tags: windows, linux
 
 Covers:
 - req~todo-txt-line~1
+
+Needs: impl, utest
+
+### Docked window
+`dsn~docked-window~1`
+
+A toggle in the title bar (`dock-window-toggle`, `MDIInterface.DOCK_RIGHT`) opens `DockWindow`: a stage of its own, 320 px wide, always on top, over the full height of the work area at the right edge of the screen the main window is on.
+It has no owner, so it stays while the main window is minimized; it closes with the main window, and the app reopens it at the next start when it was left open (Java Preferences `dockWindowShown`).
+With `showOnAllDesktops` the reopening waits for the main window's pin (`dsn~window-desktop-pin~2`), which goes to the process's first top-level window and would otherwise go to the docked window, always on top; each opening of the docked window then runs the pin again, so that it is on every virtual desktop too.
+It lies on top of what is at that edge unless it is pinned (`dsn~docked-window-pin~1`).
+
+The window holds no state; `MainWindow` hands it a `DockWindow.Host` and rebuilds it on every selection and every replacement of the editor buffer.
+From the top:
+
+- the **category** in view (`dock-category`): a press opens the go-to popup of `dsn~category-go-to~2` over the docked window. Unlike a press on a header's name it lands on the task last selected in that category (Java Preferences node `lastTaskByCategory`, written on every task selection), falling back to the header, so the docked window shows a task again;
+- the **task** in view (`dock-task`, a menu button): its menu lists the category's tasks that are not done, the one in view greyed, and a pick selects that task in the main window. The play button beside it (`dock-play`) switches to the task, or into the category while a header is selected, as the list's play does;
+- one **group per application**, in the order and under the names of the *Switch actions* pane (`dsn~switch-action-sections~1`), then *Other windows* for the `windowTitle:` entries (`dsn~switch-by-window-title~1`): `DockThings.groups` of the task's file, or of the category's `CONTEXTSWITCHER.md` while a header is selected. A group the file does not use shows its muted name only and still takes drops.
+
+A **thing** is one list entry, one filled text field or one ticked flag (*Open in IntelliJ*); its row shows a URL's title, else the address without the scheme, and of a path the last segment, with the whole entry as tooltip.
+A click opens it alone: a browser URL through `openInBrowser` (`dsn~browser-url-links~1`), a virtual desktop by focusing it, anything else by running its one switch action, a folder narrowed to itself, as the row menu's *Switch* submenu does (`dsn~switch-submenu~1`).
+The trash can a row shows while hovered removes the entry, empties the field or unticks the flag (`DockThings.remove`).
+Dragged onto another line of its list a line lands in front of it, dropped on the group itself at the end (`DockThings.move`); dragged out of the app it carries its address, path or text.
+
+A **drop** on a group adds to it when it fits (`DockThings.accepts`): a web address to *Browser URLs* or *Chat room*, a path to *Local folders* or *IntelliJ* (which turns the action on), a `.pdf` path to *PDFs*, any link to *OneNote*.
+A drop that does not fit the group under it, or lands beside the groups, goes by its shape (`DockThings.route`): a `.pdf` path to *PDFs*, any other path to *Local folders*, a `matrix.to` link to *Chat room*, an `onenote:` link to *OneNote*, any other web address to *Browser URLs*.
+Files are taken as their paths, a `file://` URL as its path, text line by line; a URL already listed is not added twice, and what nothing takes is named in the status bar.
+
+Every edit goes through the configuration form's `ConfigForm.seeds` and `ConfigForm.merge` over the group's catalog fields, so only the changed keys are patched, in the shapes `dsn~task-field-form~8` writes; it is written into the editor buffer and saved when the editor holds the file, else straight to the file.
+
+Tags: windows, linux
+
+Covers:
+- req~docked-window~1
+
+Needs: impl, utest
+
+### Pinning the docked window
+`dsn~docked-window-pin~1`
+
+A toggle beside the category (`dock-pin`, `MDIInterface.PIN`, Java Preferences `dockWindowPinned`, off at first) makes the docked window keep its strip of the screen to itself, as OneNote's docked window does: maximized windows end beside it.
+Off, the window lies on top of what is at that edge, and a tool such as PowerToys FancyZones can lay the other windows out beside it.
+
+`DockWindow` asks its host to reserve the strip when it is shown pinned and when the pin goes on while it shows, and to give the strip back when it is hidden pinned and when the pin goes off.
+`WindowsAppBar` does that on Windows through `powershell` with inline C#, one round after the other in the order asked for; elsewhere the pin is hidden.
+Reserving finds the window by the process id and the stage's title, registers it as an app bar (`SHAppBarMessage`, `ABM_NEW`), has the shell move a rectangle of the window's visible width at the right edge of its monitor off the taskbar and other bars (`ABM_QUERYPOS`), claims it (`ABM_SETPOS`) and moves the window onto it, the invisible resize border hanging over; the script prints the window handle.
+Giving back is `ABM_REMOVE` with that handle, which also works once the native window is gone; a shutdown hook does it for a strip still reserved as the app exits.
+The window ignores the shell's app-bar notifications, so a taskbar that moves or a resolution that changes shows only after the pin is set again.
+
+Tags: windows
+
+Covers:
+- req~docked-window~1
+
+Needs: impl, utest
+
+### Tabs and windows of no task in the docked window
+`dsn~docked-window-unassigned~1`
+
+Below a divider the docked window lists, scrollable, what is open and belongs to no task.
+Browser tabs come from the extension's tab list (`BrowserTabs.list`), under *Browser* and the title of their browser window: `DockThings.unassignedTabs` keeps the `http(s)` and `file` pages no task matches by `Task.tabUrlMatch`, the rule a loaded page selects its task by (`dsn~browser-tab-selects-task~8`).
+A click on a tab's row brings that tab up.
+The other windows come from `OpenWindows.list`, one `powershell` round with `EnumWindows` and the window filter of `dsn~environment-profile-gather-windows~4` — visible, titled top-level windows, minimized ones and those on other virtual desktops included, without tool windows, owned dialogs, the shell's and the app's own — grouped under their process name.
+`DockThings.unassignedWindows` drops those whose title contains a `windowTitle:` entry of any task or category, compared as the switch-by-window hotkey does (`dsn~switch-by-window-title~1`); while the extension answers, the browsers' own windows are left out, their tabs standing for them.
+Off Windows the list holds tabs only.
+
+A row dragged onto the upper half files it under the task in view: a tab as a `url — title` entry of *Browser URLs*, a window as its title in *Other windows* — after which it leaves the list.
+The list is read when the window opens, by its refresh button (disabled for the round-trip), after a drop, and when the mouse enters the window more than ten seconds after the last read.
+
+Tags: windows, linux
+
+Covers:
+- req~docked-window~1
 
 Needs: impl, utest

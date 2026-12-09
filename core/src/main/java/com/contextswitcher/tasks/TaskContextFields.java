@@ -13,8 +13,8 @@ import org.jspecify.annotations.Nullable;
 
 /// The Add-task dialog's optional context fields — local folders, a note
 /// link and a chat link — read from what the user typed or pasted, and
-/// written into a new task file's frontmatter (`dsn~task-create-context-fields~1`).
-// [impl->dsn~task-create-context-fields~1]
+/// written into a new task file's frontmatter (`dsn~task-create-context-fields~2`).
+// [impl->dsn~task-create-context-fields~2]
 public final class TaskContextFields {
 
     private TaskContextFields() {
@@ -158,9 +158,13 @@ public final class TaskContextFields {
     /// As [#claudeFolder(GroupConfig)], falling back for a category that names
     /// no directory to the first of `taskFolders` (the dialog's Folders
     /// field), else the first of the category's own folders; null when there
-    /// is none of them either.
+    /// is none of them either, and for a category with a `remote`, whose
+    /// sessions run there, not in a folder of this machine.
     // [impl->dsn~task-create-claude-folder~5]
     public static @Nullable String claudeFolder(GroupConfig defaults, List<String> taskFolders) {
+        if (defaults.remote() != null) {
+            return null;
+        }
         String own = claudeFolder(defaults);
         if (own != null) {
             return own;

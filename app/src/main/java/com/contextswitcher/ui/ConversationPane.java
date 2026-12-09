@@ -34,6 +34,7 @@ import org.jabref.chatpane.ChatMessage;
 import org.jabref.chatpane.ChatPane;
 import org.jabref.chatpane.MessageAction;
 import org.jabref.chatpane.MessageLayout;
+import org.jabref.chatpane.CodeToken;
 import org.jabref.chatpane.MessageRenderer;
 import org.jspecify.annotations.Nullable;
 import org.tinylog.Logger;
@@ -97,7 +98,7 @@ final class ConversationPane {
         this.executor = executor;
         this.source = source;
         chat.setMessageLayout(MessageLayout.BUBBLES);
-        chat.setMessageRenderer(MessageRenderer.markdown());
+        chat.setMessageRenderer(MessageRenderer.markdown(ConversationPane::highlight));
         // [impl->dsn~conversation-rendering~4]
         zoomTo(zoom);
         // A wheel notch scrolls a ListView by "lines" where the platform counts in lines (Windows),
@@ -249,6 +250,18 @@ final class ConversationPane {
                 showHint();
             });
         });
+    }
+
+    /// Colours a `diff` block's added and removed lines (style classes
+    /// `token-inserted`, `token-deleted`); other blocks stay plain.
+    // [impl->dsn~conversation-tools~1]
+    static List<CodeToken> highlight(String language, String code) {
+        if (!"diff".equals(language)) {
+            return List.of(CodeToken.plain(code));
+        }
+        return java.util.Arrays.stream(code.split("(?<=\n)"))
+                .map(line -> new CodeToken(line, line.startsWith("+") ? "inserted" : line.startsWith("-") ? "deleted" : null))
+                .toList();
     }
 
     private static List<ChatMessage> chatMessages(List<ClaudeConversation.Message> messages) {
