@@ -3990,7 +3990,7 @@ Needs: impl, utest
 A toggle in the title bar (`dock-window-toggle`, `MDIInterface.DOCK_RIGHT`) opens `DockWindow`: a stage of its own, 320 px wide, always on top, over the full height of the work area at the right edge of the screen the main window is on.
 It has no owner, so it stays while the main window is minimized; it closes with the main window, and the app reopens it at the next start when it was left open (Java Preferences `dockWindowShown`).
 With `showOnAllDesktops` the reopening waits for the main window's pin (`dsn~window-desktop-pin~2`), which goes to the process's first top-level window and would otherwise go to the docked window, always on top; each opening of the docked window then runs the pin again, so that it is on every virtual desktop too.
-It lies on top of what is at that edge: reserving the strip the way OneNote does takes a Windows app bar and is left out until the window has been seen in use.
+It lies on top of what is at that edge unless it is pinned (`dsn~docked-window-pin~1`).
 
 The window holds no state; `MainWindow` hands it a `DockWindow.Host` and rebuilds it on every selection and every replacement of the editor buffer.
 From the top:
@@ -4011,6 +4011,25 @@ Files are taken as their paths, a `file://` URL as its path, text line by line; 
 Every edit goes through the configuration form's `ConfigForm.seeds` and `ConfigForm.merge` over the group's catalog fields, so only the changed keys are patched, in the shapes `dsn~task-field-form~7` writes; it is written into the editor buffer and saved when the editor holds the file, else straight to the file.
 
 Tags: windows, linux
+
+Covers:
+- req~docked-window~1
+
+Needs: impl, utest
+
+### Pinning the docked window
+`dsn~docked-window-pin~1`
+
+A toggle beside the category (`dock-pin`, `MDIInterface.PIN`, Java Preferences `dockWindowPinned`, off at first) makes the docked window keep its strip of the screen to itself, as OneNote's docked window does: maximized windows end beside it.
+Off, the window lies on top of what is at that edge, and a tool such as PowerToys FancyZones can lay the other windows out beside it.
+
+`DockWindow` asks its host to reserve the strip when it is shown pinned and when the pin goes on while it shows, and to give the strip back when it is hidden pinned and when the pin goes off.
+`WindowsAppBar` does that on Windows through `powershell` with inline C#, one round after the other in the order asked for; elsewhere the pin is hidden.
+Reserving finds the window by the process id and the stage's title, registers it as an app bar (`SHAppBarMessage`, `ABM_NEW`), has the shell move a rectangle of the window's visible width at the right edge of its monitor off the taskbar and other bars (`ABM_QUERYPOS`), claims it (`ABM_SETPOS`) and moves the window onto it, the invisible resize border hanging over; the script prints the window handle.
+Giving back is `ABM_REMOVE` with that handle, which also works once the native window is gone; a shutdown hook does it for a strip still reserved as the app exits.
+The window ignores the shell's app-bar notifications, so a taskbar that moves or a resolution that changes shows only after the pin is set again.
+
+Tags: windows
 
 Covers:
 - req~docked-window~1

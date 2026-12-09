@@ -63,6 +63,7 @@ import com.contextswitcher.discovery.LocalClaudeSessions;
 import com.contextswitcher.local.AppUpdate;
 import com.contextswitcher.local.LocalCommandRunner;
 import com.contextswitcher.local.OpenWindows;
+import com.contextswitcher.local.WindowsAppBar;
 import com.contextswitcher.local.WindowsVirtualDesktopFocus;
 import com.contextswitcher.queue.Attachments;
 import com.contextswitcher.queue.ClaudeMode;
@@ -617,6 +618,9 @@ public class MainWindow {
     // [impl->dsn~docked-window~1]
     private @Nullable DockWindow dock;
     private @Nullable ToggleButton dockToggle;
+    /// Reserves the docked window's strip of the screen while it is pinned.
+    // [impl->dsn~docked-window-pin~1]
+    private final WindowsAppBar dockAppBar = new WindowsAppBar(new LocalCommandRunner());
     /// Told each time the docked window opens; set by `Main`, which pins it
     /// to every virtual desktop like the main window.
     private Runnable onDockShown = () -> { };
@@ -8384,6 +8388,12 @@ public class MainWindow {
                 openInBrowser(new Task.UrlEntry(url, null, null), category());
             }
 
+            // [impl->dsn~docked-window-pin~1]
+            @Override
+            public void reserve(boolean on) {
+                dockAppBar.set(DockWindow.TITLE, on);
+            }
+
             @Override
             public void message(String text) {
                 statusBar.message(text);
@@ -9153,7 +9163,7 @@ public class MainWindow {
     /// A flat icon-only `ToggleButton` for the toolbar — the [#iconButton] shape
     /// for a sticky on/off control (group-by-labels).
     // [impl->dsn~task-list-toolbar~3]
-    private static ToggleButton iconToggle(SVG icon, String tooltip) {
+    static ToggleButton iconToggle(SVG icon, String tooltip) {
         SvgNode svg = new SvgNode(icon.path(), 16);
         ToggleButton button = new ToggleButton(null, svg);
         button.getStyleClass().addAll(Styles.BUTTON_ICON, Styles.FLAT, Styles.SMALL);

@@ -30,6 +30,9 @@ The window remembers its geometry across restarts; `showOnAllDesktops` pins it t
 The dock button in the title bar opens a narrow window at the right edge of the screen that stays on top of other windows, like OneNote's *Dock to Desktop*.
 It stays there while the main window is minimized, and comes back at the next start when you left it open.
 
+It lies on top of whatever is at that edge.
+On Windows, the pin at its top right makes it keep that strip of the screen to itself instead, so that maximized windows end beside it.
+
 At its top it names the category and the task in view.
 Click the category to go to another one; the window then shows the task you last worked on there.
 Click the task to pick another task of the category, and the play button beside it to switch to it.
