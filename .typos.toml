@@ -1,0 +1,30 @@
+# Spell check of the whole repository (https://github.com/crate-ci/typos); CI runs it as the `spelling` job.
+# Check: `typos` (or `uvx typos`) prints nothing.
+
+[default]
+extend-ignore-re = [
+    # Commit hashes
+    "\\b[0-9a-f]{7,40}\\b",
+    # Misspellings on purpose: an example of a mistyped key, a quoted file name, an image's file name
+    "folders-windwos",
+    "i-htink-for",
+    "genrator-latex-template",
+]
+
+[default.extend-identifiers]
+PNGs = "PNGs"
+
+[default.extend-words]
+unparseable = "unparseable"
+# "mis-parse", "mis-sizing"
+mis = "mis"
+# PowerShell's `-ine`
+ine = "ine"
+# Java's serialization file suffix
+ser = "ser"
+# German in quotes and test data
+ba = "ba"
+ein = "ein"
+ende = "ende"
+habe = "habe"
+ist = "ist"

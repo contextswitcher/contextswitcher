@@ -49,6 +49,8 @@
 * Prose: Vale with the Google style (`.vale.ini`) checks the README and the guide in `docs/`; a term it does not know goes into `.vale/styles/config/vocabularies/contextswitcher/accept.txt`.
   Check: `vale sync && vale README.md docs/*.md` prints nothing.
   As the lines of a paragraph render as one block, a paragraph holds one topic and rarely more than five sentences.
+* Spelling: `typos` checks every file of the repository (CI job `spelling`); a word it wrongly flags — an identifier, a foreign word, a misspelling on purpose — goes into `.typos.toml`.
+  Check: `typos` (or `uvx typos`) prints nothing.
 * Docs drift: `CONSISTENCY.md` lists what prose must agree with code (spec-id revisions, settings keys, shortcuts, links); `scripts/consistency.sh` runs the mechanical half. Run it when touching README.md or `docs/`.
 * Colors: never hard-code one in code — no `Color.web`/hex strings, no color property in a `setStyle` (Oliver, 2026-09-13).
   Give the node a style class instead: AtlantaFX's own (`Styles.TEXT_MUTED`, `Styles.DANGER`, `Styles.WARNING`, …) or one in `main.css` built on the theme's `-color-*` variables, so every theme — and a live theme switch — recolors it; `MainWindow` adds `main.css` to every window, dialogs included.
