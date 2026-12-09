@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-// [utest->dsn~task-field-form~7]
+// [utest->dsn~task-field-form~8]
 class SuggestionsTest {
 
     private static final List<String> DESKTOPS = List.of("misc", "JabRef", "contextswitcher", "Ref Tools");

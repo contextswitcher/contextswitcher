@@ -50,7 +50,7 @@ import tools.maran.svgnode.SvgNode;
 /// only the keys the user actually changed are patched back into it
 /// ([Frontmatter#set]), so comments, key order, machine-suffixed variants and
 /// keys the app does not know about survive an edit.
-// [impl->dsn~task-field-form~7]
+// [impl->dsn~task-field-form~8]
 final class ConfigForm {
 
     private final List<Field> fields;
@@ -155,6 +155,9 @@ final class ConfigForm {
                             field.key().equals("browser.urls") ? urlActions : null,
                             field.key().equals("folders"));
                     editor.setOnReordered(save);
+                    if (urlActions != null) {
+                        editor.setOnOpenFolder(urlActions::openFolder);
+                    }
                     yield editor;
                 }
                 // [impl->dsn~host-table~1]
@@ -288,10 +291,14 @@ final class ConfigForm {
     /// One field's row, its control in place.
     private Node row(Field field) {
         Region control = controls.get(field.key());
+        // A text field's buttons stand in a list row's columns — go to, copy,
+        // browse, trash can (`ListFieldEditor`) — with invisible stand-ins
+        // where it has none, so the icons of one pane line up.
         Node row = switch (field.type()) {
             case DESKTOP -> FieldForm.row(field.label(), field.help(), control,
-                    desktopRefresh(control), copyButton(control));
-            case STRING, HOST -> FieldForm.row(field.label(), field.help(), control, copyButton(control));
+                    desktopRefresh(control), copyButton(control), placeholder(16), placeholder(14));
+            case STRING, HOST -> FieldForm.row(field.label(), field.help(), control,
+                    goTo(field, control), copyButton(control), placeholder(16), placeholder(14));
             case LIST -> urlActions != null && field.key().equals("browser.urls")
                     ? FieldForm.rowWithCaptionActions(field.label(), field.help(), control,
                             urlButtons((ListFieldEditor) control, urlActions))
@@ -347,6 +354,50 @@ final class ConfigForm {
         return new Node[] {window, sync};
     }
 
+    /// An icon-only button of the form, 16px, taking no focus: leaving the
+    /// form saves it.
+    static Button iconButton(String svgPath, String tooltip) {
+        Button button = new Button(null, new SvgNode(svgPath, 16));
+        button.getStyleClass().addAll(Styles.BUTTON_ICON, Styles.FLAT, Styles.SMALL);
+        button.setFocusTraversable(false);
+        button.setTooltip(new Tooltip(tooltip));
+        return button;
+    }
+
+    /// An invisible button holding the place of a missing one.
+    private static Button placeholder(int size) {
+        Button button = new Button(null, new SvgNode(MDIInterface.TRASH_CAN_OUTLINE.path(), size));
+        button.getStyleClass().addAll(Styles.BUTTON_ICON, Styles.FLAT, Styles.SMALL);
+        button.setVisible(false);
+        return button;
+    }
+
+    /// The go-to button: does what a switch does with the field's value.
+    // [impl->dsn~task-field-form~8]
+    static Button goToButton(Region field, String tooltip) {
+        Button button = iconButton(MDIInterface.ARROW_RIGHT_CIRCLE_OUTLINE.path(), tooltip);
+        if (field.getId() != null) {
+            button.setId(field.getId() + "-go");
+        }
+        return button;
+    }
+
+    /// A link field's (`note`, `chat`) go-to button opening it as a switch
+    /// does; a placeholder for any other field.
+    private Button goTo(Field field, Region control) {
+        if (urlActions == null || !(field.key().equals("note") || field.key().equals("chat"))
+                || !(control instanceof TextField text)) {
+            return placeholder(16);
+        }
+        Button button = goToButton(control, "Open, as a switch does");
+        button.setOnAction(event -> {
+            if (!text.getText().isBlank()) {
+                urlActions.openLink(text.getText().strip());
+            }
+        });
+        return button;
+    }
+
     private static Button captionButton(String id, MDIInterface icon, String tooltip) {
         Button button = new Button(null, new SvgNode(icon.path(), 16));
         button.getStyleClass().addAll(Styles.BUTTON_ICON, Styles.FLAT, Styles.SMALL);
@@ -362,13 +413,12 @@ final class ConfigForm {
     /// suggestions with them. Disabled for the round-trip.
     /// Copies the field's text to the clipboard — a session id or a path is
     /// wanted elsewhere more often than it is edited.
-    // [impl->dsn~task-field-form~7]
-    private static Button copyButton(Region field) {
-        Button copy = new Button(null, new SvgNode(MDITechnology.CONTENT_COPY.path(), 16));
-        copy.getStyleClass().addAll(Styles.BUTTON_ICON, Styles.FLAT, Styles.SMALL);
-        copy.setId(field.getId() + "-copy");
-        copy.setTooltip(new Tooltip("Copy"));
-        copy.setFocusTraversable(false);
+    // [impl->dsn~task-field-form~8]
+    static Button copyButton(Region field) {
+        Button copy = iconButton(MDITechnology.CONTENT_COPY.path(), "Copy");
+        if (field.getId() != null) {
+            copy.setId(field.getId() + "-copy");
+        }
         copy.setOnAction(event -> {
             ClipboardContent content = new ClipboardContent();
             content.putString(field instanceof ComboBox<?> combo

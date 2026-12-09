@@ -1028,7 +1028,7 @@ public class MainWindow {
     private @Nullable Stage stage;
 
     /// The Configuration pane, built by [#show]: the frontmatter form with its
-    /// Raw YAML view (`dsn~task-field-form~7`).
+    /// Raw YAML view (`dsn~task-field-form~8`).
     private List<ConfigFormPane> formPanes = List.of();
     /// Set while a form pane writes its fields into the buffer: the reload
     /// that follows leaves a form the user is in alone (`ConfigFormPane.reload`).
@@ -1598,7 +1598,7 @@ public class MainWindow {
         // [impl->dsn~shell-layout~3]
         // Two panes over one catalog: the switch actions apart, the rest in
         // Configuration. They share the one raw editor.
-        // [impl->dsn~task-field-form~7]
+        // [impl->dsn~task-field-form~8]
         ConfigFormPane switchActions = formPane("switch-actions", FrontmatterCatalog::isSwitchAction);
         switchActions.useSections();
         ConfigFormPane pane = formPane("config", field -> !FrontmatterCatalog.isSwitchAction(field));
@@ -6013,7 +6013,7 @@ public class MainWindow {
     /// desktops as last read, those the categories name, the active one and
     /// the fallback — for the configuration form to suggest, sorted ignoring
     /// case.
-    // [impl->dsn~task-field-form~7]
+    // [impl->dsn~task-field-form~8]
     public List<String> knownDesktops() {
         Set<String> names = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
         SortedSet<String> existing = existingDesktops;
@@ -7477,7 +7477,7 @@ public class MainWindow {
         // The raw YAML shows in one form pane; the other one's form is rebuilt
         // from what was typed there once the focus has settled (a form the
         // focus went into is left alone).
-        // [impl->dsn~task-field-form~7]
+        // [impl->dsn~task-field-form~8]
         configEditor.focusedProperty().addListener((obs, was, focused) -> {
             if (!focused) {
                 Platform.runLater(() -> formPanes.forEach(pane -> pane.reload(false)));
@@ -7591,7 +7591,7 @@ public class MainWindow {
 
     /// A configuration form pane holding the catalog fields `shows` picks; it
     /// writes into the editor buffer and saves.
-    // [impl->dsn~task-field-form~7]
+    // [impl->dsn~task-field-form~8]
     private ConfigFormPane formPane(String id, Predicate<FrontmatterCatalog.Field> shows) {
         ConfigFormPane pane = new ConfigFormPane(id, shows, configEditor, this::editorText,
                 updated -> {
@@ -7622,6 +7622,17 @@ public class MainWindow {
     // [impl->dsn~browser-url-links~1]
     private BrowserUrlActions browserUrlActions() {
         return new BrowserUrlActions() {
+            // [impl->dsn~task-field-form~8]
+            @Override
+            public void openLink(String url) {
+                onOpenUrl.accept(url);
+            }
+
+            @Override
+            public void openFolder(String path, Runnable done) {
+                onOpenFolders.accept(List.of(path), done);
+            }
+
             @Override
             public void open(String line) {
                 String name = editedFileName;
@@ -7698,7 +7709,7 @@ public class MainWindow {
     /// The notes header's configure button: puts the Configuration pane — the
     /// open file's frontmatter as a generated key/value form ([ConfigFormPane]),
     /// raw YAML its fallback — in front, reopening it if it was closed.
-    // [impl->dsn~task-field-form~7]
+    // [impl->dsn~task-field-form~8]
     private void showConfigForm() {
         showConfigurationPane();
     }
@@ -8674,7 +8685,7 @@ public class MainWindow {
 
     /// Installs the one-shot read of this machine's named desktops (null when
     /// it fails) behind the configuration form's desktop refresh button.
-    // [impl->dsn~task-field-form~7]
+    // [impl->dsn~task-field-form~8]
     public void setDesktopNamesReader(Supplier<CompletableFuture<@Nullable SortedSet<String>>> reader) {
         this.desktopNamesReader = reader;
     }
@@ -8682,7 +8693,7 @@ public class MainWindow {
     /// The desktop refresh button's round-trip: reads the named desktops,
     /// records them as [#updateExistingDesktops] would, and completes on the
     /// FX thread with the refreshed [#knownDesktops].
-    // [impl->dsn~task-field-form~7]
+    // [impl->dsn~task-field-form~8]
     private CompletableFuture<List<String>> refreshKnownDesktops() {
         statusBar().message("Reading the virtual desktops …");
         return desktopNamesReader.get()

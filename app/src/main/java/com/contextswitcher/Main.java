@@ -1084,7 +1084,7 @@ public class Main extends Application {
         window.setOnSetupWizard(this::rerunSetupWizard);
         // [impl->dsn~todo-txt-line~1]
         window.setTodoLines(todoTxt::linesFor);
-        // [impl->dsn~task-field-form~7]
+        // [impl->dsn~task-field-form~8]
         window.setDesktopNamesReader(() -> {
             ExecutorService executor = this.actionExecutor;
             return executor == null

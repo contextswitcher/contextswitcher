@@ -39,7 +39,7 @@ import static io.gitlab.fxlabs.testfx.util.FxRobotService.FX_ROBOT;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /// UI automation of the Configuration and Switch actions panes
-/// (`dsn~task-field-form~7`): the notes header's configure button brings
+/// (`dsn~task-field-form~8`): the notes header's configure button brings
 /// Configuration forward, the forms are generated from the field catalog and
 /// pre-filled from the open file, **Raw YAML** shows the same frontmatter as
 /// YAML, and leaving a pane writes back only what changed — comments included.
@@ -49,7 +49,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /// *Windows Terminal tab folder* at the first of them.
 ///
 /// Needs a display: `gradlew :app:uiTest` on a desktop, `just uitest` headless.
-// [utest->dsn~task-field-form~7]
+// [utest->dsn~task-field-form~8]
 // [utest->dsn~switch-action-sections~1]
 @Tag("ui")
 @TestFxApplication(EditorFieldFormUiTest.TestApp.class)
@@ -175,7 +175,7 @@ class EditorFieldFormUiTest {
         awaitFocused(awaitControl(TextField.class, "field-chat"), "chat field");
         TextField folder = awaitControl(TextField.class, "field-folders-0");
         onFx(() -> {
-            ((ButtonBase) folder.getParent().getChildrenUnmodifiable().get(1)).fire();
+            ((ButtonBase) folder.getParent().getChildrenUnmodifiable().getLast()).fire();
             return null;
         });
         leavePanes();

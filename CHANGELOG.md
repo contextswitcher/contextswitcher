@@ -11,6 +11,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 ### Added
 
 - A docked window, opened from the title bar, stays on top at the right edge of the screen: it names the category and the task in view, lists what the task opens per application — click to open, drag to reorder, drop a link, file or folder to add, trash can to remove — and below that the browser tabs and windows that belong to no task, to drag up.
+- In *Switch actions*, each *Local folders* entry and the *OneNote* and *Chat room* fields have a go-to button that opens them as a switch does, and every row's go-to, copy and browse buttons stand in the same columns.
 
 ### Fixed
 

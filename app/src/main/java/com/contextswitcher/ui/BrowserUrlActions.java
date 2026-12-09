@@ -3,7 +3,8 @@ package com.contextswitcher.ui;
 import java.util.List;
 import java.util.function.Consumer;
 
-/// What a *Browser URLs* field does beyond holding text; [MainWindow] answers,
+/// What a *Browser URLs* field — and a link or folder field's go-to button —
+/// does beyond holding text; [MainWindow] answers,
 /// status messages included. Every answer arrives on the FX thread.
 // [impl->dsn~browser-url-links~1]
 interface BrowserUrlActions {
@@ -23,4 +24,13 @@ interface BrowserUrlActions {
     /// Answers with `lines` in the browser's tab order, or unchanged if it
     /// cannot be had.
     void inTabOrder(List<String> lines, Consumer<List<String>> answer);
+
+    /// Opens a `note:` or `chat:` link as a switch does.
+    default void openLink(String url) {
+    }
+
+    /// Opens a local folder as a switch does, then runs `done`.
+    default void openFolder(String path, Runnable done) {
+        done.run();
+    }
 }
