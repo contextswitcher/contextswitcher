@@ -50,7 +50,7 @@ import tools.maran.svgnode.SvgNode;
 /// only the keys the user actually changed are patched back into it
 /// ([Frontmatter#set]), so comments, key order, machine-suffixed variants and
 /// keys the app does not know about survive an edit.
-// [impl->dsn~task-field-form~8]
+// [impl->dsn~task-field-form~9]
 final class ConfigForm {
 
     private final List<Field> fields;
@@ -373,7 +373,7 @@ final class ConfigForm {
     }
 
     /// The go-to button: does what a switch does with the field's value.
-    // [impl->dsn~task-field-form~8]
+    // [impl->dsn~task-field-form~9]
     static Button goToButton(Region field, String tooltip) {
         Button button = iconButton(MDIInterface.ARROW_RIGHT_CIRCLE_OUTLINE.path(), tooltip);
         if (field.getId() != null) {
@@ -383,16 +383,26 @@ final class ConfigForm {
     }
 
     /// A link field's (`note`, `chat`) go-to button opening it as a switch
-    /// does; a placeholder for any other field.
+    /// does, a local directory field's (`claude.cwd`, `terminal.folder`)
+    /// opening it in the file manager like a *Local folders* entry; a
+    /// placeholder for any other field.
     private Button goTo(Field field, Region control) {
-        if (urlActions == null || !(field.key().equals("note") || field.key().equals("chat"))
-                || !(control instanceof TextField text)) {
+        boolean link = field.key().equals("note") || field.key().equals("chat");
+        boolean directory = field.key().equals("claude.cwd") || field.key().equals("terminal.folder");
+        if (urlActions == null || !(link || directory) || !(control instanceof TextField text)) {
             return placeholder(16);
         }
-        Button button = goToButton(control, "Open, as a switch does");
+        Button button = goToButton(control, link ? "Open, as a switch does" : "Open this directory in the file manager");
         button.setOnAction(event -> {
-            if (!text.getText().isBlank()) {
-                urlActions.openLink(text.getText().strip());
+            String value = text.getText().strip();
+            if (value.isEmpty()) {
+                return;
+            }
+            if (link) {
+                urlActions.openLink(value);
+            } else {
+                button.setDisable(true);
+                urlActions.openFolder(value, () -> button.setDisable(false));
             }
         });
         return button;
@@ -413,7 +423,7 @@ final class ConfigForm {
     /// suggestions with them. Disabled for the round-trip.
     /// Copies the field's text to the clipboard — a session id or a path is
     /// wanted elsewhere more often than it is edited.
-    // [impl->dsn~task-field-form~8]
+    // [impl->dsn~task-field-form~9]
     static Button copyButton(Region field) {
         Button copy = iconButton(MDITechnology.CONTENT_COPY.path(), "Copy");
         if (field.getId() != null) {

@@ -12,6 +12,16 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 - The *Conversation* lane has a *Jump to bottom* button, and shows Claude's greyed-out prompt suggestion with an *Accept suggestion* button.
 
+## [Unreleased]
+
+### Added
+
+- In the configuration form, *Claude directory* and *Windows Terminal starting directory* have a go-to button that opens the directory in the file manager, like a *Local folders* entry.
+
+### Changed
+
+- *Windows Terminal tab folder* is now *Windows Terminal starting directory*, the term Windows Terminal uses.
+
 ## [2026-12-09] - 2026-12-09
 
 ### Added

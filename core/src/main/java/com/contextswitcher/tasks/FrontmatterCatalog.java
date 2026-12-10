@@ -18,7 +18,7 @@ import org.jspecify.annotations.Nullable;
 /// `storedTabs`) and the
 /// machine-suffixed variants (`folders-windows`) stay out of the form and are
 /// edited — untouched by it — in the raw YAML.
-// [impl->dsn~task-field-form~8]
+// [impl->dsn~task-field-form~9]
 public final class FrontmatterCatalog {
 
     /// How a field's value is rendered as a form control and read back.
@@ -157,14 +157,14 @@ public final class FrontmatterCatalog {
                     "Focuses a local Windows Terminal tab on every switch, e.g. a shell for gradlew."),
             new Field("terminal.tabTitle", "Windows Terminal tab", "Switch actions", Type.STRING,
                     "The tab's title, pinned via \"Rename Tab\"; empty means the task's title."),
-            new Field("terminal.folder", "Windows Terminal tab folder", "Switch actions", Type.STRING,
+            new Field("terminal.folder", "Windows Terminal starting directory", "Switch actions", Type.STRING,
                     "Where the tab is reopened when it is gone, e.g. after a reboot; "
                             + "empty means the first local folder."));
 
     /// The keys the **Switch actions** pane shows, in both catalogs: what a
     /// switch to the task (or into the category) opens. The Configuration pane
     /// shows every other field.
-    // [impl->dsn~task-field-form~8]
+    // [impl->dsn~task-field-form~9]
     public static final Set<String> SWITCH_ACTION_KEYS =
             Set.of("intellij", "intellij.projectPath", "vscode", "browser.urls", "folders", "pdfs", "chat", "note",
                     "terminal", "terminal.tabTitle", "terminal.folder",
@@ -258,7 +258,7 @@ public final class FrontmatterCatalog {
                     "Focuses a local Windows Terminal tab on every switch to a task without its own."),
             new Field("terminal.tabTitle", "Windows Terminal tab", "Defaults for its tasks", Type.STRING,
                     "The tab's title; empty means each task's title, a task's own tab wins."),
-            new Field("terminal.folder", "Windows Terminal tab folder", "Defaults for its tasks",
+            new Field("terminal.folder", "Windows Terminal starting directory", "Defaults for its tasks",
                     Type.STRING,
                     "Where the tab is reopened when it is gone, e.g. after a reboot; "
                             + "empty means the first local folder."),
