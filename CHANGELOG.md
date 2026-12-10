@@ -6,6 +6,31 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions are release dates ([CalVer](https://calver.org/), `YYYY-MM-DD`), tagged `v<date>` on GitHub.
 Changes collect under *Unreleased* until the next morning's automatic release turns them into that day's version.
 
+## [2026-12-10] - 2026-12-10
+
+### Added
+
+- `Ctrl+E` opens a search popup, as in OneNote: it searches as you type and lists the matching categories, tasks and chat messages; the find field stays as it is.
+- URLs and DOIs are links in the *Conversation* lane and in the queue's text boxes (there: hover, then `Ctrl`+click).
+- URLs printed without `https://`, such as `platform.claude.com/settings/keys`, are links in the terminal.
+- In the *Conversation* lane, a reply of Claude's that is only a command and its output shows the command's first line and `…`; a click on `…` shows it whole.
+- The *Conversation* lane has a *Jump to bottom* button, and shows Claude's greyed-out prompt suggestion with an *Accept suggestion* button.
+- In the configuration form, *Claude directory* and *Windows Terminal starting directory* have a go-to button that opens the directory in the file manager, like a *Local directories* entry.
+- DOIs in the terminal (such as `10.1109/2.161279`) are links to doi.org, on desktop and Android.
+
+### Changed
+
+- The app and the guide say *directory* instead of *folder* throughout (*Local directories*, *Claude directory*, *Windows Terminal starting directory*, the `directory` status chip); the *Folder* grouping is called *Category*; a new [glossary](https://contextswitcher.github.io/contextswitcher/glossary/) fixes the terms. The task-file keys follow: `directories:`, `directory:` and `terminal.directory` replace `folders:`, `folder:` and `terminal.folder`; files with the old keys still load, and the configuration form switches a field to the new key when it saves it.
+- The *Conversation* lane's edit diffs color only the words that changed, as `git diff --word-diff` does, and an edit touching two distant spots no longer shows everything between them as changed.
+
+### Fixed
+
+- In the *Add task* dialog, `Tab` in the description and *Local directories* fields moves to the next field instead of typing a tab character.
+- The go-to button of the *OneNote* field opens the desktop app, not the web page, when both links of OneNote's *Copy Link to Page* are pasted into it.
+- Opening a link to a page that is already open in a browser window on another desktop switches to that desktop, instead of only closing the new tab. A page that a task lists opens a second time instead, so the desktop stays. Update the browser extension to 0.9.5 for it.
+- With *Show active desktop only* on, Back and Forward in the task-list toolbar (and `Alt+←`/`Alt+→`) switch to the desktop of a task visited on another desktop, instead of doing nothing visible.
+- Opening a task's OneNote page (a switch, or *Start* on its OneNote entry) opens it in a new OneNote window on the current desktop when that desktop has none, instead of jumping to a OneNote window on another desktop.
+
 ## [2026-12-09] - 2026-12-09
 
 ### Added
@@ -699,6 +724,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 - *Restart to update* in the "What's new" window works while "Checking remote …" is still running.
 - "Review comments sync" no longer queues qodo findings with a stack of repeated "The issue below was found during a code review…" lines: the preamble is stripped again now that qodo writes its headings without `##`.
 
+[2026-12-10]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-09...v2026-12-10
 [2026-12-09]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-07...v2026-12-09
 [2026-12-07]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-05...v2026-12-07
 [2026-12-05]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-04...v2026-12-05

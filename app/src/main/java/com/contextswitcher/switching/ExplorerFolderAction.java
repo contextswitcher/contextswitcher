@@ -23,7 +23,7 @@ public class ExplorerFolderAction implements SwitchAction {
 
     @Override
     public String name() {
-        return "folder";
+        return "directory";
     }
 
     @Override
@@ -46,7 +46,7 @@ public class ExplorerFolderAction implements SwitchAction {
 
     private ActionResult open(List<String> folders, boolean keepAppInFront) {
         if (folders.isEmpty()) {
-            return ActionResult.failure("folder not configured");
+            return ActionResult.failure("directory not configured");
         }
         // Every folder is attempted even after one fails — the others are
         // independent windows, and the detail names the ones that did not open.
@@ -61,7 +61,7 @@ public class ExplorerFolderAction implements SwitchAction {
         }
         if (failed.isEmpty()) {
             return ActionResult.success(folders.size() == 1 ? lastDetail
-                    : "%d folders: %s".formatted(folders.size(), String.join(", ", folders)));
+                    : "%d directories: %s".formatted(folders.size(), String.join(", ", folders)));
         }
         return ActionResult.failure(failed.size() == folders.size() && folders.size() == 1
                 ? lastDetail

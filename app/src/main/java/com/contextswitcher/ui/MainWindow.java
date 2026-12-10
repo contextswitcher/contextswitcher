@@ -858,11 +858,11 @@ public class MainWindow {
     private static final Preferences PREFERENCES = Preferences.userNodeForPackage(MainWindow.class);
 
     /// How many task visits the Back/Forward trail keeps.
-    // [impl->dsn~task-history-navigation~2]
+    // [impl->dsn~task-history-navigation~3]
     private static final int HISTORY_LIMIT = 50;
     // ponytail: a fixed 1 s guess at "desktop switch then browser focus";
     // raise it if a field log shows the two events further apart.
-    // [impl->dsn~task-history-navigation~2]
+    // [impl->dsn~task-history-navigation~3]
     private static final long TRANSIENT_VISIT_NANOS = 1_000_000_000L;
     private static final String LAST_IMPORT_HOST = "lastImportHost";
     /// The jump popup's recent categories, newest first, one per line.
@@ -889,7 +889,7 @@ public class MainWindow {
     // [impl->dsn~pr-status-grouping~1]
     // [impl->dsn~activity-grouping~1]
     private enum Grouping {
-        FOLDER("Folder"), LABELS("Labels"), PR_STATUS("PR status"), ACTIVITY("Last update");
+        FOLDER("Category"), LABELS("Labels"), PR_STATUS("PR status"), ACTIVITY("Last update");
 
         private final String label;
 
@@ -1033,7 +1033,7 @@ public class MainWindow {
     private @Nullable Stage stage;
 
     /// The Configuration pane, built by [#show]: the frontmatter form with its
-    /// Raw YAML view (`dsn~task-field-form~8`).
+    /// Raw YAML view (`dsn~task-field-form~9`).
     private List<ConfigFormPane> formPanes = List.of();
     /// Set while a form pane writes its fields into the buffer: the reload
     /// that follows leaves a form the user is in alone (`ConfigFormPane.reload`).
@@ -1125,7 +1125,7 @@ public class MainWindow {
     /// currently stands: the browser-style Back/Forward history of the task
     /// list, so a task can be returned to without hunting for its row after a
     /// sort or a concurrent update moved it.
-    // [impl->dsn~task-history-navigation~2]
+    // [impl->dsn~task-history-navigation~3]
     private final List<String> history = new ArrayList<>();
     private int historyIndex = -1;
     /// When the newest trail entry was appended; set back by
@@ -1628,7 +1628,7 @@ public class MainWindow {
         // [impl->dsn~shell-layout~3]
         // Two panes over one catalog: the switch actions apart, the rest in
         // Configuration. They share the one raw editor.
-        // [impl->dsn~task-field-form~8]
+        // [impl->dsn~task-field-form~9]
         ConfigFormPane switchActions = formPane("switch-actions", FrontmatterCatalog::isSwitchAction);
         switchActions.useSections();
         ConfigFormPane pane = formPane("config", field -> !FrontmatterCatalog.isSwitchAction(field));
@@ -1659,7 +1659,7 @@ public class MainWindow {
         // browser and file manager uses. Capture-phase like Ctrl+F above, for
         // the same reason: the terminal pane would otherwise forward them as
         // an escape sequence before an accelerator ever fired.
-        // [impl->dsn~task-history-navigation~2]
+        // [impl->dsn~task-history-navigation~3]
         KeyCombination back = new KeyCodeCombination(KeyCode.LEFT, KeyCombination.ALT_DOWN);
         KeyCombination forward = new KeyCodeCombination(KeyCode.RIGHT, KeyCombination.ALT_DOWN);
         // Ctrl+T opens "Add task" for the selected category, like the add
@@ -1672,6 +1672,10 @@ public class MainWindow {
         // others (the terminal loses ^J, which Enter sends anyway).
         // [impl->dsn~category-jump~3]
         KeyCombination jumpKeys = new KeyCodeCombination(KeyCode.J, KeyCombination.SHORTCUT_DOWN);
+        // Ctrl+E opens the search popup, as in OneNote; capture-phase like the
+        // others (the terminal loses end-of-line, ^E).
+        // [impl->dsn~quick-search~1]
+        KeyCombination quickSearchKeys = new KeyCodeCombination(KeyCode.E, KeyCombination.SHORTCUT_DOWN);
         // F2 renames the task under the mouse pointer; with the pointer
         // elsewhere, F2 stays the terminal's. Deferred like Ctrl+T.
         // [impl->dsn~task-rename-title~3]
@@ -1697,6 +1701,9 @@ public class MainWindow {
                 event.consume();
             } else if (jumpKeys.match(event)) {
                 openCategoryJump(true);
+                event.consume();
+            } else if (quickSearchKeys.match(event)) {
+                openQuickSearch();
                 event.consume();
             }
         });
@@ -2043,6 +2050,127 @@ public class MainWindow {
                         }
                     }
                 }));
+    }
+
+    /// Opens the `Ctrl+E` search popup at the window's top: a field searched
+    /// as you type, the matching categories, tasks and chat messages under
+    /// their headings. Up/Down move, Enter or a click goes there — a category
+    /// like the header name's Go to, a task or a message selects its task.
+    /// The rows are computed on the find bar's worker, as the messages are
+    /// read from disk; a newer keystroke drops an older result.
+    // [impl->dsn~quick-search~1]
+    private void openQuickSearch() {
+        ListView<Object> list = taskList;
+        if (list == null || list.getScene() == null) {
+            return;
+        }
+        Window window = list.getScene().getWindow();
+        TextField field = new TextField();
+        field.setId("quick-search-field");
+        field.setPromptText("Search categories, tasks and messages…");
+        ListView<QuickSearch.Row> choices = new ListView<>();
+        choices.setId("quick-search-list");
+        choices.setPrefHeight(420);
+        choices.setCellFactory(view -> new ListCell<>() {
+            @Override
+            protected void updateItem(QuickSearch.@Nullable Row row, boolean empty) {
+                super.updateItem(row, empty);
+                boolean header = !empty && row != null && row.kind() == QuickSearch.Kind.HEADER;
+                setDisable(header);
+                getStyleClass().remove(Styles.TEXT_CAPTION);
+                if (empty || row == null) {
+                    setText(null);
+                    setGraphic(null);
+                    return;
+                }
+                if (header) {
+                    getStyleClass().add(Styles.TEXT_CAPTION);
+                }
+                setText(row.detail().isEmpty() ? row.text() : null);
+                if (row.detail().isEmpty()) {
+                    setGraphic(null);
+                } else {
+                    Label text = new Label(row.text());
+                    Label detail = new Label(row.detail());
+                    detail.getStyleClass().add(Styles.TEXT_MUTED);
+                    detail.setMinWidth(Region.USE_PREF_SIZE);
+                    Region gap = new Region();
+                    HBox.setHgrow(gap, Priority.ALWAYS);
+                    setGraphic(new HBox(8, text, gap, detail));
+                }
+            }
+        });
+        VBox box = new VBox(4, field, choices);
+        box.getStyleClass().add("category-jump");
+        box.setPadding(new Insets(6));
+        double width = Math.min(640, window.getWidth() - 16);
+        box.setPrefWidth(width);
+        Popup popup = new Popup();
+        popup.setAutoHide(true);
+        popup.getContent().add(box);
+        popup.getScene().getStylesheets().setAll(list.getScene().getStylesheets());
+
+        AtomicInteger generation = new AtomicInteger();
+        field.textProperty().addListener((observable, before, query) -> {
+            int mine = generation.incrementAndGet();
+            List<String> categories = List.copyOf(folders);
+            List<TaskEntry> snapshot = List.copyOf(entries);
+            searchExecutor.execute(() -> {
+                if (generation.get() != mine) {
+                    return;
+                }
+                List<QuickSearch.Row> rows = QuickSearch.rows(categories, snapshot, query, this::messageTextFor);
+                Platform.runLater(() -> {
+                    if (generation.get() == mine) {
+                        choices.getItems().setAll(rows);
+                        selectQuickSearchRow(choices, 0, 1);
+                    }
+                });
+            });
+        });
+        Runnable go = () -> {
+            QuickSearch.Row row = choices.getSelectionModel().getSelectedItem();
+            if (row == null || row.kind() == QuickSearch.Kind.HEADER) {
+                return;
+            }
+            if (row.kind() == QuickSearch.Kind.CATEGORY) {
+                jumpToCategory(popup, new CategoryJump.Row(row.target(), false), false, false);
+                return;
+            }
+            popup.hide();
+            selectTask(row.target());
+            list.requestFocus();
+        };
+        field.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+            int at = choices.getSelectionModel().getSelectedIndex();
+            switch (event.getCode()) {
+                case DOWN -> selectQuickSearchRow(choices, at + 1, 1);
+                case UP -> selectQuickSearchRow(choices, at - 1, -1);
+                case ENTER -> go.run();
+                case ESCAPE -> popup.hide();
+                default -> {
+                    return;
+                }
+            }
+            event.consume();
+        });
+        choices.setOnMouseClicked(event -> go.run());
+
+        popup.show(window, window.getX() + (window.getWidth() - width) / 2, window.getY() + 40);
+        field.requestFocus();
+    }
+
+    /// Selects the first non-heading row from `index` on in direction `step`.
+    // [impl->dsn~quick-search~1]
+    private static void selectQuickSearchRow(ListView<QuickSearch.Row> choices, int index, int step) {
+        List<QuickSearch.Row> rows = choices.getItems();
+        for (int i = index; i >= 0 && i < rows.size(); i += step) {
+            if (rows.get(i).kind() != QuickSearch.Kind.HEADER) {
+                choices.getSelectionModel().select(i);
+                choices.scrollTo(Math.max(0, i - 1));
+                return;
+            }
+        }
     }
 
     /// The jump popup's recent categories, newest first.
@@ -2627,6 +2755,20 @@ public class MainWindow {
     /// away on Fork — the creation runs in the background, and `source`
     /// stays the task shown ([TaskForker], `dsn~task-fork~1`).
     // [impl->dsn~task-fork~1]
+    /// Tab (Shift+Tab) in a form's text area moves to the next (previous)
+    /// field instead of typing a tab character.
+    // [impl->dsn~task-create-ui~15]
+    static void tabMovesFocus(TextArea area) {
+        area.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+            if (event.getCode() == KeyCode.TAB && !event.isControlDown()
+                    && !event.isAltDown() && !event.isMetaDown()) {
+                event.consume();
+                area.requestFocusTraversal(event.isShiftDown()
+                        ? javafx.scene.TraversalDirection.PREVIOUS : javafx.scene.TraversalDirection.NEXT);
+            }
+        });
+    }
+
     private void openForkDialog(Task source) {
         Dialog<ButtonType> dialog = new Dialog<>();
         dialog.initOwner(dialogOwner());
@@ -3565,7 +3707,7 @@ public class MainWindow {
                 // [impl->dsn~current-category-highlight~3]
                 markCurrentGroup(loaded.group());
                 previewedTask = loaded.task();
-                // [impl->dsn~task-history-navigation~2]
+                // [impl->dsn~task-history-navigation~3]
                 recordHistory(loaded.id());
                 // No poller tick arrives while the energy saver is on, so
                 // the task the user just opened asks for one itself.
@@ -4035,6 +4177,7 @@ public class MainWindow {
         field.setId("add-task-description");
         field.setWrapText(true);
         field.setPrefRowCount(3);
+        tabMovesFocus(field);
         // The queue boxes' attachment affordances (file drop, image paste):
         // the markers travel with the description and upload on the prompt
         // send like any queued message.
@@ -4073,6 +4216,7 @@ public class MainWindow {
         foldersField.setId("add-task-folders");
         foldersField.setPrefRowCount(2);
         foldersField.setMinHeight(Region.USE_PREF_SIZE);
+        tabMovesFocus(foldersField);
         // A clipboard folder is of this machine: a category whose Claude runs
         // on a remote does not get it, and switching category adds or drops
         // it while the field still holds just that. [impl->dsn~task-create-context-fields~2]
@@ -4125,7 +4269,7 @@ public class MainWindow {
         Runnable updateInherited = () -> {
             String picked = categoryBox.getValue() == null ? "" : categoryBox.getValue();
             List<String> folders = groupDefaults(picked).folders();
-            foldersField.setPromptText(folders.isEmpty() ? "Local folders, one per line"
+            foldersField.setPromptText(folders.isEmpty() ? "Local directories, one per line"
                     : "From the category: " + String.join("\n", folders));
             String note = groupNoteUrl(picked);
             noteField.setPromptText(note == null ? "OneNote page link (onenote:…)" : "From the category: " + note);
@@ -4137,7 +4281,7 @@ public class MainWindow {
         GridPane contextGrid = new GridPane();
         contextGrid.setHgap(6);
         contextGrid.setVgap(4);
-        contextGrid.addRow(0, new Label("Folders:"), foldersField);
+        contextGrid.addRow(0, new Label("Directories:"), foldersField);
         contextGrid.addRow(1, new Label("Note:"), noteField);
         contextGrid.add(noteHint, 1, 2);
         contextGrid.addRow(3, new Label("Chat:"), chatField);
@@ -4147,7 +4291,7 @@ public class MainWindow {
         // [impl->dsn~task-create-claude-folder~5]
         TextField claudeFolderField = new TextField();
         claudeFolderField.setId("add-task-claude-folder");
-        claudeFolderField.setPromptText("Folder a local Claude starts in");
+        claudeFolderField.setPromptText("Directory a local Claude starts in");
         boolean[] claudeFolderTyped = {false};
         boolean[] claudeFolderFilling = {false};
         // Emptied, the field is the category's again: it shows and uses the
@@ -4169,7 +4313,7 @@ public class MainWindow {
         };
         Runnable suggestClaudeFolder = () -> {
             String suggested = suggestedClaudeFolder.get();
-            claudeFolderField.setPromptText(suggested.isEmpty() ? "Folder a local Claude starts in" : suggested);
+            claudeFolderField.setPromptText(suggested.isEmpty() ? "Directory a local Claude starts in" : suggested);
             if (claudeFolderTyped[0]) {
                 return;
             }
@@ -4180,7 +4324,7 @@ public class MainWindow {
         suggestClaudeFolder.run();
         categoryBox.valueProperty().addListener((obs, old, value) -> suggestClaudeFolder.run());
         foldersField.textProperty().addListener((obs, old, value) -> suggestClaudeFolder.run());
-        Label claudeFolderLabel = new Label("Claude folder:");
+        Label claudeFolderLabel = new Label("Claude directory:");
         contextGrid.addRow(4, claudeFolderLabel, claudeFolderField);
         noteHint.getStyleClass().add(Styles.TEXT_MUTED);
         noteHint.setWrapText(true);
@@ -4326,7 +4470,7 @@ public class MainWindow {
             // ponytail: local sessions start `claude` (or, on Windows, a shell) only; teach LocalClaudeLauncher the agent's start line when wanted.
             boolean local = agent.isClaude() || agent == Agent.SHELL && localShells;
             localHint.setText(agent == Agent.SHELL && localShells
-                    ? (claudeFolder.isEmpty() ? "Add local shell needs a folder — type one or a Folder."
+                    ? (claudeFolder.isEmpty() ? "Add local shell needs a directory — type one into Claude directory or Directories."
                             : "Local shell opens the picked Windows Terminal profile in \"" + claudeFolder
                                     + "\", hosted by this app's terminal pane.")
                     : !local
@@ -4337,7 +4481,7 @@ public class MainWindow {
                                     + "\", hosted by this app's terminal pane."
                             : "Local Claude opens a tmux window in \"" + claudeFolder
                                     + "\"; attach with tmux attach -t 0.")
-                    : "Add local Claude needs a Claude folder — type one or a Folder, or set"
+                    : "Add local Claude needs a Claude directory — type one, or one into Directories, or set"
                             + " workspacesRoot/workdir (and no remote) in the category's CS config.");
             remoteButton.setDisable(remote == null);
             localButton.setDisable(claudeFolder.isEmpty() || !local);
@@ -5867,11 +6011,11 @@ public class MainWindow {
     /// `CLAUDE.md` from the appended template, keeping one that is there.
     // [impl->dsn~category-from-folder~3]
     static String folderSetupDescription(String folder, String group, @Nullable String firstMessage) {
-        String description = ("Set up the folder %s (the current directory) as the workspace of %s. "
+        String description = ("Set up the directory %s (the current one) as the workspace of %s. "
                 + "It is not a git repository and has no remote — it may be synced by a cloud drive "
                 + "such as OneDrive — so do not run git init. Write a CLAUDE.md into it from the "
                 + "template at the end of this prompt: replace every <placeholder> with the real "
-                + "value, describe the contents from what the folder actually holds, and delete the "
+                + "value, describe the contents from what the directory actually holds, and delete the "
                 + "sections that do not apply. If a CLAUDE.md is there already, keep it and add only "
                 + "what it lacks.").formatted(folder, group);
         return firstMessage == null || firstMessage.isBlank()
@@ -5888,7 +6032,7 @@ public class MainWindow {
     private void renameGroup(String group) {
         TextInputDialog dialog = Alerts.owned(dialogOwner(), new TextInputDialog(group));
         dialog.setTitle("Rename group");
-        dialog.setHeaderText("Renames the project folder; task ids follow the new path.");
+        dialog.setHeaderText("Renames the project directory; task ids follow the new path.");
         dialog.setContentText("Name");
         dialog.showAndWait().map(TaskFileParser::slug)
                 .filter(name -> !name.isEmpty() && !name.equals(group))
@@ -6063,7 +6207,7 @@ public class MainWindow {
     /// desktops as last read, those the categories name, the active one and
     /// the fallback — for the configuration form to suggest, sorted ignoring
     /// case.
-    // [impl->dsn~task-field-form~8]
+    // [impl->dsn~task-field-form~9]
     public List<String> knownDesktops() {
         Set<String> names = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
         SortedSet<String> existing = existingDesktops;
@@ -7527,7 +7671,7 @@ public class MainWindow {
         // The raw YAML shows in one form pane; the other one's form is rebuilt
         // from what was typed there once the focus has settled (a form the
         // focus went into is left alone).
-        // [impl->dsn~task-field-form~8]
+        // [impl->dsn~task-field-form~9]
         configEditor.focusedProperty().addListener((obs, was, focused) -> {
             if (!focused) {
                 Platform.runLater(() -> formPanes.forEach(pane -> pane.reload(false)));
@@ -7641,7 +7785,7 @@ public class MainWindow {
 
     /// A configuration form pane holding the catalog fields `shows` picks; it
     /// writes into the editor buffer and saves.
-    // [impl->dsn~task-field-form~8]
+    // [impl->dsn~task-field-form~9]
     private ConfigFormPane formPane(String id, Predicate<FrontmatterCatalog.Field> shows) {
         ConfigFormPane pane = new ConfigFormPane(id, shows, configEditor, this::editorText,
                 updated -> {
@@ -7672,7 +7816,7 @@ public class MainWindow {
     // [impl->dsn~browser-url-links~1]
     private BrowserUrlActions browserUrlActions() {
         return new BrowserUrlActions() {
-            // [impl->dsn~task-field-form~8]
+            // [impl->dsn~task-field-form~9]
             @Override
             public void openLink(String url) {
                 onOpenUrl.accept(url);
@@ -7759,7 +7903,7 @@ public class MainWindow {
     /// The notes header's configure button: puts the Configuration pane — the
     /// open file's frontmatter as a generated key/value form ([ConfigFormPane]),
     /// raw YAML its fallback — in front, reopening it if it was closed.
-    // [impl->dsn~task-field-form~8]
+    // [impl->dsn~task-field-form~9]
     private void showConfigForm() {
         showConfigurationPane();
     }
@@ -7898,7 +8042,7 @@ public class MainWindow {
         MenuButton sort = sortButton();
         MenuButton groupBy = groupingButton();
 
-        // [impl->dsn~task-history-navigation~2]
+        // [impl->dsn~task-history-navigation~3]
         Button back = iconButton(MDIInterface.ARROW_LEFT,
                 "Back to the previously selected task (Alt+\u2190)");
         back.setOnAction(event -> navigateHistory(-1));
@@ -7916,7 +8060,7 @@ public class MainWindow {
         // The occasional list-wide actions share one "more" menu, so the bar
         // keeps to what is read or clicked all day.
         MenuItem openTasksDir = tooltipMenuItem("Open tasks directory",
-                "Open the folder holding the task files in the file manager.");
+                "Open the directory holding the task files in the file manager.");
         openTasksDir.setOnAction(event -> onOpenTasksDir.run());
 
         // [impl->dsn~tmux-restart-running~1]
@@ -8378,7 +8522,7 @@ public class MainWindow {
             public void open(DockThings.Group group, DockThings.Thing thing) {
                 String category = category();
                 String action = switch (group.title()) {
-                    case "Local folders" -> "folder";
+                    case "Local directories" -> "directory";
                     case "PDFs" -> "pdf";
                     case "IntelliJ" -> "intellij";
                     case "VS Code" -> "vscode";
@@ -8396,7 +8540,7 @@ public class MainWindow {
                     Task task = previewedTask;
                     Task effective = switchTargets.apply(task != null ? task
                             : Task.forCategory(category, groupDefaults(category).remote())).task();
-                    onSwitchOnly.accept(action.equals("folder")
+                    onSwitchOnly.accept(action.equals("directory")
                             ? effective.withOnly(List.of(thing.line()), effective.browser()) : effective,
                             Set.of(action));
                 }
@@ -8743,7 +8887,7 @@ public class MainWindow {
 
     /// Installs the one-shot read of this machine's named desktops (null when
     /// it fails) behind the configuration form's desktop refresh button.
-    // [impl->dsn~task-field-form~8]
+    // [impl->dsn~task-field-form~9]
     public void setDesktopNamesReader(Supplier<CompletableFuture<@Nullable SortedSet<String>>> reader) {
         this.desktopNamesReader = reader;
     }
@@ -8751,7 +8895,7 @@ public class MainWindow {
     /// The desktop refresh button's round-trip: reads the named desktops,
     /// records them as [#updateExistingDesktops] would, and completes on the
     /// FX thread with the refreshed [#knownDesktops].
-    // [impl->dsn~task-field-form~8]
+    // [impl->dsn~task-field-form~9]
     private CompletableFuture<List<String>> refreshKnownDesktops() {
         statusBar().message("Reading the virtual desktops …");
         return desktopNamesReader.get()
@@ -9304,7 +9448,7 @@ public class MainWindow {
     /// row rebuild re-selects the same task), and any other task truncates the
     /// forward branch. Called from the selection listener, so a step taken by
     /// [#navigateHistory] lands on the cursor it just moved and is ignored.
-    // [impl->dsn~task-history-navigation~2]
+    // [impl->dsn~task-history-navigation~3]
     private void recordHistory(String taskId) {
         if (historyIndex >= 0 && history.get(historyIndex).equals(taskId)) {
             return;
@@ -9341,7 +9485,7 @@ public class MainWindow {
     /// the task found there. Entries whose task no longer exists (deleted or
     /// renamed since the visit) are dropped first, so Back never lands on
     /// nothing.
-    // [impl->dsn~task-history-navigation~2]
+    // [impl->dsn~task-history-navigation~3]
     private void navigateHistory(int step) {
         for (int i = history.size() - 1; i >= 0; i--) {
             String id = history.get(i);
@@ -9361,12 +9505,28 @@ public class MainWindow {
         historyIndex = target;
         lastRecordedNanos = System.nanoTime() - TRANSIENT_VISIT_NANOS;
         updateHistoryButtons();
-        selectTask(history.get(target));
+        String id = history.get(target);
+        // The trail spans desktops, the narrowed list does not: a task from
+        // another desktop has no row here, so `selectTask` left it pending
+        // and every click looked dead while the cursor walked on (field
+        // report 2026-12-10). Go to its desktop first, as a search hit off
+        // the desktop does. Remembering it as that desktop's last task makes
+        // the switch's own re-selection land on it, and the pending id makes
+        // the rebuild select it straight away, so no other task is recorded
+        // in between and the forward branch survives.
+        String desktop = activeDesktopOnly ? groupDesktop(groupOf(id)) : null;
+        if (desktop != null && !desktop.equalsIgnoreCase(activeDesktop)) {
+            rememberLastTask(desktop, id);
+            selectTask(id);
+            onFocusDesktop.accept(desktop, () -> { });
+            updateActiveDesktop(desktop);
+        }
+        selectTask(id);
     }
 
     /// Greys out Back at the oldest visit and Forward at the newest — the
     /// trail's ends, which is the only feedback the two icons can give.
-    // [impl->dsn~task-history-navigation~2]
+    // [impl->dsn~task-history-navigation~3]
     private void updateHistoryButtons() {
         if (backButton != null) {
             backButton.setDisable(historyIndex <= 0);

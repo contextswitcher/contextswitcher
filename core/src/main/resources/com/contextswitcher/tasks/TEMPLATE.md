@@ -23,8 +23,8 @@ intellij:
 browser:
   urls:
     - https://github.com/JabRef/jabref/pull/12345
-# Focus (or open) local folders in File Explorer when switching (optional)
-# folders:
+# Focus (or open) local directories in File Explorer when switching (optional)
+# directories:
 #   - C:\Users\me\nextcloud\SE2
 # Open this note when switching (optional). Use the onenote:… link form so the
 # OneNote desktop app opens (the onedrive.live.com web URL opens the browser).
@@ -36,13 +36,13 @@ browser:
 # "Thesis weekly sync | Microsoft Teams". One text or a list (optional); a
 # category's windowTitle: counts only when no task's matches.
 # windowTitle: Thesis weekly sync
-# The intellij:, browser:, and folders: sections above default to the
+# The intellij:, browser:, and directories: sections above default to the
 # category's (the group's CONTEXTSWITCHER.md); a section set here wins.
 # Any key can be scoped to one machine by suffixing it with this computer's
 # name or its OS — the most specific one wins:
-# folders-windows:
+# directories-windows:
 #   - C:\Users\me\nextcloud\SE2
-# folders-devbox:
+# directories-devbox:
 #   - /data/koppor/se2
 # Share this task with sync groups (configured from the toolbar's sync-groups
 # button; set via right-click › Sync groups). Only title, tags, browser, chat,

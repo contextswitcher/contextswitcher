@@ -204,6 +204,12 @@ async function connect() {
       resolve({ ok: false, detail: "connection to ContextSwitcher lost", stored: [] });
       pendingMoves.delete(id);
     }
+    // Nobody is left to say whether a duplicate stays: it closes, as it does
+    // without the app. [impl->dsn~browser-no-duplicate-tab~3]
+    for (const [id, resolve] of pendingDuplicates) {
+      resolve({ keep: false });
+      pendingDuplicates.delete(id);
+    }
     notifyPopup();
     scheduleReconnect();
   };
@@ -253,6 +259,15 @@ async function handleCommand(message) {
     const resolve = pendingMoves.get(message.id);
     if (resolve) {
       pendingMoves.delete(message.id);
+      resolve(message);
+    }
+    return null;
+  }
+  if (message.type === "duplicate-tab-result") {
+    // The app's answer to a question of ours: no reply. [impl->dsn~browser-no-duplicate-tab~3]
+    const resolve = pendingDuplicates.get(message.id);
+    if (resolve) {
+      pendingDuplicates.delete(message.id);
       resolve(message);
     }
     return null;
@@ -799,11 +814,55 @@ toolbar.setBadgeTextColor({ color: "#FFFFFF" });
 // history and stays.
 // ponytail: exact URL only — a sub-path or fragment of an open page still opens;
 // widen to isSameOrSubUrl if that turns out to duplicate too.
-// [impl->dsn~browser-no-duplicate-tab~1]
+// [impl->dsn~browser-no-duplicate-tab~3]
 const freshTabs = new Set();
 
 browser.tabs.onCreated.addListener((tab) => freshTabs.add(tab.id));
 browser.tabs.onRemoved.addListener((tabId) => freshTabs.delete(tabId));
+
+// The surviving tab's window may sit on another virtual desktop, where the
+// browser's own windows.update does not bring it into view: the new tab
+// closed and nothing else happened (field report 2026-12-10). The app raises
+// that window where it is, by its caption (the active tab's title), and the
+// OS switches to its desktop. A tab of the same window is in view already.
+// [impl->dsn~browser-no-duplicate-tab~3]
+function raiseWindow(closed, shown) {
+  if (closed.windowId === shown.windowId || !shown.title || !isConnected()) {
+    return;
+  }
+  socket.send(JSON.stringify({ type: "raise-window", title: shown.title }));
+}
+
+// A page some task lists is where that task's work happens: following it to
+// another virtual desktop would pull the user out of what they are doing, so
+// such a duplicate stays open where it was asked for (OK 2026-12-10, an
+// experiment on the way to task-based working). Only the app knows the tasks
+// and the desktops, so it is asked, naming the older tab's window by its
+// caption (its active tab's title). True when the app says the new tab stays;
+// no app, no answer in time, or the same window: false, the duplicate closes.
+// [impl->dsn~browser-no-duplicate-tab~3]
+const pendingDuplicates = new Map();
+const DUPLICATE_TIMEOUT_MS = 5000;
+
+async function keepDuplicate(tab, older) {
+  if (tab.windowId === older.windowId || !isConnected()) {
+    return false;
+  }
+  const [front] = await browser.tabs.query({ windowId: older.windowId, active: true });
+  const id = crypto.randomUUID();
+  const answer = await new Promise((resolve) => {
+    pendingDuplicates.set(id, resolve);
+    setTimeout(() => {
+      if (pendingDuplicates.delete(id)) {
+        resolve({ keep: false });
+      }
+    }, DUPLICATE_TIMEOUT_MS);
+    socket.send(JSON.stringify({
+      type: "duplicate-tab", id, url: tab.url, windowTitle: (front && front.title) || "",
+    }));
+  });
+  return answer.keep === true;
+}
 
 // True when the tab was a duplicate and has been closed.
 async function closeIfDuplicate(tab) {
@@ -820,9 +879,13 @@ async function closeIfDuplicate(tab) {
     return false;
   }
   try {
+    if (tab.active && await keepDuplicate(tab, older)) {
+      return false;
+    }
     if (tab.active) {
-      await browser.tabs.update(older.id, { active: true });
+      const shown = await browser.tabs.update(older.id, { active: true });
       await browser.windows.update(older.windowId, { focused: true });
+      raiseWindow(tab, shown || older);
     }
     await browser.tabs.remove(tab.id);
     return true;

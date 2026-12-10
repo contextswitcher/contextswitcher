@@ -15,7 +15,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /// The configuration form's two pure halves: the seeds it fills its controls
 /// from, and the merge that writes the edited values back. No display needed —
 /// the robot test drives the dialog itself.
-// [utest->dsn~task-field-form~8]
+// [utest->dsn~task-field-form~9]
 class ConfigFormMergeTest {
 
     private static final String TASK = """
@@ -180,18 +180,19 @@ class ConfigFormMergeTest {
         assertThat(Frontmatter.parse(flat).get("desktop")).isEqualTo("jabref");
     }
 
-    /// The `folders` list subsumes the single-directory `folder:` a local
-    /// category seeds: it is shown as the list, and writing the list drops it.
+    /// The `directories` list subsumes the old single `folder:` scalar: it is
+    /// shown as the list, and writing the list drops it.
+    // [utest->dsn~directory-keys~1]
     @Test
     void theLegacyFolderScalarIsShownAndReplacedByTheList() {
-        assertThat(ConfigForm.seeds(FrontmatterCatalog.CATEGORY, CATEGORY).get("folders"))
+        assertThat(ConfigForm.seeds(FrontmatterCatalog.CATEGORY, CATEGORY).get("directories"))
                 .isEqualTo(List.of("/data/koppor/jabref"));
 
         String out = merge(FrontmatterCatalog.CATEGORY, CATEGORY,
-                Map.of("folders", List.of("/data/koppor/a", "/data/koppor/b")));
+                Map.of("directories", List.of("/data/koppor/a", "/data/koppor/b")));
         Map<String, Object> data = Frontmatter.parse(out);
-        assertThat(data.get("folders")).isEqualTo(List.of("/data/koppor/a", "/data/koppor/b"));
-        assertThat(data).doesNotContainKey("folder");
+        assertThat(data.get("directories")).isEqualTo(List.of("/data/koppor/a", "/data/koppor/b"));
+        assertThat(data).doesNotContainKeys("folder", "folders");
     }
 
     /// The title is optional: a blank one drops the key (the task then shows
@@ -217,6 +218,19 @@ class ConfigFormMergeTest {
 
     /// Merges `changes` (field key → the control's value) over the file's own
     /// seeds, the way the dialog reads a form the user only partly touched.
+    /// An old `terminal.folder` shows as the starting directory and turns
+    /// into `terminal.directory` once the form writes the section.
+    // [utest->dsn~directory-keys~1]
+    @Test
+    void theOldTerminalFolderBecomesTerminalDirectory() {
+        String file = "---\ntitle: T\nterminal:\n  folder: C:\\old\n---\n";
+        assertThat(ConfigForm.seeds(FrontmatterCatalog.TASK, file).get("terminal.directory")).isEqualTo("C:\\old");
+
+        Map<String, Object> data = Frontmatter.parse(merge(FrontmatterCatalog.TASK, file,
+                Map.of("terminal.directory", "C:\\new")));
+        assertThat(data.get("terminal")).isEqualTo(Map.of("directory", "C:\\new"));
+    }
+
     private static String merge(List<Field> fields, String content, Map<String, Object> changes) {
         Map<String, Object> values = new LinkedHashMap<>(ConfigForm.seeds(fields, content));
         values.putAll(changes);

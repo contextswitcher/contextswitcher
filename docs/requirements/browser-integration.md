@@ -62,9 +62,11 @@ Covers:
 Needs: dsn
 
 ### No second tab for an open page
-`req~browser-no-duplicate-tab~1`
+`req~browser-no-duplicate-tab~3`
 
 Opening a page in a new tab while another tab already shows exactly that address closes the new tab again and focuses the existing one instead, so the existing tab — the one already sitting in its task's tab group — is not joined by a duplicate.
+The existing tab is shown where it is: when its window sits on another virtual desktop, the view switches to that desktop, since the user asked for the page and would otherwise see the new tab vanish and nothing else (`~1`→`~2`, field report 2026-12-10).
+A page that a task lists is the exception: when its existing tab sits on another virtual desktop, the new tab stays open and the view stays where it is, since following the page would pull the user out of what they are doing and into that task (`~2`→`~3`, OK 2026-12-10, an experiment on the way to task-based working).
 A tab opened in the background is closed without pulling the user to the existing one.
 A tab that navigates to such a page after its first page is left alone, since closing it would lose its history.
 
@@ -628,19 +630,36 @@ Covers:
 Needs: impl, utest
 
 ### Duplicate tab closing
-`dsn~browser-no-duplicate-tab~1`
+`dsn~browser-no-duplicate-tab~3`
 
 Both extensions remember every tab id `tabs.onCreated` reports (dropped on `tabs.onRemoved`).
 The first `tabs.onUpdated` URL change of such a tab to an `http`/`https` address consumes the mark; when another tab's URL equals it exactly, the extension activates that tab and focuses its window — only if the new tab is active — and removes the new one.
 That runs before the `tab-activated` report of the same event, so the app hears of the surviving tab (through its `onActivated`) and never of the closed one.
-Ceilings: exact URL only, so a sub-path or fragment of an open page still opens a tab; a Chrome service worker restart forgets the marks of tabs created before it.
+The first address a tab reports is the one its redirects end at, so a link that leads to an open page through a redirect (a `doi.org` link to the publisher's page) is such a duplicate too.
+
+The browser's `windows.update({focused: true})` does not bring a window on another virtual desktop into view: the new tab closed, the surviving one stayed out of sight, and the click looked as if it had done nothing (`~1`→`~2`, field report 2026-12-10, a `doi.org` link whose Springer page was open on another desktop).
+When the surviving tab is in another window than the closed one, the extension therefore also sends an unsolicited `{"type":"raise-window","title":…}` with the surviving tab's title, which the window's caption contains.
+`ExtensionServer` honours it on every connection that passed `hello` — the window belongs to the browser that asks, which need not be the driven one — and `Main` runs `BrowserWindowFocus.raiseWhereItIs` for that browser.
+Its script finds the window by caption as `focus` does, but calls `CsMv.Front` alone instead of `CsMv.Focus`: the window is not moved to the desktop in view first, so bringing it to the foreground makes Windows switch to its desktop.
+That is the opposite of a task switch, which brings the task's windows here (`dsn~window-move-here~2`, `dsn~switch-tabs-to-current-desktop~1`), on purpose: there the user asked for a task on the desktop they are on, here for a page that lives elsewhere.
+
+Whether a duplicate closes at all is the app's call when the older tab is in another window, since only the app knows the tasks and the desktops (`~2`→`~3`, OK 2026-12-10).
+Before touching either tab, the extension asks `{"type":"duplicate-tab","id":…,"url":…,"windowTitle":…}`, `windowTitle` being the title of the active tab of the older tab's window, which that window's caption contains.
+`ExtensionServer` hands it to `Main` for every connection that passed `hello` and answers `{"type":"duplicate-tab-result","id":…,"keep":…}`.
+`keep` is true when a loaded task lists the URL (`Task.tabUrlMatch`, the same test as the count badge of `dsn~browser-tab-context-count~2`) and `BrowserWindowFocus.onCurrentDesktop` finds no window with that caption among the browser windows on the desktop in view.
+The first test runs on the FX thread and answers at once for a page no task lists; only a task's page costs the `powershell` call.
+On `keep` the extension leaves both tabs alone and reports the new one as any other tab, so its task gets selected.
+Otherwise, and after 5 s without an answer, on a closed connection, or with the desktop unknown, the duplicate closes as described above.
+A background tab and a duplicate in the older tab's own window are not asked about: neither takes the user anywhere.
+
+Ceilings: exact URL only, so a sub-path or fragment of an open page still opens a tab; a Chrome service worker restart forgets the marks of tabs created before it; without the app connected, or without `powershell`, the surviving window is raised only as far as the browser itself manages, and a task's page is closed like any other.
 
 Tags: windows, linux
 
 Covers:
-- req~browser-no-duplicate-tab~1
+- req~browser-no-duplicate-tab~3
 
-Needs: impl
+Needs: impl, utest
 
 ### Tab context count
 `dsn~browser-tab-context-count~2`

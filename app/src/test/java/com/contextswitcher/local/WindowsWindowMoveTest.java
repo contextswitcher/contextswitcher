@@ -21,6 +21,17 @@ class WindowsWindowMoveTest {
                 .contains("BringAppHere('it''s', '')");
     }
 
+    // [utest->dsn~onenote-window-here~1]
+    @Test
+    void oneNoteScriptOpensTheLinkInANewWindowOnlyWithNoneHere() {
+        String script = WindowsWindowMove.oneNoteScript("onenote:https://x/it's.one#Page");
+        assertThat(script)
+                .contains("[CsMv]::Windows('ONENOTE', 'Framework::CFrame')")
+                .contains("$app.NavigateToUrl('onenote:https://x/it''s.one#Page', $true)");
+        assertThat(script.indexOf("if (Raise-Here) { Write-Output 'here'"))
+                .isLessThan(script.indexOf("NavigateToUrl"));
+    }
+
     @Test
     void commandIsAnEncodedPowershellInvocation() {
         var command = WindowsWindowMove.appCommand("ONENOTE", "Framework::CFrame");

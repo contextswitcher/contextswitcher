@@ -211,7 +211,7 @@ public class LocalFolderFocus {
             return new FocusResult(true, out.isBlank() ? "opened \"%s\"".formatted(folder) : out);
         }
         if (result.exitCode() == 2) {
-            return new FocusResult(false, "folder not found: \"%s\"".formatted(folder));
+            return new FocusResult(false, "directory not found: \"%s\"".formatted(folder));
         }
         String detail = result.stderr().isBlank()
                 ? "powershell exit " + result.exitCode()
@@ -231,7 +231,7 @@ public class LocalFolderFocus {
             return new FocusResult(false, "not a path: \"%s\"".formatted(folder));
         }
         if (!Files.isDirectory(path)) {
-            return new FocusResult(false, "folder not found: \"%s\"".formatted(folder));
+            return new FocusResult(false, "directory not found: \"%s\"".formatted(folder));
         }
         if (!Desktop.isDesktopSupported() || !Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) {
             return new FocusResult(false, "no file manager on this desktop");

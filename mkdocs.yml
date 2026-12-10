@@ -56,6 +56,7 @@ nav:
       - backup.md
       - android.md
       - troubleshooting.md
+      - glossary.md
   - Project:
       - background.md
       - manual-test.md

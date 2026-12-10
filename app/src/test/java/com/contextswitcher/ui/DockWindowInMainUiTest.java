@@ -88,7 +88,7 @@ class DockWindowInMainUiTest {
         assertThat(UiTestSupport.truncatedTexts(category.getScene().getRoot())).isEmpty();
 
         // The trash can of the folder's row writes the task file.
-        HBox folder = dockNode(".dock-thing-field-folders");
+        HBox folder = dockNode(".dock-thing-field-directories");
         Platform.runLater(() -> ((Button) folder.getChildren().getLast()).fire());
         Path file = UiTestSupport.tasksDir.resolve("alpha").resolve("one.md");
         awaitPresent(() -> {

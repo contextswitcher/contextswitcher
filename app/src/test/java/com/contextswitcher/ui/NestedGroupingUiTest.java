@@ -21,8 +21,8 @@ import org.junit.jupiter.api.Test;
 import static com.contextswitcher.ui.UiTestSupport.awaitPresent;
 import static io.gitlab.fxlabs.testfx.util.FxRobotService.FX_ROBOT;
 
-/// Ticking "Folder" and "Labels" together nests the label headers inside the
-/// category; unticking "Folder" again is the plain label view
+/// Ticking "Category" and "Labels" together nests the label headers inside the
+/// category; unticking "Category" again is the plain label view
 /// (`dsn~nested-grouping~2`).
 // [utest->dsn~nested-grouping~2]
 @Tag("ui")
@@ -48,11 +48,11 @@ class NestedGroupingUiTest {
                         "[nest-work]", "nest-work/nest-plain", "{prio1@1}", "nest-work/nest-prio"));
             }, "prio1 nested in nest-work, the untagged task first");
 
-            click("Folder");
+            click("Category");
             await(list, () -> rowNames(list).contains("{prio1@0}")
                     && !rowNames(list).contains("[nest-work]"), "the plain label view");
         } finally {
-            click("Folder");
+            click("Category");
             click("Labels");
             UiTestSupport.clearStoredFilters();
         }
@@ -71,7 +71,7 @@ class NestedGroupingUiTest {
         try {
             await(list, () -> rowNames(list).contains("act-work/act-old"), "the tasks to load");
             click("Last update");
-            click("Folder");
+            click("Category");
             await(list, () -> {
                 List<String> names = rowNames(list);
                 int today = names.indexOf("{today@0}");
@@ -81,7 +81,7 @@ class NestedGroupingUiTest {
                         && names.indexOf("act-work/act-old") > older;
             }, "act-new under today, act-old under older");
         } finally {
-            click("Folder");
+            click("Category");
             click("Last update");
             UiTestSupport.clearStoredFilters();
         }
@@ -96,8 +96,8 @@ class NestedGroupingUiTest {
         try {
             await(list, () -> rowNames(list).contains("ord-work/ord-new"), "the task to load");
             click("Last update");
-            click("Folder");
-            click("Folder");
+            click("Category");
+            click("Category");
             await(list, () -> {
                 List<String> names = rowNames(list);
                 int today = names.indexOf("{today@0}");

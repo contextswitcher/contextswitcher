@@ -44,7 +44,7 @@ Accept it once by running `claude --dangerously-skip-permissions` in any interac
 The change applies on Save, without a restart, and the embedded terminal follows: Everforest under the `everforest` themes, a plain black or white terminal under all others.
 
 The terminal's colors stop at ANSI 0–15, so a **remote** program that emits 24-bit color keeps its own — a Claude Code session in a dark theme stays dark on a light mirror, and no local setting can change that.
-Fix it on the remote by giving Claude Code a matching theme: copy the two files from [koppor/everforest-configurations](https://github.com/koppor/everforest-configurations/tree/main/claude-code) into `~/.claude/themes/` there, restart it once (Claude Code only watches that folder if it existed at startup), and pick the theme with `/theme`.
+Fix it on the remote by giving Claude Code a matching theme: copy the two files from [koppor/everforest-configurations](https://github.com/koppor/everforest-configurations/tree/main/claude-code) into `~/.claude/themes/` there, restart it once (Claude Code only watches that directory if it existed at startup), and pick the theme with `/theme`.
 
 ## Environment profiles and the connected screens
 

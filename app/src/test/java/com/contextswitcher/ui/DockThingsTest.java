@@ -49,7 +49,7 @@ class DockThingsTest {
     @Test
     void groupsListWhatTheFileSetsPerApplication() {
         assertThat(DockThings.groups(TASK, false)).extracting(Group::title)
-                .containsExactly("IntelliJ", "VS Code", "Browser URLs", "Local folders", "PDFs", "Chat room",
+                .containsExactly("IntelliJ", "VS Code", "Browser URLs", "Local directories", "PDFs", "Chat room",
                         "OneNote", "Windows Terminal", DockThings.OTHER_WINDOWS);
         assertThat(lines(TASK, "Browser URLs"))
                 .containsExactly("https://example.org/pr/1 — The PR", "https://example.org/wiki");
@@ -57,7 +57,7 @@ class DockThingsTest {
         assertThat(lines(TASK, "PDFs")).isEmpty();
         assertThat(group(TASK, "Browser URLs").things()).extracting(Thing::label)
                 .containsExactly("The PR", "example.org/wiki");
-        assertThat(group(TASK, "Local folders").things()).extracting(Thing::label).containsExactly("notes");
+        assertThat(group(TASK, "Local directories").things()).extracting(Thing::label).containsExactly("notes");
     }
 
     @Test
@@ -99,8 +99,8 @@ class DockThingsTest {
         // A path is no browser URL.
         assertThat(DockThings.add(TASK, group(TASK, "Browser URLs"), "/data/other")).isEqualTo(TASK);
 
-        assertThat(lines(DockThings.add(TASK, group(TASK, "Local folders"), "file:///data/My%20Docs"),
-                "Local folders")).containsExactly("/data/notes", "/data/My Docs");
+        assertThat(lines(DockThings.add(TASK, group(TASK, "Local directories"), "file:///data/My%20Docs"),
+                "Local directories")).containsExactly("/data/notes", "/data/My Docs");
         assertThat(lines(DockThings.add(TASK, group(TASK, "PDFs"), "C:\\papers\\main.pdf"), "PDFs"))
                 .containsExactly("C:\\papers\\main.pdf");
         assertThat(lines(DockThings.add(TASK, group(TASK, DockThings.OTHER_WINDOWS), "Weekly sync | Teams"),
@@ -124,7 +124,7 @@ class DockThingsTest {
                 .isEqualTo("Chat room");
         assertThat(DockThings.route(groups, "onenote:https://d.docs.live.net/x")).extracting(Group::title)
                 .isEqualTo("OneNote");
-        assertThat(DockThings.route(groups, "C:\\git\\repo")).extracting(Group::title).isEqualTo("Local folders");
+        assertThat(DockThings.route(groups, "C:\\git\\repo")).extracting(Group::title).isEqualTo("Local directories");
         assertThat(DockThings.route(groups, "/data/paper/main.PDF")).extracting(Group::title).isEqualTo("PDFs");
         assertThat(DockThings.route(groups, "just some words")).isNull();
     }
@@ -134,9 +134,9 @@ class DockThingsTest {
         String config = "---\ndesktop: jabref\nfolder: /data/jabref\n---\n";
 
         assertThat(DockThings.groups(config, true)).extracting(Group::title)
-                .contains("Virtual desktop", "Environment profile", "Local folders", DockThings.OTHER_WINDOWS);
+                .contains("Virtual desktop", "Environment profile", "Local directories", DockThings.OTHER_WINDOWS);
         Group folders = DockThings.groups(config, true).stream()
-                .filter(group -> group.title().equals("Local folders")).findFirst().orElseThrow();
+                .filter(group -> group.title().equals("Local directories")).findFirst().orElseThrow();
         assertThat(folders.things()).extracting(Thing::line).containsExactly("/data/jabref");
     }
 

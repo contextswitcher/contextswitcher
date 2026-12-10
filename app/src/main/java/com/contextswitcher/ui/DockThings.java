@@ -181,7 +181,7 @@ final class DockThings {
         boolean web = text.matches("(?i)https?://\\S.*");
         String key = switch (group.title()) {
             case "Browser URLs" -> web ? "browser.urls" : null;
-            case "Local folders" -> isPath(text) ? "folders" : null;
+            case "Local directories" -> isPath(text) ? "directories" : null;
             case "PDFs" -> isPath(text) && text.toLowerCase(Locale.ROOT).endsWith(".pdf") ? "pdfs" : null;
             case "IntelliJ" -> isPath(text) ? "intellij.projectPath" : null;
             case "Chat room" -> web ? "chat" : null;
@@ -199,7 +199,7 @@ final class DockThings {
     static @Nullable Group route(List<Group> groups, String value) {
         String text = TaskContextFields.fromFileUrl(value.strip());
         String lower = text.toLowerCase(Locale.ROOT);
-        String title = isPath(text) ? (lower.endsWith(".pdf") ? "PDFs" : "Local folders")
+        String title = isPath(text) ? (lower.endsWith(".pdf") ? "PDFs" : "Local directories")
                 : lower.startsWith("https://matrix.to/") ? "Chat room"
                 : lower.startsWith("onenote:") ? "OneNote"
                 : "Browser URLs";

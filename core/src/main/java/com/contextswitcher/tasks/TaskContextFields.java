@@ -180,7 +180,7 @@ public final class TaskContextFields {
     /// of this machine means nothing on the other one the task directory is
     /// synchronised with; plain `folders` when the host name is unknown.
     public static String foldersKey(String host) {
-        return host.isBlank() ? "folders" : "folders-" + host.strip().toLowerCase(Locale.ROOT);
+        return host.isBlank() ? "directories" : "directories-" + host.strip().toLowerCase(Locale.ROOT);
     }
 
     /// `content` with the filled fields written into its frontmatter: the

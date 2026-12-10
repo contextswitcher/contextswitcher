@@ -84,7 +84,7 @@ class CategoryFoldersButtonUiTest {
         String message = await(() -> FX_ROBOT.selectNodes(Labeled.class).fromAll()
                 .map(Labeled::getText)
                 .filter(text -> text != null
-                        && (text.startsWith("Folders: ") || text.startsWith("Cannot open folders: ")))
+                        && (text.startsWith("Directories: ") || text.startsWith("Cannot open directories: ")))
                 .findFirst(), "the status-bar outcome");
         assertThat(message).isNotBlank();
         await(() -> openFolders.isDisabled() ? Optional.empty() : Optional.of(true),

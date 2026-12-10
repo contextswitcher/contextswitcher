@@ -52,6 +52,8 @@ class ExtensionServerIntegrationTest {
     private final class FakeExtension extends WebSocketClient {
         private final String token;
         private final String client;
+        /// Everything the server sent, for tests of its answers.
+        final java.util.concurrent.BlockingQueue<String> received = new java.util.concurrent.LinkedBlockingQueue<>();
 
         FakeExtension(String origin, String token) {
             this(origin, token, "test");
@@ -72,6 +74,7 @@ class ExtensionServerIntegrationTest {
 
         @Override
         public void onMessage(String message) {
+            received.add(message);
             String id = message.replaceAll(".*\"id\":\"([^\"]+)\".*", "$1");
             send("{\"type\":\"result\",\"id\":\"" + id + "\",\"ok\":true,\"detail\":\"focused existing tab\"}");
         }
@@ -215,6 +218,54 @@ class ExtensionServerIntegrationTest {
             Thread.sleep(10);
         }
         assertThat(server.connectedBrowser()).isEqualTo(expected);
+    }
+
+    /// The window to raise after a closed duplicate belongs to the browser
+    /// that asked, which need not be the driven one.
+    // [utest->dsn~browser-no-duplicate-tab~3]
+    @Test
+    void raiseWindowReachesTheHandlerWithTheAskingBrowser() throws Exception {
+        java.util.concurrent.atomic.AtomicReference<String> received = new java.util.concurrent.atomic.AtomicReference<>();
+        server.setRaiseWindowHandler((title, browser) -> received.set(browser + ": " + title));
+        server.prefer(Browser.FIREFOX);
+        FakeExtension firefox = new FakeExtension("moz-extension://test", TOKEN, "firefox");
+        assertThat(firefox.connectBlocking(5, TimeUnit.SECONDS)).isTrue();
+        awaitAuthenticated();
+        FakeExtension chrome = new FakeExtension("chrome-extension://test", TOKEN, "chrome");
+        assertThat(chrome.connectBlocking(5, TimeUnit.SECONDS)).isTrue();
+        for (int i = 0; i < 500 && server.connectedBrowsers().size() < 2; i++) {
+            Thread.sleep(10);
+        }
+
+        chrome.send("{\"type\":\"raise-window\",\"title\":\"Springer Nature Link\"}");
+
+        for (int i = 0; i < 500 && received.get() == null; i++) {
+            Thread.sleep(10);
+        }
+        assertThat(received.get()).isEqualTo(Browser.CHROME + ": Springer Nature Link");
+        firefox.closeBlocking();
+        chrome.closeBlocking();
+    }
+
+    /// The app's verdict on a duplicate tab goes back to the browser that
+    /// asked, under the id it sent.
+    // [utest->dsn~browser-no-duplicate-tab~3]
+    @Test
+    void duplicateTabIsAnsweredWithTheHandlersVerdict() throws Exception {
+        server.setDuplicateTabHandler((duplicate, browser) -> java.util.concurrent.CompletableFuture.completedFuture(
+                browser == Browser.FIREFOX && duplicate.url().endsWith("/task-page")));
+        FakeExtension firefox = new FakeExtension("moz-extension://test", TOKEN, "firefox");
+        assertThat(firefox.connectBlocking(5, TimeUnit.SECONDS)).isTrue();
+        awaitAuthenticated();
+
+        firefox.send("{\"type\":\"duplicate-tab\",\"id\":\"d1\",\"url\":\"https://example.org/task-page\",\"windowTitle\":\"A\"}");
+        firefox.send("{\"type\":\"duplicate-tab\",\"id\":\"d2\",\"url\":\"https://example.org/other\",\"windowTitle\":\"A\"}");
+
+        assertThat(firefox.received.poll(5, TimeUnit.SECONDS))
+                .isEqualTo("{\"type\":\"duplicate-tab-result\",\"id\":\"d1\",\"keep\":true}");
+        assertThat(firefox.received.poll(5, TimeUnit.SECONDS))
+                .isEqualTo("{\"type\":\"duplicate-tab-result\",\"id\":\"d2\",\"keep\":false}");
+        firefox.closeBlocking();
     }
 
     @Test

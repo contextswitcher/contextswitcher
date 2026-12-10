@@ -404,7 +404,7 @@ public final class SetupWizard {
         // [impl->dsn~contexts-only~1]
         page1Rows.add(contextsChoice);
         page1Rows.add(muted("No coding agent: tasks switch their notes (OneNote, say), browser "
-                + "tabs, folders and desktop. No terminal, no tmux, no ssh — for managing TODOs."));
+                + "tabs, directories and desktop. No terminal, no tmux, no ssh — for managing TODOs."));
         VBox page1 = page("Where do your Claude sessions run?", page1Rows.toArray(new Node[0]));
 
         // Page 2: the remote, checked.
@@ -777,7 +777,7 @@ public final class SetupWizard {
         browse.getStyleClass().add(Styles.SMALL);
         browse.setOnAction(event -> {
             javafx.stage.DirectoryChooser chooser = new javafx.stage.DirectoryChooser();
-            chooser.setTitle("Folder of the category");
+            chooser.setTitle("Directory of the category");
             java.io.File picked = chooser.showDialog(browse.getScene().getWindow());
             if (picked != null) {
                 folder.setText(picked.getAbsolutePath());
@@ -804,7 +804,7 @@ public final class SetupWizard {
                 return true;
             }
         };
-        Label folderMissing = new Label("No readable folder at this path on this machine.");
+        Label folderMissing = new Label("No readable directory at this path on this machine.");
         folderMissing.setId("setup-folder-missing");
         folderMissing.getStyleClass().add(Styles.DANGER);
         folderMissing.visibleProperty().bind(Bindings.createBooleanBinding(
@@ -813,17 +813,17 @@ public final class SetupWizard {
         // The extra line would push the buttons out of the window.
         folderMissing.visibleProperty().addListener((obs, was, now) -> fit.run());
         VBox folderRows = new VBox(8,
-                caption("Folder (on the machine the sessions run on)"), withButton(folder, browse),
+                caption("Directory (on the machine the sessions run on)"), withButton(folder, browse),
                 caption("Category name"), folderName,
                 folderMissing, folderSession,
-                muted("A category is created for the folder. Nothing is cloned and git is not "
-                        + "used — fine for a folder synced by OneDrive. Without the Claude session "
-                        + "the folder is left as it is."));
+                muted("A category is created for the directory. Nothing is cloned and git is not "
+                        + "used — fine for a directory synced by OneDrive. Without the Claude session "
+                        + "the directory is left as it is."));
         ToggleGroup source = new ToggleGroup();
         RadioButton fromRepo = new RadioButton("From a repository");
         fromRepo.setId("setup-from-repo");
         fromRepo.setToggleGroup(source);
-        RadioButton fromFolder = new RadioButton("A local folder — no remote, no git");
+        RadioButton fromFolder = new RadioButton("A local directory — no remote, no git");
         fromFolder.setId("setup-from-folder");
         fromFolder.setToggleGroup(source);
         if (clipFolder != null) {
@@ -989,7 +989,7 @@ public final class SetupWizard {
                     } else {
                         localFailedAtNext[0] = true;
                         localVerdict.setText(localVerdict.getText()
-                                + "\nOr press Next once more to go on without Claude: a folder "
+                                + "\nOr press Next once more to go on without Claude: a directory "
                                 + "category can still be created, sessions cannot start here.");
                     }
                 });

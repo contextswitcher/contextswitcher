@@ -1,12 +1,13 @@
 # Finding, filtering, sorting
 
 * **Find** (`Ctrl+F`, the always-visible field) narrows the list by free text over everything you would search by: title, id, remote, note, configuration, the Markdown body, the task's URLs (paste a PR link, or just `16245`), and the text of its queued and sent messages.
+* **Search popup** (`Ctrl+E`) — as in OneNote, a popup searches as you type and lists the matching categories, the matching tasks and the chat messages containing the text; Enter or a click goes to the category or selects the task.
 * **Jump to category** (`Ctrl+J` or the airplane in the list toolbar) — a popup narrows the category names as you type, the five last jumped-to on top, then the current virtual desktop's categories; Enter or *Jump* switches to the category's desktop, selects the category in the list and switches to it.
   While a query is typed, the tag / awaits-input / running-tasks filters step aside so a hit is never hidden; the active-desktop filter stays on and the bar reports the hits it does not show as "· N on other desktops".
 * **Filter menu** (toolbar) — **Awaits input** (waiting, asking, or hit the usage limit; the item carries the count even when off), **Active desktop**, **Running tasks**, **Projects and contexts** (the categories' todo.txt `project:` and `contexts:`, shared with koppter — see [below](settings.md#sharing-project-and-context-with-koppter)), and the **tag** submenu (several tags combine with AND; a filtered row shows only the selected tags, so a shared screen reveals nothing else). The button carries a badge while anything narrows the list, and the whole selection is restored on the next launch.
 * **Sort menu** — **Last update** (default; a new task shows up on top), **Alphabetical**, or **Action needed** (usage limit, then attention, then waiting, then working). Error rows stay first, active before suspended, pinned tasks head their block.
-* **Group by labels** — group the list by tags instead of folders; a task with several tags appears under each, and every row then shows its category.
-* **Group by last update** — today, yesterday, last week, last month, older; tick **Folder** after it to see the categories inside each day.
-  A click on such a nested category header shows *Find task…* and *Add task…* under it, as in the folder view; its arrow collapses it.
+* **Group by labels** — group the list by tags instead of categories; a task with several tags appears under each, and every row then shows its category.
+* **Group by last update** — today, yesterday, last week, last month, older; tick **Category** after it to see the categories inside each day.
+  A click on such a nested category header shows *Find task…* and *Add task…* under it, as in the category view; its arrow collapses it.
   The automatic suspend of idle tasks keeps a task where it was: the file is dated to when its chat went quiet.
 * **Energy saver** (the leaf) — stops all background polling for working on battery; only the selected task's mirror keeps running, selecting a task refreshes that task, and the refresh button runs every poll once. Remembered across restarts.

@@ -44,12 +44,15 @@ class ClaudeConversationTest {
     }
 
     @Test
-    // [utest->dsn~conversation-tools~1]
+    // [utest->dsn~conversation-tools~2]
     void toolCallsBecomeMarkdown() {
         com.fasterxml.jackson.databind.ObjectMapper json = new com.fasterxml.jackson.databind.ObjectMapper();
         assertThat(ToolMarkdown.call("Edit", json.createObjectNode().put("file_path", "/a.txt")
                 .put("old_string", "one\ntwo\nthree\nfour").put("new_string", "one\ntwo\n3\nfour")))
                 .isEqualTo("**Update** `/a.txt`\n\n```diff\n two\n-three\n+3\n four\n```");
+        // Two changes far apart: each with its context, the unchanged middle elided.
+        assertThat(ToolMarkdown.diff("a\nb\nc\nd\ne\nf\ng", "A\nb\nc\nd\ne\nf\nG"))
+                .isEqualTo("-a\n+A\n b\n…\n f\n-g\n+G");
         assertThat(ToolMarkdown.call("Read", json.createObjectNode().put("file_path", "/b.md")))
                 .isEqualTo("**Read** `/b.md`");
         assertThat(ToolMarkdown.output(json.createObjectNode().put("stdout", "x\n".repeat(25)).put("stderr", "")))

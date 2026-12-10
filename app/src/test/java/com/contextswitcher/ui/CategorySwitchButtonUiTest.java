@@ -76,7 +76,7 @@ class CategorySwitchButtonUiTest {
         FX_ROBOT.mouse().moveTo(switchAcat).click();
 
         await(() -> labelStartingWith("acat:"), "the switch titled with the category");
-        await(() -> labelStartingWith("folder "), "the folder chip of the category's folders");
+        await(() -> labelStartingWith("directory "), "the directory chip of the category's directories");
     }
 
     private static Optional<String> labelStartingWith(String prefix) {

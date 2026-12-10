@@ -99,8 +99,8 @@ class TaskContextFieldsTest {
 
     @Test
     void foldersGoUnderTheHostScopedKey() {
-        assertThat(TaskContextFields.foldersKey("DESKTOP-OK")).isEqualTo("folders-desktop-ok");
-        assertThat(TaskContextFields.foldersKey("")).isEqualTo("folders");
+        assertThat(TaskContextFields.foldersKey("DESKTOP-OK")).isEqualTo("directories-desktop-ok");
+        assertThat(TaskContextFields.foldersKey("")).isEqualTo("directories");
     }
 
     @Test
@@ -110,10 +110,10 @@ class TaskContextFieldsTest {
                 List.of("C:\\Users\\me\\OneDrive - Uni\\Thesis", "/data/a, b"), WEB + DESKTOP,
                 "https://matrix.to/#/!room:matrix.org", "devbox", List.of(), null, null);
 
-        assertThat(applied).contains("folders-devbox:\n  - ").contains("note: ").contains("chat: ");
+        assertThat(applied).contains("directories-devbox:\n  - ").contains("note: ").contains("chat: ");
         Map<String, Object> folded = TaskFileParser.applyMachineVariants(
                 Frontmatter.parse(applied), List.of("windows", "devbox"));
-        assertThat(folded.get("folders")).isEqualTo(List.of("C:\\Users\\me\\OneDrive - Uni\\Thesis", "/data/a, b"));
+        assertThat(folded.get("directories")).isEqualTo(List.of("C:\\Users\\me\\OneDrive - Uni\\Thesis", "/data/a, b"));
         Task task = new TaskFileParser().parse("thesis", applied);
         assertThat(task.note()).isEqualTo(DESKTOP);
         assertThat(task.chat()).isEqualTo("https://matrix.to/#/!room:matrix.org");

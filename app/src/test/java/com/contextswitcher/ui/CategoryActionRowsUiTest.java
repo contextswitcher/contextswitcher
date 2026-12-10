@@ -73,8 +73,8 @@ class CategoryActionRowsUiTest {
         try {
             // Folder is ticked by default: off and on again nests it inside.
             clickGrouping("Last update");
-            clickGrouping("Folder");
-            clickGrouping("Folder");
+            clickGrouping("Category");
+            clickGrouping("Category");
             int header = awaitPresent(() -> Optional.of(nestedHeaderIndex(list)).filter(i -> i >= 0),
                     "nested-rows nested in today");
             runFx(() -> list.getSelectionModel().select(header));

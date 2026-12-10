@@ -36,7 +36,7 @@ Needs: dsn
 
 A task may name a local Windows Terminal tab — a shell kept open for `gradlew` and the like, next to or instead of a remote tmux window.
 Activating a task with a `terminal` section brings that tab (identified by its fixed tab title) to the foreground, across multiple terminal windows and — where possible — virtual desktops.
-After a reboot the tab is gone; it is then reopened in the task's `terminal.folder`, else in its first local folder.
+After a reboot the tab is gone; it is then reopened in the task's `terminal.directory`, else in its first local folder.
 
 Tags: windows
 
@@ -177,6 +177,7 @@ Needs: dsn
 
 Opening a task's note, folder or browser pages must not drag the user to another virtual desktop.
 Single-instance apps (OneNote) and window-reusing ones (File Explorer) activate their existing window, wherever it sits; that window is brought to the desktop in view instead, so the project's desktop keeps the project's windows.
+OneNote, which can show several windows, opens a new one here when this desktop has none.
 A browser page already open in a window on another desktop comes to the desktop in view as a tab — into a browser window there, or into a new one when that desktop has none (revision `~2`, field report 2026-11-25: a category switch on a desktop without a Firefox window followed the category's pad tab to another desktop).
 
 Tags: windows
@@ -797,9 +798,24 @@ Each caller then falls back without a jump: Explorer opens a new window here, Wi
 A window already on the current desktop, or pinned to all desktops (`IsWindowOnCurrentVirtualDesktop` is true for both), is left alone.
 
 `bringHere(label, process, class)` picks the app's visible, titled, unowned top-level windows of that process and class, prefers one already on the current desktop, else moves the topmost one here, and brings the chosen window to the front; outcomes `none` (not running), `here`, `moved`, `failed`.
-`NoteFocusAction` calls it for OneNote (`ONENOTE`, `Framework::CFrame`) before opening an `onenote:` link — so the link activates a window on this desktop — and adds `moved OneNote here` to the chip detail when it moved one; with OneNote not running, the link starts it here anyway.
+OneNote uses it only as the fallback of `dsn~onenote-window-here~1`.
 `LocalFolderFocus` (`dsn~explorer-folder-focus~5`) moves a matching Explorer window here before focusing it and reports `moved here: <folder>`; any outcome other than a plain focus is logged at INFO, so the behaviour on a new Windows build can be read off the user's log.
 The C# types live once in `WindowsWindowMove.TYPES` and are embedded by every script that moves windows; SumatraPDF uses it too (`dsn~pdf-viewer-action~1`); more apps take a process/class pair.
+
+Tags: windows
+
+Covers:
+- req~app-window-on-current-desktop~2
+
+Needs: impl, utest
+
+### OneNote window on the current desktop
+`dsn~onenote-window-here~1`
+
+Before `NoteFocusAction` opens an `onenote:` link, `WindowsWindowMove.oneNoteHere` makes sure a OneNote window on the desktop in view shows it, without taking the window away from another project's desktop — the way a browser page gets a new window here (`req~app-window-on-current-desktop~2`).
+A OneNote window (`ONENOTE`, `Framework::CFrame`) already on this desktop is raised and the link is opened through the opener as before.
+With none here, OneNote's COM API opens the link in a new window (`OneNote.Application.NavigateToUrl(url, fNewWindow = true)`), which appears on this desktop and is raised once it shows up (polled for up to 3 s); the opener is skipped and the chip detail adds `new OneNote window here`.
+When the COM route fails (no desktop OneNote, script error), it falls back to `bringHere` (`dsn~window-move-here~2`) and the opener, adding `moved OneNote here` when it moved a window (field report 2026-12-10: the move failed and *Start* jumped to OneNote on another desktop).
 
 Tags: windows
 

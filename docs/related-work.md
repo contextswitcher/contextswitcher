@@ -16,6 +16,8 @@ See the GitHub guidelines on issues for more information on issues: <https://gui
 * [Display Fusion](https://www.displayfusion.com/) - offers profiles, where screen resolution and window position is stored. No app starting, closing windows, ...
 * [Context Switcher](https://apps.microsoft.com/detail/9ph1t6g8q6hz) (Microsoft Store, free, since October 2026) - one-click presets such as Work, Gaming or Study: changes the wallpaper and launches the applications listed for that preset.
   A preset is a set of programs to start, not a task; nothing per window, tab or file is restored.
+* [Taskwingo](https://github.com/gitwingo/taskwingo) (MIT, Electron, Windows only, since April 2026) - offline personal task manager with projects, priorities, deadlines, reminders, subtasks, attachments and list, Kanban and calendar views; separate profiles, each with its own PIN lock and theme.
+  A task is a to-do item, and a profile is a separate task list: switching to a task opens no directories, browser tabs or terminals.
 
 ## Mac OS X
 

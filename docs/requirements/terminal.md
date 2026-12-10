@@ -172,7 +172,7 @@ The encoding replaces every character but an ASCII letter or digit with `-` — 
 With no unclaimed transcript the same placeholder offers a plain **start**.
 `Main.ownsSession` is the whole marker: on Windows, a task with no `remote:` and no `tmux:`.
 It is checked **before** the remote-window offer of `dsn~remote-window-choice~8`, and it is deliberately not gated on a `claude:` section — such a task has no host for that button to open a window on, and a local one whose creation died before the write-back would otherwise sit in the remote flow's placeholder with nothing to click.
-The directory is the `claude.cwd` a started session recorded, else the task's own `folder:` (seeded from the group defaults at creation, `dsn~group-config-apply~2`); a task naming neither has nowhere to run and keeps the plain "No tmux configured for this task." placeholder.
+The directory is the `claude.cwd` a started session recorded, else the task's own `directory:` (seeded from the group defaults at creation, `dsn~group-config-apply~2`); a task naming neither has nowhere to run and keeps the plain "No tmux configured for this task." placeholder.
 
 Linux and macOS are untouched: they have a real tmux, and the mirror of `dsn~terminal-local-mirror~2` is the better answer — it detaches, survives an app restart, and carries the status dots.
 
@@ -308,6 +308,31 @@ The terminal shows link *text*, not the target: `#17071` says nothing about the 
 `HoverLinkFilter` (package `terminal`) wraps both filters above and gives each of their links a JediTermFX `LinkInfoEx` hover consumer, which reports the URL to `MainWindow`'s status bar while the pointer rests on it and clears it again on leave — `SwitchStatusBar.hover`, the same sink the task rows' PR icons use, so a switch running meanwhile keeps its chips.
 Wrapping keeps the click behavior of the wrapped filter untouched.
 For a `#123` link the reported URL is the one the click would open (`IssueHyperlinkFilter.urlFor`); without a repository the token is no link at all and nothing is reported.
+
+Tags: windows, linux
+
+Covers:
+- req~terminal-live-mirror~1
+
+Needs: impl, utest
+
+### DOIs in the terminal are links
+`dsn~terminal-doi-links~1`
+
+A DOI printed bare (`10.1109/2.161279`), as `doi:10.…` or as `doi.org/10.…` is a link that opens `https://doi.org/<doi>` in the system browser, without trailing sentence punctuation.
+
+Tags: windows, linux
+
+Covers:
+- req~terminal-live-mirror~1
+
+Needs: impl, utest
+
+### URLs without a scheme in the terminal are links
+`dsn~terminal-bare-url-links~1`
+
+A URL printed without `https://` (`platform.claude.com/settings/keys?ws=default`) is a link that opens it via `https://` in the system browser, without trailing sentence punctuation.
+The host needs a dot and a letters-only top-level domain, followed by a `/`, so file names and version numbers stay plain text.
 
 Tags: windows, linux
 
@@ -486,7 +511,7 @@ Needs: impl, utest
 `dsn~conversation-pane~5`
 
 A **Conversation** lane (a dock tab behind **Terminal**, movable like every lane) shows the chat of the session the terminal shows as bubbles: the user's messages right, in the accent tint, Claude's replies left with their Markdown rendered (`ConversationPane`, a JabRef ChatPane, MADR 0040).
-Nothing is taken off the screen: the source is the session transcript, as for `dsn~terminal-markdown-copy~1`, read over the side channel with `grep` for user and assistant lines minus thinking, logged API requests and the tool results that are no command's output (`ClaudeConversation`; what the tool lines show: `dsn~conversation-tools~1`).
+Nothing is taken off the screen: the source is the session transcript, as for `dsn~terminal-markdown-copy~1`, read over the side channel with `grep` for user and assistant lines minus thinking, logged API requests and the tool results that are no command's output (`ClaudeConversation`; what the tool lines show: `dsn~conversation-tools~2`).
 The transcript is looked up by session id in any project folder, not only the one of the task's folder: Claude Code files it under the folder it started in, which differs when the task's folder is no path on that host (a Windows path on Linux starts it in `~/C:\…`).
 The first read of a session brings the last 500 such lines; `ClaudeConversation` keeps what it read per host and session for the app run, and every later read starts at the transcript line of the last known message (`tail -n +<line>`, the lines numbered by `grep -n`) — that message may have grown, so it is replaced — and so fetches exactly what came since, however much that is.
 Consecutive text lines of one assistant message id form one reply; subagent lines and meta lines are skipped.
@@ -533,6 +558,56 @@ Covers:
 
 Needs: impl, utest
 
+### Links in the queue's text boxes
+`dsn~queue-text-links~1`
+
+Resting the pointer on an `http(s)://` URL or a DOI in a queue text box (add box, cards, sent messages) shows a hand cursor and the target; `Ctrl`+click opens it in the browser, a plain click places the caret.
+
+Tags: windows, linux
+
+Covers:
+- req~conversation-view~1
+
+Needs: impl, utest
+
+### Bare links in the conversation
+`dsn~conversation-bare-links~1`
+
+A bare `http(s)://` URL or DOI in a message is a link, like a Markdown link.
+
+Tags: windows, linux
+
+Covers:
+- req~conversation-view~1
+
+Needs: impl, utest
+
+### Conversation jump to bottom
+`dsn~conversation-jump-to-bottom~1`
+
+A **Jump to bottom** button left of **Refresh** in the conversation lane scrolls the chat to the end of the last message, as the terminal's button returns to the live output.
+
+Tags: windows, linux
+
+Covers:
+- req~conversation-view~1
+
+Needs: impl, utest
+
+### Conversation suggestion
+`dsn~conversation-suggestion~1`
+
+Below the activity lines the conversation lane shows Claude Code's greyed-out prompt suggestion, "Suggestion: …", with an **Accept suggestion** button that does what the terminal's button does (`dsn~terminal-accept-suggestion~1`).
+The suggestion exists only on Claude's screen: `TerminalPane.screenSuggestion` reads the bottom 30 rows of the live terminal's buffer, and `ClaudeActivity.suggestion` takes the text after the last `❯` when all of it is dim (SGR 2), joined with the dim lines right under it.
+Typed text, an empty box and Claude's `Try "…"` placeholder are no suggestion; the line is read once a second with the activity, and hidden while there is none.
+
+Tags: windows, linux
+
+Covers:
+- req~conversation-view~1
+
+Needs: impl, utest
+
 ### Conversation rendering
 `dsn~conversation-rendering~4`
 
@@ -555,19 +630,46 @@ Covers:
 Needs: impl, utest
 
 ### Conversation tools
-`dsn~conversation-tools~1`
+`dsn~conversation-tools~2`
 
 Claude's replies in the conversation lane show what Claude did between its words, as the terminal does: its tool calls and its commands' output join the reply they belong to (`ToolMarkdown`).
 
 * A command (`Bash`) shows as a code block (`$ <command>`), its output (stdout, then stderr, colour codes removed) as a code block after it.
-* An edit (`Edit`) shows the file, then a `diff` block: the removed lines with `-`, the added ones with `+`, one unchanged line of context on each side; the lines both versions share at the start and end are left out.
+* An edit (`Edit`) shows the file, then a `diff` block: a line diff of the old and new string (java-diff-utils, `~1`→`~2`), each change with its removed lines (`-`), its added ones (`+`) and one unchanged line of context on each side, `…` for the unchanged lines between two changes — so an edit touching two distant spots no longer shows everything between them as changed.
   A written file (`Write`) shows its lines with `+`.
-  ChatPane colours a `diff` block's lines through the code highlighter (`ConversationPane.highlight`): added lines green, removed ones red (`main.css`, the theme's success and danger colours).
+  ChatPane colours a `diff` block through the code highlighter (`ConversationPane.highlight`): a removed line red, an added one green (`main.css`, the theme's success and danger colours), and an edit's changed lines word by word (`dsn~conversation-word-diff~1`).
 * Output and written files show their first 20 lines, then how many more there are.
 * Any other tool call shows as one line: its name and its first text argument (a path, a pattern, a URL), cut at 120 characters.
 
 The diff comes from the edit's call, not from its result: the result carries a copy of the whole file, which the read leaves out with the other bulky results (file reads), so a remote read stays small.
 A code block is fenced with more backticks than the text holds in a row, so the text cannot close it.
+
+Tags: windows, linux
+
+Covers:
+- req~conversation-view~1
+
+Needs: impl, utest
+
+### Conversation lane: a shell-only bubble folded
+`dsn~conversation-shell-fold~1`
+
+A reply of Claude's that holds nothing but code blocks, the first a command (`dsn~conversation-tools~2`), shows only the command's first line and a `…` under it; a click on `…` shows the whole reply (`ConversationPane.folded`).
+A reply with words of Claude's, or a one-line command without output, is shown as it is.
+What was clicked open stays open while the app runs.
+
+Covers:
+- req~conversation-view~1
+
+Needs: impl, utest
+
+Tags: windows, linux
+
+### Conversation word diff
+`dsn~conversation-word-diff~1`
+
+Where a `diff` block's removed lines are directly followed by added ones — the old and the new version of the same spot — only the words that changed are coloured, as `git diff --word-diff` marks them: the two runs are cut into words, white space and single other characters, compared with java-diff-utils, and the words only the old run has are red, the words only the new one has green; the words both share, and the white space, stay plain.
+The `-` and `+` at each line's start keep their colour, so the two sides stay told apart; a removed or added line with no counterpart is coloured whole, as before.
 
 Tags: windows, linux
 

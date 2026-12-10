@@ -73,6 +73,45 @@ class BrowserWindowFocusTest {
         assertThat(new BrowserWindowFocus(none, Browser.FIREFOX).focusOnCurrentDesktop()).isNull();
     }
 
+    /// The raise after a closed duplicate must not move the window here first
+    /// (`CsMv.Focus`): the bare `Front` is what lets Windows switch desktops.
+    // [utest->dsn~browser-no-duplicate-tab~3]
+    @Test
+    void raiseWhereItIsBringsTheTitledWindowToTheFrontWithoutMovingIt() {
+        assertThat(decoded(FIREFOX.raiseWhereItIsCommand("Clara's World")))
+                .contains("MozillaWindowClass")
+                .contains("$target = 'Clara''s World'")
+                .contains("[CsMv]::Front($found)")
+                .doesNotContain("[CsMv]::Focus(");
+        assertThat(decoded(FIREFOX.command("Clara's World")))
+                .contains("[CsMv]::Focus($found)")
+                .doesNotContain("[CsMv]::Front($found)");
+    }
+
+    /// What decides whether a task's duplicate tab stays: is the older tab's
+    /// window on the desktop in view.
+    // [utest->dsn~browser-no-duplicate-tab~3]
+    @Test
+    void onCurrentDesktopLooksForTheTitleAmongTheCaptionsHere() {
+        LocalCommandRunner listed = new LocalCommandRunner() {
+            @Override
+            public LocalResult run(java.util.List<String> command) {
+                return new LocalResult(0, "here:\r\nMoodle — Mozilla Firefox\r\n", "");
+            }
+        };
+        BrowserWindowFocus focus = new BrowserWindowFocus(listed, Browser.FIREFOX);
+        assertThat(focus.onCurrentDesktop("Moodle")).isTrue();
+        assertThat(focus.onCurrentDesktop("Springer Nature Link")).isFalse();
+        assertThat(focus.onCurrentDesktop("")).as("no title, nothing to look for").isNull();
+        LocalCommandRunner unavailable = new LocalCommandRunner() {
+            @Override
+            public LocalResult run(java.util.List<String> command) {
+                return new LocalResult(1, "", "no powershell");
+            }
+        };
+        assertThat(new BrowserWindowFocus(unavailable, Browser.FIREFOX).onCurrentDesktop("Moodle")).isNull();
+    }
+
     // [utest->dsn~pr-open-on-category-desktop~3]
     @Test
     void launchOpensASeparateWindowSoItLandsOnTheDesktopInView() {

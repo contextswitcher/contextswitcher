@@ -1100,7 +1100,7 @@ public class TaskListCell extends ListCell<Object> {
             Button openFolders = iconButton(MDITechnology.FOLDER_OPEN_OUTLINE,
                     header.folders().size() == 1
                             ? "Open \"" + header.folders().getFirst() + "\""
-                            : "Open %d folders: %s".formatted(header.folders().size(),
+                            : "Open %d directories: %s".formatted(header.folders().size(),
                                     String.join(", ", header.folders())));
             openFolders.setId("group-folders-button");
             // Explorer is a local round-trip per folder, so the button greys
@@ -1167,7 +1167,7 @@ public class TaskListCell extends ListCell<Object> {
         gutter.visibleProperty().bind(hoverProperty());
         // The root category (empty name) has no play button.
         @Nullable Button switchCategory = header.name().isEmpty() ? null : iconButton(MDIInterface.PLAY,
-                "Switch to category \"" + header.name() + "\" — desktop, folders, note, chat, URLs, profile");
+                "Switch to category \"" + header.name() + "\" — desktop, directories, note, chat, URLs, profile");
 
         HBox row = new HBox(6, arrow, title) {
             @Override

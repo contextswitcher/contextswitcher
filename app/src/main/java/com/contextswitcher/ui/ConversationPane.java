@@ -2,7 +2,10 @@ package com.contextswitcher.ui;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.Executor;
@@ -12,6 +15,7 @@ import java.util.prefs.Preferences;
 
 import atlantafx.base.theme.Styles;
 import com.contextswitcher.discovery.ClaudeConversation;
+import com.contextswitcher.terminal.TextLinks;
 import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
@@ -36,6 +40,8 @@ import org.jabref.chatpane.MessageAction;
 import org.jabref.chatpane.MessageLayout;
 import org.jabref.chatpane.CodeToken;
 import org.jabref.chatpane.MessageRenderer;
+import org.jabref.chatpane.TextLine;
+import org.jabref.chatpane.TextSpan;
 import org.jspecify.annotations.Nullable;
 import org.tinylog.Logger;
 
@@ -66,6 +72,9 @@ final class ConversationPane {
     private static final Preferences PREFERENCES = Preferences.userNodeForPackage(ConversationPane.class);
     private static final String ZOOM_KEY = "conversationZoom";
 
+    /// The link behind a folded shell bubble's `…`, followed by the key of its full text.
+    static final String EXPAND = "expand:";
+
     static final String YOU = "You";
     static final String CLAUDE = "Claude";
 
@@ -77,6 +86,11 @@ final class ConversationPane {
     private final Label activity = new Label();
     private final Label tip = new Label();
     private Supplier<List<String>> screen = List::of;
+    /// Claude's greyed-out prompt suggestion and the button that sends it.
+    private final Label suggestion = new Label();
+    private final HBox suggestionRow;
+    private Supplier<@Nullable String> suggestionSource = () -> null;
+    private Runnable acceptSuggestion = () -> { };
     /// Reads the screen while the pane is on screen: the spinner's counters move every second.
     private final Timeline activityTicker = new Timeline(new KeyFrame(Duration.seconds(1), event -> refreshActivity()));
     private final VBox root;
@@ -90,6 +104,10 @@ final class ConversationPane {
     /// A read is under way (the hint says so while there is nothing to show yet).
     private boolean loading;
     private Consumer<String> composer = text -> { };
+    private Consumer<String> openUrl = url -> { };
+    /// The full text of each folded shell bubble by its key, and the keys unfolded by a click on `…`.
+    private final Map<String, String> folded = new HashMap<>();
+    private final java.util.Set<String> unfolded = new java.util.HashSet<>();
     /// The chat's font size in percent, one for every conversation, kept over a restart like the terminal's.
     private int zoom = clampZoom(PREFERENCES.getInt(ZOOM_KEY, 100));
     private final String family = serifFamily().map(name -> "-fx-font-family: '" + name + "';").orElse("");
@@ -98,7 +116,7 @@ final class ConversationPane {
         this.executor = executor;
         this.source = source;
         chat.setMessageLayout(MessageLayout.BUBBLES);
-        chat.setMessageRenderer(MessageRenderer.markdown(ConversationPane::highlight));
+        chat.setMessageRenderer(linking(MessageRenderer.markdown(ConversationPane::highlight)));
         // [impl->dsn~conversation-rendering~4]
         zoomTo(zoom);
         // A wheel notch scrolls a ListView by "lines" where the platform counts in lines (Windows),
@@ -122,6 +140,7 @@ final class ConversationPane {
                 event.consume();
             }
         });
+        chat.setLinkHandler(this::link);
         chat.getMessageActions().add(new MessageAction("Reply", message -> composer.accept(ClaudeConversation.quote(message.text()))));
         hint.getStyleClass().add(Styles.TEXT_MUTED);
         hint.setMouseTransparent(true);
@@ -129,7 +148,12 @@ final class ConversationPane {
         refresh.setId("conversation-refresh");
         refresh.getStyleClass().addAll(Styles.SMALL, Styles.FLAT);
         refresh.setOnAction(event -> reload());
-        HBox bar = new HBox(refresh);
+        // [impl->dsn~conversation-jump-to-bottom~1]
+        Button jump = new Button("Jump to bottom");
+        jump.setId("conversation-jump-to-bottom");
+        jump.getStyleClass().addAll(Styles.SMALL, Styles.FLAT);
+        jump.setOnAction(event -> jumpToBottom());
+        HBox bar = new HBox(jump, refresh);
         bar.setAlignment(Pos.CENTER_RIGHT);
         StackPane body = new StackPane(chat, hint);
         VBox.setVgrow(body, Priority.ALWAYS);
@@ -143,7 +167,22 @@ final class ConversationPane {
             line.managedProperty().bind(line.visibleProperty());
             line.setVisible(false);
         }
-        root = new VBox(bar, body, activity, tip);
+        // [impl->dsn~conversation-suggestion~1]
+        suggestion.setId("conversation-suggestion");
+        suggestion.getStyleClass().addAll(Styles.TEXT_MUTED, Styles.TEXT_SMALL);
+        suggestion.setWrapText(true);
+        suggestion.setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);
+        HBox.setHgrow(suggestion, Priority.ALWAYS);
+        suggestion.setMaxWidth(Double.MAX_VALUE);
+        Button accept = new Button("Accept suggestion");
+        accept.setId("conversation-accept-suggestion");
+        accept.getStyleClass().add(Styles.SMALL);
+        accept.setOnAction(event -> acceptSuggestion.run());
+        suggestionRow = new HBox(6, suggestion, accept);
+        suggestionRow.setAlignment(Pos.CENTER_LEFT);
+        suggestionRow.managedProperty().bind(suggestionRow.visibleProperty());
+        suggestionRow.setVisible(false);
+        root = new VBox(bar, body, activity, tip, suggestionRow);
         activityTicker.setCycleCount(Animation.INDEFINITE);
         root.sceneProperty().addListener((obs, was, scene) -> {
             if (scene == null) {
@@ -192,9 +231,28 @@ final class ConversationPane {
         this.screen = screen;
     }
 
-    /// Shows Claude's spinner line and tip as the screen has them now, or neither.
+    /// Where Claude's prompt suggestion is read, and what accepting it does.
+    // [impl->dsn~conversation-suggestion~1]
+    void setSuggestion(Supplier<@Nullable String> source, Runnable accept) {
+        this.suggestionSource = source;
+        this.acceptSuggestion = accept;
+    }
+
+    /// Scrolls the chat to the end of the last message.
+    // [impl->dsn~conversation-jump-to-bottom~1]
+    void jumpToBottom() {
+        if (chat.lookup(".virtual-flow") instanceof VirtualFlow<?> flow) {
+            flow.setPosition(1);
+        }
+    }
+
+    /// Shows Claude's spinner line and tip as the screen has them now, or
+    /// neither; likewise its prompt suggestion.
     // [impl->dsn~conversation-activity~1]
     void refreshActivity() {
+        String offered = shown == null ? null : suggestionSource.get();
+        suggestion.setText(offered == null ? "" : "Suggestion: " + offered);
+        suggestionRow.setVisible(offered != null);
         ClaudeActivity now = shown == null ? null : ClaudeActivity.of(screen.get());
         activity.setText(now == null ? "" : now.status());
         activity.setVisible(now != null);
@@ -208,7 +266,7 @@ final class ConversationPane {
 
     /// Where a clicked link goes and where **Reply** puts its quote.
     void setActions(Consumer<String> openUrl, Consumer<String> replyComposer) {
-        chat.setLinkHandler(openUrl);
+        this.openUrl = openUrl;
         this.composer = replyComposer;
     }
 
@@ -222,7 +280,7 @@ final class ConversationPane {
             // At once what is known of the new session — never the previous one's chat
             // while the read is under way.
             chat.getMessages().setAll(replySource == null ? List.of()
-                    : chatMessages(source.known(replySource.host(), replySource.sessionId())));
+                    : fold(chatMessages(source.known(replySource.host(), replySource.sessionId()))));
         }
         shown = replySource;
         status = pollStatus;
@@ -240,8 +298,9 @@ final class ConversationPane {
             return;
         }
         executor.execute(() -> {
-            List<ChatMessage> messages = chatMessages(source.fetch(from.host(), from.claude().cwd(), from.sessionId()));
+            List<ChatMessage> read = chatMessages(source.fetch(from.host(), from.claude().cwd(), from.sessionId()));
             Platform.runLater(() -> {
+                List<ChatMessage> messages = fold(read);
                 loading = loading && mine != load;
                 // An unchanged list is left alone: it keeps the scroll position and a selection.
                 if (mine == load && !messages.equals(chat.getMessages())) {
@@ -252,16 +311,193 @@ final class ConversationPane {
         });
     }
 
-    /// Colours a `diff` block's added and removed lines (style classes
-    /// `token-inserted`, `token-deleted`); other blocks stay plain.
-    // [impl->dsn~conversation-tools~1]
+    private void link(String url) {
+        if (!url.startsWith(EXPAND)) {
+            openUrl.accept(url);
+            return;
+        }
+        String key = url.substring(EXPAND.length());
+        String full = folded.get(key);
+        if (full == null) {
+            return;
+        }
+        unfolded.add(key);
+        chat.getMessages().replaceAll(message -> message.text().endsWith("(" + url + ")") ? message.withText(full) : message);
+    }
+
+    /// Claude's bubbles that hold nothing but shell blocks, folded unless clicked open.
+    // [impl->dsn~conversation-shell-fold~1]
+    private List<ChatMessage> fold(List<ChatMessage> messages) {
+        return messages.stream().map(message -> {
+            String key = Integer.toHexString(message.text().hashCode());
+            String shortText = message.direction() == ChatMessage.Direction.INCOMING && !unfolded.contains(key)
+                    ? folded(message.text(), key) : null;
+            if (shortText == null) {
+                return message;
+            }
+            folded.put(key, message.text());
+            return message.withText(shortText);
+        }).toList();
+    }
+
+    private static final java.util.regex.Pattern FENCE = java.util.regex.Pattern.compile("(`{3,})(\\w*)");
+
+    /// `text` folded to its first command line and a `…` linking to [#EXPAND]`key` —
+    /// when it is only fenced blocks, the first a command (`sh`), and has more than that line;
+    /// otherwise null.
+    // [impl->dsn~conversation-shell-fold~1]
+    static @Nullable String folded(String text, String key) {
+        String first = null;
+        String marks = null;
+        String open = null;
+        for (String line : text.lines().toList()) {
+            if (open != null) {
+                if (line.equals(open)) {
+                    open = null;
+                } else if (first == null) {
+                    first = line;
+                }
+                continue;
+            }
+            if (line.isBlank()) {
+                continue;
+            }
+            java.util.regex.Matcher fence = FENCE.matcher(line);
+            if (!fence.matches() || marks == null && !"sh".equals(fence.group(2))) {
+                return null;
+            }
+            open = fence.group(1);
+            marks = marks == null ? open : marks;
+        }
+        if (first == null || text.strip().lines().count() <= 3) {
+            return null;
+        }
+        return marks + "sh\n" + first + "\n" + marks + "\n\n[…](" + EXPAND + key + ")";
+    }
+
+    /// `markdown` links only `[text](url)` and `<url>`; this also links bare URLs and DOIs.
+    // [impl->dsn~conversation-bare-links~1]
+    static MessageRenderer linking(MessageRenderer markdown) {
+        return text -> markdown.render(text).stream()
+                .map(line -> new TextLine(line.kind(), line.level(), line.startsBlock(),
+                        line.spans().stream().flatMap(span -> linked(span).stream()).toList()))
+                .toList();
+    }
+
+    private static List<TextSpan> linked(TextSpan span) {
+        if (span.link() != null) {
+            return List.of(span);
+        }
+        List<TextSpan> parts = new ArrayList<>();
+        int done = 0;
+        for (TextLinks.Link link : TextLinks.in(span.text())) {
+            if (link.start() > done) {
+                parts.add(part(span, done, link.start(), null));
+            }
+            parts.add(part(span, link.start(), link.end(), link.url()));
+            done = link.end();
+        }
+        if (done == 0) {
+            return List.of(span);
+        }
+        if (done < span.text().length()) {
+            parts.add(part(span, done, span.text().length(), null));
+        }
+        return parts;
+    }
+
+    private static TextSpan part(TextSpan span, int start, int end, @Nullable String link) {
+        return new TextSpan(span.text().substring(start, end), span.styles(), link, span.token());
+    }
+
+    /// Colours a `diff` block: a removed line red, an added one green — and
+    /// where removed lines are followed by added ones, as an edit's are, only
+    /// the words that changed between them (a word diff, as `git diff
+    /// --word-diff` shows it); the words both share stay plain. Other blocks
+    /// stay plain.
+    // [impl->dsn~conversation-tools~2]
+    // [impl->dsn~conversation-word-diff~1]
     static List<CodeToken> highlight(String language, String code) {
         if (!"diff".equals(language)) {
             return List.of(CodeToken.plain(code));
         }
-        return java.util.Arrays.stream(code.split("(?<=\n)"))
-                .map(line -> new CodeToken(line, line.startsWith("+") ? "inserted" : line.startsWith("-") ? "deleted" : null))
-                .toList();
+        List<String> lines = java.util.Arrays.asList(code.split("(?<=\n)"));
+        List<CodeToken> tokens = new ArrayList<>();
+        int i = 0;
+        while (i < lines.size()) {
+            int removed = run(lines, i, '-');
+            int added = run(lines, removed, '+');
+            if (removed > i && added > removed) {
+                wordDiff(lines.subList(i, removed), lines.subList(removed, added), tokens);
+                i = added;
+            } else if (removed > i || added > removed) {
+                int end = Math.max(removed, added);
+                lines.subList(i, end).forEach(line -> tokens.add(
+                        new CodeToken(line, line.startsWith("+") ? "inserted" : "deleted")));
+                i = end;
+            } else {
+                tokens.add(CodeToken.plain(lines.get(i++)));
+            }
+        }
+        return tokens;
+    }
+
+    /// Where the run of lines starting with `sign` from `from` on ends.
+    private static int run(List<String> lines, int from, char sign) {
+        int end = from;
+        while (end < lines.size() && lines.get(end).startsWith(String.valueOf(sign))) {
+            end++;
+        }
+        return end;
+    }
+
+    /// Words, runs of white space and single other characters: the units a change is shown in.
+    private static final java.util.regex.Pattern WORD = java.util.regex.Pattern.compile("\\w+|\\s+|[^\\w\\s]");
+
+    private static void wordDiff(List<String> removed, List<String> added, List<CodeToken> out) {
+        List<String> before = words(removed);
+        List<String> after = words(added);
+        java.util.BitSet gone = new java.util.BitSet();
+        java.util.BitSet come = new java.util.BitSet();
+        for (com.github.difflib.patch.AbstractDelta<String> delta
+                : com.github.difflib.DiffUtils.diff(before, after).getDeltas()) {
+            int from = delta.getSource().getPosition();
+            gone.set(from, from + delta.getSource().size());
+            int to = delta.getTarget().getPosition();
+            come.set(to, to + delta.getTarget().size());
+        }
+        emit(before, gone, "-", "deleted", out);
+        emit(after, come, "+", "inserted", out);
+    }
+
+    /// The lines' text without their `-`/`+`, cut into [#WORD]s; a line break is a word of its own.
+    private static List<String> words(List<String> lines) {
+        List<String> words = new ArrayList<>();
+        for (String line : lines) {
+            String text = line.substring(1);
+            boolean newline = text.endsWith("\n");
+            java.util.regex.Matcher m = WORD.matcher(newline ? text.substring(0, text.length() - 1) : text);
+            while (m.find()) {
+                words.add(m.group());
+            }
+            if (newline) {
+                words.add("\n");
+            }
+        }
+        return words;
+    }
+
+    /// The words back as lines, each starting with `sign`; the changed ones typed `type`.
+    private static void emit(List<String> words, java.util.BitSet changed, String sign, String type,
+            List<CodeToken> out) {
+        out.add(new CodeToken(sign, type));
+        for (int k = 0; k < words.size(); k++) {
+            String word = words.get(k);
+            out.add(new CodeToken(word, changed.get(k) && !word.isBlank() ? type : null));
+            if (word.equals("\n") && k < words.size() - 1) {
+                out.add(new CodeToken(sign, type));
+            }
+        }
     }
 
     private static List<ChatMessage> chatMessages(List<ClaudeConversation.Message> messages) {

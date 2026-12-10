@@ -40,7 +40,7 @@ import tools.maran.svg.materialdesign.MDIInterface;
 import tools.maran.svg.materialdesign.MDITechnology;
 import tools.maran.svgnode.SvgNode;
 
-/// A list field of the configuration forms (`dsn~task-field-form~8`): one
+/// A list field of the configuration forms (`dsn~task-field-form~9`): one
 /// single-line text field per entry, plus one empty field at the end to add
 /// the next entry. Typing into that last field adds a fresh empty one below
 /// it; a row's trash can, shown while the row is hovered, removes the entry —
@@ -53,7 +53,7 @@ import tools.maran.svgnode.SvgNode;
 /// row reads as a link that shows the page in the browser and drags to another
 /// place, its text field only appears for adding an entry or through the row's
 /// edit button.
-// [impl->dsn~task-field-form~8]
+// [impl->dsn~task-field-form~9]
 final class ListFieldEditor extends VBox {
 
     /// A row showing the page of the browser's tab in view (`main.css`).
@@ -191,7 +191,7 @@ final class ListFieldEditor extends VBox {
 
     /// A `/c/…`, `/cygdrive/c/…` or `/mnt/c/…` path as Windows writes it
     /// (`C:\\…`); anything else unchanged.
-    // [impl->dsn~task-field-form~8]
+    // [impl->dsn~task-field-form~9]
     static String windowsPath(String text) {
         Matcher m = POSIX_DRIVE.matcher(text.strip());
         if (!m.matches()) {
@@ -206,7 +206,7 @@ final class ListFieldEditor extends VBox {
     /// A pasted `file://` URL converted to its path, a POSIX drive path to
     /// the Windows form while `windows` holds (typing goes char by char, so
     /// only an insertion longer than one char — a paste — is touched).
-    // [impl->dsn~task-field-form~8]
+    // [impl->dsn~task-field-form~9]
     static void convertPastedPaths(TextField field, java.util.function.BooleanSupplier windows) {
         field.setTextFormatter(new TextFormatter<String>(change -> {
             if (change.getText().length() > 1) {
@@ -225,21 +225,21 @@ final class ListFieldEditor extends VBox {
     /// A folder row: go to, copy and browse buttons before the trash can —
     /// the columns a text field's row has ([ConfigForm]) — and pasted paths
     /// converted ([#convertPastedPaths]).
-    // [impl->dsn~task-field-form~8]
+    // [impl->dsn~task-field-form~9]
     private void addBrowse(HBox row, TextField field) {
         boolean windows = LocalCommandRunner.onWindows();
         convertPastedPaths(field, () -> windows);
-        Button goTo = ConfigForm.goToButton(field, "Open this folder, as a switch does");
+        Button goTo = ConfigForm.goToButton(field, "Open this directory, as a switch does");
         goTo.setOnAction(event -> {
             if (!field.getText().isBlank()) {
                 goTo.setDisable(true);
                 onOpenFolder.accept(field.getText().strip(), () -> goTo.setDisable(false));
             }
         });
-        Button browse = ConfigForm.iconButton(MDITechnology.FOLDER_OPEN_OUTLINE.path(), "Choose a folder");
+        Button browse = ConfigForm.iconButton(MDITechnology.FOLDER_OPEN_OUTLINE.path(), "Choose a directory");
         browse.setOnAction(event -> {
             DirectoryChooser chooser = new DirectoryChooser();
-            chooser.setTitle("Local folder");
+            chooser.setTitle("Local directory");
             File current = new File(field.getText().strip());
             if (current.isDirectory()) {
                 chooser.setInitialDirectory(current);

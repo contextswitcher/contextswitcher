@@ -12,7 +12,7 @@ import com.contextswitcher.tasks.TaskStatus;
 import static org.assertj.core.api.Assertions.assertThat;
 
 // [utest->dsn~note-focus-action~1]
-// [utest->dsn~window-move-here~2]
+// [utest->dsn~onenote-window-here~1]
 class NoteFocusActionTest {
 
     private static Task task(String id, @Nullable String note) {
@@ -91,9 +91,9 @@ class NoteFocusActionTest {
     void movesOneNoteHereBeforeOpeningAOneNoteLink() {
         java.util.List<String> calls = new java.util.ArrayList<>();
         NoteFocusAction action = new NoteFocusAction(url -> calls.add("open " + url), group -> null,
-                () -> {
+                url -> {
                     calls.add("move");
-                    return "moved OneNote here";
+                    return new NoteFocusAction.OneNoteStep(false, "moved OneNote here");
                 });
         ActionResult result = action.run(task("jabref/fix", "onenote:https://x/y.one#Page"));
         assertThat(calls).containsExactly("move", "open onenote:https://x/y.one#Page");
@@ -104,12 +104,25 @@ class NoteFocusActionTest {
     void leavesWindowsAloneForAWebNote() {
         java.util.List<String> calls = new java.util.ArrayList<>();
         NoteFocusAction action = new NoteFocusAction(url -> calls.add("open " + url), group -> null,
-                () -> {
+                url -> {
                     calls.add("move");
-                    return null;
+                    return new NoteFocusAction.OneNoteStep(false, null);
                 });
         ActionResult result = action.run(task("jabref/fix", "https://example.org/note"));
         assertThat(calls).containsExactly("open https://example.org/note");
         assertThat(result.detail()).isEqualTo("opening task note");
+    }
+
+    @Test
+    void skipsTheOpenerWhenOneNoteOpenedTheLinkInANewWindowHere() {
+        java.util.List<String> calls = new java.util.ArrayList<>();
+        NoteFocusAction action = new NoteFocusAction(url -> calls.add("open " + url), group -> null,
+                url -> {
+                    calls.add("new " + url);
+                    return new NoteFocusAction.OneNoteStep(true, "new OneNote window here");
+                });
+        ActionResult result = action.run(task("jabref/fix", "onenote:https://x/y.one#Page"));
+        assertThat(calls).containsExactly("new onenote:https://x/y.one#Page");
+        assertThat(result.detail()).isEqualTo("opening task note (new OneNote window here)");
     }
 }

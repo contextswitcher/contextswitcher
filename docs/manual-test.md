@@ -28,7 +28,7 @@ New checklist items for pure-UI behavior (dialogs, key chords, list filtering) s
 ## Import ([#37](https://github.com/contextswitcher/contextswitcher-private/issues/37))
 
 - [x] **Import tmux windows…** against the remote creates one task per window;
-      destination folder defaults to the last one used (survives app restart).
+      destination directory defaults to the last one used (survives app restart).
       *(2026-07-14, devbox.)*
 - [x] Imported task title is the pane title when Claude published one, else
       the plain tmux window name; session/host context appears in the row
@@ -261,7 +261,7 @@ Load per [extension/firefox/README.md](https://github.com/contextswitcher/contex
 - [x] **Rename task** (context menu) → title changes in list and file, and the
       remote tmux window is renamed (check `tmux list-windows`).
       *(2026-07-14, devbox.)*
-- [x] Drag a task row onto a group header → file moves into the folder, id
+- [x] Drag a task row onto a group header → file moves into the directory, id
       becomes `group/name`; drop onto a root-level row → ungroups. No
       overwrite when the target name exists — the moved file gets a
       `-2`/`-3`… suffix. *(2026-07-14, devbox setup: verified incl. drag
@@ -313,16 +313,16 @@ Load per [extension/firefox/README.md](https://github.com/contextswitcher/contex
       *(2026-07-14, after the SvgNode swap + explicit fill color.)*
 - [x] **Add task…** with `folder/title` input → slugged file in the group,
       opens in the editor lane. *(2026-07-14.)*
-- [x] **Add category…** creates an empty group folder, visible immediately
+- [x] **Add category…** creates an empty group directory, visible immediately
       with an `Add…` row. *(2026-07-14.)*
 - [ ] Group header right-click → **Delete category…** → confirm names the task
-      count and irreversibility; on **Delete** the folder and its tasks vanish
+      count and irreversibility; on **Delete** the directory and its tasks vanish
       from the list. Cancel leaves everything. An open editor lane showing a
-      file in the folder clears.
+      file in the directory clears.
 - [ ] Delete a category holding a running task → after the category confirm,
       the normal task-delete dialog appears for that task (end window /
       transcript / workdir). **Delete** it → tears down and continues; the
-      folder goes. Repeat with two running tasks and **Cancel** the second
+      directory goes. Repeat with two running tasks and **Cancel** the second
       dialog → deletion stops, the first (already deleted) task stays gone, the
       rest of the category remains.
 - [x] Group header right-click → **Add CS config…** writes the skeleton
@@ -418,7 +418,7 @@ Load per [extension/firefox/README.md](https://github.com/contextswitcher/contex
 
 - [ ] Select a category (group header, or any task inside it), click the toolbar
       **Add task…** → the dialog's **Category** combo shows `<name>` and the new
-      task file lands in that category's folder (inheriting its workdir/remote
+      task file lands in that category's directory (inheriting its workdir/remote
       defaults). With nothing / a root task selected, it adds to the root as before.
 - [ ] Same with **Ctrl+T**, also while the terminal pane has the focus.
 - [ ] In the dialog, pick another category in the combo → the remote/local hints and
@@ -430,17 +430,17 @@ Load per [extension/firefox/README.md](https://github.com/contextswitcher/contex
       (or `workdir:`) and **no** `remote:` — click its **+** → the dialog shows
       **Add local Claude** right of **Add remote Claude**, enabled, as the
       default button, and the hint names the directory. Type a description,
-      **Ctrl+Enter three times** → the task file appears in that category (with `folder:`
+      **Ctrl+Enter three times** → the task file appears in that category (with `directory:`
       set), the **terminal pane** shows Claude running in that directory with
       the description as its first prompt, and the status bar reports
       `Claude started in <dir>.`
       Watch for the prompt arriving intact — a `"` in the description is the
       risky part (`cmd` re-parses the quotes).
-- [ ] **Claude folder** (`dsn~task-create-claude-folder~5`): in a category with
-      `workspacesRoot:`, type a description → the *Claude folder* field shows
+- [ ] **Claude directory** (`dsn~task-create-claude-folder~5`): in a category with
+      `workspacesRoot:`, type a description → the *Claude directory* field shows
       `<root>` and stays so while typing; create the task → Claude starts in
-      the root, and the task's `folder:` names it. In a category without any directory (e.g. one with
-      only `folders:`), type a folder into *Claude folder* → *Add local Claude*
+      the root, and the task's `directory:` names it. In a category without any directory (e.g. one with
+      only `directories:`), type a directory into *Claude directory* → *Add local Claude*
       becomes enabled and starts there; clear the field → disabled again. In
       the `workspacesRoot:` category, clear the field → the suggestion shows
       greyed and *Add local Claude* stays enabled, using it.
@@ -513,8 +513,8 @@ Windows only — ConPTY exists nowhere else, so none of this can be checked on L
 - [ ] **No remote offer.** A task of a local category never shows the **tmux** /
       **claude** buttons under the placeholder — those open a window on a
       remote, which it has none of. A plain task added to the same category
-      (never started) offers **start** in its `folder:`; a task with neither a
-      `claude.cwd` nor a `folder:` keeps the plain
+      (never started) offers **start** in its `directory:`; a task with neither a
+      `claude.cwd` nor a `directory:` keeps the plain
       `No tmux configured for this task.`
 
 ### Add-task field is multi-line, Enter does not submit (`dsn~task-create-ui~15`)
@@ -551,8 +551,8 @@ Windows only — ConPTY exists nowhere else, so none of this can be checked on L
 
 - [ ] In OneNote, **Copy Link to Page**, then **Add task…** → the *Note* field holds the `onenote:` link, the description is empty.
       Type a title, **Add plain task** → the task's note icon opens the page in the OneNote desktop app.
-- [ ] In Explorer, copy a folder (Ctrl+C), then **Add task…** → *Folders* holds its path; the new task's frontmatter has `folders-<computer name>:`, and a switch opens the folder.
-      On the other machine (synced tasks) the same task opens the category's folders instead.
+- [ ] In Explorer, copy a directory (Ctrl+C), then **Add task…** → *Directories* holds its path; the new task's frontmatter has `directories-<computer name>:`, and a switch opens the directory.
+      On the other machine (synced tasks) the same task opens the category's directories instead.
 - [ ] Paste only the `https://onedrive.live.com/…` line into *Note* → a hint says it opens the browser.
   *(Prefill, hint and written keys automated: `AddTaskDialogUiTest.contextFieldsPrefillFromTheClipboardAndLandInTheFile`.)*
 
@@ -684,7 +684,7 @@ Code-complete + unit-tested + trace-green; **not yet run against devbox.**
 
 ### List / dialog operations
 
-- [ ] Rename a project group from its header → folder renamed, task ids
+- [ ] Rename a project group from its header → directory renamed, task ids
       follow, editor/collapsed state follow.
 - [ ] Delete offers **Delete** / **Terminate and delete** / **Cancel**;
       plain Delete keeps the remote session, Terminate runs the teardown.
@@ -699,7 +699,7 @@ Code-complete + unit-tested + trace-green; **not yet run against devbox.**
       a suspended task shows a pause glyph, a done task a check glyph,
       an active task the live running dot. Suspend/resume works via the
       hover pause/play buttons and the context menu.
-- [ ] Deleting a group folder in Explorer drops its header from the list.
+- [ ] Deleting a group directory in Explorer drops its header from the list.
 
 ### Status net
 
@@ -836,12 +836,12 @@ Setup (one-time, in `%USERPROFILE%\.contextswitcher\tasks`):
 
 ### Empty categories tracked with .gitkeep (dsn~empty-category-gitkeep~1)
 
-- [ ] Create a new empty category (**Add category…**) → the folder on disk
+- [ ] Create a new empty category (**Add category…**) → the directory on disk
       gets a `.gitkeep`, so it commits + pushes and appears on the other
       machine as an empty category (with its "add first task" affordance).
-- [ ] Add the first task to that category → the `.gitkeep` disappears (folder
+- [ ] Add the first task to that category → the `.gitkeep` disappears (directory
       now holds a real task file); the category still shows.
-- [ ] Delete the last task of a category (or move it out) → the folder gets a
+- [ ] Delete the last task of a category (or move it out) → the directory gets a
       `.gitkeep` again so the empty category is not lost on the next machine.
 - [ ] The `.gitkeep` never shows as a task/error row in the list.
 
@@ -868,7 +868,7 @@ Precondition: a task with `remote` + `tmux` pointing at a live Claude window; th
       below; restart the app → the queue is still there
       (`<tasksDir>/.queues/<task>.yaml`).
 - [ ] **`.queues/` is invisible in the app** (`dsn~message-queue-store~2`): with
-      queued messages present, the `.queues` folder never shows up as a category
+      queued messages present, the `.queues` directory never shows up as a category
       row and its `*.yaml` never shows as a task.
 - [ ] **Queues ride the git backup** (`dsn~message-queue-store~2`, needs the
       task-dir backup repo): queue a message → within a few seconds a
@@ -941,8 +941,8 @@ Precondition: a task with `remote` + `tmux` pointing at a live Claude window; th
       `<configDir>/attachments/`; send → file exists on the remote, the chat
       message carries the absolute remote path in backticks, Claude can read the file.
       Dragging a card by its ≡ handle still reorders (no file dialog
-      interference); dropping a folder inserts a `[file: …tar]` marker; send → the `.tar` exists on the remote and `tar -tf` lists the folder.
-- [ ] Local task (local tmux or app-hosted session): drag a file and a folder onto a box
+      interference); dropping a directory inserts a `[file: …tar]` marker; send → the `.tar` exists on the remote and `tar -tf` lists the directory.
+- [ ] Local task (local tmux or app-hosted session): drag a file and a directory onto a box
       → their absolute paths are inserted, space-separated; nothing is copied to `<configDir>/attachments/`.
 - [ ] Task without `remote`/`tmux` → queue editable, ➤ disabled with tooltip.
 - [ ] Send with the remote unreachable → error in the status line, message
@@ -956,7 +956,7 @@ Precondition: a group with a `CONTEXTSWITCHER.md` naming a `remote` (worktree bo
 - [ ] With `claudeAuto: true` in `settings.yaml`: the session starts with `--dangerously-skip-permissions` and the worktree bootstrap runs with **no** permission prompts (very first such session per remote: accept Claude's one-time bypass dialog by hand). A resurrect (kill window, play) resumes with the flag too. With `claudeAuto: false` (default): plain `claude`, prompts as before.
 - [ ] Claude runs `tmux set -w -t "$TMUX_PANE" @cs_title …` → within ~15 s the task row and the file's `title:` show the short title; the original description still sits under `# Notes`.
 - [ ] **Focus another window** (switch to a different task) immediately after creating the task, before the title is derived → the title still lands on the *creating* task, not the focused one (regression guard: bare `set -w` targets the active window).
-- [ ] The new task's file starts as `<ISO date>-<slugged description>.md`; with the title adopted it is renamed to `<ISO date>-<title-slug>.md` (check the tasks folder) — the row stays selected, an open editor lane follows, and the remote tmux window shows the short name.
+- [ ] The new task's file starts as `<ISO date>-<slugged description>.md`; with the title adopted it is renamed to `<ISO date>-<title-slug>.md` (check the tasks directory) — the row stays selected, an open editor lane follows, and the remote tmux window shows the short name.
 - [ ] A message queued before the title arrived is still in the queue pane after the rename (its `queues/` file followed the id).
 - [ ] `tmux show -w -t <window> @cs_title` on the remote → option is unset again (one-shot mailbox).
 - [ ] Rename the task manually afterwards → the manual title stays (no revert on later polls).
@@ -1120,7 +1120,7 @@ Precondition: a live remote-Claude task with `claude.sessionId` and a published 
 - [ ] With a live task selected (mirror running, queue populated), click another group's header → editor shows the category config, terminal shows the "Select a task…" placeholder, queue lane is empty, the header row is selected.
 - [ ] Click a task again → mirror attaches and queue returns as usual.
 
-## Selection survives list rebuilds (dsn~task-folder-grouping-ui~4)
+## Selection survives list rebuilds (dsn~task-directory-grouping-ui~4)
 
 - [ ] Select a task, then cause a background change to **another** task's file (e.g. let a live Claude session publish `@cs_title`, or edit another task file externally) → the selected row stays highlighted.
 - [ ] Collapse/expand an unrelated group while a task is selected → highlight stays.
@@ -1183,9 +1183,9 @@ Needs an imported plain-shell task — a tmux window that carried no Claude when
 - [ ] Suspended tasks stay below active ones and error rows stay on top in every mode.
 - [ ] Restart the app → the chosen sort mode is still active (button label shows it).
 - [ ] Group menu → **Labels** → the list groups under colored tag chips (task count per label); a task with two tags appears under both; untagged tasks stay in the top ungrouped block; the Done section is unchanged.
-- [ ] With **Labels** grouping on, a grouped task's title is led by its muted category name (`jabref Fix the NPE`); a root-level task shows none; back to **Folder** → the category vanishes from the rows again.
+- [ ] With **Labels** grouping on, a grouped task's title is led by its muted category name (`jabref Fix the NPE`); a root-level task shows none; back to **Category** → the category vanishes from the rows again.
 - [ ] Click a label header → it collapses/expands; no context menu, and dropping a task row onto it does nothing.
-- [ ] Back to **Folder** → folder grouping returns, including empty folders with their "Add task…" row.
+- [ ] Back to **Category** → category grouping returns, including empty categories with their "Add task…" row.
 - [ ] Group menu → **PR status** (`dsn~pr-status-grouping~1`) → JabRef tasks group under `status: …` labels, tasks of repos without such labels under draft / changes requested / ready; merge queue, merged, closed are their own groups, in workflow order; tasks without a PR stay on top.
 - [ ] Group menu → **Last update** (`dsn~activity-grouping~1`) → groups today / yesterday / last week / last month / older, newest first; each row leads with its category; editing an old task moves it to *today*.
 - [ ] Upgrade from a build with the old toggle ticked → the group menu starts on **Labels**.
@@ -1253,21 +1253,21 @@ Only the parts a robot cannot reach — the chords in a plain text box are cover
 - [ ] In a **text input**, `Ctrl+F` moves the caret one character on instead of opening the find bar; with the focus on the task list or the terminal, `Ctrl+F` still opens it.
 - [ ] In the **embedded terminal**, `Ctrl+A`, `Ctrl+E`, `Ctrl+W` reach the remote shell/tmux unchanged (tmux prefix `Ctrl+A` still works if that is your binding).
 
-## Category action defaults, folder list, machine suffixes (`dsn~category-action-defaults~2`, `dsn~explorer-folder-focus~5`, `dsn~machine-key-variants~1`)
+## Category action defaults, directory list, machine suffixes (`dsn~category-action-defaults~2`, `dsn~explorer-folder-focus~5`, `dsn~machine-key-variants~1`)
 
 The parsing and merging are unit-tested; what needs a real box is Explorer, Firefox, and a second machine.
 
-- [ ] Put `intellij:`, `browser: urls:`, and `folders:` into a category's `CONTEXTSWITCHER.md`, then switch a task of that category that configures **none** of them → the chips `intellij`, `browser`, `folder` appear and open the category's project, page(s), and directories.
-- [ ] Give that task its own `browser.urls` and switch again → only the task's URL opens; the category's `intellij` and `folders` still run (the fallback is per section).
+- [ ] Put `intellij:`, `browser: urls:`, and `directories:` into a category's `CONTEXTSWITCHER.md`, then switch a task of that category that configures **none** of them → the chips `intellij`, `browser`, `folder` appear and open the category's project, page(s), and directories.
+- [ ] Give that task its own `browser.urls` and switch again → only the task's URL opens; the category's `intellij` and `directories` still run (the fallback is per section).
 - [ ] Suspend the task → only its own tabs close; the category's pages stay open.
-- [ ] Edit the category's `folders:` while the app runs and switch again → the change takes effect without a restart.
-- [ ] A task with two `folders:` → both Explorer windows are focused/opened; make one path bogus → the chip fails naming it, the other still opens.
-- [ ] Switch a task (or a category with `desktop:`) whose folder has no Explorer window yet, the mouse resting in ContextSwitcher → the new Explorer window opens behind ContextSwitcher, which stays in front with the keyboard; the same with the window already open, and with it open on another desktop (moved here, still behind). The header's folder icon instead leaves Explorer in front.
+- [ ] Edit the category's `directories:` while the app runs and switch again → the change takes effect without a restart.
+- [ ] A task with two `directories:` → both Explorer windows are focused/opened; make one path bogus → the chip fails naming it, the other still opens.
+- [ ] Switch a task (or a category with `desktop:`) whose directory has no Explorer window yet, the mouse resting in ContextSwitcher → the new Explorer window opens behind ContextSwitcher, which stays in front with the keyboard; the same with the window already open, and with it open on another desktop (moved here, still behind). The header's directory icon instead leaves Explorer in front.
 - [ ] Extension 0.9.2 installed. Open a task's (or category's) `browser.urls` page in a Firefox window on desktop A, go to desktop B **without** a Firefox window and press the task's (or the category header's) ▶ → the view stays on B, a new Firefox window opens there holding that tab (gone from A), and the task's other pages join it. Repeat with a Firefox window already on B → the tab moves into it instead; a page already open in any window on B stays in that window.
-- [ ] Add `folders-windows:` and `folders-<the Linux host>:` next to a plain `folders:` in the same file, sync the tasks dir to the other machine → each machine opens its own list, neither sees the other's.
-- [ ] (`dsn~category-folders-button~1`) The category's header shows a folder icon right of the desktop button; its tooltip names the folder (or the count and the list). Clicking it opens exactly those Explorer windows, switches to no task, and reports `Folders: …` in the status bar.
-      A category without `folders:` shows no such icon.
-- [ ] Edit the category's `folders:` in the editor lane **without saving**, then click the folder icon → the just-edited list opens (the click flushes the editor first), and the button comes back from grey.
+- [ ] Add `directories-windows:` and `directories-<the Linux host>:` next to a plain `directories:` in the same file, sync the tasks dir to the other machine → each machine opens its own list, neither sees the other's.
+- [ ] (`dsn~category-folders-button~1`) The category's header shows a directory icon right of the desktop button; its tooltip names the directory (or the count and the list). Clicking it opens exactly those Explorer windows, switches to no task, and reports `Directories: …` in the status bar.
+      A category without `directories:` shows no such icon.
+- [ ] Edit the category's `directories:` in the editor lane **without saving**, then click the directory icon → the just-edited list opens (the click flushes the editor first), and the button comes back from grey.
 
 ## Complete-control desktop (`req~complete-control-desktop~1`)
 
@@ -1283,10 +1283,10 @@ The capture/store/reopen logic and the scripts' COM shape are unit-tested; what 
 
 ## Download a generated file (`dsn~generated-file-download~3`)
 
-The remote half is verified (the `find` listing and the base64 round-trip were run against devbox while building this); what needs a real desktop is the menu, the download folder, and the OS handing the file to an application — on Windows in particular, where `~/Downloads` is `%USERPROFILE%\Downloads`.
+The remote half is verified (the `find` listing and the base64 round-trip were run against devbox while building this); what needs a real desktop is the menu, the download directory, and the OS handing the file to an application — on Windows in particular, where `~/Downloads` is `%USERPROFILE%\Downloads`.
 
 - [ ] Mirror a task whose Claude session wrote a file into its scratchpad, click **Files** → the button greys for the round-trip and a menu opens above it: **Custom path…**, a separator, then the files newest first, each entry reading `name — size, age ago`.
-- [ ] Pick a text file → it lands in the Downloads folder and opens in the registered editor; the local name is the remote one.
+- [ ] Pick a text file → it lands in the Downloads directory and opens in the registered editor; the local name is the remote one.
 - [ ] Pick the same file again → the second copy is `name-2.<ext>`, the first is untouched.
 - [ ] Pick a generated `.png` → it opens in the image viewer, not as text (byte-exact transfer).
 - [ ] Click **Files** while a placeholder shows (suspended task) → nothing happens, no error.
@@ -1331,9 +1331,12 @@ Needs Firefox 139+ with the updated extension (`tabGroups` permission) loaded.
 - [ ] The tabs in the group stand in the order of the task's `browser.urls`, and the first URL is the active tab — the others opened behind it, without the browser jumping to each in turn.
 - [ ] Re-order two URLs in the task file and switch again → the already-open tabs move into the new order.
 
-## No second tab for an open page (`dsn~browser-no-duplicate-tab~1`)
+## No second tab for an open page (`dsn~browser-no-duplicate-tab~3`)
 
 - [ ] With a task's PR open in its tab group, open the same PR URL in a new tab → the new tab closes, the grouped tab is focused.
+- [ ] Extension 0.9.5 installed. With a page no task lists open in a Firefox window on desktop A, go to a Firefox window on desktop B and open a link to that page in a new tab (also one that redirects there, such as a `doi.org` link to an open publisher page) → the new tab closes and the view switches to desktop A, with the page's window in front.
+- [ ] The same with a page some task lists (its toolbar icon carries a count) → the new tab stays open on desktop B, the view does not switch, and the app selects the task.
+- [ ] A page some task lists, open in a second Firefox window on the desktop in view: open a link to it from the first window → the new tab closes and the second window comes to the front.
 - [ ] Middle-click a link to a page already open in another tab → the background tab closes, the current tab stays in view.
 - [ ] Click a link inside a tab that leads to a page open elsewhere → the tab navigates normally and is kept.
 
@@ -1652,7 +1655,7 @@ Needs a real desktop: window placement, drags from other applications and the li
 - [ ] Windows, `showOnAllDesktops: true`: after that restart the main window is on every virtual desktop as before, and so is the docked window; opened by its button, the docked window follows to the other desktops too.
 - [ ] Windows: turn the pin on → a maximized window ends at the docked window's left edge, with no gap between them and none at the screen's edge; the docked window ends above the taskbar. Turn it off → the maximized window fills the screen again, the docked window on top of it.
 - [ ] Windows, pinned: close the docked window by its ×, by its title-bar button, and by quitting the app → each time the strip is free again within a second or two. Start the app again → the docked window is back and the strip reserved.
-- [ ] Drag a tab's address from Firefox onto *Browser URLs* → the task lists it; drag a folder from Explorer onto *Local folders* and onto *IntelliJ*, a PDF onto the space beside the groups → each lands in its group.
+- [ ] Drag a tab's address from Firefox onto *Browser URLs* → the task lists it; drag a directory from Explorer onto *Local directories* and onto *IntelliJ*, a PDF onto the space beside the groups → each lands in its group.
 - [ ] Drag an entry of *Browser URLs* onto another one → it moves in front of it; drag it into a text editor → its address arrives.
 - [ ] Windows: the lower half lists the open windows by application, without ContextSwitcher's own and without taskbar or desktop; drag one onto the upper half → its title is under *Other windows* and the row is gone.
 - [ ] With the extension connected, tabs no task lists show under their browser window; a click brings the tab up, a drag onto the upper half adds it with its title.

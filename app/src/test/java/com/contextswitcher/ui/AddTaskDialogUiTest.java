@@ -509,6 +509,20 @@ class AddTaskDialogUiTest {
 
     /// The dialog pre-fills from the system clipboard — whatever the display
     /// happens to hold. Select-all + delete makes each test start blank.
+    // [utest->dsn~task-create-ui~15]
+    @Test
+    void tabMovesToTheNextFieldInsteadOfTypingATab() {
+        openAddTask();
+        Button plain = awaitButton("Add plain task");
+        clearPrefill();
+        TextArea field = (TextArea) plain.getScene().lookup("#add-task-description");
+        FX_ROBOT.keyboard().print("Theta").type(KeyCode.TAB);
+        awaitPresent(() -> Optional.ofNullable(plain.getScene().getFocusOwner()).filter(node -> node != field),
+                "focus moved off the description");
+        assertThat(field.getText()).isEqualTo("Theta");
+        FX_ROBOT.keyboard().type(KeyCode.ESCAPE);
+    }
+
     private static void clearPrefill() {
         FX_ROBOT.keyboard().pressAndThenRelease(KeyCode.CONTROL, KeyCode.A).type(KeyCode.DELETE);
     }

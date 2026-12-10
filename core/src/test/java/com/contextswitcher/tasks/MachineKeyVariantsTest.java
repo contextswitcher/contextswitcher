@@ -59,9 +59,33 @@ class MachineKeyVariantsTest {
     @Test
     void listValuesFoldLikeScalars() {
         Map<String, Object> folded = fold(new java.util.LinkedHashMap<>(Map.of(
-                "folders", List.of("C:\\git\\jabref"),
-                "folders-linux", List.of("/data/koppor/jabref", "/data/koppor/notes"))));
-        assertThat(folded).containsEntry("folders", List.of("/data/koppor/jabref", "/data/koppor/notes"));
+                "directories", List.of("C:\\git\\jabref"),
+                "directories-linux", List.of("/data/koppor/jabref", "/data/koppor/notes"))));
+        assertThat(folded).containsEntry("directories", List.of("/data/koppor/jabref", "/data/koppor/notes"));
+    }
+
+    /// Files from before the rename load: `folders`, `folder` (at any level)
+    /// read as `directories`, `directory`; the new spelling wins over the old.
+    // [utest->dsn~directory-keys~1]
+    @Test
+    void oldFolderKeysReadAsDirectories() {
+        Map<String, Object> folded = fold(new java.util.LinkedHashMap<>(Map.of(
+                "folders-linux", List.of("/old/linux"),
+                "folder", "/old/single",
+                "terminal", Map.of("folder", "/old/terminal"))));
+        assertThat(folded).containsEntry("directories", List.of("/old/linux"))
+                .containsEntry("directory", "/old/single")
+                .containsEntry("terminal", Map.of("directory", "/old/terminal"))
+                .doesNotContainKeys("folders", "folder");
+
+        java.util.LinkedHashMap<String, Object> both = new java.util.LinkedHashMap<>();
+        both.put("directories", List.of("/new"));
+        both.put("folders", List.of("/old"));
+        assertThat(fold(both)).containsEntry("directories", List.of("/new"));
+        java.util.LinkedHashMap<String, Object> reversed = new java.util.LinkedHashMap<>();
+        reversed.put("folders", List.of("/old"));
+        reversed.put("directories", List.of("/new"));
+        assertThat(fold(reversed)).containsEntry("directories", List.of("/new"));
     }
 
     /// Sections are folded too, so a nested key can be machine-scoped without

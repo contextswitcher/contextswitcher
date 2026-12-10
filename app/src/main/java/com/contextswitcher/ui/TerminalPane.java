@@ -31,6 +31,8 @@ import com.contextswitcher.ssh.ProcessSshRunner;
 import com.contextswitcher.ssh.SshCommandRunner;
 import com.contextswitcher.tasks.Task;
 import com.contextswitcher.terminal.TmuxHost;
+import com.contextswitcher.terminal.BareUrlHyperlinkFilter;
+import com.contextswitcher.terminal.DoiHyperlinkFilter;
 import com.contextswitcher.terminal.FileHyperlinkFilter;
 import com.contextswitcher.terminal.HoverLinkFilter;
 import com.contextswitcher.terminal.IssueHyperlinkFilter;
@@ -47,12 +49,14 @@ import com.techsenger.jeditermfx.core.Terminal;
 import com.techsenger.jeditermfx.core.TerminalDataStream;
 import com.techsenger.jeditermfx.core.TerminalDisplay;
 import com.techsenger.jeditermfx.core.TerminalStarter;
+import com.techsenger.jeditermfx.core.TextStyle;
 import com.techsenger.jeditermfx.core.TtyBasedArrayDataStream;
 import com.techsenger.jeditermfx.core.TtyConnector;
 import com.techsenger.jeditermfx.core.emulator.JediEmulator;
 import com.techsenger.jeditermfx.core.typeahead.TerminalTypeAheadManager;
 import com.techsenger.jeditermfx.core.model.JediTerminal;
 import com.techsenger.jeditermfx.core.model.StyleState;
+import com.techsenger.jeditermfx.core.model.TerminalLine;
 import com.techsenger.jeditermfx.core.model.TerminalTextBuffer;
 import com.techsenger.jeditermfx.core.model.hyperlinks.LinkResult;
 import com.techsenger.jeditermfx.ui.DefaultHyperlinkFilter;
@@ -331,6 +335,7 @@ public class TerminalPane {
             }
         });
         conversation.setScreen(this::screenTail);
+        conversation.setSuggestion(this::screenSuggestion, () -> withSession(TerminalSession::acceptSuggestion));
         message.getStyleClass().add(Styles.TEXT_MUTED);
         // A failed creation shows the remote's error output here, which can
         // run longer than the lane is wide and span several lines.
@@ -1170,7 +1175,7 @@ public class TerminalPane {
     }
 
     /// The clickable text of both terminal widgets: plain URLs, `#123` /
-    /// `PR 123` / `JabRef#123` resolved against a repository, and file paths.
+    /// `PR 123` / `JabRef#123` resolved against a repository, DOIs, and file paths.
     /// Hovering a link shows a hand cursor and underlines it, a primary click
     /// opens it (Windows-Terminal-style) — a URL and an issue in the default
     /// browser, a file in its registered application — and the status bar
@@ -1178,10 +1183,16 @@ public class TerminalPane {
     // [impl->dsn~terminal-hyperlinks~1]
     // [impl->dsn~terminal-issue-links~2]
     // [impl->dsn~terminal-file-links~1]
+    // [impl->dsn~terminal-doi-links~1]
+    // [impl->dsn~terminal-bare-url-links~1]
     // [impl->dsn~terminal-link-hover~1]
     private void addHyperlinkFilters(JediTermFxWidget widget) {
         widget.addHyperlinkFilter(new HoverLinkFilter(
                 new DefaultHyperlinkFilter(), url -> url, url -> hovered(url, false)));
+        widget.addHyperlinkFilter(new HoverLinkFilter(
+                new DoiHyperlinkFilter(), DoiHyperlinkFilter::urlFor, url -> hovered(url, false)));
+        widget.addHyperlinkFilter(new HoverLinkFilter(
+                new BareUrlHyperlinkFilter(), BareUrlHyperlinkFilter::urlFor, url -> hovered(url, false)));
         IssueHyperlinkFilter issues = new IssueHyperlinkFilter(() -> issueRepo, () -> knownRepos);
         widget.addHyperlinkFilter(new HoverLinkFilter(
                 issues, issues::urlFor, url -> hovered(url, false)));
@@ -1459,6 +1470,36 @@ public class TerminalPane {
                 lines.add(buffer.getLine(i).getText());
             }
             return lines;
+        } finally {
+            buffer.unlock();
+        }
+    }
+
+    /// Claude's greyed-out prompt suggestion on the live terminal's screen, or
+    /// null. FX thread.
+    // [impl->dsn~conversation-suggestion~1]
+    private @Nullable String screenSuggestion() {
+        TerminalSession shown = session;
+        JediTermFxWidget widget = shown == null ? null : shown.widget();
+        if (widget == null) {
+            return null;
+        }
+        TerminalTextBuffer buffer = widget.getTerminalTextBuffer();
+        buffer.lock();
+        try {
+            List<String> lines = new ArrayList<>();
+            List<String> dim = new ArrayList<>();
+            for (int i = Math.max(0, buffer.getHeight() - SCREEN_TAIL_ROWS); i < buffer.getHeight(); i++) {
+                TerminalLine line = buffer.getLine(i);
+                StringBuilder dimmed = new StringBuilder();
+                line.forEachEntry(entry -> {
+                    String text = entry.getText().toString();
+                    dimmed.append(entry.getStyle().hasOption(TextStyle.Option.DIM) ? text : " ".repeat(text.length()));
+                });
+                lines.add(line.getText());
+                dim.add(dimmed.toString());
+            }
+            return ClaudeActivity.suggestion(lines, dim);
         } finally {
             buffer.unlock();
         }

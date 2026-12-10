@@ -27,7 +27,7 @@ public final class SwitchMenu {
     static {
         LABELS.put("tmux", "tmux window");
         LABELS.put("terminal", "Windows Terminal");
-        LABELS.put("folder", "Folders");
+        LABELS.put("directory", "Directories");
         LABELS.put("pdf", "PDFs");
         LABELS.put("intellij", "IntelliJ");
         LABELS.put("vscode", "VS Code");
@@ -50,7 +50,7 @@ public final class SwitchMenu {
         LABELS.forEach((action, label) -> {
             boolean configured = targets.configured().contains(action);
             MenuItem item = switch (action) {
-                case "folder" -> elements(label, configured ? task.folders() : List.of(),
+                case "directory" -> elements(label, configured ? task.folders() : List.of(),
                         folder -> folder, folder -> run.accept(task.withOnly(List.of(folder), task.browser()),
                                 Set.of(action)));
                 case "browser" -> elements(label,
