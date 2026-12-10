@@ -4470,7 +4470,7 @@ public class MainWindow {
             // ponytail: local sessions start `claude` (or, on Windows, a shell) only; teach LocalClaudeLauncher the agent's start line when wanted.
             boolean local = agent.isClaude() || agent == Agent.SHELL && localShells;
             localHint.setText(agent == Agent.SHELL && localShells
-                    ? (claudeFolder.isEmpty() ? "Add local shell needs a directory — type one or a Directory."
+                    ? (claudeFolder.isEmpty() ? "Add local shell needs a directory — type one into Claude directory or Directories."
                             : "Local shell opens the picked Windows Terminal profile in \"" + claudeFolder
                                     + "\", hosted by this app's terminal pane.")
                     : !local
@@ -4481,7 +4481,7 @@ public class MainWindow {
                                     + "\", hosted by this app's terminal pane."
                             : "Local Claude opens a tmux window in \"" + claudeFolder
                                     + "\"; attach with tmux attach -t 0.")
-                    : "Add local Claude needs a Claude directory — type one or a Directory, or set"
+                    : "Add local Claude needs a Claude directory — type one, or one into Directories, or set"
                             + " workspacesRoot/workdir (and no remote) in the category's CS config.");
             remoteButton.setDisable(remote == null);
             localButton.setDisable(claudeFolder.isEmpty() || !local);
