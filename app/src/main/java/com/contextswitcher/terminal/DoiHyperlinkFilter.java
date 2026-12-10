@@ -22,7 +22,7 @@ public class DoiHyperlinkFilter implements HyperlinkFilter {
 
     /// The lookbehind keeps it out of a URL or a path: `https://doi.org/10.…`
     /// is `DefaultHyperlinkFilter`'s link already.
-    private static final Pattern DOI = Pattern.compile(
+    static final Pattern DOI = Pattern.compile(
             "(?<![\\w./-])(?:doi\\.org/)?(10\\.\\d{4,9}/[^\\s<>\"'`]*[^\\s<>\"'`.,;:!?)\\]}])");
 
     @Override
@@ -42,7 +42,7 @@ public class DoiHyperlinkFilter implements HyperlinkFilter {
         return matcher.find() ? "https://doi.org/" + matcher.group(1) : null;
     }
 
-    private static void open(String url) {
+    public static void open(String url) {
         try {
             Desktop.getDesktop().browse(URI.create(url));
         } catch (IOException | IllegalArgumentException | UnsupportedOperationException e) {

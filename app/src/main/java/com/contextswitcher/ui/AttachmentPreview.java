@@ -4,12 +4,16 @@ import java.nio.file.Path;
 import java.util.function.Function;
 
 import com.contextswitcher.queue.Attachments;
+import com.contextswitcher.terminal.DoiHyperlinkFilter;
+import com.contextswitcher.terminal.TextLinks;
+import javafx.scene.Cursor;
 import javafx.scene.Node;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.MenuItem;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.ContextMenuEvent;
+import javafx.scene.input.MouseButton;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.Tooltip;
 import javafx.scene.control.skin.TextAreaSkin;
@@ -53,11 +57,53 @@ final class AttachmentPreview {
     // [impl->dsn~attachment-image-hover~2]
     static void install(TextArea area, Path attachmentsDir) {
         Hover hover = new Hover();
-        area.setOnMouseMoved(event -> hover.show(area, event, pathAt(area, event.getX(), event.getY(), attachmentsDir)));
-        area.setOnMouseExited(event -> hover.hide());
+        Tooltip target = new Tooltip();
+        area.setOnMouseMoved(event -> {
+            hover.show(area, event, pathAt(area, event.getX(), event.getY(), attachmentsDir));
+            showLink(area, event, target);
+        });
+        area.setOnMouseExited(event -> {
+            hover.hide();
+            target.hide();
+        });
+        // A plain click places the caret; with Ctrl it opens the link.
+        // [impl->dsn~queue-text-links~1]
+        area.addEventHandler(MouseEvent.MOUSE_CLICKED, event -> {
+            String url = linkAt(area, event.getX(), event.getY());
+            if (url != null && event.getButton() == MouseButton.PRIMARY && event.isShortcutDown()
+                    && event.isStillSincePress()) {
+                target.hide();
+                DoiHyperlinkFilter.open(url);
+            }
+        });
         area.setOnScroll(event -> hover.hide());
         area.textProperty().subscribe(text -> hover.hide());
         installCopyPath(area, event -> pathAt(area, event.getX(), event.getY(), attachmentsDir), hover::hide);
+    }
+
+    /// Resting on a link shows a hand and where `Ctrl`+click goes.
+    // [impl->dsn~queue-text-links~1]
+    private static void showLink(TextArea area, MouseEvent event, Tooltip target) {
+        String url = linkAt(area, event.getX(), event.getY());
+        // The skin's content region carries the I-beam; the area's cursor would not show through.
+        Node content = area.lookup(".content");
+        if (content != null) {
+            content.setCursor(url == null ? Cursor.TEXT : Cursor.HAND);
+        }
+        String text = url == null ? "" : "Ctrl+click to open " + url;
+        if (url == null) {
+            target.hide();
+        } else if (!target.isShowing() || !text.equals(target.getText())) {
+            target.setText(text);
+            target.show(area, event.getScreenX() + 16, event.getScreenY() + 16);
+        }
+    }
+
+    static @Nullable String linkAt(TextArea area, double x, double y) {
+        if (!(area.getSkin() instanceof TextAreaSkin skin)) {
+            return null;
+        }
+        return TextLinks.at(area.getText(), skin.getIndex(x, y).getCharIndex());
     }
 
     /// Right-clicking a marker offers "Copy path" for the file it points at,

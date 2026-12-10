@@ -2,6 +2,7 @@ package com.contextswitcher.ui;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -12,6 +13,7 @@ import java.util.prefs.Preferences;
 
 import atlantafx.base.theme.Styles;
 import com.contextswitcher.discovery.ClaudeConversation;
+import com.contextswitcher.terminal.TextLinks;
 import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
@@ -36,6 +38,8 @@ import org.jabref.chatpane.MessageAction;
 import org.jabref.chatpane.MessageLayout;
 import org.jabref.chatpane.CodeToken;
 import org.jabref.chatpane.MessageRenderer;
+import org.jabref.chatpane.TextLine;
+import org.jabref.chatpane.TextSpan;
 import org.jspecify.annotations.Nullable;
 import org.tinylog.Logger;
 
@@ -103,7 +107,7 @@ final class ConversationPane {
         this.executor = executor;
         this.source = source;
         chat.setMessageLayout(MessageLayout.BUBBLES);
-        chat.setMessageRenderer(MessageRenderer.markdown(ConversationPane::highlight));
+        chat.setMessageRenderer(linking(MessageRenderer.markdown(ConversationPane::highlight)));
         // [impl->dsn~conversation-rendering~4]
         zoomTo(zoom);
         // A wheel notch scrolls a ListView by "lines" where the platform counts in lines (Windows),
@@ -294,6 +298,41 @@ final class ConversationPane {
                 showHint();
             });
         });
+    }
+
+    /// `markdown` links only `[text](url)` and `<url>`; this also links bare URLs and DOIs.
+    // [impl->dsn~conversation-bare-links~1]
+    static MessageRenderer linking(MessageRenderer markdown) {
+        return text -> markdown.render(text).stream()
+                .map(line -> new TextLine(line.kind(), line.level(), line.startsBlock(),
+                        line.spans().stream().flatMap(span -> linked(span).stream()).toList()))
+                .toList();
+    }
+
+    private static List<TextSpan> linked(TextSpan span) {
+        if (span.link() != null) {
+            return List.of(span);
+        }
+        List<TextSpan> parts = new ArrayList<>();
+        int done = 0;
+        for (TextLinks.Link link : TextLinks.in(span.text())) {
+            if (link.start() > done) {
+                parts.add(part(span, done, link.start(), null));
+            }
+            parts.add(part(span, link.start(), link.end(), link.url()));
+            done = link.end();
+        }
+        if (done == 0) {
+            return List.of(span);
+        }
+        if (done < span.text().length()) {
+            parts.add(part(span, done, span.text().length(), null));
+        }
+        return parts;
+    }
+
+    private static TextSpan part(TextSpan span, int start, int end, @Nullable String link) {
+        return new TextSpan(span.text().substring(start, end), span.styles(), link, span.token());
     }
 
     /// Colours a `diff` block's added and removed lines (style classes
