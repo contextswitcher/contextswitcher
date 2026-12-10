@@ -1672,6 +1672,10 @@ public class MainWindow {
         // others (the terminal loses ^J, which Enter sends anyway).
         // [impl->dsn~category-jump~3]
         KeyCombination jumpKeys = new KeyCodeCombination(KeyCode.J, KeyCombination.SHORTCUT_DOWN);
+        // Ctrl+E opens the search popup, as in OneNote; capture-phase like the
+        // others (the terminal loses end-of-line, ^E).
+        // [impl->dsn~quick-search~1]
+        KeyCombination quickSearchKeys = new KeyCodeCombination(KeyCode.E, KeyCombination.SHORTCUT_DOWN);
         // F2 renames the task under the mouse pointer; with the pointer
         // elsewhere, F2 stays the terminal's. Deferred like Ctrl+T.
         // [impl->dsn~task-rename-title~3]
@@ -1697,6 +1701,9 @@ public class MainWindow {
                 event.consume();
             } else if (jumpKeys.match(event)) {
                 openCategoryJump(true);
+                event.consume();
+            } else if (quickSearchKeys.match(event)) {
+                openQuickSearch();
                 event.consume();
             }
         });
@@ -2043,6 +2050,127 @@ public class MainWindow {
                         }
                     }
                 }));
+    }
+
+    /// Opens the `Ctrl+E` search popup at the window's top: a field searched
+    /// as you type, the matching categories, tasks and chat messages under
+    /// their headings. Up/Down move, Enter or a click goes there — a category
+    /// like the header name's Go to, a task or a message selects its task.
+    /// The rows are computed on the find bar's worker, as the messages are
+    /// read from disk; a newer keystroke drops an older result.
+    // [impl->dsn~quick-search~1]
+    private void openQuickSearch() {
+        ListView<Object> list = taskList;
+        if (list == null || list.getScene() == null) {
+            return;
+        }
+        Window window = list.getScene().getWindow();
+        TextField field = new TextField();
+        field.setId("quick-search-field");
+        field.setPromptText("Search categories, tasks and messages…");
+        ListView<QuickSearch.Row> choices = new ListView<>();
+        choices.setId("quick-search-list");
+        choices.setPrefHeight(420);
+        choices.setCellFactory(view -> new ListCell<>() {
+            @Override
+            protected void updateItem(QuickSearch.@Nullable Row row, boolean empty) {
+                super.updateItem(row, empty);
+                boolean header = !empty && row != null && row.kind() == QuickSearch.Kind.HEADER;
+                setDisable(header);
+                getStyleClass().remove(Styles.TEXT_CAPTION);
+                if (empty || row == null) {
+                    setText(null);
+                    setGraphic(null);
+                    return;
+                }
+                if (header) {
+                    getStyleClass().add(Styles.TEXT_CAPTION);
+                }
+                setText(row.detail().isEmpty() ? row.text() : null);
+                if (row.detail().isEmpty()) {
+                    setGraphic(null);
+                } else {
+                    Label text = new Label(row.text());
+                    Label detail = new Label(row.detail());
+                    detail.getStyleClass().add(Styles.TEXT_MUTED);
+                    detail.setMinWidth(Region.USE_PREF_SIZE);
+                    Region gap = new Region();
+                    HBox.setHgrow(gap, Priority.ALWAYS);
+                    setGraphic(new HBox(8, text, gap, detail));
+                }
+            }
+        });
+        VBox box = new VBox(4, field, choices);
+        box.getStyleClass().add("category-jump");
+        box.setPadding(new Insets(6));
+        double width = Math.min(640, window.getWidth() - 16);
+        box.setPrefWidth(width);
+        Popup popup = new Popup();
+        popup.setAutoHide(true);
+        popup.getContent().add(box);
+        popup.getScene().getStylesheets().setAll(list.getScene().getStylesheets());
+
+        AtomicInteger generation = new AtomicInteger();
+        field.textProperty().addListener((observable, before, query) -> {
+            int mine = generation.incrementAndGet();
+            List<String> categories = List.copyOf(folders);
+            List<TaskEntry> snapshot = List.copyOf(entries);
+            searchExecutor.execute(() -> {
+                if (generation.get() != mine) {
+                    return;
+                }
+                List<QuickSearch.Row> rows = QuickSearch.rows(categories, snapshot, query, this::messageTextFor);
+                Platform.runLater(() -> {
+                    if (generation.get() == mine) {
+                        choices.getItems().setAll(rows);
+                        selectQuickSearchRow(choices, 0, 1);
+                    }
+                });
+            });
+        });
+        Runnable go = () -> {
+            QuickSearch.Row row = choices.getSelectionModel().getSelectedItem();
+            if (row == null || row.kind() == QuickSearch.Kind.HEADER) {
+                return;
+            }
+            if (row.kind() == QuickSearch.Kind.CATEGORY) {
+                jumpToCategory(popup, new CategoryJump.Row(row.target(), false), false, false);
+                return;
+            }
+            popup.hide();
+            selectTask(row.target());
+            list.requestFocus();
+        };
+        field.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+            int at = choices.getSelectionModel().getSelectedIndex();
+            switch (event.getCode()) {
+                case DOWN -> selectQuickSearchRow(choices, at + 1, 1);
+                case UP -> selectQuickSearchRow(choices, at - 1, -1);
+                case ENTER -> go.run();
+                case ESCAPE -> popup.hide();
+                default -> {
+                    return;
+                }
+            }
+            event.consume();
+        });
+        choices.setOnMouseClicked(event -> go.run());
+
+        popup.show(window, window.getX() + (window.getWidth() - width) / 2, window.getY() + 40);
+        field.requestFocus();
+    }
+
+    /// Selects the first non-heading row from `index` on in direction `step`.
+    // [impl->dsn~quick-search~1]
+    private static void selectQuickSearchRow(ListView<QuickSearch.Row> choices, int index, int step) {
+        List<QuickSearch.Row> rows = choices.getItems();
+        for (int i = index; i >= 0 && i < rows.size(); i += step) {
+            if (rows.get(i).kind() != QuickSearch.Kind.HEADER) {
+                choices.getSelectionModel().select(i);
+                choices.scrollTo(Math.max(0, i - 1));
+                return;
+            }
+        }
     }
 
     /// The jump popup's recent categories, newest first.

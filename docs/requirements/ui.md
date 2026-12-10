@@ -3086,6 +3086,21 @@ Covers:
 
 Needs: impl, utest
 
+### Search popup
+`dsn~quick-search~1`
+
+`Ctrl+E` (a capture-phase scene filter like `Ctrl+J`'s, `dsn~category-jump~3`; the terminal loses `^E`, and with `readlineKeys` on a text input keeps it as end-of-line) opens a popup at the top of the window, like OneNote's `Ctrl+E`: a field searched as you type and, under the headings "Categories (n)", "Tasks (n)" and "Messages (n)", the category names containing the text, the tasks matching it on their own fields (`TaskSearch`, as the find bar does) with their category on the right, and per task whose queued or sent chat messages contain it the first such line (cut around the match) with the task's title on the right; empty sections are left out.
+The rows are computed on the find bar's search worker, the messages being read from disk; a newer keystroke drops an older result.
+Up/Down move over the rows (headings are skipped), Enter or a click goes: a category as the header name's *Go to* does (`dsn~category-go-to~2`), a task or a message selects its task and gives the list the keyboard. Escape or a click outside closes it.
+The find bar (`dsn~task-find~9`) stays as it is, so both can be tried (Oliver, 2026-12-10: "the search at the right side could stay as is as current alternative. to try out which UX is better").
+
+Tags: windows, linux
+
+Covers:
+- req~task-find~3
+
+Needs: impl, utest
+
 ### Selected row accent fill
 `dsn~selected-row-accent-fill~1`
 
