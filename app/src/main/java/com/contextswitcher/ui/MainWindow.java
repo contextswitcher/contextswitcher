@@ -2627,6 +2627,20 @@ public class MainWindow {
     /// away on Fork — the creation runs in the background, and `source`
     /// stays the task shown ([TaskForker], `dsn~task-fork~1`).
     // [impl->dsn~task-fork~1]
+    /// Tab (Shift+Tab) in a form's text area moves to the next (previous)
+    /// field instead of typing a tab character.
+    // [impl->dsn~task-create-ui~15]
+    static void tabMovesFocus(TextArea area) {
+        area.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+            if (event.getCode() == KeyCode.TAB && !event.isControlDown()
+                    && !event.isAltDown() && !event.isMetaDown()) {
+                event.consume();
+                area.requestFocusTraversal(event.isShiftDown()
+                        ? javafx.scene.TraversalDirection.PREVIOUS : javafx.scene.TraversalDirection.NEXT);
+            }
+        });
+    }
+
     private void openForkDialog(Task source) {
         Dialog<ButtonType> dialog = new Dialog<>();
         dialog.initOwner(dialogOwner());
@@ -4035,6 +4049,7 @@ public class MainWindow {
         field.setId("add-task-description");
         field.setWrapText(true);
         field.setPrefRowCount(3);
+        tabMovesFocus(field);
         // The queue boxes' attachment affordances (file drop, image paste):
         // the markers travel with the description and upload on the prompt
         // send like any queued message.
@@ -4073,6 +4088,7 @@ public class MainWindow {
         foldersField.setId("add-task-folders");
         foldersField.setPrefRowCount(2);
         foldersField.setMinHeight(Region.USE_PREF_SIZE);
+        tabMovesFocus(foldersField);
         // A clipboard folder is of this machine: a category whose Claude runs
         // on a remote does not get it, and switching category adds or drops
         // it while the field still holds just that. [impl->dsn~task-create-context-fields~2]
