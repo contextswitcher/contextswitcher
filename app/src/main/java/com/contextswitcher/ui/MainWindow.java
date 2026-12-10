@@ -858,11 +858,11 @@ public class MainWindow {
     private static final Preferences PREFERENCES = Preferences.userNodeForPackage(MainWindow.class);
 
     /// How many task visits the Back/Forward trail keeps.
-    // [impl->dsn~task-history-navigation~2]
+    // [impl->dsn~task-history-navigation~3]
     private static final int HISTORY_LIMIT = 50;
     // ponytail: a fixed 1 s guess at "desktop switch then browser focus";
     // raise it if a field log shows the two events further apart.
-    // [impl->dsn~task-history-navigation~2]
+    // [impl->dsn~task-history-navigation~3]
     private static final long TRANSIENT_VISIT_NANOS = 1_000_000_000L;
     private static final String LAST_IMPORT_HOST = "lastImportHost";
     /// The jump popup's recent categories, newest first, one per line.
@@ -1125,7 +1125,7 @@ public class MainWindow {
     /// currently stands: the browser-style Back/Forward history of the task
     /// list, so a task can be returned to without hunting for its row after a
     /// sort or a concurrent update moved it.
-    // [impl->dsn~task-history-navigation~2]
+    // [impl->dsn~task-history-navigation~3]
     private final List<String> history = new ArrayList<>();
     private int historyIndex = -1;
     /// When the newest trail entry was appended; set back by
@@ -1659,7 +1659,7 @@ public class MainWindow {
         // browser and file manager uses. Capture-phase like Ctrl+F above, for
         // the same reason: the terminal pane would otherwise forward them as
         // an escape sequence before an accelerator ever fired.
-        // [impl->dsn~task-history-navigation~2]
+        // [impl->dsn~task-history-navigation~3]
         KeyCombination back = new KeyCodeCombination(KeyCode.LEFT, KeyCombination.ALT_DOWN);
         KeyCombination forward = new KeyCodeCombination(KeyCode.RIGHT, KeyCombination.ALT_DOWN);
         // Ctrl+T opens "Add task" for the selected category, like the add
@@ -3565,7 +3565,7 @@ public class MainWindow {
                 // [impl->dsn~current-category-highlight~3]
                 markCurrentGroup(loaded.group());
                 previewedTask = loaded.task();
-                // [impl->dsn~task-history-navigation~2]
+                // [impl->dsn~task-history-navigation~3]
                 recordHistory(loaded.id());
                 // No poller tick arrives while the energy saver is on, so
                 // the task the user just opened asks for one itself.
@@ -7898,7 +7898,7 @@ public class MainWindow {
         MenuButton sort = sortButton();
         MenuButton groupBy = groupingButton();
 
-        // [impl->dsn~task-history-navigation~2]
+        // [impl->dsn~task-history-navigation~3]
         Button back = iconButton(MDIInterface.ARROW_LEFT,
                 "Back to the previously selected task (Alt+\u2190)");
         back.setOnAction(event -> navigateHistory(-1));
@@ -9304,7 +9304,7 @@ public class MainWindow {
     /// row rebuild re-selects the same task), and any other task truncates the
     /// forward branch. Called from the selection listener, so a step taken by
     /// [#navigateHistory] lands on the cursor it just moved and is ignored.
-    // [impl->dsn~task-history-navigation~2]
+    // [impl->dsn~task-history-navigation~3]
     private void recordHistory(String taskId) {
         if (historyIndex >= 0 && history.get(historyIndex).equals(taskId)) {
             return;
@@ -9341,7 +9341,7 @@ public class MainWindow {
     /// the task found there. Entries whose task no longer exists (deleted or
     /// renamed since the visit) are dropped first, so Back never lands on
     /// nothing.
-    // [impl->dsn~task-history-navigation~2]
+    // [impl->dsn~task-history-navigation~3]
     private void navigateHistory(int step) {
         for (int i = history.size() - 1; i >= 0; i--) {
             String id = history.get(i);
@@ -9361,12 +9361,28 @@ public class MainWindow {
         historyIndex = target;
         lastRecordedNanos = System.nanoTime() - TRANSIENT_VISIT_NANOS;
         updateHistoryButtons();
-        selectTask(history.get(target));
+        String id = history.get(target);
+        // The trail spans desktops, the narrowed list does not: a task from
+        // another desktop has no row here, so `selectTask` left it pending
+        // and every click looked dead while the cursor walked on (field
+        // report 2026-12-10). Go to its desktop first, as a search hit off
+        // the desktop does. Remembering it as that desktop's last task makes
+        // the switch's own re-selection land on it, and the pending id makes
+        // the rebuild select it straight away, so no other task is recorded
+        // in between and the forward branch survives.
+        String desktop = activeDesktopOnly ? groupDesktop(groupOf(id)) : null;
+        if (desktop != null && !desktop.equalsIgnoreCase(activeDesktop)) {
+            rememberLastTask(desktop, id);
+            selectTask(id);
+            onFocusDesktop.accept(desktop, () -> { });
+            updateActiveDesktop(desktop);
+        }
+        selectTask(id);
     }
 
     /// Greys out Back at the oldest visit and Forward at the newest — the
     /// trail's ends, which is the only feedback the two icons can give.
-    // [impl->dsn~task-history-navigation~2]
+    // [impl->dsn~task-history-navigation~3]
     private void updateHistoryButtons() {
         if (backButton != null) {
             backButton.setDisable(historyIndex <= 0);
