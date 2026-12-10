@@ -1225,6 +1225,16 @@ public class Main extends Application {
             }
             selectTaskForTab(repository, url, true);
         }));
+        // A duplicate tab was closed in favour of one in another browser
+        // window: that window comes to the front where it is, so a window on
+        // another desktop takes the user there — they asked for the page.
+        // [impl->dsn~browser-no-duplicate-tab~2]
+        extensionServer.setRaiseWindowHandler((title, asking) -> actionExecutor.execute(() -> {
+            Browser shown = asking != null ? asking : drivenBrowser();
+            boolean raised = new BrowserWindowFocus(new LocalCommandRunner(), shown).raiseWhereItIs(title);
+            Logger.debug("Duplicate tab closed, {} window \"{}\" {}", shown.displayName(), title,
+                    raised ? "raised" : "not raised");
+        }));
         // The popup's "move this window's tabs to the selected task": the file
         // write happens on the FX thread, the answer goes back to the
         // extension, which closes only the tabs the answer names.

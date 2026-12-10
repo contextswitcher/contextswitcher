@@ -217,6 +217,33 @@ class ExtensionServerIntegrationTest {
         assertThat(server.connectedBrowser()).isEqualTo(expected);
     }
 
+    /// The window to raise after a closed duplicate belongs to the browser
+    /// that asked, which need not be the driven one.
+    // [utest->dsn~browser-no-duplicate-tab~2]
+    @Test
+    void raiseWindowReachesTheHandlerWithTheAskingBrowser() throws Exception {
+        java.util.concurrent.atomic.AtomicReference<String> received = new java.util.concurrent.atomic.AtomicReference<>();
+        server.setRaiseWindowHandler((title, browser) -> received.set(browser + ": " + title));
+        server.prefer(Browser.FIREFOX);
+        FakeExtension firefox = new FakeExtension("moz-extension://test", TOKEN, "firefox");
+        assertThat(firefox.connectBlocking(5, TimeUnit.SECONDS)).isTrue();
+        awaitAuthenticated();
+        FakeExtension chrome = new FakeExtension("chrome-extension://test", TOKEN, "chrome");
+        assertThat(chrome.connectBlocking(5, TimeUnit.SECONDS)).isTrue();
+        for (int i = 0; i < 500 && server.connectedBrowsers().size() < 2; i++) {
+            Thread.sleep(10);
+        }
+
+        chrome.send("{\"type\":\"raise-window\",\"title\":\"Springer Nature Link\"}");
+
+        for (int i = 0; i < 500 && received.get() == null; i++) {
+            Thread.sleep(10);
+        }
+        assertThat(received.get()).isEqualTo(Browser.CHROME + ": Springer Nature Link");
+        firefox.closeBlocking();
+        chrome.closeBlocking();
+    }
+
     @Test
     void deepLinkForwardReachesHandler() throws Exception {
         java.util.concurrent.atomic.AtomicReference<String> received = new java.util.concurrent.atomic.AtomicReference<>();

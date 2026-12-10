@@ -188,6 +188,13 @@ class ExtensionProtocolTest {
                 .isEqualTo(new ExtensionProtocol.TabActivated("https://github.com/JabRef/jabref/pull/16659"));
     }
 
+    // [utest->dsn~browser-no-duplicate-tab~2]
+    @Test
+    void raiseWindowParses() {
+        assertThat(ExtensionProtocol.parse("{\"type\":\"raise-window\",\"title\":\"Springer Nature Link\"}"))
+                .isEqualTo(new ExtensionProtocol.RaiseWindow("Springer Nature Link"));
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {
             "not json",
@@ -196,7 +203,8 @@ class ExtensionProtocolTest {
             "{\"type\":\"unknown\"}",
             "{\"type\":\"hello\"}",
             "{\"type\":\"result\",\"ok\":true}",
-            "{\"type\":\"tab-activated\"}"
+            "{\"type\":\"tab-activated\"}",
+            "{\"type\":\"raise-window\"}"
     })
     void malformedMessagesRejected(String json) {
         assertThatThrownBy(() -> ExtensionProtocol.parse(json))

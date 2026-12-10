@@ -61,7 +61,16 @@ public final class ExtensionProtocol {
     }
 
     /// A message a client sends to the app.
-    public sealed interface Incoming permits Hello, Result, Deeplink, TabActivated, OpenLink, AddWindowUrls {
+    public sealed interface Incoming
+            permits Hello, Result, Deeplink, TabActivated, RaiseWindow, OpenLink, AddWindowUrls {
+    }
+
+    /// The extension closed a duplicate tab and activated the older one in
+    /// another browser window, whose caption contains `title` (that tab's);
+    /// the app raises the window where it is, on whichever virtual desktop.
+    /// Unsolicited, and only honoured on an authenticated connection.
+    // [impl->dsn~browser-no-duplicate-tab~2]
+    public record RaiseWindow(String title) implements Incoming {
     }
 
     /// First message after connecting; authenticates the extension.
@@ -344,6 +353,7 @@ public final class ExtensionProtocol {
                     requiredText(node, "deeplink", "token"),
                     requiredText(node, "deeplink", "url"));
             case "tab-activated" -> new TabActivated(requiredText(node, "tab-activated", "url"));
+            case "raise-window" -> new RaiseWindow(requiredText(node, "raise-window", "title"));
             case "open-link" -> new OpenLink(requiredText(node, "open-link", "url"));
             case "add-window-urls" -> new AddWindowUrls(
                     requiredText(node, "add-window-urls", "id"),

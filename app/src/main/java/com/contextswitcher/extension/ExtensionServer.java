@@ -15,6 +15,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -70,6 +71,12 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
 
     /// Receives the URL of a tab activated in the browser (unsolicited).
     private volatile @Nullable Consumer<String> tabActivatedHandler;
+
+    /// Receives the caption-forming title of a browser window to raise where
+    /// it is, and the browser that asked (null when its `hello` named none we
+    /// know). Called on the WebSocket thread.
+    // [impl->dsn~browser-no-duplicate-tab~2]
+    private volatile @Nullable BiConsumer<String, @Nullable Browser> raiseWindowHandler;
 
     /// Adds a browser window's URLs to a task (the popup's *Move this window*)
     /// and completes with what is stored; set by the app once its window
@@ -152,6 +159,11 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
     // [impl->dsn~browser-tab-selects-task~8]
     public void setTabActivatedHandler(Consumer<String> handler) {
         this.tabActivatedHandler = handler;
+    }
+
+    // [impl->dsn~browser-no-duplicate-tab~2]
+    public void setRaiseWindowHandler(BiConsumer<String, @Nullable Browser> handler) {
+        this.raiseWindowHandler = handler;
     }
 
     // [impl->dsn~browser-window-to-task~1]
@@ -413,6 +425,19 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
                     return;
                 }
                 handler.accept(activated.url());
+            }
+            case ExtensionProtocol.RaiseWindow raise -> {
+                // Any browser that passed `hello` may ask, not only the driven
+                // one: the window to raise is its own, and the duplicate it
+                // closed was the user's doing in that browser.
+                // [impl->dsn~browser-no-duplicate-tab~2]
+                String name = clients.get(conn);
+                BiConsumer<String, @Nullable Browser> handler = raiseWindowHandler;
+                if (name == null || handler == null || raise.title().isBlank()) {
+                    Logger.debug("Dropping raise-window for {}", raise.title());
+                    return;
+                }
+                handler.accept(raise.title(), Browser.named(name));
             }
             case ExtensionProtocol.OpenLink open -> {
                 // Same handler the `contextswitcher://` scheme uses, but on

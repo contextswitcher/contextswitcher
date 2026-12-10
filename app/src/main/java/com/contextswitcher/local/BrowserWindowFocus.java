@@ -114,7 +114,21 @@ public class BrowserWindowFocus {
             exit 2
             """;
 
-    private static final String SCRIPT_TEMPLATE = PREAMBLE + """
+    /// Raises `$found` on the desktop it sits on, which makes Windows switch
+    /// to that desktop — the opposite of [#RAISE], for the one caller whose
+    /// user asked for the page in that window.
+    // [impl->dsn~browser-no-duplicate-tab~2]
+    private static final String RAISE_WHERE_IT_IS = """
+            if ($found -ne [IntPtr]::Zero) {
+              [CsMv]::Front($found)
+              exit 0
+            }
+            Write-Output 'not found'
+            exit 2
+            """;
+
+    /// Leaves the window whose caption contains the title in `$found`.
+    private static final String FIND_BY_TITLE = PREAMBLE + """
             $target = '__TITLE__'
             $found = [IntPtr]::Zero
             $cb = {
@@ -129,7 +143,9 @@ public class BrowserWindowFocus {
               return $true
             }
             [CsFf]::EnumWindows($cb, [IntPtr]::Zero) | Out-Null
-            """ + RAISE;
+            """;
+
+    private static final String SCRIPT_TEMPLATE = FIND_BY_TITLE + RAISE;
 
     /// Raises *any* window of the browser sitting on the virtual desktop currently in
     /// view — the caller has just switched to the category's desktop, so the
@@ -295,6 +311,23 @@ public class BrowserWindowFocus {
     /// — the tab focus already happened, so this is only the courtesy raise.
     public boolean focus(String windowTitle) {
         return report(runner.run(command(windowTitle)));
+    }
+
+    /// The argv raising the window whose caption contains `windowTitle` on the
+    /// desktop it sits on.
+    // [impl->dsn~browser-no-duplicate-tab~2]
+    List<String> raiseWhereItIsCommand(String windowTitle) {
+        return encoded(forBrowser(FIND_BY_TITLE + RAISE_WHERE_IT_IS).replace("__TITLE__", escape(windowTitle)));
+    }
+
+    /// As [#focus], but the window stays on its virtual desktop and the user
+    /// is taken there: Windows switches to the desktop of a window brought to
+    /// the foreground. For a page the user opened themselves that turned out
+    /// to be open already — following it is what the click meant, whereas a
+    /// task switch brings its windows here ([#focus]).
+    // [impl->dsn~browser-no-duplicate-tab~2]
+    public boolean raiseWhereItIs(String windowTitle) {
+        return report(runner.run(raiseWhereItIsCommand(windowTitle)));
     }
 
     /// True on exit 0; exit 2 is the expected "no such window" and stays quiet,

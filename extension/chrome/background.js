@@ -799,11 +799,24 @@ toolbar.setBadgeTextColor({ color: "#FFFFFF" });
 // history and stays.
 // ponytail: exact URL only — a sub-path or fragment of an open page still opens;
 // widen to isSameOrSubUrl if that turns out to duplicate too.
-// [impl->dsn~browser-no-duplicate-tab~1]
+// [impl->dsn~browser-no-duplicate-tab~2]
 const freshTabs = new Set();
 
 browser.tabs.onCreated.addListener((tab) => freshTabs.add(tab.id));
 browser.tabs.onRemoved.addListener((tabId) => freshTabs.delete(tabId));
+
+// The surviving tab's window may sit on another virtual desktop, where the
+// browser's own windows.update does not bring it into view: the new tab
+// closed and nothing else happened (field report 2026-12-10). The app raises
+// that window where it is, by its caption (the active tab's title), and the
+// OS switches to its desktop. A tab of the same window is in view already.
+// [impl->dsn~browser-no-duplicate-tab~2]
+function raiseWindow(closed, shown) {
+  if (closed.windowId === shown.windowId || !shown.title || !isConnected()) {
+    return;
+  }
+  socket.send(JSON.stringify({ type: "raise-window", title: shown.title }));
+}
 
 // True when the tab was a duplicate and has been closed.
 async function closeIfDuplicate(tab) {
@@ -821,8 +834,9 @@ async function closeIfDuplicate(tab) {
   }
   try {
     if (tab.active) {
-      await browser.tabs.update(older.id, { active: true });
+      const shown = await browser.tabs.update(older.id, { active: true });
       await browser.windows.update(older.windowId, { focused: true });
+      raiseWindow(tab, shown || older);
     }
     await browser.tabs.remove(tab.id);
     return true;

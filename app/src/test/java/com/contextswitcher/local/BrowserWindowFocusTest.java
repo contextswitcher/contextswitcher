@@ -73,6 +73,21 @@ class BrowserWindowFocusTest {
         assertThat(new BrowserWindowFocus(none, Browser.FIREFOX).focusOnCurrentDesktop()).isNull();
     }
 
+    /// The raise after a closed duplicate must not move the window here first
+    /// (`CsMv.Focus`): the bare `Front` is what lets Windows switch desktops.
+    // [utest->dsn~browser-no-duplicate-tab~2]
+    @Test
+    void raiseWhereItIsBringsTheTitledWindowToTheFrontWithoutMovingIt() {
+        assertThat(decoded(FIREFOX.raiseWhereItIsCommand("Clara's World")))
+                .contains("MozillaWindowClass")
+                .contains("$target = 'Clara''s World'")
+                .contains("[CsMv]::Front($found)")
+                .doesNotContain("[CsMv]::Focus(");
+        assertThat(decoded(FIREFOX.command("Clara's World")))
+                .contains("[CsMv]::Focus($found)")
+                .doesNotContain("[CsMv]::Front($found)");
+    }
+
     // [utest->dsn~pr-open-on-category-desktop~3]
     @Test
     void launchOpensASeparateWindowSoItLandsOnTheDesktopInView() {
