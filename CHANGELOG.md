@@ -12,6 +12,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 - `Ctrl+E` opens a search popup, as in OneNote: it searches as you type and lists the matching categories, tasks and chat messages; the find field stays as it is.
 - URLs and DOIs are links in the *Conversation* lane and in the queue's text boxes (there: hover, then `Ctrl`+click).
+- URLs printed without `https://`, such as `platform.claude.com/settings/keys`, are links in the terminal.
 - The *Conversation* lane has a *Jump to bottom* button, and shows Claude's greyed-out prompt suggestion with an *Accept suggestion* button.
 - In the configuration form, *Claude directory* and *Windows Terminal starting directory* have a go-to button that opens the directory in the file manager, like a *Local directories* entry.
 - DOIs in the terminal (such as `10.1109/2.161279`) are links to doi.org, on desktop and Android.

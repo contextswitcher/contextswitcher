@@ -328,6 +328,19 @@ Covers:
 
 Needs: impl, utest
 
+### URLs without a scheme in the terminal are links
+`dsn~terminal-bare-url-links~1`
+
+A URL printed without `https://` (`platform.claude.com/settings/keys?ws=default`) is a link that opens it via `https://` in the system browser, without trailing sentence punctuation.
+The host needs a dot and a letters-only top-level domain, followed by a `/`, so file names and version numbers stay plain text.
+
+Tags: windows, linux
+
+Covers:
+- req~terminal-live-mirror~1
+
+Needs: impl, utest
+
 ### A hovered terminal link can be copied
 `dsn~terminal-link-copy~3`
 

@@ -31,6 +31,7 @@ import com.contextswitcher.ssh.ProcessSshRunner;
 import com.contextswitcher.ssh.SshCommandRunner;
 import com.contextswitcher.tasks.Task;
 import com.contextswitcher.terminal.TmuxHost;
+import com.contextswitcher.terminal.BareUrlHyperlinkFilter;
 import com.contextswitcher.terminal.DoiHyperlinkFilter;
 import com.contextswitcher.terminal.FileHyperlinkFilter;
 import com.contextswitcher.terminal.HoverLinkFilter;
@@ -1183,12 +1184,15 @@ public class TerminalPane {
     // [impl->dsn~terminal-issue-links~2]
     // [impl->dsn~terminal-file-links~1]
     // [impl->dsn~terminal-doi-links~1]
+    // [impl->dsn~terminal-bare-url-links~1]
     // [impl->dsn~terminal-link-hover~1]
     private void addHyperlinkFilters(JediTermFxWidget widget) {
         widget.addHyperlinkFilter(new HoverLinkFilter(
                 new DefaultHyperlinkFilter(), url -> url, url -> hovered(url, false)));
         widget.addHyperlinkFilter(new HoverLinkFilter(
                 new DoiHyperlinkFilter(), DoiHyperlinkFilter::urlFor, url -> hovered(url, false)));
+        widget.addHyperlinkFilter(new HoverLinkFilter(
+                new BareUrlHyperlinkFilter(), BareUrlHyperlinkFilter::urlFor, url -> hovered(url, false)));
         IssueHyperlinkFilter issues = new IssueHyperlinkFilter(() -> issueRepo, () -> knownRepos);
         widget.addHyperlinkFilter(new HoverLinkFilter(
                 issues, issues::urlFor, url -> hovered(url, false)));
