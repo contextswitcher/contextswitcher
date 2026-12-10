@@ -231,6 +231,35 @@ class ConversationPaneUiTest {
         assertThat(position).containsExactly(0, 1);
     }
 
+    // [utest->dsn~conversation-shell-fold~1]
+    @Test
+    void aShellOnlyBubbleShowsOneLineUntilItsEllipsisIsClicked() throws Exception {
+        String full = "```sh\n$ echo a\n```\n\n```\na\n```";
+        List<ChatMessage> shown = new ArrayList<>();
+        onFx(() -> {
+            ConversationPane other = new ConversationPane(Runnable::run, new ConversationPane.Source() {
+                @Override
+                public List<Message> fetch(String host, String cwd, String sessionId) {
+                    return List.of();
+                }
+
+                @Override
+                public List<Message> known(String host, String sessionId) {
+                    return List.of(new Message(false, full, Instant.EPOCH));
+                }
+            });
+            ChatPane chat = (ChatPane) other.getRoot().lookup(".chat-pane");
+            other.show(new TerminalSession.ReplySource("devbox", new Task.ClaudeConfig("/r", "s", null, null), "s"), null);
+            shown.add(chat.getMessages().getFirst());
+            String text = shown.getFirst().text();
+            chat.getLinkHandler().accept(text.substring(text.indexOf("(expand:") + 1, text.length() - 1));
+            shown.add(chat.getMessages().getFirst());
+        });
+
+        assertThat(shown.getFirst().text()).startsWith("```sh\n$ echo a\n```\n\n[…](expand:");
+        assertThat(shown.getLast().text()).isEqualTo(full);
+    }
+
     // [utest->dsn~conversation-rendering~4]
     @Test
     void ctrlWheelZoomsTheChatAndCtrlZeroPutsItBack() throws Exception {

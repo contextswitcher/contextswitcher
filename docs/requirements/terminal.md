@@ -651,6 +651,20 @@ Covers:
 
 Needs: impl, utest
 
+### Conversation lane: a shell-only bubble folded
+`dsn~conversation-shell-fold~1`
+
+A reply of Claude's that holds nothing but code blocks, the first a command (`dsn~conversation-tools~2`), shows only the command's first line and a `…` under it; a click on `…` shows the whole reply (`ConversationPane.folded`).
+A reply with words of Claude's, or a one-line command without output, is shown as it is.
+What was clicked open stays open while the app runs.
+
+Covers:
+- req~conversation-view~1
+
+Needs: impl, utest
+
+Tags: windows, linux
+
 ### Conversation word diff
 `dsn~conversation-word-diff~1`
 

@@ -3,7 +3,9 @@ package com.contextswitcher.ui;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.Executor;
@@ -70,6 +72,9 @@ final class ConversationPane {
     private static final Preferences PREFERENCES = Preferences.userNodeForPackage(ConversationPane.class);
     private static final String ZOOM_KEY = "conversationZoom";
 
+    /// The link behind a folded shell bubble's `…`, followed by the key of its full text.
+    static final String EXPAND = "expand:";
+
     static final String YOU = "You";
     static final String CLAUDE = "Claude";
 
@@ -99,6 +104,10 @@ final class ConversationPane {
     /// A read is under way (the hint says so while there is nothing to show yet).
     private boolean loading;
     private Consumer<String> composer = text -> { };
+    private Consumer<String> openUrl = url -> { };
+    /// The full text of each folded shell bubble by its key, and the keys unfolded by a click on `…`.
+    private final Map<String, String> folded = new HashMap<>();
+    private final java.util.Set<String> unfolded = new java.util.HashSet<>();
     /// The chat's font size in percent, one for every conversation, kept over a restart like the terminal's.
     private int zoom = clampZoom(PREFERENCES.getInt(ZOOM_KEY, 100));
     private final String family = serifFamily().map(name -> "-fx-font-family: '" + name + "';").orElse("");
@@ -131,6 +140,7 @@ final class ConversationPane {
                 event.consume();
             }
         });
+        chat.setLinkHandler(this::link);
         chat.getMessageActions().add(new MessageAction("Reply", message -> composer.accept(ClaudeConversation.quote(message.text()))));
         hint.getStyleClass().add(Styles.TEXT_MUTED);
         hint.setMouseTransparent(true);
@@ -256,7 +266,7 @@ final class ConversationPane {
 
     /// Where a clicked link goes and where **Reply** puts its quote.
     void setActions(Consumer<String> openUrl, Consumer<String> replyComposer) {
-        chat.setLinkHandler(openUrl);
+        this.openUrl = openUrl;
         this.composer = replyComposer;
     }
 
@@ -270,7 +280,7 @@ final class ConversationPane {
             // At once what is known of the new session — never the previous one's chat
             // while the read is under way.
             chat.getMessages().setAll(replySource == null ? List.of()
-                    : chatMessages(source.known(replySource.host(), replySource.sessionId())));
+                    : fold(chatMessages(source.known(replySource.host(), replySource.sessionId()))));
         }
         shown = replySource;
         status = pollStatus;
@@ -288,8 +298,9 @@ final class ConversationPane {
             return;
         }
         executor.execute(() -> {
-            List<ChatMessage> messages = chatMessages(source.fetch(from.host(), from.claude().cwd(), from.sessionId()));
+            List<ChatMessage> read = chatMessages(source.fetch(from.host(), from.claude().cwd(), from.sessionId()));
             Platform.runLater(() -> {
+                List<ChatMessage> messages = fold(read);
                 loading = loading && mine != load;
                 // An unchanged list is left alone: it keeps the scroll position and a selection.
                 if (mine == load && !messages.equals(chat.getMessages())) {
@@ -298,6 +309,70 @@ final class ConversationPane {
                 showHint();
             });
         });
+    }
+
+    private void link(String url) {
+        if (!url.startsWith(EXPAND)) {
+            openUrl.accept(url);
+            return;
+        }
+        String key = url.substring(EXPAND.length());
+        String full = folded.get(key);
+        if (full == null) {
+            return;
+        }
+        unfolded.add(key);
+        chat.getMessages().replaceAll(message -> message.text().endsWith("(" + url + ")") ? message.withText(full) : message);
+    }
+
+    /// Claude's bubbles that hold nothing but shell blocks, folded unless clicked open.
+    // [impl->dsn~conversation-shell-fold~1]
+    private List<ChatMessage> fold(List<ChatMessage> messages) {
+        return messages.stream().map(message -> {
+            String key = Integer.toHexString(message.text().hashCode());
+            String shortText = message.direction() == ChatMessage.Direction.INCOMING && !unfolded.contains(key)
+                    ? folded(message.text(), key) : null;
+            if (shortText == null) {
+                return message;
+            }
+            folded.put(key, message.text());
+            return message.withText(shortText);
+        }).toList();
+    }
+
+    private static final java.util.regex.Pattern FENCE = java.util.regex.Pattern.compile("(`{3,})(\\w*)");
+
+    /// `text` folded to its first command line and a `…` linking to [#EXPAND]`key` —
+    /// when it is only fenced blocks, the first a command (`sh`), and has more than that line;
+    /// otherwise null.
+    // [impl->dsn~conversation-shell-fold~1]
+    static @Nullable String folded(String text, String key) {
+        String first = null;
+        String marks = null;
+        String open = null;
+        for (String line : text.lines().toList()) {
+            if (open != null) {
+                if (line.equals(open)) {
+                    open = null;
+                } else if (first == null) {
+                    first = line;
+                }
+                continue;
+            }
+            if (line.isBlank()) {
+                continue;
+            }
+            java.util.regex.Matcher fence = FENCE.matcher(line);
+            if (!fence.matches() || marks == null && !"sh".equals(fence.group(2))) {
+                return null;
+            }
+            open = fence.group(1);
+            marks = marks == null ? open : marks;
+        }
+        if (first == null || text.strip().lines().count() <= 3) {
+            return null;
+        }
+        return marks + "sh\n" + first + "\n" + marks + "\n\n[…](" + EXPAND + key + ")";
     }
 
     /// `markdown` links only `[text](url)` and `<url>`; this also links bare URLs and DOIs.
