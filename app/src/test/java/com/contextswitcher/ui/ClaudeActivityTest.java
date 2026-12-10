@@ -46,4 +46,20 @@ class ClaudeActivityTest {
         assertThat(ClaudeActivity.of(List.of("- Waiting…", "❯ ", "  ⏵⏵ auto mode on"))).isNull();
         assertThat(ClaudeActivity.of(List.of())).isNull();
     }
+
+    // [utest->dsn~conversation-suggestion~1]
+    @Test
+    void theDimTextAfterThePromptIsTheSuggestion() {
+        List<String> screen = List.of("❯ fix it", "", "❯\u00A0run the daily release", "  now", "───");
+        List<String> dim = List.of("        ", "", "  run the daily release", "  now", "   ");
+        assertThat(ClaudeActivity.suggestion(screen, dim)).isEqualTo("run the daily release now");
+    }
+
+    // [utest->dsn~conversation-suggestion~1]
+    @Test
+    void typedTextAnEmptyBoxOrThePlaceholderIsNoSuggestion() {
+        assertThat(ClaudeActivity.suggestion(List.of("❯ typed"), List.of("       "))).isNull();
+        assertThat(ClaudeActivity.suggestion(List.of("❯ "), List.of("  "))).isNull();
+        assertThat(ClaudeActivity.suggestion(List.of("❯ Try \"fix lint\""), List.of("  Try \"fix lint\""))).isNull();
+    }
 }

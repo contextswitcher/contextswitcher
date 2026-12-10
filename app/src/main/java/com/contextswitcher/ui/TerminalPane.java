@@ -47,12 +47,14 @@ import com.techsenger.jeditermfx.core.Terminal;
 import com.techsenger.jeditermfx.core.TerminalDataStream;
 import com.techsenger.jeditermfx.core.TerminalDisplay;
 import com.techsenger.jeditermfx.core.TerminalStarter;
+import com.techsenger.jeditermfx.core.TextStyle;
 import com.techsenger.jeditermfx.core.TtyBasedArrayDataStream;
 import com.techsenger.jeditermfx.core.TtyConnector;
 import com.techsenger.jeditermfx.core.emulator.JediEmulator;
 import com.techsenger.jeditermfx.core.typeahead.TerminalTypeAheadManager;
 import com.techsenger.jeditermfx.core.model.JediTerminal;
 import com.techsenger.jeditermfx.core.model.StyleState;
+import com.techsenger.jeditermfx.core.model.TerminalLine;
 import com.techsenger.jeditermfx.core.model.TerminalTextBuffer;
 import com.techsenger.jeditermfx.core.model.hyperlinks.LinkResult;
 import com.techsenger.jeditermfx.ui.DefaultHyperlinkFilter;
@@ -331,6 +333,7 @@ public class TerminalPane {
             }
         });
         conversation.setScreen(this::screenTail);
+        conversation.setSuggestion(this::screenSuggestion, () -> withSession(TerminalSession::acceptSuggestion));
         message.getStyleClass().add(Styles.TEXT_MUTED);
         // A failed creation shows the remote's error output here, which can
         // run longer than the lane is wide and span several lines.
@@ -1459,6 +1462,36 @@ public class TerminalPane {
                 lines.add(buffer.getLine(i).getText());
             }
             return lines;
+        } finally {
+            buffer.unlock();
+        }
+    }
+
+    /// Claude's greyed-out prompt suggestion on the live terminal's screen, or
+    /// null. FX thread.
+    // [impl->dsn~conversation-suggestion~1]
+    private @Nullable String screenSuggestion() {
+        TerminalSession shown = session;
+        JediTermFxWidget widget = shown == null ? null : shown.widget();
+        if (widget == null) {
+            return null;
+        }
+        TerminalTextBuffer buffer = widget.getTerminalTextBuffer();
+        buffer.lock();
+        try {
+            List<String> lines = new ArrayList<>();
+            List<String> dim = new ArrayList<>();
+            for (int i = Math.max(0, buffer.getHeight() - SCREEN_TAIL_ROWS); i < buffer.getHeight(); i++) {
+                TerminalLine line = buffer.getLine(i);
+                StringBuilder dimmed = new StringBuilder();
+                line.forEachEntry(entry -> {
+                    String text = entry.getText().toString();
+                    dimmed.append(entry.getStyle().hasOption(TextStyle.Option.DIM) ? text : " ".repeat(text.length()));
+                });
+                lines.add(line.getText());
+                dim.add(dimmed.toString());
+            }
+            return ClaudeActivity.suggestion(lines, dim);
         } finally {
             buffer.unlock();
         }

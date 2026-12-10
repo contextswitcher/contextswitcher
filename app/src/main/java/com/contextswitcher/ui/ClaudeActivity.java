@@ -53,4 +53,41 @@ record ClaudeActivity(String status, @Nullable String tip) {
         }
         return null;
     }
+
+    /// Claude's greyed-out prompt suggestion — the dim text after the last `❯`
+    /// on the screen, with its dim continuation lines — null when the input box
+    /// holds typed text, nothing, or the `Try "…"` placeholder.
+    ///
+    /// @param screen the lines, top to bottom
+    /// @param dim    the same lines with every character that is not dim blanked
+    // [impl->dsn~conversation-suggestion~1]
+    static @Nullable String suggestion(List<String> screen, List<String> dim) {
+        for (int i = screen.size() - 1; i >= 0; i--) {
+            String line = screen.get(i);
+            int prompt = line.indexOf('❯');
+            if (prompt < 0 || !line.substring(0, prompt).isBlank()) {
+                continue;
+            }
+            String text = allDim(line.substring(prompt + 1), dim.get(i).substring(prompt + 1));
+            if (text == null || text.isEmpty() || text.startsWith("Try \"")) {
+                return null;
+            }
+            StringBuilder suggestion = new StringBuilder(text);
+            for (int j = i + 1; j < screen.size(); j++) {
+                String more = allDim(screen.get(j), dim.get(j));
+                if (more == null || more.isEmpty()) {
+                    break;
+                }
+                suggestion.append(' ').append(more);
+            }
+            return suggestion.toString();
+        }
+        return null;
+    }
+
+    /// `text` stripped when all of it is dim, else null.
+    private static @Nullable String allDim(String text, String dim) {
+        String all = text.replace('\u00A0', ' ').strip();
+        return all.equals(dim.replace('\u00A0', ' ').strip()) ? all : null;
+    }
 }

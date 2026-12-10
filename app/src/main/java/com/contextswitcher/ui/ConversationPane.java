@@ -77,6 +77,11 @@ final class ConversationPane {
     private final Label activity = new Label();
     private final Label tip = new Label();
     private Supplier<List<String>> screen = List::of;
+    /// Claude's greyed-out prompt suggestion and the button that sends it.
+    private final Label suggestion = new Label();
+    private final HBox suggestionRow;
+    private Supplier<@Nullable String> suggestionSource = () -> null;
+    private Runnable acceptSuggestion = () -> { };
     /// Reads the screen while the pane is on screen: the spinner's counters move every second.
     private final Timeline activityTicker = new Timeline(new KeyFrame(Duration.seconds(1), event -> refreshActivity()));
     private final VBox root;
@@ -129,7 +134,12 @@ final class ConversationPane {
         refresh.setId("conversation-refresh");
         refresh.getStyleClass().addAll(Styles.SMALL, Styles.FLAT);
         refresh.setOnAction(event -> reload());
-        HBox bar = new HBox(refresh);
+        // [impl->dsn~conversation-jump-to-bottom~1]
+        Button jump = new Button("Jump to bottom");
+        jump.setId("conversation-jump-to-bottom");
+        jump.getStyleClass().addAll(Styles.SMALL, Styles.FLAT);
+        jump.setOnAction(event -> jumpToBottom());
+        HBox bar = new HBox(jump, refresh);
         bar.setAlignment(Pos.CENTER_RIGHT);
         StackPane body = new StackPane(chat, hint);
         VBox.setVgrow(body, Priority.ALWAYS);
@@ -143,7 +153,22 @@ final class ConversationPane {
             line.managedProperty().bind(line.visibleProperty());
             line.setVisible(false);
         }
-        root = new VBox(bar, body, activity, tip);
+        // [impl->dsn~conversation-suggestion~1]
+        suggestion.setId("conversation-suggestion");
+        suggestion.getStyleClass().addAll(Styles.TEXT_MUTED, Styles.TEXT_SMALL);
+        suggestion.setWrapText(true);
+        suggestion.setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);
+        HBox.setHgrow(suggestion, Priority.ALWAYS);
+        suggestion.setMaxWidth(Double.MAX_VALUE);
+        Button accept = new Button("Accept suggestion");
+        accept.setId("conversation-accept-suggestion");
+        accept.getStyleClass().add(Styles.SMALL);
+        accept.setOnAction(event -> acceptSuggestion.run());
+        suggestionRow = new HBox(6, suggestion, accept);
+        suggestionRow.setAlignment(Pos.CENTER_LEFT);
+        suggestionRow.managedProperty().bind(suggestionRow.visibleProperty());
+        suggestionRow.setVisible(false);
+        root = new VBox(bar, body, activity, tip, suggestionRow);
         activityTicker.setCycleCount(Animation.INDEFINITE);
         root.sceneProperty().addListener((obs, was, scene) -> {
             if (scene == null) {
@@ -192,9 +217,28 @@ final class ConversationPane {
         this.screen = screen;
     }
 
-    /// Shows Claude's spinner line and tip as the screen has them now, or neither.
+    /// Where Claude's prompt suggestion is read, and what accepting it does.
+    // [impl->dsn~conversation-suggestion~1]
+    void setSuggestion(Supplier<@Nullable String> source, Runnable accept) {
+        this.suggestionSource = source;
+        this.acceptSuggestion = accept;
+    }
+
+    /// Scrolls the chat to the end of the last message.
+    // [impl->dsn~conversation-jump-to-bottom~1]
+    void jumpToBottom() {
+        if (chat.lookup(".virtual-flow") instanceof VirtualFlow<?> flow) {
+            flow.setPosition(1);
+        }
+    }
+
+    /// Shows Claude's spinner line and tip as the screen has them now, or
+    /// neither; likewise its prompt suggestion.
     // [impl->dsn~conversation-activity~1]
     void refreshActivity() {
+        String offered = shown == null ? null : suggestionSource.get();
+        suggestion.setText(offered == null ? "" : "Suggestion: " + offered);
+        suggestionRow.setVisible(offered != null);
         ClaudeActivity now = shown == null ? null : ClaudeActivity.of(screen.get());
         activity.setText(now == null ? "" : now.status());
         activity.setVisible(now != null);

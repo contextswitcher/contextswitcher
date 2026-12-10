@@ -187,6 +187,50 @@ class ConversationPaneUiTest {
         assertThat(idle).containsExactly(false, false);
     }
 
+    // [utest->dsn~conversation-suggestion~1]
+    @Test
+    void claudesSuggestionShowsWithAnAcceptButton() throws Exception {
+        var source = new TerminalSession.ReplySource("devbox",
+                new Task.ClaudeConfig("/home/o/repo", "idle", null, null), "idle");
+        String[] offered = {"run the tests"};
+        int[] accepted = new int[1];
+        javafx.scene.control.Label label = (javafx.scene.control.Label) scene.lookup("#conversation-suggestion");
+        javafx.scene.control.Button accept = (javafx.scene.control.Button) scene.lookup("#conversation-accept-suggestion");
+        Object[] seen = new Object[3];
+        onFx(() -> {
+            pane.setSuggestion(() -> offered[0], () -> accepted[0]++);
+            pane.show(source, "done");
+            pane.refreshActivity();
+            seen[0] = accept.isVisible() && accept.getParent().isVisible();
+            seen[1] = label.getText();
+            accept.fire();
+            offered[0] = null;
+            pane.refreshActivity();
+            seen[2] = accept.getParent().isVisible();
+        });
+
+        assertThat(seen).containsExactly(true, "Suggestion: run the tests", false);
+        assertThat(accepted[0]).isEqualTo(1);
+    }
+
+    // [utest->dsn~conversation-jump-to-bottom~1]
+    @Test
+    void jumpToBottomScrollsToTheLastMessage() throws Exception {
+        var source = new TerminalSession.ReplySource("devbox",
+                new Task.ClaudeConfig("/home/o/repo", "long", null, null), "long");
+        double[] position = new double[2];
+        onFx(() -> pane.show(source, "long"));
+        onFx(() -> {
+            var flow = (javafx.scene.control.skin.VirtualFlow<?>) scene.lookup(".chat-pane").lookup(".virtual-flow");
+            flow.setPosition(0);
+            position[0] = flow.getPosition();
+            ((javafx.scene.control.Button) scene.lookup("#conversation-jump-to-bottom")).fire();
+            position[1] = flow.getPosition();
+        });
+
+        assertThat(position).containsExactly(0, 1);
+    }
+
     // [utest->dsn~conversation-rendering~4]
     @Test
     void ctrlWheelZoomsTheChatAndCtrlZeroPutsItBack() throws Exception {

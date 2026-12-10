@@ -533,6 +533,32 @@ Covers:
 
 Needs: impl, utest
 
+### Conversation jump to bottom
+`dsn~conversation-jump-to-bottom~1`
+
+A **Jump to bottom** button left of **Refresh** in the conversation lane scrolls the chat to the end of the last message, as the terminal's button returns to the live output.
+
+Tags: windows, linux
+
+Covers:
+- req~conversation-view~1
+
+Needs: impl, utest
+
+### Conversation suggestion
+`dsn~conversation-suggestion~1`
+
+Below the activity lines the conversation lane shows Claude Code's greyed-out prompt suggestion, "Suggestion: …", with an **Accept suggestion** button that does what the terminal's button does (`dsn~terminal-accept-suggestion~1`).
+The suggestion exists only on Claude's screen: `TerminalPane.screenSuggestion` reads the bottom 30 rows of the live terminal's buffer, and `ClaudeActivity.suggestion` takes the text after the last `❯` when all of it is dim (SGR 2), joined with the dim lines right under it.
+Typed text, an empty box and Claude's `Try "…"` placeholder are no suggestion; the line is read once a second with the activity, and hidden while there is none.
+
+Tags: windows, linux
+
+Covers:
+- req~conversation-view~1
+
+Needs: impl, utest
+
 ### Conversation rendering
 `dsn~conversation-rendering~4`
 
