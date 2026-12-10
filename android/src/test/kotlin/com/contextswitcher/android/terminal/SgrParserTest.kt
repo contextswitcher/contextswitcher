@@ -1,6 +1,7 @@
 package com.contextswitcher.android.terminal
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.font.FontWeight
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -92,7 +93,7 @@ class SgrParserTest {
     }
 }
 
-// [utest->dsn~android-terminal-links~1]
+// [utest->dsn~android-terminal-links~2]
 class SgrParserLinkifyTest {
 
     @Test
@@ -100,5 +101,19 @@ class SgrParserLinkifyTest {
         val text = SgrParser.linkify(SgrParser.parse("page at\nhttps://claude.ai/artifact/65v9d. Each (see http://x.org/a), done"))
         val links = text.getLinkAnnotations(0, text.length).map { (it.item as androidx.compose.ui.text.LinkAnnotation.Url).url }
         assertThat(links).containsExactly("https://claude.ai/artifact/65v9d", "http://x.org/a")
+    }
+}
+
+// [utest->dsn~android-terminal-links~2]
+class SgrParserDoiLinkTest {
+
+    @Test
+    fun linksDoisToDoiOrg() {
+        val text = SgrParser.linkify(SgrParser.parse("10.1109/2.161279. doi.org/10.1000/x https://doi.org/10.1000/y"))
+        val links = text.getLinkAnnotations(0, text.length).map { (it.item as LinkAnnotation.Url).url }
+
+        assertThat(links).containsExactly(
+            "https://doi.org/10.1109/2.161279", "https://doi.org/10.1000/x", "https://doi.org/10.1000/y",
+        )
     }
 }

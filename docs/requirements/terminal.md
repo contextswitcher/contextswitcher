@@ -316,6 +316,18 @@ Covers:
 
 Needs: impl, utest
 
+### DOIs in the terminal are links
+`dsn~terminal-doi-links~1`
+
+A DOI printed bare (`10.1109/2.161279`), as `doi:10.…` or as `doi.org/10.…` is a link that opens `https://doi.org/<doi>` in the system browser, without trailing sentence punctuation.
+
+Tags: windows, linux
+
+Covers:
+- req~terminal-live-mirror~1
+
+Needs: impl, utest
+
 ### A hovered terminal link can be copied
 `dsn~terminal-link-copy~3`
 
