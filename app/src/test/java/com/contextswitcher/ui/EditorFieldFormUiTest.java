@@ -39,17 +39,17 @@ import static io.gitlab.fxlabs.testfx.util.FxRobotService.FX_ROBOT;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /// UI automation of the Configuration and Switch actions panes
-/// (`dsn~task-field-form~8`): the notes header's configure button brings
+/// (`dsn~task-field-form~9`): the notes header's configure button brings
 /// Configuration forward, the forms are generated from the field catalog and
 /// pre-filled from the open file, **Raw YAML** shows the same frontmatter as
 /// YAML, and leaving a pane writes back only what changed — comments included.
 /// A list is a field per entry plus an empty one to add the next. The rebuilt
 /// form shows what was written, and clearing a field removes its key; an
 /// empty *Local folders* field hints at the category's folders, an empty
-/// *Windows Terminal tab folder* at the first of them.
+/// *Windows Terminal starting directory* at the first of them.
 ///
 /// Needs a display: `gradlew :app:uiTest` on a desktop, `just uitest` headless.
-// [utest->dsn~task-field-form~8]
+// [utest->dsn~task-field-form~9]
 // [utest->dsn~switch-action-sections~1]
 @Tag("ui")
 @TestFxApplication(EditorFieldFormUiTest.TestApp.class)
