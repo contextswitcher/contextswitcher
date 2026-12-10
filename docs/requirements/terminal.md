@@ -550,6 +550,8 @@ Needs: impl, utest
 
 Resting the pointer on an `http(s)://` URL or a DOI in a queue text box (add box, cards, sent messages) shows a hand cursor and the target; `Ctrl`+click opens it in the browser, a plain click places the caret.
 
+Tags: windows, linux
+
 Covers:
 - req~conversation-view~1
 
@@ -559,6 +561,8 @@ Needs: impl, utest
 `dsn~conversation-bare-links~1`
 
 A bare `http(s)://` URL or DOI in a message is a link, like a Markdown link.
+
+Tags: windows, linux
 
 Covers:
 - req~conversation-view~1
