@@ -117,7 +117,7 @@ public class BrowserWindowFocus {
     /// Raises `$found` on the desktop it sits on, which makes Windows switch
     /// to that desktop — the opposite of [#RAISE], for the one caller whose
     /// user asked for the page in that window.
-    // [impl->dsn~browser-no-duplicate-tab~2]
+    // [impl->dsn~browser-no-duplicate-tab~3]
     private static final String RAISE_WHERE_IT_IS = """
             if ($found -ne [IntPtr]::Zero) {
               [CsMv]::Front($found)
@@ -288,6 +288,18 @@ public class BrowserWindowFocus {
         return parseCaptions(result.stdout());
     }
 
+    /// Whether a browser window whose caption contains `windowTitle` sits on
+    /// the virtual desktop in view; null when that is unknown (no title, or
+    /// the mechanism is unavailable).
+    // [impl->dsn~browser-no-duplicate-tab~3]
+    public @Nullable Boolean onCurrentDesktop(String windowTitle) {
+        if (windowTitle.isBlank()) {
+            return null;
+        }
+        List<String> captions = captionsOnCurrentDesktop();
+        return captions == null ? null : captions.stream().anyMatch(caption -> caption.contains(windowTitle));
+    }
+
     /// The lines after the `here:` header; null when the header is missing
     /// (the script did not get as far as answering).
     static @Nullable List<String> parseCaptions(String stdout) {
@@ -315,7 +327,7 @@ public class BrowserWindowFocus {
 
     /// The argv raising the window whose caption contains `windowTitle` on the
     /// desktop it sits on.
-    // [impl->dsn~browser-no-duplicate-tab~2]
+    // [impl->dsn~browser-no-duplicate-tab~3]
     List<String> raiseWhereItIsCommand(String windowTitle) {
         return encoded(forBrowser(FIND_BY_TITLE + RAISE_WHERE_IT_IS).replace("__TITLE__", escape(windowTitle)));
     }
@@ -325,7 +337,7 @@ public class BrowserWindowFocus {
     /// the foreground. For a page the user opened themselves that turned out
     /// to be open already — following it is what the click meant, whereas a
     /// task switch brings its windows here ([#focus]).
-    // [impl->dsn~browser-no-duplicate-tab~2]
+    // [impl->dsn~browser-no-duplicate-tab~3]
     public boolean raiseWhereItIs(String windowTitle) {
         return report(runner.run(raiseWhereItIsCommand(windowTitle)));
     }

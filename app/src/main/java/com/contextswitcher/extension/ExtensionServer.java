@@ -16,6 +16,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.BiConsumer;
+import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -75,8 +76,16 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
     /// Receives the caption-forming title of a browser window to raise where
     /// it is, and the browser that asked (null when its `hello` named none we
     /// know). Called on the WebSocket thread.
-    // [impl->dsn~browser-no-duplicate-tab~2]
+    // [impl->dsn~browser-no-duplicate-tab~3]
     private volatile @Nullable BiConsumer<String, @Nullable Browser> raiseWindowHandler;
+
+    /// Decides whether a duplicate tab stays open (true) or closes in favour
+    /// of the older one, given the browser that asked (null when its `hello`
+    /// named none we know). Called on the WebSocket thread, so it must not
+    /// block.
+    // [impl->dsn~browser-no-duplicate-tab~3]
+    private volatile @Nullable BiFunction<ExtensionProtocol.DuplicateTab, @Nullable Browser,
+            CompletionStage<Boolean>> duplicateTabHandler;
 
     /// Adds a browser window's URLs to a task (the popup's *Move this window*)
     /// and completes with what is stored; set by the app once its window
@@ -161,9 +170,15 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
         this.tabActivatedHandler = handler;
     }
 
-    // [impl->dsn~browser-no-duplicate-tab~2]
+    // [impl->dsn~browser-no-duplicate-tab~3]
     public void setRaiseWindowHandler(BiConsumer<String, @Nullable Browser> handler) {
         this.raiseWindowHandler = handler;
+    }
+
+    // [impl->dsn~browser-no-duplicate-tab~3]
+    public void setDuplicateTabHandler(BiFunction<ExtensionProtocol.DuplicateTab, @Nullable Browser,
+            CompletionStage<Boolean>> handler) {
+        this.duplicateTabHandler = handler;
     }
 
     // [impl->dsn~browser-window-to-task~1]
@@ -430,7 +445,7 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
                 // Any browser that passed `hello` may ask, not only the driven
                 // one: the window to raise is its own, and the duplicate it
                 // closed was the user's doing in that browser.
-                // [impl->dsn~browser-no-duplicate-tab~2]
+                // [impl->dsn~browser-no-duplicate-tab~3]
                 String name = clients.get(conn);
                 BiConsumer<String, @Nullable Browser> handler = raiseWindowHandler;
                 if (name == null || handler == null || raise.title().isBlank()) {
@@ -438,6 +453,24 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
                     return;
                 }
                 handler.accept(raise.title(), Browser.named(name));
+            }
+            case ExtensionProtocol.DuplicateTab duplicate -> {
+                // As for the raise: any browser that passed `hello` may ask.
+                // An app that cannot decide answers "close", which is what the
+                // extension does without an app at all.
+                // [impl->dsn~browser-no-duplicate-tab~3]
+                String name = clients.get(conn);
+                var handler = duplicateTabHandler;
+                if (name == null) {
+                    Logger.debug("Dropping duplicate-tab for {}", duplicate.url());
+                    return;
+                }
+                if (handler == null) {
+                    replyDuplicateTab(conn, duplicate.id(), false);
+                    return;
+                }
+                handler.apply(duplicate, Browser.named(name)).whenComplete((keep, error) ->
+                        replyDuplicateTab(conn, duplicate.id(), error == null && Boolean.TRUE.equals(keep)));
             }
             case ExtensionProtocol.OpenLink open -> {
                 // Same handler the `contextswitcher://` scheme uses, but on
@@ -476,6 +509,15 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
                     Logger.debug("Dropping result for unknown or timed-out request {}", result.id());
                 }
             }
+        }
+    }
+
+    private static void replyDuplicateTab(WebSocket conn, String id, boolean keep) {
+        try {
+            conn.send(ExtensionProtocol.encodeDuplicateTabResult(id, keep));
+        } catch (RuntimeException e) {
+            // The browser went away; its tabs are its own business now.
+            Logger.debug("Could not answer duplicate-tab {}: {}", id, e.toString());
         }
     }
 

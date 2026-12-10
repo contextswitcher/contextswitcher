@@ -1331,10 +1331,12 @@ Needs Firefox 139+ with the updated extension (`tabGroups` permission) loaded.
 - [ ] The tabs in the group stand in the order of the task's `browser.urls`, and the first URL is the active tab — the others opened behind it, without the browser jumping to each in turn.
 - [ ] Re-order two URLs in the task file and switch again → the already-open tabs move into the new order.
 
-## No second tab for an open page (`dsn~browser-no-duplicate-tab~2`)
+## No second tab for an open page (`dsn~browser-no-duplicate-tab~3`)
 
 - [ ] With a task's PR open in its tab group, open the same PR URL in a new tab → the new tab closes, the grouped tab is focused.
-- [ ] Extension 0.9.4 installed. With a page open in a Firefox window on desktop A, go to a Firefox window on desktop B and open a link to that page in a new tab (also one that redirects there, such as a `doi.org` link to an open publisher page) → the new tab closes and the view switches to desktop A, with the page's window in front.
+- [ ] Extension 0.9.5 installed. With a page no task lists open in a Firefox window on desktop A, go to a Firefox window on desktop B and open a link to that page in a new tab (also one that redirects there, such as a `doi.org` link to an open publisher page) → the new tab closes and the view switches to desktop A, with the page's window in front.
+- [ ] The same with a page some task lists (its toolbar icon carries a count) → the new tab stays open on desktop B, the view does not switch, and the app selects the task.
+- [ ] A page some task lists, open in a second Firefox window on the desktop in view: open a link to it from the first window → the new tab closes and the second window comes to the front.
 - [ ] Middle-click a link to a page already open in another tab → the background tab closes, the current tab stays in view.
 - [ ] Click a link inside a tab that leads to a page open elsewhere → the tab navigates normally and is kept.
 

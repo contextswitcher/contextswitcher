@@ -188,7 +188,19 @@ class ExtensionProtocolTest {
                 .isEqualTo(new ExtensionProtocol.TabActivated("https://github.com/JabRef/jabref/pull/16659"));
     }
 
-    // [utest->dsn~browser-no-duplicate-tab~2]
+    // [utest->dsn~browser-no-duplicate-tab~3]
+    @Test
+    void duplicateTabParsesAndItsAnswerEncodes() {
+        assertThat(ExtensionProtocol.parse(
+                "{\"type\":\"duplicate-tab\",\"id\":\"d1\",\"url\":\"https://example.org/a\",\"windowTitle\":\"A\"}"))
+                .isEqualTo(new ExtensionProtocol.DuplicateTab("d1", "https://example.org/a", "A"));
+        assertThat(ExtensionProtocol.parse("{\"type\":\"duplicate-tab\",\"id\":\"d1\",\"url\":\"https://example.org/a\"}"))
+                .isEqualTo(new ExtensionProtocol.DuplicateTab("d1", "https://example.org/a", ""));
+        assertThat(ExtensionProtocol.encodeDuplicateTabResult("d1", true))
+                .isEqualTo("{\"type\":\"duplicate-tab-result\",\"id\":\"d1\",\"keep\":true}");
+    }
+
+    // [utest->dsn~browser-no-duplicate-tab~3]
     @Test
     void raiseWindowParses() {
         assertThat(ExtensionProtocol.parse("{\"type\":\"raise-window\",\"title\":\"Springer Nature Link\"}"))

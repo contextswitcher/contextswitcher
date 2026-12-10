@@ -1228,13 +1228,37 @@ public class Main extends Application {
         // A duplicate tab was closed in favour of one in another browser
         // window: that window comes to the front where it is, so a window on
         // another desktop takes the user there — they asked for the page.
-        // [impl->dsn~browser-no-duplicate-tab~2]
+        // [impl->dsn~browser-no-duplicate-tab~3]
         extensionServer.setRaiseWindowHandler((title, asking) -> actionExecutor.execute(() -> {
             Browser shown = asking != null ? asking : drivenBrowser();
             boolean raised = new BrowserWindowFocus(new LocalCommandRunner(), shown).raiseWhereItIs(title);
             Logger.debug("Duplicate tab closed, {} window \"{}\" {}", shown.displayName(), title,
                     raised ? "raised" : "not raised");
         }));
+        // A duplicate of a page some task lists stays open when the older tab
+        // is on another desktop: following it would pull the user out of what
+        // they are doing (OK 2026-12-10). Everything else closes, and the
+        // raise above takes the user to the older tab.
+        // [impl->dsn~browser-no-duplicate-tab~3]
+        extensionServer.setDuplicateTabHandler((duplicate, asking) -> {
+            java.util.concurrent.CompletableFuture<Boolean> keep = new java.util.concurrent.CompletableFuture<>();
+            Platform.runLater(() -> {
+                if (!listedByTask(repository, duplicate.url())) {
+                    keep.complete(false);
+                    return;
+                }
+                actionExecutor.execute(() -> {
+                    Browser shown = asking != null ? asking : drivenBrowser();
+                    Boolean here = new BrowserWindowFocus(new LocalCommandRunner(), shown)
+                            .onCurrentDesktop(duplicate.windowTitle());
+                    Logger.debug("Duplicate tab {} is a task's, its {} window \"{}\" is {}", duplicate.url(),
+                            shown.displayName(), duplicate.windowTitle(),
+                            here == null ? "somewhere unknown" : here ? "here" : "on another desktop: kept");
+                    keep.complete(Boolean.FALSE.equals(here));
+                });
+            });
+            return keep;
+        });
         // The popup's "move this window's tabs to the selected task": the file
         // write happens on the FX thread, the answer goes back to the
         // extension, which closes only the tabs the answer names.
@@ -2971,6 +2995,16 @@ public class Main extends Application {
         stage.setIconified(false);
         stage.toFront();
         stage.requestFocus();
+    }
+
+    /// Whether any loaded task lists `url` among its browser URLs — the pages
+    /// the extension badges with a count (FX thread).
+    // [impl->dsn~browser-no-duplicate-tab~3]
+    private static boolean listedByTask(TaskRepository repository, String url) {
+        return repository.entries().stream()
+                .filter(TaskEntry.Loaded.class::isInstance)
+                .map(entry -> ((TaskEntry.Loaded) entry).task())
+                .anyMatch(task -> task.tabUrlMatch(url) > 0);
     }
 
     /// Selects the task owning the browser tab the user just activated (FX

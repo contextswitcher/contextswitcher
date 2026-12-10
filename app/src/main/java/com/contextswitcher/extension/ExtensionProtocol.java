@@ -62,15 +62,35 @@ public final class ExtensionProtocol {
 
     /// A message a client sends to the app.
     public sealed interface Incoming
-            permits Hello, Result, Deeplink, TabActivated, RaiseWindow, OpenLink, AddWindowUrls {
+            permits Hello, Result, Deeplink, TabActivated, RaiseWindow, DuplicateTab, OpenLink, AddWindowUrls {
     }
 
     /// The extension closed a duplicate tab and activated the older one in
     /// another browser window, whose caption contains `title` (that tab's);
     /// the app raises the window where it is, on whichever virtual desktop.
     /// Unsolicited, and only honoured on an authenticated connection.
-    // [impl->dsn~browser-no-duplicate-tab~2]
+    // [impl->dsn~browser-no-duplicate-tab~3]
     public record RaiseWindow(String title) implements Incoming {
+    }
+
+    /// The extension found a new, active tab on `url`, which an older tab in
+    /// another browser window already shows; that window's caption contains
+    /// `windowTitle` (its active tab's title, possibly empty). It asks whether
+    /// the new tab stays; correlated by `id` and answered with
+    /// `duplicate-tab-result`.
+    // [impl->dsn~browser-no-duplicate-tab~3]
+    public record DuplicateTab(String id, String url, String windowTitle) implements Incoming {
+    }
+
+    /// The app's answer to [DuplicateTab]: `keep` leaves the new tab open,
+    /// otherwise the extension closes it and shows the older one.
+    // [impl->dsn~browser-no-duplicate-tab~3]
+    public static String encodeDuplicateTabResult(String id, boolean keep) {
+        ObjectNode node = MAPPER.createObjectNode();
+        node.put("type", "duplicate-tab-result");
+        node.put("id", id);
+        node.put("keep", keep);
+        return node.toString();
     }
 
     /// First message after connecting; authenticates the extension.
@@ -354,6 +374,10 @@ public final class ExtensionProtocol {
                     requiredText(node, "deeplink", "url"));
             case "tab-activated" -> new TabActivated(requiredText(node, "tab-activated", "url"));
             case "raise-window" -> new RaiseWindow(requiredText(node, "raise-window", "title"));
+            case "duplicate-tab" -> new DuplicateTab(
+                    requiredText(node, "duplicate-tab", "id"),
+                    requiredText(node, "duplicate-tab", "url"),
+                    node.path("windowTitle").asText(""));
             case "open-link" -> new OpenLink(requiredText(node, "open-link", "url"));
             case "add-window-urls" -> new AddWindowUrls(
                     requiredText(node, "add-window-urls", "id"),
