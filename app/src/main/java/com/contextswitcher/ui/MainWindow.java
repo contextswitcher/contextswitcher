@@ -889,7 +889,7 @@ public class MainWindow {
     // [impl->dsn~pr-status-grouping~1]
     // [impl->dsn~activity-grouping~1]
     private enum Grouping {
-        FOLDER("Folder"), LABELS("Labels"), PR_STATUS("PR status"), ACTIVITY("Last update");
+        FOLDER("Directory"), LABELS("Labels"), PR_STATUS("PR status"), ACTIVITY("Last update");
 
         private final String label;
 
@@ -4125,7 +4125,7 @@ public class MainWindow {
         Runnable updateInherited = () -> {
             String picked = categoryBox.getValue() == null ? "" : categoryBox.getValue();
             List<String> folders = groupDefaults(picked).folders();
-            foldersField.setPromptText(folders.isEmpty() ? "Local folders, one per line"
+            foldersField.setPromptText(folders.isEmpty() ? "Local directories, one per line"
                     : "From the category: " + String.join("\n", folders));
             String note = groupNoteUrl(picked);
             noteField.setPromptText(note == null ? "OneNote page link (onenote:…)" : "From the category: " + note);
@@ -4137,7 +4137,7 @@ public class MainWindow {
         GridPane contextGrid = new GridPane();
         contextGrid.setHgap(6);
         contextGrid.setVgap(4);
-        contextGrid.addRow(0, new Label("Folders:"), foldersField);
+        contextGrid.addRow(0, new Label("Directories:"), foldersField);
         contextGrid.addRow(1, new Label("Note:"), noteField);
         contextGrid.add(noteHint, 1, 2);
         contextGrid.addRow(3, new Label("Chat:"), chatField);
@@ -4180,7 +4180,7 @@ public class MainWindow {
         suggestClaudeFolder.run();
         categoryBox.valueProperty().addListener((obs, old, value) -> suggestClaudeFolder.run());
         foldersField.textProperty().addListener((obs, old, value) -> suggestClaudeFolder.run());
-        Label claudeFolderLabel = new Label("Claude folder:");
+        Label claudeFolderLabel = new Label("Claude directory:");
         contextGrid.addRow(4, claudeFolderLabel, claudeFolderField);
         noteHint.getStyleClass().add(Styles.TEXT_MUTED);
         noteHint.setWrapText(true);
@@ -4326,7 +4326,7 @@ public class MainWindow {
             // ponytail: local sessions start `claude` (or, on Windows, a shell) only; teach LocalClaudeLauncher the agent's start line when wanted.
             boolean local = agent.isClaude() || agent == Agent.SHELL && localShells;
             localHint.setText(agent == Agent.SHELL && localShells
-                    ? (claudeFolder.isEmpty() ? "Add local shell needs a folder — type one or a Folder."
+                    ? (claudeFolder.isEmpty() ? "Add local shell needs a directory — type one or a Directory."
                             : "Local shell opens the picked Windows Terminal profile in \"" + claudeFolder
                                     + "\", hosted by this app's terminal pane.")
                     : !local
@@ -4337,7 +4337,7 @@ public class MainWindow {
                                     + "\", hosted by this app's terminal pane."
                             : "Local Claude opens a tmux window in \"" + claudeFolder
                                     + "\"; attach with tmux attach -t 0.")
-                    : "Add local Claude needs a Claude folder — type one or a Folder, or set"
+                    : "Add local Claude needs a Claude directory — type one or a Directory, or set"
                             + " workspacesRoot/workdir (and no remote) in the category's CS config.");
             remoteButton.setDisable(remote == null);
             localButton.setDisable(claudeFolder.isEmpty() || !local);
@@ -5867,11 +5867,11 @@ public class MainWindow {
     /// `CLAUDE.md` from the appended template, keeping one that is there.
     // [impl->dsn~category-from-folder~3]
     static String folderSetupDescription(String folder, String group, @Nullable String firstMessage) {
-        String description = ("Set up the folder %s (the current directory) as the workspace of %s. "
+        String description = ("Set up the directory %s (the current one) as the workspace of %s. "
                 + "It is not a git repository and has no remote — it may be synced by a cloud drive "
                 + "such as OneDrive — so do not run git init. Write a CLAUDE.md into it from the "
                 + "template at the end of this prompt: replace every <placeholder> with the real "
-                + "value, describe the contents from what the folder actually holds, and delete the "
+                + "value, describe the contents from what the directory actually holds, and delete the "
                 + "sections that do not apply. If a CLAUDE.md is there already, keep it and add only "
                 + "what it lacks.").formatted(folder, group);
         return firstMessage == null || firstMessage.isBlank()
@@ -5888,7 +5888,7 @@ public class MainWindow {
     private void renameGroup(String group) {
         TextInputDialog dialog = Alerts.owned(dialogOwner(), new TextInputDialog(group));
         dialog.setTitle("Rename group");
-        dialog.setHeaderText("Renames the project folder; task ids follow the new path.");
+        dialog.setHeaderText("Renames the project directory; task ids follow the new path.");
         dialog.setContentText("Name");
         dialog.showAndWait().map(TaskFileParser::slug)
                 .filter(name -> !name.isEmpty() && !name.equals(group))
@@ -7916,7 +7916,7 @@ public class MainWindow {
         // The occasional list-wide actions share one "more" menu, so the bar
         // keeps to what is read or clicked all day.
         MenuItem openTasksDir = tooltipMenuItem("Open tasks directory",
-                "Open the folder holding the task files in the file manager.");
+                "Open the directory holding the task files in the file manager.");
         openTasksDir.setOnAction(event -> onOpenTasksDir.run());
 
         // [impl->dsn~tmux-restart-running~1]
@@ -8378,7 +8378,7 @@ public class MainWindow {
             public void open(DockThings.Group group, DockThings.Thing thing) {
                 String category = category();
                 String action = switch (group.title()) {
-                    case "Local folders" -> "folder";
+                    case "Local directories" -> "directory";
                     case "PDFs" -> "pdf";
                     case "IntelliJ" -> "intellij";
                     case "VS Code" -> "vscode";
@@ -8396,7 +8396,7 @@ public class MainWindow {
                     Task task = previewedTask;
                     Task effective = switchTargets.apply(task != null ? task
                             : Task.forCategory(category, groupDefaults(category).remote())).task();
-                    onSwitchOnly.accept(action.equals("folder")
+                    onSwitchOnly.accept(action.equals("directory")
                             ? effective.withOnly(List.of(thing.line()), effective.browser()) : effective,
                             Set.of(action));
                 }

@@ -45,7 +45,7 @@ public final class SettingsCatalog {
     /// Every option, in display order; `group` collects them into the form's tabs.
     public static final List<Option> OPTIONS = List.of(
             new Option("tasksDir", "Tasks directory", "General", Type.STRING,
-                    "Folder holding the task .md files (watched)."),
+                    "Directory holding the task .md files (watched)."),
             new Option("hints", "Onboarding hints in generated task files", "General", Type.BOOLEAN,
                     "Off writes compact task files carrying only the real keys."),
             // [impl->dsn~merged-task-cleanup~2]
@@ -62,7 +62,7 @@ public final class SettingsCatalog {
                             + "shows on that task's row. Empty turns this off."),
             // [impl->dsn~contexts-only~1]
             new Option("contextsOnly", "Without Claude — only contexts", "General", Type.BOOLEAN,
-                    "For managing tasks and their notes, browser tabs and folders without coding "
+                    "For managing tasks and their notes, browser tabs and directories without coding "
                             + "agents: the window opens without terminal and queue, the Claude "
                             + "actions and this dialog's Claude tab are hidden. Applies after a "
                             + "restart of ContextSwitcher."),

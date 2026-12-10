@@ -29,14 +29,14 @@ class SwitchMenuUiTest {
         List<Task> ran = new ArrayList<>();
         List<Set<String>> only = new ArrayList<>();
         Menu menu = new Menu("Switch");
-        SwitchMenu.fill(menu, new SwitchMenu.Targets(task, List.of("folder")), () -> { },
+        SwitchMenu.fill(menu, new SwitchMenu.Targets(task, List.of("directory")), () -> { },
                 (narrowed, actions) -> {
                     ran.add(narrowed);
                     only.add(actions);
                 });
 
         assertEquals("All actions", menu.getItems().getFirst().getText());
-        Menu folders = (Menu) item(menu, "Folders");
+        Menu folders = (Menu) item(menu, "Directories");
         assertFalse(folders.isDisable());
         assertTrue(item(menu, "Browser URLs").isDisable());
         assertTrue(item(menu, "tmux window").isDisable());
@@ -44,7 +44,7 @@ class SwitchMenuUiTest {
         folders.getItems().get(1).fire();
         assertEquals(List.of("C:\\b"), ran.getFirst().folders());
         assertEquals(List.of(), ran.getFirst().storedTabs());
-        assertEquals(Set.of("folder"), only.getFirst());
+        assertEquals(Set.of("directory"), only.getFirst());
     }
 
     private static MenuItem item(Menu menu, String text) {

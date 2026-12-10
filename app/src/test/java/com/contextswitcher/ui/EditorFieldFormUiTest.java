@@ -129,7 +129,7 @@ class EditorFieldFormUiTest {
         showTab("Switch actions");
         assertThat(onFx(() -> awaitControl(javafx.scene.control.TitledPane.class, "section-chat-room")
                 .isExpanded())).isFalse();
-        for (String section : List.of("chat-room", "browser-urls", "local-folders", "intellij", "windows-terminal")) {
+        for (String section : List.of("chat-room", "browser-urls", "local-directories", "intellij", "windows-terminal")) {
             expand(section);
         }
         TextField chat = awaitControl(TextField.class, "field-chat");

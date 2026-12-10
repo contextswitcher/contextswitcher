@@ -332,7 +332,7 @@ public class TaskFileParser {
         // remote group's is the session cwd. Only the matching key is seeded.
         String folderLine = local && workdir != null
                 ? "folder: " + yamlScalar(workdir)
-                : "# folders: [C:\\Users\\me\\project]   # local folders to focus/open in Explorer";
+                : "# folders: [C:\\Users\\me\\project]   # local directories to focus/open in Explorer";
         String claudeSection = !local && workdir != null
                 ? "claude:\n  cwd: " + yamlScalar(workdir)
                         + "\n#   sessionId: ...          # enables claude --resume"

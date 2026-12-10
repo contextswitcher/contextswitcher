@@ -110,7 +110,7 @@ class LocalFolderFocusTest {
         LocalFolderFocus.FocusResult result =
                 new LocalFolderFocus(new LocalCommandRunner()).focus("/no/such/folder");
         assertThat(result.ok()).isFalse();
-        assertThat(result.detail()).isEqualTo("folder not found: \"/no/such/folder\"");
+        assertThat(result.detail()).isEqualTo("directory not found: \"/no/such/folder\"");
     }
 
     /// On Windows nothing changed: the attempt still goes through PowerShell,
@@ -121,6 +121,6 @@ class LocalFolderFocusTest {
         LocalFolderFocus.FocusResult result =
                 new LocalFolderFocus(new LocalCommandRunner()).focus("C:\\no\\such\\folder");
         assertThat(result.ok()).isFalse();
-        assertThat(result.detail()).isEqualTo("folder not found: \"C:\\no\\such\\folder\"");
+        assertThat(result.detail()).isEqualTo("directory not found: \"C:\\no\\such\\folder\"");
     }
 }

@@ -1,7 +1,7 @@
 # Categories
 
-A category is a subfolder of the tasks directory — a project group, shown as a collapsible section (pinnable from its header, renamable, deletable).
-It becomes a *configured* category by holding a `CONTEXTSWITCHER.md`: YAML frontmatter with the defaults every task in the folder inherits, the body free for project notes.
+A category is a subdirectory of the tasks directory — a project group, shown as a collapsible section (pinnable from its header, renamable, deletable).
+It becomes a *configured* category by holding a `CONTEXTSWITCHER.md`: YAML frontmatter with the defaults every task in the directory inherits, the body free for project notes.
 The app writes the file for you as a fully commented skeleton — group header right-click → **Add CS config…** (**Edit CS config…** once it exists), or **Add category…** (the setup wizard) for a new one — and the editor's form edits it like a task file.
 **Add category…** (toolbar add menu, the setup wizard) does the whole setup from a repository URL on its last page: it names the category after the repository, writes the config with real values (remote, `workspacesRoot: <parent>/<name>-workspaces` next to your other roots, `mainCheckout`, `repo`, tag), asks how you work with that repository (fork and PR upstream, write access, your own, semantic fork), and starts a Claude session on the remote that creates the root, clones the repository and writes the root's `CLAUDE.md` from the matching shipped template — optionally continuing straight into a first message.
 
@@ -48,11 +48,11 @@ A task's own frontmatter always wins over these defaults.
 * `baseBranch:` is what the category's task worktrees branch from — the base of the refactoring view and badge; unset means `origin/main`.
 * `agent:` is the coding-agent CLI the category's tasks run in their tmux window: `claude` (the default), `claude-api`, `vibe` (Mistral Vibe), `codex` (OpenAI Codex), `opencode` ([OpenCode](https://opencode.ai/docs)) or `shell` (no agent: the window stays a plain shell, `(none)` in the pickers; on Windows a local task runs a Windows Terminal profile of your choice in the app's terminal pane); a task picks its own with `agent:` under its `claude:` section.
   It is read whenever the app starts or resumes a window, so changing it applies to the next start, and a recorded session id of the old agent is useless to the new one (the window then starts fresh).
-  `claude-api` is Claude Code billed to an API key instead of the subscription — useful when the subscription's limit is reached: the line typed is `ANTHROPIC_API_KEY=${CS_ANTHROPIC_API_KEY:?…} claude`, so the key comes from `CS_ANTHROPIC_API_KEY` in the remote shell — from direnv (an `.envrc` in the working directory with `export CS_ANTHROPIC_API_KEY=…`, after `direnv allow`) or `~/.bashrc` — and a plain `claude` in the same folder keeps using the subscription.
+  `claude-api` is Claude Code billed to an API key instead of the subscription — useful when the subscription's limit is reached: the line typed is `ANTHROPIC_API_KEY=${CS_ANTHROPIC_API_KEY:?…} claude`, so the key comes from `CS_ANTHROPIC_API_KEY` in the remote shell — from direnv (an `.envrc` in the working directory with `export CS_ANTHROPIC_API_KEY=…`, after `direnv allow`) or `~/.bashrc` — and a plain `claude` in the same directory keeps using the subscription.
   Without the variable the window prints `CS_ANTHROPIC_API_KEY: not set, export it in .bashrc or in .envrc with direnv allow` and starts nothing.
   The key's organization needs purchased credits: the monthly API credits included in Max, Ultra and Team plans [do not cover Claude Code](https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers) ("Credit balance too low").
   Claude Code asks once whether to use the key.
-  For Vibe and Codex, resume continues their last session in the folder, and `claudeAuto` means `--auto-approve` or `--dangerously-bypass-approvals-and-sandbox`.
+  For Vibe and Codex, resume continues their last session in the directory, and `claudeAuto` means `--auto-approve` or `--dangerously-bypass-approvals-and-sandbox`.
   Their model (and Codex's effort) is picked in *Add task* and applies at the start only — their `/model` opens a picker the app cannot drive; Vibe's thinking level is Vibe's own.
   OpenCode (`opencode`, `opencode --continue`, `--auto`) uses whatever provider the host has connected (`opencode auth login`, or for example `ANTHROPIC_API_KEY` in its shell) — a way to spend a plan's included API credits, which Claude Code itself does not accept; its model is picked inside OpenCode, and it cannot fork.
   The running dot works without hooks: OpenCode's is read from its *esc interrupt* footer; Vibe marks its pane title while it works; Codex's is read from its *esc to interrupt* line (untested).
@@ -62,7 +62,7 @@ A task's own frontmatter always wins over these defaults.
   The nested form `desktop: {name: jabref, completeControl: true}` puts the desktop under **complete control**: suspending a task of the category stores the tab URLs of every browser window on that desktop into the task file (`storedTabs:`) and closes those windows — a clean desktop whenever you switch to it manually — and resuming reopens them there (tabs still open are kept, not reopened; windows pinned to all desktops are never touched).
 * `autoDelete: true` lets the app delete the category's tasks unattended — a merged task, an auto category's expired one, a closed plain shell; without it they are kept (suspended), and a pinned task is never deleted automatically.
 * `tags:` are inherited as if each task carried them, so filtering by the category's tag shows the whole category; colors come from `settings.yaml`.
-* `folders:` additionally puts a folder button on the category header that opens just those directories — no task switch.
+* `folders:` additionally puts a directory button on the category header that opens just those directories — no task switch.
 * `repo:` puts a repository icon there, and a remote category's header also carries a terminal icon that opens a **scratch tmux window** on its host — focused and typeable in the app's terminal, no task file, no Claude; turn it into a task later via **Sync tmux windows…**.
 * `intellij:`, `browser:` and `folders:` are the **switch-action defaults**: written exactly as in a task file, they run for every task of the category that carries no such section itself.
   The fallback is per section: a task that overrides `browser:` still inherits the category's `intellij:` and `folders:`.

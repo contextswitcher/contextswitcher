@@ -11,11 +11,11 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 ### Added
 
 - The *Conversation* lane has a *Jump to bottom* button, and shows Claude's greyed-out prompt suggestion with an *Accept suggestion* button.
-- In the configuration form, *Claude directory* and *Windows Terminal starting directory* have a go-to button that opens the directory in the file manager, like a *Local folders* entry.
+- In the configuration form, *Claude directory* and *Windows Terminal starting directory* have a go-to button that opens the directory in the file manager, like a *Local directories* entry.
 
 ### Changed
 
-- *Windows Terminal tab folder* is now *Windows Terminal starting directory*, the term Windows Terminal uses.
+- The app and the guide say *directory* instead of *folder* throughout (*Local directories*, *Claude directory*, *Windows Terminal starting directory*, the *Directory* grouping, the `directory` status chip); a new [glossary](https://contextswitcher.github.io/contextswitcher/glossary/) fixes the terms. Task files keep their `folders:` keys.
 
 ### Fixed
 

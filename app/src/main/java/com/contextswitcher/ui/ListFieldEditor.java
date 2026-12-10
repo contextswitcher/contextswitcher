@@ -229,17 +229,17 @@ final class ListFieldEditor extends VBox {
     private void addBrowse(HBox row, TextField field) {
         boolean windows = LocalCommandRunner.onWindows();
         convertPastedPaths(field, () -> windows);
-        Button goTo = ConfigForm.goToButton(field, "Open this folder, as a switch does");
+        Button goTo = ConfigForm.goToButton(field, "Open this directory, as a switch does");
         goTo.setOnAction(event -> {
             if (!field.getText().isBlank()) {
                 goTo.setDisable(true);
                 onOpenFolder.accept(field.getText().strip(), () -> goTo.setDisable(false));
             }
         });
-        Button browse = ConfigForm.iconButton(MDITechnology.FOLDER_OPEN_OUTLINE.path(), "Choose a folder");
+        Button browse = ConfigForm.iconButton(MDITechnology.FOLDER_OPEN_OUTLINE.path(), "Choose a directory");
         browse.setOnAction(event -> {
             DirectoryChooser chooser = new DirectoryChooser();
-            chooser.setTitle("Local folder");
+            chooser.setTitle("Local directory");
             File current = new File(field.getText().strip());
             if (current.isDirectory()) {
                 chooser.setInitialDirectory(current);

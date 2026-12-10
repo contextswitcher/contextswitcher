@@ -6,7 +6,7 @@ Switching (play icon on row hover, double-click, or `contextswitcher://switch/<i
   A task with a `terminal:` section focuses the matching **local Windows Terminal** tab by its pinned title instead, across windows and virtual desktops; a tab that is gone (after a reboot) is reopened in `terminal.folder`, else in the first of `folders`.
 * **IntelliJ** — opens the project on the remote via JetBrains Gateway; an already-open JetBrains Client window is focused instead (also across virtual desktops).
 * **Browser** — focuses the tab showing each of the task's URLs, opening what is missing, collecting them in a browser tab group of the task's own; only the first URL is activated.
-* **Folders** — focuses the local directories in File Explorer; a folder no window shows yet opens as a new tab in an Explorer window on this desktop, a new window only when there is none.
+* **Directories** — focuses the local directories in File Explorer; a directory no window shows yet opens as a new tab in an Explorer window on this desktop, a new window only when there is none.
 * **Note and chat** — opens the task's (or its category's) note page and Matrix room.
 
 **Status and suspend.** Click a row's status label (or the hover pause icon) to suspend; the row menu adds **Mark done**, **Rename task** (also F2 on the row under the mouse; it also renames the tmux window on the remote), and **Delete task**.
@@ -21,7 +21,7 @@ Sending a queued message to a suspended task resumes it first — and so does me
 **Virtual desktops** (Windows). A category's header play button switches to its `desktop:` and does nothing else.
 Opening one of a task's links opens the page on its category's desktop (a tab that already exists is focused where it is), and while the active-desktop filter is on, switching desktops re-selects the task you last had selected there.
 
-**Switch by window** (Windows). Press **Win+Shift+F** in a meeting window (or any other) to switch to the task it belongs to — its note, folders and the rest open as on ▶.
+**Switch by window** (Windows). Press **Win+Shift+F** in a meeting window (or any other) to switch to the task it belongs to — its note, directories and the rest open as on ▶.
 A task names its windows with `windowTitle:`, one text or a list, matched case-insensitively as part of the title, so `windowTitle: Thesis weekly sync` catches the Teams window `Thesis weekly sync | Microsoft Teams`; a category's `windowTitle:` switches into the category when no task matches.
 Several matching tasks: the app comes up with the first selected and the status bar naming them all; none: the status bar says `No task for window '…'`.
 Pressed while ContextSwitcher itself is in front, it takes the window that was in front before.

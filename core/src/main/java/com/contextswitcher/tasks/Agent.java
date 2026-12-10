@@ -60,7 +60,7 @@ public enum Agent {
     /// What `claude-api` needs on the host, for the dialogs offering it.
     public static final String API_KEY_HINT = "claude-api uses the API key typed into the Add-task dialog,"
             + " kept on this machine per task; left empty, CS_ANTHROPIC_API_KEY from that host's shell"
-            + " (~/.bashrc, or the folder's .envrc with direnv)."
+            + " (~/.bashrc, or the directory's .envrc with direnv)."
             + " Without it the window shows what is missing instead of starting Claude.";
 
     private final String id;

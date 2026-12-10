@@ -141,12 +141,12 @@ public final class FrontmatterCatalog {
             new Field("browser.urls", "Browser URLs", "Switch actions", Type.LIST,
                     BROWSER_URLS_HELP),
             // [impl->dsn~explorer-folder-focus~5]
-            new Field("folders", "Local folders", "Switch actions", Type.LIST,
-                    "Folders opened in the file manager on switch; one per line."),
+            new Field("folders", "Local directories", "Switch actions", Type.LIST,
+                    "Directories opened in the file manager on switch; one per line."),
             // [impl->dsn~pdf-viewer-action~1]
             new Field("pdfs", "PDFs", "Switch actions", Type.LIST,
                     "PDFs shown in SumatraPDF on switch, moved to the current desktop; one per line. "
-                            + "A relative path starts at the first local folder; * in the file name "
+                            + "A relative path starts at the first local directory; * in the file name "
                             + "picks the newest match, e.g. main - *.pdf."),
             new Field("chat", "Chat room", "Switch actions", Type.STRING,
                     "Matrix room opened in the Element app — a matrix.to permalink."),
@@ -159,7 +159,7 @@ public final class FrontmatterCatalog {
                     "The tab's title, pinned via \"Rename Tab\"; empty means the task's title."),
             new Field("terminal.folder", "Windows Terminal starting directory", "Switch actions", Type.STRING,
                     "Where the tab is reopened when it is gone, e.g. after a reboot; "
-                            + "empty means the first local folder."));
+                            + "empty means the first local directory."));
 
     /// The keys the **Switch actions** pane shows, in both catalogs: what a
     /// switch to the task (or into the category) opens. The Configuration pane
@@ -179,7 +179,7 @@ public final class FrontmatterCatalog {
             case "intellij", "intellij.projectPath" -> "IntelliJ";
             case "vscode" -> "VS Code";
             case "browser.urls" -> "Browser URLs";
-            case "folders" -> "Local folders";
+            case "folders" -> "Local directories";
             case "pdfs" -> "PDFs";
             case "chat" -> "Chat room";
             case "note" -> "OneNote";
@@ -252,8 +252,8 @@ public final class FrontmatterCatalog {
                     "Project directory; empty falls back to the task's Claude workspace."),
             new Field("browser.urls", "Browser URLs", "Defaults for its tasks", Type.LIST,
                     BROWSER_URLS_HELP),
-            new Field("folders", "Local folders", "Defaults for its tasks", Type.LIST,
-                    "Folders opened in the file manager on switch; one per line."),
+            new Field("folders", "Local directories", "Defaults for its tasks", Type.LIST,
+                    "Directories opened in the file manager on switch; one per line."),
             new Field("terminal", "Open in Windows Terminal", "Defaults for its tasks", Type.BOOLEAN,
                     "Focuses a local Windows Terminal tab on every switch to a task without its own."),
             new Field("terminal.tabTitle", "Windows Terminal tab", "Defaults for its tasks", Type.STRING,
@@ -261,7 +261,7 @@ public final class FrontmatterCatalog {
             new Field("terminal.folder", "Windows Terminal starting directory", "Defaults for its tasks",
                     Type.STRING,
                     "Where the tab is reopened when it is gone, e.g. after a reboot; "
-                            + "empty means the first local folder."),
+                            + "empty means the first local directory."),
             new Field("repo", "GitHub repository", "Repository", Type.STRING,
                     "The category's GitHub repository, opened by the header's repository icon "
                             + "and named in a live task's bootstrap prompt."),

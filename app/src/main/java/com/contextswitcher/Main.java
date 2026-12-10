@@ -5263,7 +5263,7 @@ public class Main extends Application {
         MainWindow currentWindow = this.window;
         if (currentWindow != null) {
             Platform.runLater(() -> currentWindow.statusBar()
-                    .message("Opening %d folder(s) …".formatted(folders.size())));
+                    .message("Opening %d directories …".formatted(folders.size())));
         }
         ActionResult result;
         try {
@@ -5272,8 +5272,8 @@ public class Main extends Application {
             Logger.warn(e, "Cannot open category folders");
             result = ActionResult.failure(e.toString());
         }
-        String text = result.ok() ? "Folders: " + result.detail()
-                : "Cannot open folders: " + result.detail();
+        String text = result.ok() ? "Directories: " + result.detail()
+                : "Cannot open directories: " + result.detail();
         Platform.runLater(() -> {
             if (currentWindow != null) {
                 currentWindow.statusBar().message(text);

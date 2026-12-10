@@ -64,7 +64,7 @@ class ExplorerFolderActionTest {
         ActionResult result = new ExplorerFolderAction(focusReturning(2, "missing: C:\\gone"))
                 .run(task("C:\\gone"));
         assertThat(result.ok()).isFalse();
-        assertThat(result.detail()).contains("folder not found");
+        assertThat(result.detail()).contains("directory not found");
     }
 
     @Test
@@ -72,7 +72,7 @@ class ExplorerFolderActionTest {
         ActionResult result = new ExplorerFolderAction(focusFailingFor())
                 .run(tasks(java.util.List.of("C:\\one", "C:\\two", "C:\\three")));
         assertThat(result.ok()).isTrue();
-        assertThat(result.detail()).isEqualTo("3 folders: C:\\one, C:\\two, C:\\three");
+        assertThat(result.detail()).isEqualTo("3 directories: C:\\one, C:\\two, C:\\three");
     }
 
     /// A switch passes the app's own pid so its window comes back in front;

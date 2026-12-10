@@ -109,8 +109,8 @@ final class ConfigForm {
         // [impl->dsn~local-terminal-focus~7]
         if (controls.get("terminal.folder") instanceof TextField terminalFolder) {
             List<String> own = controls.get("folders") instanceof ListFieldEditor folders ? folders.values().stream().filter(v -> !v.isBlank()).toList() : List.of();
-            String first = !own.isEmpty() ? own.getFirst() + "  (first local folder)"
-                    : !categoryFolders.isEmpty() ? categoryFolders.getFirst() + "  (first local folder of the category)"
+            String first = !own.isEmpty() ? own.getFirst() + "  (first local directory)"
+                    : !categoryFolders.isEmpty() ? categoryFolders.getFirst() + "  (first local directory of the category)"
                     : null;
             terminalFolder.setPromptText(first);
         }
