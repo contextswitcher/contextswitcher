@@ -335,16 +335,94 @@ final class ConversationPane {
         return new TextSpan(span.text().substring(start, end), span.styles(), link, span.token());
     }
 
-    /// Colours a `diff` block's added and removed lines (style classes
-    /// `token-inserted`, `token-deleted`); other blocks stay plain.
-    // [impl->dsn~conversation-tools~1]
+    /// Colours a `diff` block: a removed line red, an added one green — and
+    /// where removed lines are followed by added ones, as an edit's are, only
+    /// the words that changed between them (a word diff, as `git diff
+    /// --word-diff` shows it); the words both share stay plain. Other blocks
+    /// stay plain.
+    // [impl->dsn~conversation-tools~2]
+    // [impl->dsn~conversation-word-diff~1]
     static List<CodeToken> highlight(String language, String code) {
         if (!"diff".equals(language)) {
             return List.of(CodeToken.plain(code));
         }
-        return java.util.Arrays.stream(code.split("(?<=\n)"))
-                .map(line -> new CodeToken(line, line.startsWith("+") ? "inserted" : line.startsWith("-") ? "deleted" : null))
-                .toList();
+        List<String> lines = java.util.Arrays.asList(code.split("(?<=\n)"));
+        List<CodeToken> tokens = new ArrayList<>();
+        int i = 0;
+        while (i < lines.size()) {
+            int removed = run(lines, i, '-');
+            int added = run(lines, removed, '+');
+            if (removed > i && added > removed) {
+                wordDiff(lines.subList(i, removed), lines.subList(removed, added), tokens);
+                i = added;
+            } else if (removed > i || added > removed) {
+                int end = Math.max(removed, added);
+                lines.subList(i, end).forEach(line -> tokens.add(
+                        new CodeToken(line, line.startsWith("+") ? "inserted" : "deleted")));
+                i = end;
+            } else {
+                tokens.add(CodeToken.plain(lines.get(i++)));
+            }
+        }
+        return tokens;
+    }
+
+    /// Where the run of lines starting with `sign` from `from` on ends.
+    private static int run(List<String> lines, int from, char sign) {
+        int end = from;
+        while (end < lines.size() && lines.get(end).startsWith(String.valueOf(sign))) {
+            end++;
+        }
+        return end;
+    }
+
+    /// Words, runs of white space and single other characters: the units a change is shown in.
+    private static final java.util.regex.Pattern WORD = java.util.regex.Pattern.compile("\\w+|\\s+|[^\\w\\s]");
+
+    private static void wordDiff(List<String> removed, List<String> added, List<CodeToken> out) {
+        List<String> before = words(removed);
+        List<String> after = words(added);
+        java.util.BitSet gone = new java.util.BitSet();
+        java.util.BitSet come = new java.util.BitSet();
+        for (com.github.difflib.patch.AbstractDelta<String> delta
+                : com.github.difflib.DiffUtils.diff(before, after).getDeltas()) {
+            int from = delta.getSource().getPosition();
+            gone.set(from, from + delta.getSource().size());
+            int to = delta.getTarget().getPosition();
+            come.set(to, to + delta.getTarget().size());
+        }
+        emit(before, gone, "-", "deleted", out);
+        emit(after, come, "+", "inserted", out);
+    }
+
+    /// The lines' text without their `-`/`+`, cut into [#WORD]s; a line break is a word of its own.
+    private static List<String> words(List<String> lines) {
+        List<String> words = new ArrayList<>();
+        for (String line : lines) {
+            String text = line.substring(1);
+            boolean newline = text.endsWith("\n");
+            java.util.regex.Matcher m = WORD.matcher(newline ? text.substring(0, text.length() - 1) : text);
+            while (m.find()) {
+                words.add(m.group());
+            }
+            if (newline) {
+                words.add("\n");
+            }
+        }
+        return words;
+    }
+
+    /// The words back as lines, each starting with `sign`; the changed ones typed `type`.
+    private static void emit(List<String> words, java.util.BitSet changed, String sign, String type,
+            List<CodeToken> out) {
+        out.add(new CodeToken(sign, type));
+        for (int k = 0; k < words.size(); k++) {
+            String word = words.get(k);
+            out.add(new CodeToken(word, changed.get(k) && !word.isBlank() ? type : null));
+            if (word.equals("\n") && k < words.size() - 1) {
+                out.add(new CodeToken(sign, type));
+            }
+        }
     }
 
     private static List<ChatMessage> chatMessages(List<ClaudeConversation.Message> messages) {

@@ -23,6 +23,7 @@ dependencies {
     implementation("org.yaml:snakeyaml:2.7")
     implementation("com.fasterxml.jackson.core:jackson-databind:2.22.2")
     implementation("org.tinylog:tinylog-api:2.8.0")
+    implementation("io.github.java-diff-utils:java-diff-utils:4.18")
 
     testImplementation(platform("org.junit:junit-bom:6.1.3"))
     testImplementation("org.junit.jupiter:junit-jupiter")

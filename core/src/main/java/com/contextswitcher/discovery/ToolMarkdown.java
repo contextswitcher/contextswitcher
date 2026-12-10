@@ -7,11 +7,13 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.github.difflib.DiffUtils;
+import com.github.difflib.patch.AbstractDelta;
 
 /// What Claude did between its words, as Markdown for the conversation lane:
 /// a command and its output as code, an edit as a `diff` block, any other
 /// tool call as one line with its name and first argument.
-// [impl->dsn~conversation-tools~1]
+// [impl->dsn~conversation-tools~2]
 final class ToolMarkdown {
 
     private static final Pattern ANSI = Pattern.compile("\u001B\\[[0-9;?]*[A-Za-z]");
@@ -39,29 +41,30 @@ final class ToolMarkdown {
         return text.isEmpty() ? "" : fence("", capped(ANSI.matcher(text).replaceAll("").lines().toList()));
     }
 
-    /// `old` turned into `young` as diff lines: the lines both share at the
-    /// start and the end are left out but for one of context on each side.
-    // ponytail: no inner LCS — an edit that changes two far-apart spots shows everything between them as changed
+    /// `old` turned into `young` as diff lines (java-diff-utils, Myers): each
+    /// change with one line of context on each side, `…` for the unchanged
+    /// lines between two changes.
     static String diff(String old, String young) {
         List<String> before = old.lines().toList();
-        List<String> after = young.lines().toList();
-        int head = 0;
-        while (head < before.size() && head < after.size() && before.get(head).equals(after.get(head))) {
-            head++;
-        }
-        int tail = 0;
-        while (tail < before.size() - head && tail < after.size() - head
-                && before.get(before.size() - 1 - tail).equals(after.get(after.size() - 1 - tail))) {
-            tail++;
-        }
         List<String> lines = new ArrayList<>();
-        if (head > 0) {
-            lines.add(" " + before.get(head - 1));
+        int shown = -1;
+        for (AbstractDelta<String> delta : DiffUtils.diff(before, young.lines().toList()).getDeltas()) {
+            int start = delta.getSource().getPosition();
+            if (shown >= 0 && shown < start) {
+                lines.add(" " + before.get(shown++));
+            }
+            if (shown >= 0 && shown < start - 1) {
+                lines.add("…");
+            }
+            if (start > 0 && start - 1 >= shown) {
+                lines.add(" " + before.get(start - 1));
+            }
+            delta.getSource().getLines().forEach(line -> lines.add("-" + line));
+            delta.getTarget().getLines().forEach(line -> lines.add("+" + line));
+            shown = start + delta.getSource().size();
         }
-        before.subList(head, before.size() - tail).forEach(line -> lines.add("-" + line));
-        after.subList(head, after.size() - tail).forEach(line -> lines.add("+" + line));
-        if (tail > 0) {
-            lines.add(" " + before.get(before.size() - tail));
+        if (shown >= 0 && shown < before.size()) {
+            lines.add(" " + before.get(shown));
         }
         return String.join("\n", lines);
     }

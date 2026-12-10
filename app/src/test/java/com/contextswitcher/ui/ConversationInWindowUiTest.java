@@ -86,7 +86,7 @@ class ConversationInWindowUiTest {
     }
 
     /// An edit's diff: added lines green, removed ones red, the context line as other text.
-    // [utest->dsn~conversation-tools~1]
+    // [utest->dsn~conversation-tools~2]
     @Test
     void diffLinesAreColoured() throws Exception {
         ChatPane chat = openConversation();

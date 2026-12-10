@@ -498,7 +498,7 @@ Needs: impl, utest
 `dsn~conversation-pane~5`
 
 A **Conversation** lane (a dock tab behind **Terminal**, movable like every lane) shows the chat of the session the terminal shows as bubbles: the user's messages right, in the accent tint, Claude's replies left with their Markdown rendered (`ConversationPane`, a JabRef ChatPane, MADR 0040).
-Nothing is taken off the screen: the source is the session transcript, as for `dsn~terminal-markdown-copy~1`, read over the side channel with `grep` for user and assistant lines minus thinking, logged API requests and the tool results that are no command's output (`ClaudeConversation`; what the tool lines show: `dsn~conversation-tools~1`).
+Nothing is taken off the screen: the source is the session transcript, as for `dsn~terminal-markdown-copy~1`, read over the side channel with `grep` for user and assistant lines minus thinking, logged API requests and the tool results that are no command's output (`ClaudeConversation`; what the tool lines show: `dsn~conversation-tools~2`).
 The transcript is looked up by session id in any project folder, not only the one of the task's folder: Claude Code files it under the folder it started in, which differs when the task's folder is no path on that host (a Windows path on Linux starts it in `~/C:\…`).
 The first read of a session brings the last 500 such lines; `ClaudeConversation` keeps what it read per host and session for the app run, and every later read starts at the transcript line of the last known message (`tail -n +<line>`, the lines numbered by `grep -n`) — that message may have grown, so it is replaced — and so fetches exactly what came since, however much that is.
 Consecutive text lines of one assistant message id form one reply; subagent lines and meta lines are skipped.
@@ -617,19 +617,32 @@ Covers:
 Needs: impl, utest
 
 ### Conversation tools
-`dsn~conversation-tools~1`
+`dsn~conversation-tools~2`
 
 Claude's replies in the conversation lane show what Claude did between its words, as the terminal does: its tool calls and its commands' output join the reply they belong to (`ToolMarkdown`).
 
 * A command (`Bash`) shows as a code block (`$ <command>`), its output (stdout, then stderr, colour codes removed) as a code block after it.
-* An edit (`Edit`) shows the file, then a `diff` block: the removed lines with `-`, the added ones with `+`, one unchanged line of context on each side; the lines both versions share at the start and end are left out.
+* An edit (`Edit`) shows the file, then a `diff` block: a line diff of the old and new string (java-diff-utils, `~1`→`~2`), each change with its removed lines (`-`), its added ones (`+`) and one unchanged line of context on each side, `…` for the unchanged lines between two changes — so an edit touching two distant spots no longer shows everything between them as changed.
   A written file (`Write`) shows its lines with `+`.
-  ChatPane colours a `diff` block's lines through the code highlighter (`ConversationPane.highlight`): added lines green, removed ones red (`main.css`, the theme's success and danger colours).
+  ChatPane colours a `diff` block through the code highlighter (`ConversationPane.highlight`): a removed line red, an added one green (`main.css`, the theme's success and danger colours), and an edit's changed lines word by word (`dsn~conversation-word-diff~1`).
 * Output and written files show their first 20 lines, then how many more there are.
 * Any other tool call shows as one line: its name and its first text argument (a path, a pattern, a URL), cut at 120 characters.
 
 The diff comes from the edit's call, not from its result: the result carries a copy of the whole file, which the read leaves out with the other bulky results (file reads), so a remote read stays small.
 A code block is fenced with more backticks than the text holds in a row, so the text cannot close it.
+
+Tags: windows, linux
+
+Covers:
+- req~conversation-view~1
+
+Needs: impl, utest
+
+### Conversation word diff
+`dsn~conversation-word-diff~1`
+
+Where a `diff` block's removed lines are directly followed by added ones — the old and the new version of the same spot — only the words that changed are coloured, as `git diff --word-diff` marks them: the two runs are cut into words, white space and single other characters, compared with java-diff-utils, and the words only the old run has are red, the words only the new one has green; the words both share, and the white space, stay plain.
+The `-` and `+` at each line's start keep their colour, so the two sides stay told apart; a removed or added line with no counterpart is coloured whole, as before.
 
 Tags: windows, linux
 

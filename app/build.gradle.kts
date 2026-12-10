@@ -80,6 +80,7 @@ configurations.configureEach {
 
 dependencies {
     implementation(project(":core"))
+    implementation("io.github.java-diff-utils:java-diff-utils:4.18")
     implementation("org.openjfx:javafx-controls:26.0.2")
     implementation("org.openjfx:jfx-incubator-richtext:26.0.2")
     // The Conversation lane's chat view (MADR 0040). Apache-2.0; pulls

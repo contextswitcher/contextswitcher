@@ -15,11 +15,11 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 - The *Conversation* lane has a *Jump to bottom* button, and shows Claude's greyed-out prompt suggestion with an *Accept suggestion* button.
 - In the configuration form, *Claude directory* and *Windows Terminal starting directory* have a go-to button that opens the directory in the file manager, like a *Local directories* entry.
 - DOIs in the terminal (such as `10.1109/2.161279`) are links to doi.org, on desktop and Android.
-- In the configuration form, *Claude directory* and *Windows Terminal starting directory* have a go-to button that opens the directory in the file manager, like a *Local folders* entry.
 
 ### Changed
 
 - The app and the guide say *directory* instead of *folder* throughout (*Local directories*, *Claude directory*, *Windows Terminal starting directory*, the *Directory* grouping, the `directory` status chip); a new [glossary](https://contextswitcher.github.io/contextswitcher/glossary/) fixes the terms. The task-file keys follow: `directories:`, `directory:` and `terminal.directory` replace `folders:`, `folder:` and `terminal.folder`; files with the old keys still load, and the configuration form switches a field to the new key when it saves it.
+- The *Conversation* lane's edit diffs color only the words that changed, as `git diff --word-diff` does, and an edit touching two distant spots no longer shows everything between them as changed.
 
 ### Fixed
 

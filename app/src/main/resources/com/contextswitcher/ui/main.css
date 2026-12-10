@@ -631,7 +631,7 @@
 .chat-pane .message-table-cell {
     -fx-padding: 0.3em 1em 0.3em 0;
 }
-/* An edit's diff in the chat (dsn~conversation-tools~1): added lines green, removed ones red. */
+/* An edit's diff in the chat (dsn~conversation-tools~2): added lines green, removed ones red. */
 .chat-pane .message-bubble .message-text.token-inserted {
     -fx-fill: -color-success-fg;
 }
