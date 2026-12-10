@@ -16,6 +16,7 @@ import com.contextswitcher.config.Browser;
 import com.contextswitcher.tasks.Frontmatter;
 import com.contextswitcher.tasks.FrontmatterCatalog;
 import com.contextswitcher.tasks.FrontmatterCatalog.Field;
+import com.contextswitcher.tasks.OneNoteLink;
 import com.contextswitcher.tasks.Task;
 import com.contextswitcher.tasks.TaskFileParser;
 import com.contextswitcher.tasks.TaskTags;
@@ -400,7 +401,9 @@ final class ConfigForm {
                 return;
             }
             if (link) {
-                urlActions.openLink(value);
+                // Both lines of OneNote's *Copy Link to Page* glued together
+                // open the desktop link, as a switch does.
+                urlActions.openLink(Objects.requireNonNull(OneNoteLink.preferDesktop(value)));
             } else {
                 button.setDisable(true);
                 urlActions.openFolder(value, () -> button.setDisable(false));

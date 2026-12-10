@@ -33,7 +33,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class GoToButtonsUiTest {
 
     private static final String NOTE = "onenote:https://example.org/n.one#p";
-    private static final String FILE = "---\nnote: " + NOTE + "\nfolders:\n  - /data/p\nclaude:\n  cwd: /data/c\n---\n";
+    private static final String FILE = "---\nnote: https://onedrive.live.com/view.aspx?resid=1&end " + NOTE + "\nfolders:\n  - /data/p\nclaude:\n  cwd: /data/c\n---\n";
     private static final List<String> LINKS = new ArrayList<>();
     private static final List<String> FOLDERS = new ArrayList<>();
 

@@ -22,6 +22,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 ### Fixed
 
+- The go-to button of the *OneNote* field opens the desktop app, not the web page, when both links of OneNote's *Copy Link to Page* are pasted into it.
 - With *Show active desktop only* on, Back and Forward in the task-list toolbar (and `Alt+←`/`Alt+→`) switch to the desktop of a task visited on another desktop, instead of doing nothing visible.
 
 ## [2026-12-09] - 2026-12-09
