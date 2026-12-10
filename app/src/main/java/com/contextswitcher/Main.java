@@ -753,11 +753,10 @@ public class Main extends Application {
                                 task -> rewriteTaskFile(files, task,
                                         TaskFileParser::withoutStoredTabs),
                                 () -> browserWindowsHere(extensionServer)),
-                        // [impl->dsn~window-move-here~2]
+                        // [impl->dsn~onenote-window-here~1]
                         new NoteFocusAction(this::openUrl,
                                 group -> groupLink(files, group, TaskFileParser::groupNote),
-                                () -> new WindowsWindowMove(new LocalCommandRunner())
-                                        .bringHere("OneNote", "ONENOTE", "Framework::CFrame").note()),
+                                new WindowsWindowMove(new LocalCommandRunner())::oneNoteHere),
                         new ChatFocusAction(this::openUrl,
                                 group -> groupLink(files, group, TaskFileParser::groupChat)),
                         environmentProfile),

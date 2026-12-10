@@ -2,7 +2,6 @@ package com.contextswitcher.switching;
 
 import java.util.function.Consumer;
 import java.util.function.Function;
-import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
 import org.tinylog.Logger;
@@ -18,30 +17,35 @@ import com.contextswitcher.tasks.Task;
 /// `onenote:` links), which keeps this action free of AWT/JavaFX and thus
 /// unit-testable.
 ///
-/// Before an `onenote:` link is opened, the injected window mover brings
-/// OneNote's window to the desktop in view (`dsn~window-move-here~2`):
+/// Before an `onenote:` link is opened, the injected OneNote step gets a
+/// OneNote window onto the desktop in view (`dsn~onenote-window-here~1`):
 /// OneNote is single-instance, so the link would otherwise activate its window
-/// wherever it sits and Windows would jump to that desktop.
+/// wherever it sits and Windows would jump to that desktop. The step may open
+/// the link itself (in a new window); then the opener is skipped.
 // [impl->dsn~note-focus-action~1]
-// [impl->dsn~window-move-here~2]
+// [impl->dsn~onenote-window-here~1]
 public class NoteFocusAction implements SwitchAction {
+
+    /// What the OneNote step did: `opened` when it already opened the link,
+    /// `note` a phrase for the chip or null.
+    public record OneNoteStep(boolean opened, @Nullable String note) {
+    }
 
     private final Consumer<String> opener;
     /// Resolves a group's `CONTEXTSWITCHER.md` `note:` URL by group key;
     /// null when the group has no config file or no note.
     private final Function<String, @Nullable String> groupNoteResolver;
-    /// Moves OneNote's window to the current desktop; returns a phrase for
-    /// the chip when it actually moved one, null otherwise.
-    private final Supplier<@Nullable String> oneNoteHere;
+    /// Gets a OneNote window for the link onto the current desktop.
+    private final Function<String, OneNoteStep> oneNoteHere;
 
     public NoteFocusAction(Consumer<String> opener,
             Function<String, @Nullable String> groupNoteResolver) {
-        this(opener, groupNoteResolver, () -> null);
+        this(opener, groupNoteResolver, url -> new OneNoteStep(false, null));
     }
 
     public NoteFocusAction(Consumer<String> opener,
             Function<String, @Nullable String> groupNoteResolver,
-            Supplier<@Nullable String> oneNoteHere) {
+            Function<String, OneNoteStep> oneNoteHere) {
         this.opener = opener;
         this.groupNoteResolver = groupNoteResolver;
         this.oneNoteHere = oneNoteHere;
@@ -65,19 +69,22 @@ public class NoteFocusAction implements SwitchAction {
             return ActionResult.failure("no note configured on the task or its category");
         }
         Logger.debug("Opening note {} ({})", note, fromTask ? "task" : "category");
-        String moved = null;
+        OneNoteStep step = new OneNoteStep(false, null);
         if (note.regionMatches(true, 0, "onenote:", 0, "onenote:".length())) {
             try {
-                moved = oneNoteHere.get();
+                step = oneNoteHere.apply(note);
             } catch (RuntimeException e) {
-                Logger.debug("Cannot move OneNote here: {}", e.getMessage());
+                Logger.debug("Cannot get OneNote here: {}", e.getMessage());
             }
         }
-        try {
-            opener.accept(note);
-        } catch (RuntimeException e) {
-            return ActionResult.failure("cannot open note: " + e.getMessage());
+        if (!step.opened()) {
+            try {
+                opener.accept(note);
+            } catch (RuntimeException e) {
+                return ActionResult.failure("cannot open note: " + e.getMessage());
+            }
         }
+        String moved = step.note();
         String detail = fromTask ? "opening task note" : "opening category note";
         return ActionResult.success(moved == null ? detail : detail + " (" + moved + ")");
     }

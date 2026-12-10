@@ -26,6 +26,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 - In the *Add task* dialog, `Tab` in the description and *Local directories* fields moves to the next field instead of typing a tab character.
 - The go-to button of the *OneNote* field opens the desktop app, not the web page, when both links of OneNote's *Copy Link to Page* are pasted into it.
 - With *Show active desktop only* on, Back and Forward in the task-list toolbar (and `Alt+←`/`Alt+→`) switch to the desktop of a task visited on another desktop, instead of doing nothing visible.
+- Opening a task's OneNote page (a switch, or *Start* on its OneNote entry) opens it in a new OneNote window on the current desktop when that desktop has none, instead of jumping to a OneNote window on another desktop.
 
 ## [2026-12-09] - 2026-12-09
 

@@ -5,6 +5,8 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 import org.tinylog.Logger;
 
+import com.contextswitcher.switching.NoteFocusAction;
+
 /// Brings an application's window to the **virtual desktop in view** instead
 /// of letting Windows jump to the desktop the window happens to sit on.
 ///
@@ -240,6 +242,36 @@ public class WindowsWindowMove {
             exit 0
             """;
 
+    /// OneNote's main window class.
+    static final String ONENOTE_CLASS = "Framework::CFrame";
+
+    /// Raises a OneNote window already on this desktop (`here`, the caller
+    /// opens the link), else has OneNote open the link in a **new window**
+    /// through its COM API (`NavigateToUrl(url, fNewWindow)`), which appears
+    /// on this desktop and is raised (`new`); `navigated` when that window
+    /// did not show up here in time. A COM failure exits nonzero.
+    private static final String ONENOTE_SCRIPT = """
+            $ErrorActionPreference = 'Stop'
+            Add-Type -TypeDefinition @"
+            __TYPES__
+            "@
+            function Raise-Here {
+              foreach ($h in [CsMv]::Windows('ONENOTE', '__CLASS__')) {
+                if ([CsMv]::IsHere($h)) { [CsMv]::Front($h); return $true }
+              }
+              return $false
+            }
+            if (Raise-Here) { Write-Output 'here'; exit 0 }
+            $app = New-Object -ComObject OneNote.Application
+            $app.NavigateToUrl('__URL__', $true)
+            for ($i = 0; $i -lt 30; $i++) {
+              if (Raise-Here) { Write-Output 'new'; exit 0 }
+              Start-Sleep -Milliseconds 100
+            }
+            Write-Output 'navigated'
+            exit 0
+            """;
+
     private final LocalCommandRunner runner;
 
     public WindowsWindowMove(LocalCommandRunner runner) {
@@ -275,6 +307,34 @@ public class WindowsWindowMove {
             return new MoveResult("unavailable", "cannot move " + label + " here");
         }
         return parse(label, result.stdout());
+    }
+
+    static String oneNoteScript(String url) {
+        return ONENOTE_SCRIPT.replace("__TYPES__", TYPES.strip())
+                .replace("__CLASS__", ONENOTE_CLASS)
+                .replace("__URL__", escape(url));
+    }
+
+    /// Gets a OneNote window for `url` on the desktop in view without moving
+    /// another desktop's window away: the one already here, else a new one
+    /// (`dsn~onenote-window-here~1`). Falls back to [#bringHere] when the
+    /// COM route is unavailable. Returns whether the link still needs opening
+    /// and a chip phrase.
+    // [impl->dsn~onenote-window-here~1]
+    public NoteFocusAction.OneNoteStep oneNoteHere(String url) {
+        LocalCommandRunner.LocalResult result = runner.run(PowerShellCommand.of(oneNoteScript(url)));
+        String line = result.stdout().strip();
+        if (result.exitCode() == 0 && line.equals("here")) {
+            return new NoteFocusAction.OneNoteStep(false, null);
+        }
+        if (result.exitCode() == 0 && line.equals("new")) {
+            return new NoteFocusAction.OneNoteStep(true, "new OneNote window here");
+        }
+        if (result.exitCode() == 0 && line.equals("navigated")) {
+            return new NoteFocusAction.OneNoteStep(true, null);
+        }
+        Logger.debug("OneNote new window unavailable ({}): {}", result.exitCode(), result.stderr().strip());
+        return new NoteFocusAction.OneNoteStep(false, bringHere("OneNote", "ONENOTE", ONENOTE_CLASS).note());
     }
 
     /// Reads the script's one-line outcome.
