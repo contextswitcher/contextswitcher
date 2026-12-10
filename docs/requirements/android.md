@@ -409,9 +409,9 @@ Covers:
 Needs: impl, utest
 
 ### Links in the terminal
-`dsn~android-terminal-links~1`
+`dsn~android-terminal-links~2`
 
-`SgrParser.linkify` turns every `http(s)://` URL of the parsed capture into a `LinkAnnotation.Url`, underlined, without trailing sentence punctuation; tapping it opens the URL in the browser, and the text stays selectable.
+`SgrParser.linkify` turns every `http(s)://` URL of the parsed capture into a `LinkAnnotation.Url`, underlined, without trailing sentence punctuation (a DOI, bare or as `doi.org/10.…`, links to `https://doi.org/<doi>`); tapping it opens the URL in the browser, and the text stays selectable.
 
 Tags: android
 

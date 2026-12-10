@@ -76,18 +76,21 @@ object SgrParser {
         return builder.toAnnotatedString()
     }
 
-    private val URL = Regex("https?://[^\\s<>\"'`]+")
+    // group 1: a DOI that is not already part of a URL or path
+    private val URL =
+        Regex("https?://[^\\s<>\"'`]+|(?<![\\w./-])(?:doi\\.org/)?(10\\.\\d{4,9}/[^\\s<>\"'`]+)")
     private val LINK_STYLES = TextLinkStyles(SpanStyle(textDecoration = TextDecoration.Underline))
 
-    /// Makes every `http(s)://` URL in `text` a tappable link; trailing
+    /// Makes every `http(s)://` URL and DOI in `text` a tappable link; trailing
     /// sentence punctuation (`….`, `…),`) stays outside it. A URL the pane
     /// wrapped onto a second line is linked only up to the break.
-    // [impl->dsn~android-terminal-links~1]
+    // [impl->dsn~android-terminal-links~2]
     fun linkify(text: AnnotatedString): AnnotatedString {
         val builder = AnnotatedString.Builder(text)
         for (match in URL.findAll(text.text)) {
             val url = match.value.trimEnd('.', ',', ';', ':', '!', '?', ')', ']', '}')
-            builder.addLink(LinkAnnotation.Url(url, LINK_STYLES), match.range.first, match.range.first + url.length)
+            val target = if (match.groups[1] == null) url else "https://doi.org/" + url.removePrefix("doi.org/")
+            builder.addLink(LinkAnnotation.Url(target, LINK_STYLES), match.range.first, match.range.first + url.length)
         }
         return builder.toAnnotatedString()
     }
