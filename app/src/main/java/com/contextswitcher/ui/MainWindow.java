@@ -4147,7 +4147,7 @@ public class MainWindow {
         // [impl->dsn~task-create-claude-folder~5]
         TextField claudeFolderField = new TextField();
         claudeFolderField.setId("add-task-claude-folder");
-        claudeFolderField.setPromptText("Folder a local Claude starts in");
+        claudeFolderField.setPromptText("Directory a local Claude starts in");
         boolean[] claudeFolderTyped = {false};
         boolean[] claudeFolderFilling = {false};
         // Emptied, the field is the category's again: it shows and uses the
@@ -4169,7 +4169,7 @@ public class MainWindow {
         };
         Runnable suggestClaudeFolder = () -> {
             String suggested = suggestedClaudeFolder.get();
-            claudeFolderField.setPromptText(suggested.isEmpty() ? "Folder a local Claude starts in" : suggested);
+            claudeFolderField.setPromptText(suggested.isEmpty() ? "Directory a local Claude starts in" : suggested);
             if (claudeFolderTyped[0]) {
                 return;
             }

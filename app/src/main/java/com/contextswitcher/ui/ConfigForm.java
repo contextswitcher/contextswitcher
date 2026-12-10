@@ -93,7 +93,7 @@ final class ConfigForm {
     }
 
     /// As above; `categoryFolders` are the folders a task without its own
-    /// opens, shown as the empty *Local folders* field's hint.
+    /// opens, shown as the empty *Local directories* field's hint.
     ConfigForm(List<Field> fields, String content, List<String> hosts, List<String> desktops,
             Supplier<CompletableFuture<List<String>>> refreshDesktops,
             @Nullable BrowserUrlActions urlActions, Runnable save, List<String> categoryFolders) {
@@ -384,7 +384,7 @@ final class ConfigForm {
 
     /// A link field's (`note`, `chat`) go-to button opening it as a switch
     /// does, a local directory field's (`claude.cwd`, `terminal.folder`)
-    /// opening it in the file manager like a *Local folders* entry; a
+    /// opening it in the file manager like a *Local directories* entry; a
     /// placeholder for any other field.
     private Button goTo(Field field, Region control) {
         boolean link = field.key().equals("note") || field.key().equals("chat");
