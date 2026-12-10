@@ -18,7 +18,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 ### Changed
 
-- The app and the guide say *directory* instead of *folder* throughout (*Local directories*, *Claude directory*, *Windows Terminal starting directory*, the *Directory* grouping, the `directory` status chip); a new [glossary](https://contextswitcher.github.io/contextswitcher/glossary/) fixes the terms. The task-file keys follow: `directories:`, `directory:` and `terminal.directory` replace `folders:`, `folder:` and `terminal.folder`; files with the old keys still load, and the configuration form switches a field to the new key when it saves it.
+- The app and the guide say *directory* instead of *folder* throughout (*Local directories*, *Claude directory*, *Windows Terminal starting directory*, the `directory` status chip); the *Folder* grouping is called *Category*; a new [glossary](https://contextswitcher.github.io/contextswitcher/glossary/) fixes the terms. The task-file keys follow: `directories:`, `directory:` and `terminal.directory` replace `folders:`, `folder:` and `terminal.folder`; files with the old keys still load, and the configuration form switches a field to the new key when it saves it.
 - The *Conversation* lane's edit diffs color only the words that changed, as `git diff --word-diff` does, and an edit touching two distant spots no longer shows everything between them as changed.
 
 ### Fixed
