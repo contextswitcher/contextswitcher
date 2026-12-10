@@ -17,6 +17,10 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 - *Windows Terminal tab folder* is now *Windows Terminal starting directory*, the term Windows Terminal uses.
 
+### Fixed
+
+- With *Show active desktop only* on, Back and Forward in the task-list toolbar (and `Alt+←`/`Alt+→`) switch to the desktop of a task visited on another desktop, instead of doing nothing visible.
+
 ## [2026-12-09] - 2026-12-09
 
 ### Added

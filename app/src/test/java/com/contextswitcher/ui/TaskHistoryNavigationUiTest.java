@@ -25,10 +25,10 @@ import org.junit.jupiter.api.Test;
 import static io.gitlab.fxlabs.testfx.util.FxRobotService.FX_ROBOT;
 import static org.assertj.core.api.Assertions.assertThat;
 
-/// Back/Forward along the visited tasks (`dsn~task-history-navigation~2`).
+/// Back/Forward along the visited tasks (`dsn~task-history-navigation~3`).
 /// The trail is fed by the list's selection listener and the chords are a
 /// capture-phase scene filter, so only a running window can show either.
-// [utest->dsn~task-history-navigation~2]
+// [utest->dsn~task-history-navigation~3]
 @Tag("ui")
 @TestFxApplication(UiTestSupport.TestApp.class)
 class TaskHistoryNavigationUiTest {
@@ -123,6 +123,62 @@ class TaskHistoryNavigationUiTest {
         press(KeyCode.LEFT);
         awaitFx(() -> selectedId(list).equals("gone/keep"),
                 "Back to skip the deleted task and land on the one before it");
+    }
+
+    /// The trail spans desktops, the narrowed list does not: with "Show
+    /// active desktop only" on, Back to a task of another desktop has to go
+    /// to that desktop — it used to leave the task pending, so the click did
+    /// nothing visible (field report 2026-12-10). Forward comes back the same
+    /// way, which also shows the forward branch survived the switch.
+    @Test
+    void backAndForwardFollowTheTaskToItsDesktop() throws Exception {
+        Path dir = UiTestSupport.tasksDir;
+        Files.createDirectories(dir.resolve("histleft"));
+        Files.createDirectories(dir.resolve("histright"));
+        Files.writeString(dir.resolve("histleft/CONTEXTSWITCHER.md"), "---\ndesktop: HistLeft\n---\n");
+        Files.writeString(dir.resolve("histright/CONTEXTSWITCHER.md"), "---\ndesktop: HistRight\n---\n");
+        Files.writeString(dir.resolve("histleft/a.md"), taskFile("a"));
+        Files.writeString(dir.resolve("histleft/b.md"), taskFile("b"));
+        Files.writeString(dir.resolve("histright/c.md"), taskFile("c"));
+
+        // Back really asks Windows for the desktop; neither name exists, and
+        // without a fallback that ends there instead of on a real desktop.
+        Field fallback = Main.class.getDeclaredField("fallbackDesktop");
+        fallback.setAccessible(true);
+        Object savedFallback = fallback.get(UiTestSupport.app);
+        fallback.set(UiTestSupport.app, "");
+        try {
+            ListView<Object> list = awaitListView();
+            resetFilters();
+            awaitFx(() -> indexOfId(list, "histright/c") >= 0, "all rows to load");
+            runFx(() -> {
+                mainWindow().updateActiveDesktop("HistLeft");
+                filterItem("Show active desktop only").setSelected(true);
+            });
+            awaitFx(() -> indexOfId(list, "histright/c") < 0, "the list to narrow to HistLeft");
+
+            select(list, "histleft/a");
+            runFx(() -> mainWindow().updateActiveDesktop("HistRight"));
+            awaitFx(() -> selectedId(list).equals("histright/c"), "the switch to select HistRight's task");
+            Thread.sleep(1_200);
+            runFx(() -> mainWindow().updateActiveDesktop("HistLeft"));
+            awaitFx(() -> selectedId(list).equals("histleft/a"), "the switch back to select a");
+            Thread.sleep(1_200);
+            select(list, "histleft/b");
+
+            press(KeyCode.LEFT);
+            awaitFx(() -> selectedId(list).equals("histleft/a"), "Back to a, on this desktop");
+            press(KeyCode.LEFT);
+            awaitFx(() -> selectedId(list).equals("histright/c"),
+                    "Back to c, on the other desktop, the list following it there");
+            press(KeyCode.RIGHT);
+            awaitFx(() -> selectedId(list).equals("histleft/a"), "Forward to a, back on HistLeft");
+            press(KeyCode.RIGHT);
+            awaitFx(() -> selectedId(list).equals("histleft/b"), "Forward again to b");
+        } finally {
+            fallback.set(UiTestSupport.app, savedFallback);
+            runFx(() -> filterItem("Show active desktop only").setSelected(false));
+        }
     }
 
     /// A task selected and then looked at: stays on the trail.
