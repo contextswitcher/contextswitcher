@@ -36,7 +36,7 @@ Needs: dsn
 
 A task may name a local Windows Terminal tab — a shell kept open for `gradlew` and the like, next to or instead of a remote tmux window.
 Activating a task with a `terminal` section brings that tab (identified by its fixed tab title) to the foreground, across multiple terminal windows and — where possible — virtual desktops.
-After a reboot the tab is gone; it is then reopened in the task's `terminal.folder`, else in its first local folder.
+After a reboot the tab is gone; it is then reopened in the task's `terminal.directory`, else in its first local folder.
 
 Tags: windows
 

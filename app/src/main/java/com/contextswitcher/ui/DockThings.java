@@ -181,7 +181,7 @@ final class DockThings {
         boolean web = text.matches("(?i)https?://\\S.*");
         String key = switch (group.title()) {
             case "Browser URLs" -> web ? "browser.urls" : null;
-            case "Local directories" -> isPath(text) ? "folders" : null;
+            case "Local directories" -> isPath(text) ? "directories" : null;
             case "PDFs" -> isPath(text) && text.toLowerCase(Locale.ROOT).endsWith(".pdf") ? "pdfs" : null;
             case "IntelliJ" -> isPath(text) ? "intellij.projectPath" : null;
             case "Chat room" -> web ? "chat" : null;

@@ -31,7 +31,7 @@ intellij:                                       # switch-action defaults, for ev
 browser:
   urls:
     - https://github.com/JabRef/jabref
-folders:
+directories:
   - /data/koppor/jabref-workspaces
 ---
 
@@ -62,10 +62,10 @@ A task's own frontmatter always wins over these defaults.
   The nested form `desktop: {name: jabref, completeControl: true}` puts the desktop under **complete control**: suspending a task of the category stores the tab URLs of every browser window on that desktop into the task file (`storedTabs:`) and closes those windows — a clean desktop whenever you switch to it manually — and resuming reopens them there (tabs still open are kept, not reopened; windows pinned to all desktops are never touched).
 * `autoDelete: true` lets the app delete the category's tasks unattended — a merged task, an auto category's expired one, a closed plain shell; without it they are kept (suspended), and a pinned task is never deleted automatically.
 * `tags:` are inherited as if each task carried them, so filtering by the category's tag shows the whole category; colors come from `settings.yaml`.
-* `folders:` additionally puts a directory button on the category header that opens just those directories — no task switch.
+* `directories:` additionally puts a directory button on the category header that opens just those directories — no task switch.
 * `repo:` puts a repository icon there, and a remote category's header also carries a terminal icon that opens a **scratch tmux window** on its host — focused and typeable in the app's terminal, no task file, no Claude; turn it into a task later via **Sync tmux windows…**.
-* `intellij:`, `browser:` and `folders:` are the **switch-action defaults**: written exactly as in a task file, they run for every task of the category that carries no such section itself.
-  The fallback is per section: a task that overrides `browser:` still inherits the category's `intellij:` and `folders:`.
+* `intellij:`, `browser:` and `directories:` are the **switch-action defaults**: written exactly as in a task file, they run for every task of the category that carries no such section itself.
+  The fallback is per section: a task that overrides `browser:` still inherits the category's `intellij:` and `directories:`.
   Suspending a task closes only the task's *own* browser tabs — the category's URLs are shared by every task in it.
 
 ## Auto categories: a review list that fills itself

@@ -430,7 +430,7 @@ Load per [extension/firefox/README.md](https://github.com/contextswitcher/contex
       (or `workdir:`) and **no** `remote:` — click its **+** → the dialog shows
       **Add local Claude** right of **Add remote Claude**, enabled, as the
       default button, and the hint names the directory. Type a description,
-      **Ctrl+Enter three times** → the task file appears in that category (with `folder:`
+      **Ctrl+Enter three times** → the task file appears in that category (with `directory:`
       set), the **terminal pane** shows Claude running in that directory with
       the description as its first prompt, and the status bar reports
       `Claude started in <dir>.`
@@ -439,8 +439,8 @@ Load per [extension/firefox/README.md](https://github.com/contextswitcher/contex
 - [ ] **Claude directory** (`dsn~task-create-claude-folder~5`): in a category with
       `workspacesRoot:`, type a description → the *Claude directory* field shows
       `<root>` and stays so while typing; create the task → Claude starts in
-      the root, and the task's `folder:` names it. In a category without any directory (e.g. one with
-      only `folders:`), type a directory into *Claude directory* → *Add local Claude*
+      the root, and the task's `directory:` names it. In a category without any directory (e.g. one with
+      only `directories:`), type a directory into *Claude directory* → *Add local Claude*
       becomes enabled and starts there; clear the field → disabled again. In
       the `workspacesRoot:` category, clear the field → the suggestion shows
       greyed and *Add local Claude* stays enabled, using it.
@@ -513,8 +513,8 @@ Windows only — ConPTY exists nowhere else, so none of this can be checked on L
 - [ ] **No remote offer.** A task of a local category never shows the **tmux** /
       **claude** buttons under the placeholder — those open a window on a
       remote, which it has none of. A plain task added to the same category
-      (never started) offers **start** in its `folder:`; a task with neither a
-      `claude.cwd` nor a `folder:` keeps the plain
+      (never started) offers **start** in its `directory:`; a task with neither a
+      `claude.cwd` nor a `directory:` keeps the plain
       `No tmux configured for this task.`
 
 ### Add-task field is multi-line, Enter does not submit (`dsn~task-create-ui~15`)
@@ -551,7 +551,7 @@ Windows only — ConPTY exists nowhere else, so none of this can be checked on L
 
 - [ ] In OneNote, **Copy Link to Page**, then **Add task…** → the *Note* field holds the `onenote:` link, the description is empty.
       Type a title, **Add plain task** → the task's note icon opens the page in the OneNote desktop app.
-- [ ] In Explorer, copy a directory (Ctrl+C), then **Add task…** → *Directories* holds its path; the new task's frontmatter has `folders-<computer name>:`, and a switch opens the directory.
+- [ ] In Explorer, copy a directory (Ctrl+C), then **Add task…** → *Directories* holds its path; the new task's frontmatter has `directories-<computer name>:`, and a switch opens the directory.
       On the other machine (synced tasks) the same task opens the category's directories instead.
 - [ ] Paste only the `https://onedrive.live.com/…` line into *Note* → a hint says it opens the browser.
   *(Prefill, hint and written keys automated: `AddTaskDialogUiTest.contextFieldsPrefillFromTheClipboardAndLandInTheFile`.)*
@@ -1257,17 +1257,17 @@ Only the parts a robot cannot reach — the chords in a plain text box are cover
 
 The parsing and merging are unit-tested; what needs a real box is Explorer, Firefox, and a second machine.
 
-- [ ] Put `intellij:`, `browser: urls:`, and `folders:` into a category's `CONTEXTSWITCHER.md`, then switch a task of that category that configures **none** of them → the chips `intellij`, `browser`, `folder` appear and open the category's project, page(s), and directories.
-- [ ] Give that task its own `browser.urls` and switch again → only the task's URL opens; the category's `intellij` and `folders` still run (the fallback is per section).
+- [ ] Put `intellij:`, `browser: urls:`, and `directories:` into a category's `CONTEXTSWITCHER.md`, then switch a task of that category that configures **none** of them → the chips `intellij`, `browser`, `folder` appear and open the category's project, page(s), and directories.
+- [ ] Give that task its own `browser.urls` and switch again → only the task's URL opens; the category's `intellij` and `directories` still run (the fallback is per section).
 - [ ] Suspend the task → only its own tabs close; the category's pages stay open.
-- [ ] Edit the category's `folders:` while the app runs and switch again → the change takes effect without a restart.
-- [ ] A task with two `folders:` → both Explorer windows are focused/opened; make one path bogus → the chip fails naming it, the other still opens.
+- [ ] Edit the category's `directories:` while the app runs and switch again → the change takes effect without a restart.
+- [ ] A task with two `directories:` → both Explorer windows are focused/opened; make one path bogus → the chip fails naming it, the other still opens.
 - [ ] Switch a task (or a category with `desktop:`) whose directory has no Explorer window yet, the mouse resting in ContextSwitcher → the new Explorer window opens behind ContextSwitcher, which stays in front with the keyboard; the same with the window already open, and with it open on another desktop (moved here, still behind). The header's directory icon instead leaves Explorer in front.
 - [ ] Extension 0.9.2 installed. Open a task's (or category's) `browser.urls` page in a Firefox window on desktop A, go to desktop B **without** a Firefox window and press the task's (or the category header's) ▶ → the view stays on B, a new Firefox window opens there holding that tab (gone from A), and the task's other pages join it. Repeat with a Firefox window already on B → the tab moves into it instead; a page already open in any window on B stays in that window.
-- [ ] Add `folders-windows:` and `folders-<the Linux host>:` next to a plain `folders:` in the same file, sync the tasks dir to the other machine → each machine opens its own list, neither sees the other's.
-- [ ] (`dsn~category-folders-button~1`) The category's header shows a directory icon right of the desktop button; its tooltip names the directory (or the count and the list). Clicking it opens exactly those Explorer windows, switches to no task, and reports `Folders: …` in the status bar.
-      A category without `folders:` shows no such icon.
-- [ ] Edit the category's `folders:` in the editor lane **without saving**, then click the directory icon → the just-edited list opens (the click flushes the editor first), and the button comes back from grey.
+- [ ] Add `directories-windows:` and `directories-<the Linux host>:` next to a plain `directories:` in the same file, sync the tasks dir to the other machine → each machine opens its own list, neither sees the other's.
+- [ ] (`dsn~category-folders-button~1`) The category's header shows a directory icon right of the desktop button; its tooltip names the directory (or the count and the list). Clicking it opens exactly those Explorer windows, switches to no task, and reports `Directories: …` in the status bar.
+      A category without `directories:` shows no such icon.
+- [ ] Edit the category's `directories:` in the editor lane **without saving**, then click the directory icon → the just-edited list opens (the click flushes the editor first), and the button comes back from grey.
 
 ## Complete-control desktop (`req~complete-control-desktop~1`)
 

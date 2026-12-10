@@ -88,7 +88,7 @@ Created on 2026-11-26.
   Note: activating a browser tab whose URL belongs to a suspended task resumes it — a fresh task can turn `active` on its own.
 - `remote`: copy the category's `remote:` (the ssh destination); omit for local work or when the category has none.
 - `browser.urls`: the issue/PR/doc URLs; an entry may be `URL — short title`.
-- Optional: `tags: [a, b]`, `pinned: true`, `folders:` (local paths), `note:` (`onenote:` link), `chat:` (matrix.to link).
+- Optional: `tags: [a, b]`, `pinned: true`, `directories:` (local paths), `note:` (`onenote:` link), `chat:` (matrix.to link).
 - Body: `# Notes`, free Markdown, one sentence per line, closing line `Created on <date>.`.
   Attachments as `[file: <absolute path>]` and `[image: <absolute path>]` lines.
 

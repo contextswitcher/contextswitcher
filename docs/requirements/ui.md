@@ -2019,7 +2019,7 @@ Such a group makes it the dialog's default button.
 The session runs in the dialog's **Claude directory** (`dsn~task-create-claude-folder~5`), which such a group pre-fills — its `workdir`, else its `workspacesRoot` — and which any category takes typed in by hand; the button is enabled exactly while that field holds a folder.
 A group carrying a `remote:` suggests no folder (its directories live on the remote, not on this machine).
 
-The task file is the **plain** one (`MainWindow.createTitleTask`, `dsn~task-create-ui~15`): the description as title, `folder:` the Claude folder, selected and opened in the editor lane.
+The task file is the **plain** one (`MainWindow.createTitleTask`, `dsn~task-create-ui~15`): the description as title, `directory:` the Claude directory, selected and opened in the editor lane.
 Off Windows the tmux window the session runs in is then written back into it (`Main.writeLocalWindowBack`: `tmux:` with session `0` and the window id, plus `claude.cwd`) — without a `remote:`, which is exactly what marks the session as local and lets the pane mirror it (`dsn~terminal-local-mirror~2`).
 On Windows the same call writes `claude.cwd` alone: there is no tmux window, and the cwd is what finds the transcript again for a later resume (`dsn~terminal-owned-session~6`).
 Nothing else is: a local session is not polled, so there is no `@cs_title` to sync and none of the live flow's id bookkeeping.
@@ -2551,7 +2551,7 @@ A refresh icon button beside the field reads the named desktops once more (`Wind
 Every control is pre-filled from the open file (`Frontmatter.parse` of the editor buffer, so unsaved edits are kept), and **leaving the pane** — the scene's focus owner moving out of it, or its window losing the focus — writes back only the keys that actually changed, each through `Frontmatter.set` — a `YamlPatch` on the frontmatter block alone; switching to another file saves the forms first.
 The rebuild that follows a save leaves a form the focus is in alone, so the field just clicked in the sibling pane survives (the two panes' fields are disjoint, and a save patches only changed keys).
 A rebuild of the same file keeps the form's scroll position in pixels, so a rewrite behind it (a URL a chat mentioned, a save) does not throw the user back to the top; another file starts at the top.
-So comments, key order, machine-suffixed variants (`folders-windows`) and keys the catalog does not list survive a form edit, and the Markdown body is never touched.
+So comments, key order, machine-suffixed variants (`directories-windows`) and keys the catalog does not list survive a form edit, and the Markdown body is never touched.
 Unlike the add-only form it replaces, an emptied field **removes** its key (an empty field means "not set", not `key: ''`), which is what makes the form an editor rather than an append box.
 Keys the app writes for itself (`claude.workspace`, `claude.commit`, `suspended`, `storedTabs`) are not in the catalog and so are neither shown nor touched.
 
@@ -2559,7 +2559,7 @@ Three keys carry a shape the form hides:
 `intellij` is enabled by the key's presence alone, so the section gets an *Open in IntelliJ* checkbox above its optional path (an enabled section with no children is written as the bare `{}` form);
 `desktop` is written as the plain name, or as the nested `{name, completeControl}` form when *Clear that desktop on suspend* is ticked (`dsn~complete-control-desktop~1`);
 `browser.urls` entries are edited as `url — title` lines and written back as a plain scalar or a `{url, title}` map (`dsn~browser-url-title~1`).
-The `folders` list subsumes the single-directory `folder:` spelling a local category seeds — writing the one removes the other, so a file never names two sets of folders.
+The `directories` list subsumes the single `directory:` a local category seeds and the old `folders`/`folder` spellings (`dsn~directory-keys~1`) — writing the one removes the others, or the file would name two sets of directories.
 
 **Raw YAML** swaps the form for the frontmatter as YAML, in the frontmatter editor of `dsn~richtext-markdown-editor~10` — the fallback for anything the form does not cover; **F1** there opens the field reference (`dsn~task-field-help~1`).
 Turning it on applies the form's pending changes first (an invalid form keeps the form view), turning it off rebuilds the form from the buffer, and **Reload** rebuilds it dropping changes not saved yet.

@@ -169,7 +169,7 @@ class DockWindowUiTest {
         MenuButton tasks = node("#dock-task");
         assertThat(onFxThread(tasks::getText)).isEqualTo("Write the paper");
         assertThat(rowTexts(".dock-thing-field-browser-urls")).containsExactly("The PR", "example.org/wiki");
-        assertThat(rowTexts(".dock-thing-field-folders")).containsExactly("notes");
+        assertThat(rowTexts(".dock-thing-field-directories")).containsExactly("notes");
         // An application the task does not use is still there to drop on.
         this.<Node>node("#dock-group-PDFs");
 
@@ -194,16 +194,16 @@ class DockWindowUiTest {
         // does not take it too.
         onFxThread(() -> dock.drop(null, List.of("https://example.org/new", "/data/more")));
         assertThat(rowTexts(".dock-thing-field-browser-urls")).contains("example.org/new");
-        assertThat(rowTexts(".dock-thing-field-folders")).containsExactly("notes", "more");
+        assertThat(rowTexts(".dock-thing-field-directories")).containsExactly("notes", "more");
         assertThat(content).contains("- https://example.org/new").contains("- /data/more");
 
         // The trash can of a row removes that entry.
         onFxThread(() -> {
-            HBox row = (HBox) dockStage().getScene().getRoot().lookupAll(".dock-thing-field-folders").iterator().next();
+            HBox row = (HBox) dockStage().getScene().getRoot().lookupAll(".dock-thing-field-directories").iterator().next();
             ((Button) row.getChildren().getLast()).fire();
             return null;
         });
-        assertThat(rowTexts(".dock-thing-field-folders")).containsExactly("more");
+        assertThat(rowTexts(".dock-thing-field-directories")).containsExactly("more");
         assertThat(content).doesNotContain("/data/notes");
     }
 

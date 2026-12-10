@@ -172,7 +172,7 @@ The encoding replaces every character but an ASCII letter or digit with `-` — 
 With no unclaimed transcript the same placeholder offers a plain **start**.
 `Main.ownsSession` is the whole marker: on Windows, a task with no `remote:` and no `tmux:`.
 It is checked **before** the remote-window offer of `dsn~remote-window-choice~8`, and it is deliberately not gated on a `claude:` section — such a task has no host for that button to open a window on, and a local one whose creation died before the write-back would otherwise sit in the remote flow's placeholder with nothing to click.
-The directory is the `claude.cwd` a started session recorded, else the task's own `folder:` (seeded from the group defaults at creation, `dsn~group-config-apply~2`); a task naming neither has nowhere to run and keeps the plain "No tmux configured for this task." placeholder.
+The directory is the `claude.cwd` a started session recorded, else the task's own `directory:` (seeded from the group defaults at creation, `dsn~group-config-apply~2`); a task naming neither has nowhere to run and keeps the plain "No tmux configured for this task." placeholder.
 
 Linux and macOS are untouched: they have a real tmux, and the mirror of `dsn~terminal-local-mirror~2` is the better answer — it detaches, survives an app restart, and carries the status dots.
 

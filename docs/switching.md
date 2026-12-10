@@ -3,7 +3,7 @@
 Switching (play icon on row hover, double-click, or `contextswitcher://switch/<id>`) runs every configured action at once and shows one status chip per action, failure detail included ([`docs/requirements/switching.md`](requirements/switching.md)):
 
 * **tmux** — focuses the task's window on its remote; if the window is gone (the host rebooted), it is recreated in the recorded working directory and `claude --resume <sessionId>` is issued.
-  A task with a `terminal:` section focuses the matching **local Windows Terminal** tab by its pinned title instead, across windows and virtual desktops; a tab that is gone (after a reboot) is reopened in `terminal.folder`, else in the first of `folders`.
+  A task with a `terminal:` section focuses the matching **local Windows Terminal** tab by its pinned title instead, across windows and virtual desktops; a tab that is gone (after a reboot) is reopened in `terminal.directory`, else in the first of `folders`.
 * **IntelliJ** — opens the project on the remote via JetBrains Gateway; an already-open JetBrains Client window is focused instead (also across virtual desktops).
 * **Browser** — focuses the tab showing each of the task's URLs, opening what is missing, collecting them in a browser tab group of the task's own; only the first URL is activated.
 * **Directories** — focuses the local directories in File Explorer; a directory no window shows yet opens as a new tab in an Explorer window on this desktop, a new window only when there is none.

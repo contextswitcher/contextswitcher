@@ -103,12 +103,12 @@ final class ConfigForm {
         this.urlActions = urlActions;
         this.save = save;
         this.controls = buildControls(content, hosts);
-        if (!categoryFolders.isEmpty() && controls.get("folders") instanceof ListFieldEditor folders) {
+        if (!categoryFolders.isEmpty() && controls.get("directories") instanceof ListFieldEditor folders) {
             folders.setPrompt(String.join(", ", categoryFolders) + "  (from the category)");
         }
         // [impl->dsn~local-terminal-focus~7]
-        if (controls.get("terminal.folder") instanceof TextField terminalFolder) {
-            List<String> own = controls.get("folders") instanceof ListFieldEditor folders ? folders.values().stream().filter(v -> !v.isBlank()).toList() : List.of();
+        if (controls.get("terminal.directory") instanceof TextField terminalFolder) {
+            List<String> own = controls.get("directories") instanceof ListFieldEditor folders ? folders.values().stream().filter(v -> !v.isBlank()).toList() : List.of();
             String first = !own.isEmpty() ? own.getFirst() + "  (first local directory)"
                     : !categoryFolders.isEmpty() ? categoryFolders.getFirst() + "  (first local directory of the category)"
                     : null;
@@ -153,7 +153,7 @@ final class ConfigForm {
                 case LIST -> {
                     ListFieldEditor editor = new ListFieldEditor(asStringList(seed),
                             field.key().equals("browser.urls") ? urlActions : null,
-                            field.key().equals("folders"));
+                            field.key().equals("directories"));
                     editor.setOnReordered(save);
                     if (urlActions != null) {
                         editor.setOnOpenFolder(urlActions::openFolder);
@@ -281,7 +281,8 @@ final class ConfigForm {
         }
         for (Field field : members) {
             String top = field.parent() == null ? field.key() : field.parent();
-            if (fileKeys.stream().anyMatch(key -> key.startsWith(top + "-"))) {
+            if (fileKeys.stream().anyMatch(key -> key.startsWith(top + "-")
+                    || top.equals("directories") && key.startsWith("folders-"))) {
                 return "set for a machine";
             }
         }
@@ -383,12 +384,12 @@ final class ConfigForm {
     }
 
     /// A link field's (`note`, `chat`) go-to button opening it as a switch
-    /// does, a local directory field's (`claude.cwd`, `terminal.folder`)
+    /// does, a local directory field's (`claude.cwd`, `terminal.directory`)
     /// opening it in the file manager like a *Local directories* entry; a
     /// placeholder for any other field.
     private Button goTo(Field field, Region control) {
         boolean link = field.key().equals("note") || field.key().equals("chat");
-        boolean directory = field.key().equals("claude.cwd") || field.key().equals("terminal.folder");
+        boolean directory = field.key().equals("claude.cwd") || field.key().equals("terminal.directory");
         if (urlActions == null || !(link || directory) || !(control instanceof TextField text)) {
             return placeholder(16);
         }
@@ -464,6 +465,8 @@ final class ConfigForm {
         // `desktop:` comes as the plain name or as {name, completeControl}.
         Object value = key.equals("desktop") && data.get("desktop") instanceof Map<?, ?> nested
                 ? nested.get("name")
+                : key.equals("terminal.directory") && Frontmatter.get(data, key) == null
+                ? Frontmatter.get(data, "terminal.folder")
                 : Frontmatter.get(data, key);
         return value == null ? "" : String.valueOf(value);
     }
@@ -484,19 +487,28 @@ final class ConfigForm {
     private static List<String> listSeed(Map<String, Object> data, String key) {
         return switch (key) {
             case "tags" -> TaskTags.parse(data.get("tags"));
-            case "folders" -> folders(data);
+            case "directories" -> folders(data);
             case "browser.urls" -> urlLines(data);
             default -> stringList(Frontmatter.get(data, key));
         };
     }
 
-    /// The local folders as the parser reads them: the `folders` list, or the
-    /// single-directory `folder:` scalar a local category seeds.
+    /// The local directories as the parser reads them: the `directories`
+    /// list, else the single `directory:` scalar a local category seeds, else
+    /// their old spellings `folders`/`folder`.
     // [impl->dsn~explorer-folder-focus~5]
+    // [impl->dsn~directory-keys~1]
     private static List<String> folders(Map<String, Object> data) {
-        Object folders = data.get("folders");
-        return folders != null ? stringList(folders) : stringList(data.get("folder"));
+        for (String key : DIRECTORY_KEYS) {
+            if (data.get(key) != null) {
+                return stringList(data.get(key));
+            }
+        }
+        return List.of();
     }
+
+    /// Every spelling of the local directories, the current list first.
+    private static final List<String> DIRECTORY_KEYS = List.of("directories", "directory", "folders", "folder");
 
     /// `browser.urls` as editable lines: the address, and — for an entry that
     /// carries one — its title after the separator.
@@ -571,6 +583,11 @@ final class ConfigForm {
                 // not show (claude.workspace, intellij.ide) survive.
                 Map<String, Object> section = children.computeIfAbsent(field.parent(),
                         parent -> currentSection(data, parent));
+                // The old spelling goes once the form writes the section.
+                // [impl->dsn~directory-keys~1]
+                if (field.key().equals("terminal.directory")) {
+                    section.remove("folder");
+                }
                 if (value == null) {
                     section.remove(field.child());
                 } else {
@@ -596,13 +613,19 @@ final class ConfigForm {
                 continue;
             }
             out = Frontmatter.set(out, entry.getKey(), entry.getValue());
-            foldersChanged |= entry.getKey().equals("folders");
+            foldersChanged |= entry.getKey().equals("directories");
         }
-        // The `folders` list subsumes the single-directory `folder:` spelling a
-        // local category seeds — writing the one must not leave the other
-        // behind, or the file would name two sets of folders.
-        if (foldersChanged && data.containsKey("folder")) {
-            out = Frontmatter.set(out, "folder", null);
+        // The `directories` list subsumes the single `directory:` a local
+        // category seeds and the old `folders`/`folder` spellings — writing
+        // the one must not leave the others behind, or the file would name
+        // two sets of directories.
+        // [impl->dsn~directory-keys~1]
+        if (foldersChanged) {
+            for (String old : DIRECTORY_KEYS.subList(1, DIRECTORY_KEYS.size())) {
+                if (data.containsKey(old)) {
+                    out = Frontmatter.set(out, old, null);
+                }
+            }
         }
         return out;
     }
@@ -632,7 +655,7 @@ final class ConfigForm {
     private static @Nullable Object currentValue(Map<String, Object> data, String key) {
         return switch (key) {
             case "tags" -> nullIfEmpty(TaskTags.parse(data.get("tags")));
-            case "folders" -> nullIfEmpty(folders(data));
+            case "directories" -> nullIfEmpty(folders(data));
             case "pinned", "autoDelete" -> Boolean.parseBoolean(String.valueOf(data.get(key)))
                     ? Boolean.TRUE
                     : null;

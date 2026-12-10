@@ -141,7 +141,7 @@ public final class FrontmatterCatalog {
             new Field("browser.urls", "Browser URLs", "Switch actions", Type.LIST,
                     BROWSER_URLS_HELP),
             // [impl->dsn~explorer-folder-focus~5]
-            new Field("folders", "Local directories", "Switch actions", Type.LIST,
+            new Field("directories", "Local directories", "Switch actions", Type.LIST,
                     "Directories opened in the file manager on switch; one per line."),
             // [impl->dsn~pdf-viewer-action~1]
             new Field("pdfs", "PDFs", "Switch actions", Type.LIST,
@@ -157,7 +157,7 @@ public final class FrontmatterCatalog {
                     "Focuses a local Windows Terminal tab on every switch, e.g. a shell for gradlew."),
             new Field("terminal.tabTitle", "Windows Terminal tab", "Switch actions", Type.STRING,
                     "The tab's title, pinned via \"Rename Tab\"; empty means the task's title."),
-            new Field("terminal.folder", "Windows Terminal starting directory", "Switch actions", Type.STRING,
+            new Field("terminal.directory", "Windows Terminal starting directory", "Switch actions", Type.STRING,
                     "Where the tab is reopened when it is gone, e.g. after a reboot; "
                             + "empty means the first local directory."));
 
@@ -166,8 +166,8 @@ public final class FrontmatterCatalog {
     /// shows every other field.
     // [impl->dsn~task-field-form~9]
     public static final Set<String> SWITCH_ACTION_KEYS =
-            Set.of("intellij", "intellij.projectPath", "vscode", "browser.urls", "folders", "pdfs", "chat", "note",
-                    "terminal", "terminal.tabTitle", "terminal.folder",
+            Set.of("intellij", "intellij.projectPath", "vscode", "browser.urls", "directories", "pdfs", "chat", "note",
+                    "terminal", "terminal.tabTitle", "terminal.directory",
                     "desktop", "completeControl", "profile");
 
     /// The collapsible section of the Switch actions pane a key belongs to —
@@ -179,11 +179,11 @@ public final class FrontmatterCatalog {
             case "intellij", "intellij.projectPath" -> "IntelliJ";
             case "vscode" -> "VS Code";
             case "browser.urls" -> "Browser URLs";
-            case "folders" -> "Local directories";
+            case "directories" -> "Local directories";
             case "pdfs" -> "PDFs";
             case "chat" -> "Chat room";
             case "note" -> "OneNote";
-            case "terminal", "terminal.tabTitle", "terminal.folder" -> "Windows Terminal";
+            case "terminal", "terminal.tabTitle", "terminal.directory" -> "Windows Terminal";
             case "desktop", "completeControl" -> "Virtual desktop";
             case "profile" -> "Environment profile";
             default -> key;
@@ -252,13 +252,13 @@ public final class FrontmatterCatalog {
                     "Project directory; empty falls back to the task's Claude workspace."),
             new Field("browser.urls", "Browser URLs", "Defaults for its tasks", Type.LIST,
                     BROWSER_URLS_HELP),
-            new Field("folders", "Local directories", "Defaults for its tasks", Type.LIST,
+            new Field("directories", "Local directories", "Defaults for its tasks", Type.LIST,
                     "Directories opened in the file manager on switch; one per line."),
             new Field("terminal", "Open in Windows Terminal", "Defaults for its tasks", Type.BOOLEAN,
                     "Focuses a local Windows Terminal tab on every switch to a task without its own."),
             new Field("terminal.tabTitle", "Windows Terminal tab", "Defaults for its tasks", Type.STRING,
                     "The tab's title; empty means each task's title, a task's own tab wins."),
-            new Field("terminal.folder", "Windows Terminal starting directory", "Defaults for its tasks",
+            new Field("terminal.directory", "Windows Terminal starting directory", "Defaults for its tasks",
                     Type.STRING,
                     "Where the tab is reopened when it is gone, e.g. after a reboot; "
                             + "empty means the first local directory."),

@@ -141,7 +141,7 @@ class EditorFieldFormUiTest {
                 "https://example.org/pr/1 — The PR");
         // Typing into the trailing empty field adds the next one.
         awaitControl(TextField.class, "field-browser-urls-1");
-        set(awaitControl(TextField.class, "field-folders-0"), "/data/koppor/p");
+        set(awaitControl(TextField.class, "field-directories-0"), "/data/koppor/p");
         check(awaitControl(CheckBox.class, "field-intellij"));
         leavePanes();
 
@@ -173,7 +173,7 @@ class EditorFieldFormUiTest {
         // A list entry's trash can removes it; the last entry gone, the key goes.
         showTab("Switch actions");
         awaitFocused(awaitControl(TextField.class, "field-chat"), "chat field");
-        TextField folder = awaitControl(TextField.class, "field-folders-0");
+        TextField folder = awaitControl(TextField.class, "field-directories-0");
         onFx(() -> {
             ((ButtonBase) folder.getParent().getChildrenUnmodifiable().getLast()).fire();
             return null;
@@ -183,14 +183,14 @@ class EditorFieldFormUiTest {
 
         // Empty again, the field hints at the category's folder the switch opens instead.
         showTab("Switch actions");
-        assertThat(onFx(() -> awaitControl(TextField.class, "field-folders-0").getPromptText()))
+        assertThat(onFx(() -> awaitControl(TextField.class, "field-directories-0").getPromptText()))
                 .contains(CATEGORY_FOLDER);
         // Ticking *Open in Windows Terminal* shows the tab folder, hinting at the folder it falls back to.
         onFx(() -> {
             awaitControl(CheckBox.class, "field-terminal").setSelected(true);
             return null;
         });
-        assertThat(onFx(() -> awaitControl(TextField.class, "field-terminal-folder").getPromptText()))
+        assertThat(onFx(() -> awaitControl(TextField.class, "field-terminal-directory").getPromptText()))
                 .contains(CATEGORY_FOLDER);
     }
 

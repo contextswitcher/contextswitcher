@@ -16,7 +16,7 @@ tmux:
   window: "@17"           # immutable tmux window id (or a window name)
 # terminal:               # local alternative to tmux: focus a Windows Terminal tab
 #   tabTitle: jabref-npe  # pin the tab title via WT right-click -> "Rename Tab"
-#   folder: C:\git\jabref # where a missing tab is reopened (default: first of folders)
+#   directory: C:\git\jabref # where a missing tab is reopened (default: first of directories)
 claude:
   cwd: /home/you/repos/jabref
   sessionId: 8924d3ac-…   # enables resume after a host reboot
@@ -29,7 +29,7 @@ claude:
 #     - https://github.com/JabRef/jabref/pull/12345
 #     - url: https://ci.example.org/job/42     # optional per-URL title
 #       title: nightly build
-# folders:                # local directories to focus/open in File Explorer
+# directories:            # local directories to focus/open in File Explorer
 #   - C:\Users\me\nextcloud\SE2
 # note: onenote:…         # note page opened on switch
 # chat: https://matrix.to/#/…             # Matrix room opened on switch (Element)
@@ -39,7 +39,7 @@ claude:
 # Notes
 ```
 
-`intellij:`, `browser:`, `folders:`, `note:` and `chat:` fall back to the task's [category](categories.md) when the task does not set them, so a task file usually carries only what is specific to it.
+`intellij:`, `browser:`, `directories:`, `note:` and `chat:` fall back to the task's [category](categories.md) when the task does not set them, so a task file usually carries only what is specific to it.
 Keys the app maintains itself (`suspended:`, `storedTabs:`, `autoPrClosed:`) appear as it needs them and are none of your business.
 A file the parser cannot read becomes a red error row naming the problem — it never hides the rest of the list, and the editor opens it anyway.
 Specification: [`docs/requirements/tasks.md`](requirements/tasks.md).
@@ -50,9 +50,9 @@ The tasks directory is synced between machines, but its paths are not: the check
 Any key — in a task file and in a category config — can therefore be suffixed with a machine, and the most specific one wins: `<key>-<computer name>` beats `<key>-<os>` (`windows`, `linux`, `mac`) beats the plain `<key>`.
 
 ```yaml
-folders: [C:\git\jabref]              # the fallback
-folders-linux: [/data/koppor/jabref]    # on any Linux machine
-folders-devbox: [/data/koppor/jabref-workspaces]   # on devbox specifically
+directories: [C:\git\jabref]              # the fallback
+directories-linux: [/data/koppor/jabref]    # on any Linux machine
+directories-devbox: [/data/koppor/jabref-workspaces]   # on devbox specifically
 intellij:
   projectPath: C:\git\jabref
   projectPath-devbox: /data/koppor/jabref   # keys inside a section work too

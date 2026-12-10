@@ -42,7 +42,7 @@ class GoToButtonsUiTest {
         @Override
         public void start(Stage stage) {
             ConfigForm form = new ConfigForm(FrontmatterCatalog.TASK.stream()
-                    .filter(field -> List.of("note", "folders", "claude.cwd").contains(field.key())).toList(),
+                    .filter(field -> List.of("note", "directories", "claude.cwd").contains(field.key())).toList(),
                     FILE, List.of(), List.of(), () -> CompletableFuture.completedFuture(List.of()),
                     new BrowserUrlActions() {
                         @Override
@@ -87,7 +87,7 @@ class GoToButtonsUiTest {
     void goToOpensAsASwitchAndTheColumnsLineUp() {
         Button noteGo = lookup("#field-note-go");
         Button noteCopy = lookup("#field-note-copy");
-        HBox folderRow = (HBox) lookup("#field-folders-0").getParent();
+        HBox folderRow = (HBox) lookup("#field-directories-0").getParent();
         Button folderGo = (Button) folderRow.getChildren().get(1);
         Button folderCopy = (Button) folderRow.getChildren().get(2);
 

@@ -417,7 +417,7 @@ Needs: impl, utest
 ### Machine-scoped key suffixes
 `dsn~machine-key-variants~1`
 
-A key may be suffixed with `-<token>`, where the token is this machine's short host name (`workdir-devbox`) or its OS (`folders-windows`, `folders-linux`, `folders-mac`).
+A key may be suffixed with `-<token>`, where the token is this machine's short host name (`workdir-devbox`) or its OS (`directories-windows`, `directories-linux`, `directories-mac`).
 `TaskFileParser.applyMachineVariants` folds those keys into their plain form right inside `loadYaml`, so every reader — task parse, `parseGroupConfig`, `frontmatterString`, `groupNote` — sees a map that already speaks for this machine, and no parse rule has to know the scheme.
 Tokens are applied least specific first (OS, then host), so the host name wins; a suffix naming another machine matches nothing and stays in the map as an unknown key, which every parse rule ignores anyway.
 Nested mappings are folded too (`intellij.projectPath-devbox`); list *items* are values, not keys, so lists are not descended into.
@@ -429,6 +429,21 @@ Tags: windows, linux
 
 Covers:
 - req~machine-specific-values~1
+
+Needs: impl, utest
+
+### Directory keys, old spellings still read
+`dsn~directory-keys~1`
+
+The local directories of a task or category are `directories:` (a list) or `directory:` (one path), and a Windows Terminal tab's start is `terminal.directory` — "directory", never "folder" (`docs/glossary.md`).
+Files written before that rename say `folders:`, `folder:` and `terminal.folder`; `TaskFileParser.applyMachineVariants` reads `folders`/`folder` at any nesting level as `directories`/`directory` (machine suffixes included, `folders-linux` → `directories-linux`), so they still load, and where a file holds both spellings the new one wins.
+Nothing rewrites a file just to rename it: the configuration form shows an old key under its new label and, when it writes that field, puts the new key and removes the old spellings (`ConfigForm.merge`).
+New files — the task skeleton, Add task, a local category — get the new keys only.
+
+Tags: windows, linux
+
+Covers:
+- req~task-file-format~1
 
 Needs: impl, utest
 

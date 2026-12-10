@@ -320,7 +320,7 @@ public class TaskFileParser {
             }
             if (workdir != null) {
                 content.append(local
-                        ? "folder: " + yamlScalar(workdir) + "\n"
+                        ? "directory: " + yamlScalar(workdir) + "\n"
                         : "claude:\n  cwd: " + yamlScalar(workdir) + "\n");
             }
             return content.append("---\n\n# Notes\n\n").toString();
@@ -331,8 +331,8 @@ public class TaskFileParser {
         // A local group's workdir is a local folder (Explorer focus/open); a
         // remote group's is the session cwd. Only the matching key is seeded.
         String folderLine = local && workdir != null
-                ? "folder: " + yamlScalar(workdir)
-                : "# folders: [C:\\Users\\me\\project]   # local directories to focus/open in Explorer";
+                ? "directory: " + yamlScalar(workdir)
+                : "# directories: [C:\\Users\\me\\project]   # local directories to focus/open in Explorer";
         String claudeSection = !local && workdir != null
                 ? "claude:\n  cwd: " + yamlScalar(workdir)
                         + "\n#   sessionId: ...          # enables claude --resume"
@@ -409,7 +409,7 @@ public class TaskFileParser {
                     # auto: {query: "repo:owner/%1$s review-requested:@me", maxSloc: 50, deleteHours: 24}
                     # intellij: {projectPath: /data/koppor/%1$s}
                     # browser: {urls: [https://github.com/owner/%1$s]}
-                    # folders: [/data/koppor/%1$s]
+                    # directories: [/data/koppor/%1$s]
                     ---
 
                     # %1$s — group defaults
@@ -479,7 +479,7 @@ public class TaskFileParser {
                 # browser:
                 #   urls:
                 #     - https://github.com/owner/%1$s
-                # folders: [/data/koppor/%1$s]
+                # directories: [/data/koppor/%1$s]
                 #   Local folders opened in the file manager on switch.
                 # Any key can be scoped to one machine by suffixing it with this
                 # computer's name (this machine: %3$s) or its OS — the most
@@ -777,18 +777,18 @@ public class TaskFileParser {
         }
     }
 
-    /// The local folders to open on switch: `folders` (a list) or the
-    /// single-directory `folder` scalar the task files predating it use — the
-    /// same key pair in a task file and in a category's `CONTEXTSWITCHER.md`.
+    /// The local directories to open on switch: `directories` (a list) or the
+    /// single `directory` scalar — the same key pair in a task file and in a
+    /// category's `CONTEXTSWITCHER.md` (old `folders`/`folder` read as these).
     /// Blank entries are dropped so a half-typed list item opens nothing.
     // [impl->dsn~explorer-folder-focus~5]
     private static List<String> parseFolders(Map<String, Object> data) {
-        Object folders = data.get("folders");
+        Object folders = data.get("directories");
         if (folders instanceof List<?> list) {
             return list.stream().filter(java.util.Objects::nonNull).map(TaskFileParser::stringify)
                     .filter(folder -> !folder.isBlank()).toList();
         }
-        Object folder = folders != null ? folders : data.get("folder");
+        Object folder = folders != null ? folders : data.get("directory");
         if (folder == null || stringify(folder).isBlank()) {
             return List.of();
         }
@@ -929,7 +929,7 @@ public class TaskFileParser {
                 yamlScalar(workspacesRoot),
                 url != null ? "mainCheckout: " + yamlScalar(workspacesRoot + "/" + group)
                         + "\nrepo: " + yamlScalar(url.strip()) + "\n"
-                        : remote == null ? "folders:\n  - " + yamlScalar(workspacesRoot) + "\n" : "",
+                        : remote == null ? "directories:\n  - " + yamlScalar(workspacesRoot) + "\n" : "",
                 desktop == null ? "" : "desktop: " + yamlScalar(desktop) + "\n", group);
     }
 
@@ -1930,7 +1930,11 @@ public class TaskFileParser {
     /// them, so they are ignored like any other unknown key. Nested mappings
     /// are folded too (`intellij.projectPath-devbox`); lists are not, their
     /// items are values rather than configuration keys.
+    ///
+    /// Keys spelled the old way ([#LEGACY_KEYS]) are read under their current
+    /// name, so task files written before the rename still load.
     // [impl->dsn~machine-key-variants~1]
+    // [impl->dsn~directory-keys~1]
     static Map<String, Object> applyMachineVariants(Map<?, ?> data, List<String> tokens) {
         Map<String, Object> base = new LinkedHashMap<>();
         List<Map<String, Object>> overrides = new ArrayList<>();
@@ -1943,16 +1947,25 @@ public class TaskFileParser {
                     ? applyMachineVariants(nested, tokens)
                     : entry.getValue();
             int variant = variantToken(key, tokens);
-            if (variant < 0) {
-                base.put(key, value);
+            String plain = variant < 0 ? key : key.substring(0, key.length() - tokens.get(variant).length() - 1);
+            Map<String, Object> target = variant < 0 ? base : overrides.get(variant);
+            String current = LEGACY_KEYS.get(plain);
+            if (current == null) {
+                target.put(plain, value);
             } else {
-                overrides.get(variant)
-                        .put(key.substring(0, key.length() - tokens.get(variant).length() - 1), value);
+                // The new spelling wins over the old one, whichever comes first.
+                target.putIfAbsent(current, value);
             }
         }
         overrides.forEach(base::putAll);
         return base;
     }
+
+    /// Old key spellings and their current names, at any nesting level
+    /// (`terminal.folder` → `terminal.directory`): "folder" became
+    /// "directory" (`docs/glossary.md`).
+    // [impl->dsn~directory-keys~1]
+    static final Map<String, String> LEGACY_KEYS = Map.of("folders", "directories", "folder", "directory");
 
     /// Index of the machine token `key` is suffixed with (`-<token>`,
     /// case-insensitive, non-empty base name), or -1 for a plain key.
@@ -2029,7 +2042,7 @@ public class TaskFileParser {
         }
         // A bare `terminal: {}` (the form's checkbox alone) names the tab after the task.
         String tabTitle = optionalString(terminal, "tabTitle", null);
-        String folder = optionalString(terminal, "folder", null);
+        String folder = optionalString(terminal, "directory", null);
         return new Task.TerminalConfig(tabTitle == null || tabTitle.isBlank() ? null : tabTitle.strip(),
                 folder == null || folder.isBlank() ? null : folder.strip());
     }

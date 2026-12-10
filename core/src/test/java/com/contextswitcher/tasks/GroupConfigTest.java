@@ -307,7 +307,7 @@ class GroupConfigTest {
         assertThat(task.claude()).isNull();
         assertThat(content).contains("# remote:");
         assertThat(content).contains("# claude:");
-        assertThat(content).contains("# folders:");
+        assertThat(content).contains("# directories:");
     }
 
     @Test
@@ -333,7 +333,7 @@ class GroupConfigTest {
         assertThat(task.claude()).isNotNull();
         assertThat(task.claude().cwd()).isEqualTo("/data/koppor/jabref-workspaces/fix-npe");
         assertThat(task.folders()).isEmpty();
-        assertThat(content).contains("# folders:");
+        assertThat(content).contains("# directories:");
     }
 
     // Compact mode (hints off): only the real keys, no commented examples,
