@@ -40,8 +40,10 @@ final class StreamDeck {
 
     /// The key faces of *Switch to*, by the dot colour of the task: the same
     /// colours as `main.css`'s `-cs-*`, which a Stream Deck key cannot read.
-    private static final String FACE_PLAIN = "#0077BB";
-    private static final String FACE_CATEGORY = "#004488";
+    /// Faces that are no status are no colour either: blue is the dot of a
+    /// session that asks (Oliver, 2026-12-12: "blau ist doch was anderes").
+    private static final String FACE_PLAIN = "#333333";
+    private static final String FACE_CATEGORY = "#333333";
     private static final String FACE_SUSPENDED = "#555555";
     private static final Map<String, String> FACE_BY_STATUS = Map.of(
             "working", "#CCBB44",

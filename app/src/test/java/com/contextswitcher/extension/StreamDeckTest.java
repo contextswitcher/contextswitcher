@@ -172,7 +172,7 @@ class StreamDeckTest {
         assertThat(next()).isEqualTo("{\"event\":\"registerPlugin\",\"uuid\":\"u1\"}");
         deck.key("willAppear");
         assertThat(next()).contains("setTitle", "k1", "Fix it");
-        assertThat(next()).contains("setImage", "k1", "%230077BB");
+        assertThat(next()).contains("setImage", "k1", "%23333333");
         app.showTask("t2", "Next one");
         assertThat(next()).contains("setTitle", "Next one");
         assertThat(next()).contains("setImage");
