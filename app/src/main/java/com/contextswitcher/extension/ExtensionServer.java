@@ -101,7 +101,7 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
     private volatile @Nullable Consumer<@Nullable Browser> connectionHandler;
 
     /// The Stream Deck connections, by the plugin socket each was asked for on.
-    // [impl->dsn~stream-deck-task-key~1]
+    // [impl->dsn~stream-deck-task-key~2]
     private final Map<WebSocket, StreamDeck> streamDecks = new ConcurrentHashMap<>();
 
     /// The title of the task in view, for the Stream Deck; empty for none.
@@ -167,7 +167,7 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
     }
 
     /// Shows `title` (empty for no task) on the Stream Deck.
-    // [impl->dsn~stream-deck-task-key~1]
+    // [impl->dsn~stream-deck-task-key~2]
     public void showTask(String title) {
         if (!title.equals(taskTitle)) {
             taskTitle = title;
@@ -177,7 +177,7 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
 
     /// Connects to the Stream Deck `hello` names; the plugin's socket `conn`
     /// and that connection end together, and the plugin then tries again.
-    // [impl->dsn~stream-deck-task-key~1]
+    // [impl->dsn~stream-deck-task-key~2]
     private void connectStreamDeck(WebSocket conn, ExtensionProtocol.StreamDeckHello hello) {
         StreamDeck deck = new StreamDeck(hello, taskTitle, () -> {
             Consumer<String> handler = deepLinkHandler;

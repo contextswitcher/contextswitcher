@@ -67,6 +67,18 @@ class WindowsWindowMoveTest {
         assertThat(WindowsWindowMove.parse("OneNote", "failed: E_NOINTERFACE\n").outcome()).isEqualTo("failed");
     }
 
+    /// The way to the keyboard: past the foreground lock, but only
+    /// for a window of the given process on this desktop.
+    // [utest->dsn~stream-deck-task-key~2]
+    @Test
+    void theOwnProcessIsRaisedUnlessItIsInFrontAlready() {
+        String script = WindowsWindowMove.selfScript(4711);
+        assertThat(script).doesNotContain("__").contains("[CsMv]::FrontProcess([uint32]4711)");
+        assertThat(script.indexOf("ProcessInFront([uint32]4711)"))
+                .isPositive()
+                .isLessThan(script.indexOf("FrontProcess([uint32]4711)"));
+    }
+
     /// A move that throws, or returns without moving (a shifted COM slot on
     /// another build), must not count: `Here` re-checks with the documented
     /// `IsWindowOnCurrentVirtualDesktop`, and `Focus` raises a window only when

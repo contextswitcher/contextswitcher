@@ -16,7 +16,7 @@ import org.tinylog.Logger;
 /// plugin's `plugin.js` only hands over how to register
 /// ([ExtensionProtocol.StreamDeckHello]). The key shows the current task; a
 /// press runs `onPress`.
-// [impl->dsn~stream-deck-task-key~1]
+// [impl->dsn~stream-deck-task-key~2]
 final class StreamDeck extends WebSocketClient {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();

@@ -1221,7 +1221,7 @@ public class Main extends Application {
         // [impl->dsn~deep-link-url~1]
         extensionServer.setDeepLinkHandler(url -> Platform.runLater(
                 () -> handleDeepLink(orchestrator, repository, files, stage, url)));
-        // [impl->dsn~stream-deck-task-key~1]
+        // [impl->dsn~stream-deck-task-key~2]
         window.setOnTaskShown(extensionServer::showTask);
         // Clicking a task's tab in the browser selects that task: the
         // extension reports the activated tab, the app follows.
@@ -2865,6 +2865,21 @@ public class Main extends Application {
         stage.setIconified(false);
         stage.toFront();
         stage.requestFocus();
+        if (link.kind() == DeepLink.Kind.SHOW
+                && System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("windows")) {
+            // A Stream Deck key is no input to this process, so Windows shows
+            // the window but leaves the keyboard where it was. Once in front,
+            // the process may pick the main window over a popped-out pane.
+            // [impl->dsn~stream-deck-task-key~2]
+            Thread.startVirtualThread(() -> {
+                if (new WindowsWindowMove(new LocalCommandRunner()).frontSelf()) {
+                    Platform.runLater(() -> {
+                        stage.toFront();
+                        stage.requestFocus();
+                    });
+                }
+            });
+        }
         if (link.kind() == DeepLink.Kind.SWITCH && loaded != null) {
             switchTo(orchestrator, files, loaded.task());
         } else if (link.kind() == DeepLink.Kind.SWITCH_CATEGORY) {
