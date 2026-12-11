@@ -1,4 +1,4 @@
-# ContextSwitcher — Background and Vision
+# Background and Vision
 
 ## Motivation
 
