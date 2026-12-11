@@ -244,6 +244,17 @@ final class DockThings {
         return result;
     }
 
+    /// Whether a row of the lower list stays under the filter `query`: every
+    /// word of it, case ignored, is part of one of `texts` (the row's title,
+    /// its address, the name of its window or application). A blank query
+    /// keeps every row.
+    // [impl->dsn~docked-window-unassigned~1]
+    static boolean matches(String query, String... texts) {
+        String haystack = String.join("\n", texts).toLowerCase(Locale.ROOT);
+        return java.util.Arrays.stream(query.strip().toLowerCase(Locale.ROOT).split("\\s+"))
+                .allMatch(haystack::contains);
+    }
+
     /// The open windows no task or category claims: none of the
     /// `windowTitle:` entries in `patterns` is part of the title, compared
     /// like the switch-by-window hotkey does ([WindowTitleMatch]).

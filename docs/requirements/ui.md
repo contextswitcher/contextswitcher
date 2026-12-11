@@ -4232,6 +4232,9 @@ The other windows come from `OpenWindows.list`, one `powershell` round with `Enu
 `DockThings.unassignedWindows` drops those whose title contains a `windowTitle:` entry of any task or category, compared as the switch-by-window hotkey does (`dsn~switch-by-window-title~1`); while the extension answers, the browsers' own windows are left out, their tabs standing for them.
 Off Windows the list holds tabs only.
 
+A filter field (`dock-loose-filter`) right below the list's title narrows it as one types: a row stays when every word of the text, case ignored, is part of its title, its address, or the name of its browser window or application (`DockThings.matches`); a caption left without a row goes too, and Escape empties the field.
+The filter applies to each new read of the list as well.
+
 A row dragged onto the upper half files it under the task in view: a tab as a `url — title` entry of *Browser URLs*, a window as its title in *Other windows* — after which it leaves the list.
 The list is read when the window opens, by its refresh button (disabled for the round-trip), after a drop, and when the mouse enters the window more than ten seconds after the last read.
 
