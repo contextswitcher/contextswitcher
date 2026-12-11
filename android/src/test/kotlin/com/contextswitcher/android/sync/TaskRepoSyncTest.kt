@@ -82,6 +82,8 @@ class TaskRepoSyncTest {
         assertThat(tasks.keys).containsExactlyInAnyOrder("jabref/existing", "jabref/fix-the-build-ci", "jabref/fix-the-build-ci-2")
         assertThat(tasks.getValue("jabref/fix-the-build-ci").title()).isEqualTo("Fix the build / CI")
         assertThat(tasks.getValue("jabref/fix-the-build-ci").remote()).isEqualTo("devbox")
+        // [utest->dsn~task-link-id~1]
+        assertThat(tasks.getValue("jabref/fix-the-build-ci").linkId()).matches("[a-z][a-z0-9]{23}")
         assertThat(tasks.getValue("jabref/fix-the-build-ci-2").notes()).contains("See https://ci.example/1")
     }
 

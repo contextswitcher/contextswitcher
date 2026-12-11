@@ -19,8 +19,9 @@ import org.jspecify.annotations.Nullable;
 ///
 /// The id is written when the app saves a task file that has none (carried
 /// over from the file on disk when the saved text lost it, e.g. an editor
-/// buffer loaded before the backfill) and by the repository's backfill of
-/// files created elsewhere — by hand, on the phone, by an importer.
+/// buffer loaded before the backfill), when the phone creates a task, and by
+/// the desktop repository's backfill of files created elsewhere — by hand,
+/// by an importer, or before ids existed.
 // [impl->dsn~task-link-id~1]
 public final class TaskLinkIds {
 
@@ -110,14 +111,23 @@ public final class TaskLinkIds {
     }
 
     /// cuid2's hash: SHA3-512 read as an unsigned big integer, in base 36,
-    /// without its first digit (which is biased).
+    /// without its first digit (which is biased). Android's providers lack
+    /// SHA3, so the phone hashes with SHA-512 — the id keeps its shape and its
+    /// randomness, it is only not bit-for-bit what the reference would hash.
     private static String hash(String input) {
+        byte[] bytes = input.getBytes(StandardCharsets.UTF_8);
+        return new BigInteger(1, digest("SHA3-512", bytes)).toString(36).substring(1);
+    }
+
+    private static byte[] digest(String algorithm, byte[] bytes) {
         try {
-            byte[] digest = MessageDigest.getInstance("SHA3-512")
-                    .digest(input.getBytes(StandardCharsets.UTF_8));
-            return new BigInteger(1, digest).toString(36).substring(1);
+            return MessageDigest.getInstance(algorithm).digest(bytes);
         } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA3-512 unavailable", e);
+            try {
+                return MessageDigest.getInstance("SHA-512").digest(bytes);
+            } catch (NoSuchAlgorithmException none) {
+                throw new IllegalStateException("Neither SHA3-512 nor SHA-512 available", none);
+            }
         }
     }
 }
