@@ -406,6 +406,7 @@ public class TaskFileParser {
                     # profile: lecture
                     # tags: [needs-review]
                     # windowTitle: [%1$s weekly]
+                    # matchUrls: [https://github.com/owner]
                     # auto: {query: "repo:owner/%1$s review-requested:@me", maxSloc: 50, deleteHours: 24}
                     # intellij: {projectPath: /data/koppor/%1$s}
                     # browser: {urls: [https://github.com/owner/%1$s]}
@@ -457,6 +458,10 @@ public class TaskFileParser {
                 #   default Win+Shift+F) switches into this category while a window
                 #   whose title contains one of these is in front, matched
                 #   case-insensitively — unless a task's own windowTitle matches.
+                # matchUrls: [https://github.com/owner/other-repo, https://github.com/owner]
+                #   Further addresses, besides repo:, whose pages belong to this
+                #   category — more repositories, or a whole organization. The
+                #   browser popup's "Create task for this page" puts the task here.
                 # autoDelete: true
                 #   Lets the automatisms delete this category's tasks unattended: a
                 #   task whose PRs are all merged, an auto category's expired task,

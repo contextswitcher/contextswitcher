@@ -756,6 +756,7 @@ browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
         tasks: tasksForUrl(tab && tab.url),
         selected: isConnected() ? selectedForUrl(tab && tab.url) : null,
         windowId: tab && tab.windowId,
+        url: tab && tab.url,
       });
     });
     return true; // answered asynchronously
@@ -769,6 +770,9 @@ browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === "open-link") {
     openLink(message.url);
   }
+  if (message.type === "create-task") {
+    createTask(message.url);
+  }
   return false;
 });
 
@@ -776,6 +780,15 @@ browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
 // case) rejects the promise — that is not an error worth reporting.
 function notifyPopup() {
   browser.runtime.sendMessage({ type: "tab-count-updated" }).catch(() => {});
+}
+
+// The popup's "Create task": the app picks the category and starts the
+// session. A message of its own rather than a `contextswitcher://` link, so
+// that no web page can ask for it. [impl->dsn~browser-quick-task~1]
+function createTask(url) {
+  if (isConnected()) {
+    socket.send(JSON.stringify({ type: "create-task", url }));
+  }
 }
 
 // Runs a `contextswitcher://` link in the app — the popup's task rows.

@@ -727,6 +727,15 @@ function stateOfConnection() {
   return connectionState;
 }
 
+// The popup's "Create task": the app picks the category and starts the
+// session. A message of its own rather than a `contextswitcher://` link, so
+// that no web page can ask for it. [impl->dsn~browser-quick-task~1]
+function createTask(url) {
+  if (isConnected()) {
+    socket.send(JSON.stringify({ type: "create-task", url }));
+  }
+}
+
 // Runs a `contextswitcher://` link in the app — the popup's task rows.
 // [impl->dsn~browser-tab-task-popup~2]
 function openLink(url) {

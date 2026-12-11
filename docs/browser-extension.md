@@ -14,5 +14,6 @@ Only one extension is driven at a time — the most recent one to connect. Both 
 * Activating a tab that belongs to a task **selects that task** in the app (and resumes it if it was suspended) — without raising the app, since you are working in the browser.
   When the task already selected in the app lists the page too, even only a parent of it, the app stays on that task.
 * The toolbar icon carries the **number of tasks listing the page in view**, and its popup names them, best match first: click one to select it and raise the app, `▶` to switch to it outright.
+* On a page no task lists, the popup **creates a task for it** (*Create task for this page*): in the category whose `repo:` or `matchUrls:` the page belongs to, else in `misc`. See [Tasks from a browser page](categories.md#tasks-from-a-browser-page).
 * The popup also **moves the whole window into the task selected in the app**: every page's address goes into the task's browser URLs (none twice) and the window closes — a tab without a web address stays open.
 * Without a connected extension the browser chip of a switch fails after a short timeout — every other action runs regardless.

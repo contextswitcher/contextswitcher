@@ -62,7 +62,7 @@ public final class ExtensionProtocol {
 
     /// A message a client sends to the app.
     public sealed interface Incoming
-            permits Hello, Result, Deeplink, TabActivated, RaiseWindow, DuplicateTab, OpenLink, AddWindowUrls,
+            permits Hello, Result, Deeplink, TabActivated, RaiseWindow, DuplicateTab, OpenLink, AddWindowUrls, CreateTask,
             StreamDeckHello {
     }
 
@@ -123,6 +123,14 @@ public final class ExtensionProtocol {
     /// (so no token, and no close: the extension keeps its socket).
     // [impl->dsn~browser-tab-task-popup~2]
     public record OpenLink(String url) implements Incoming {
+    }
+
+    /// The popup's *Create task*: a task for the page at `url`, in the
+    /// category the app picks. Unsolicited, and only honoured on the
+    /// authenticated connection — no `contextswitcher://` link does this, so
+    /// no web page can start a session.
+    // [impl->dsn~browser-quick-task~1]
+    public record CreateTask(String url) implements Incoming {
     }
 
     /// The popup's *Move this window here*: the tab URLs of one browser window,
@@ -393,6 +401,7 @@ public final class ExtensionProtocol {
                     requiredText(node, "duplicate-tab", "url"),
                     node.path("windowTitle").asText(""));
             case "open-link" -> new OpenLink(requiredText(node, "open-link", "url"));
+            case "create-task" -> new CreateTask(requiredText(node, "create-task", "url"));
             case "add-window-urls" -> new AddWindowUrls(
                     requiredText(node, "add-window-urls", "id"),
                     requiredText(node, "add-window-urls", "taskId"),

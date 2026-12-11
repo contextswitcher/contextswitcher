@@ -16,6 +16,9 @@ workspacesRoot: /data/koppor/jabref-workspaces    # where a task's Claude sessio
 workdir: /data/koppor/jabref                      # fixed session directory instead
 mainCheckout: /data/koppor/jabref-workspaces/jabref   # permanent checkout, for "Show diff"
 repo: https://github.com/JabRef/jabref          # header's repository icon, bootstrap prompt
+matchUrls:                                      # more addresses whose pages belong here
+  - https://github.com/JabRef/jabref-koppor     #   another repository
+  - https://github.com/JabRef                   #   a whole organization
 baseBranch: upstream/develop                    # base of the refactoring diff
 agent: vibe                                     # claude (default), claude-api, vibe, codex, opencode or shell
 desktop: jabref                                 # virtual desktop this category lives on
@@ -68,6 +71,19 @@ A task's own frontmatter always wins over these defaults.
 * `intellij:`, `browser:` and `directories:` are the **switch-action defaults**: written exactly as in a task file, they run for every task of the category that carries no such section itself.
   The fallback is per section: a task that overrides `browser:` still inherits the category's `intellij:` and `directories:`.
   Suspending a task closes only the task's *own* browser tabs — the category's URLs are shared by every task in it.
+
+## Tasks from a browser page
+
+On a page no task lists, the popup of the [browser extension](browser-extension.md) offers *Create task for this page*.
+The task goes into the category whose `repo:` or `matchUrls:` address the page is or lies below.
+The longest address wins, so a repository's category comes before the category of its organization.
+A page no category claims goes into the category `misc`, which is created when missing; its directory is `%LOCALAPPDATA%\ContextSwitcher\misc` on Windows and `~/.local/share/contextswitcher/misc` on Linux.
+
+The new task's session only waits for your input.
+A page of a repository that is not the category's own gets that repository cloned with `ghq get -p` first, on the category's `remote` or on this machine for a local category, and the session starts in the clone.
+Without `ghq` the session starts in the category's directory.
+
+A category's own address, such as its repository's front page, selects no task when you show it in the browser.
 
 ## Local models: no prompts to a cloud
 

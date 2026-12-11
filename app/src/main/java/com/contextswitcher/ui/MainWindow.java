@@ -88,6 +88,7 @@ import com.contextswitcher.switching.PrState;
 import com.contextswitcher.switching.PrTitleLookup;
 import com.contextswitcher.switching.TmuxWindowOwnership;
 import com.contextswitcher.tasks.OneNoteLink;
+import com.contextswitcher.tasks.QuickTask;
 import com.contextswitcher.tasks.TaskFileParser;
 import com.contextswitcher.tasks.TaskFileReadWrite;
 import com.contextswitcher.tasks.TaskOrder;
@@ -5900,6 +5901,76 @@ public class MainWindow {
         String taskId = createTitleTask(description, name, description + "\n\n" + template);
         if (taskId != null) {
             onStartLocalClaude.start(taskId, workspacesRoot, description + "\n\n" + template, mode);
+        }
+    }
+
+    /// Every category's addresses — its `repo:` and its `matchUrls:` — by
+    /// category name: what a browser page is matched against.
+    // ponytail: reads each CONTEXTSWITCHER.md per call (once per tab
+    // activation); cache beside groupConfigCache if a profile ever shows it.
+    // [impl->dsn~browser-quick-task~1]
+    public Map<String, List<String>> categoryUrls() {
+        Map<String, List<String>> urls = new TreeMap<>();
+        for (String folder : folders) {
+            String configFile = groupConfigFileName(folder);
+            if (!files.exists(configFile)) {
+                continue;
+            }
+            List<String> own = new ArrayList<>(
+                    TaskFileParser.frontmatterStrings(files.load(configFile), QuickTask.KEY));
+            String repo = groupDefaults(folder).repo();
+            if (repo != null) {
+                own.add(repo);
+            }
+            if (!own.isEmpty()) {
+                urls.put(folder, own);
+            }
+        }
+        return urls;
+    }
+
+    /// The session host of `category`'s tasks; null for a local category
+    /// and for one that does not exist (yet).
+    // [impl->dsn~browser-quick-task~1]
+    public @Nullable String categoryRemote(String category) {
+        return groupDefaults(category).remote();
+    }
+
+    /// Creates the task the browser popup asked for: one for the page `url`
+    /// in `category`, its agent told to wait for input. `directory` — the
+    /// page's repository, cloned for this — replaces the category's own
+    /// directory and its worktree bootstrap. A missing
+    /// [QuickTask#MISC] is created first, as a local category.
+    // [impl->dsn~browser-quick-task~1]
+    public void createQuickTask(String url, String category, @Nullable String directory) {
+        String misc = QuickTask.miscDirectory(System.getenv(), System.getProperty("user.home")).toString();
+        if (category.equals(QuickTask.MISC) && !folders.contains(category)
+                && !createConfiguredCategory(category, null, null, misc, null)) {
+            return;
+        }
+        GroupConfig defaults = groupDefaults(category);
+        String remote = defaults.remote();
+        String dir = directory != null ? directory
+                : defaults.resolveWorkdir() != null ? defaults.resolveWorkdir()
+                : category.equals(QuickTask.MISC) ? misc : null;
+        String description = "Wait for input on " + url;
+        ClaudeMode mode = lastMode();
+        if (remote != null) {
+            onCreateLiveTask.create(description, remote, dir, directory != null ? null : defaults.repo(),
+                    directory == null && defaults.bootstrapWorktree(), category, mode, null, false,
+                    UnaryOperator.identity());
+        } else if (dir != null) {
+            try {
+                Files.createDirectories(Path.of(dir));
+            } catch (IOException | RuntimeException e) {
+                Logger.warn("Cannot create {}: {}", dir, e.toString());
+            }
+            String taskId = createTitleTask(description, category, null, false, UnaryOperator.identity(), dir);
+            if (taskId != null) {
+                onStartLocalClaude.start(taskId, dir, description, mode);
+            }
+        } else {
+            createTitleTask(description, category);
         }
     }
 

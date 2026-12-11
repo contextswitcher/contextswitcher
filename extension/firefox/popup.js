@@ -96,6 +96,8 @@ async function render() {
   const state = document.getElementById("state");
   list.replaceChildren();
   note.textContent = "";
+  const create = document.getElementById("create");
+  create.hidden = true;
   state.textContent = "";
 
   if (!bg) {
@@ -118,6 +120,12 @@ async function render() {
   heading.textContent = tasks.length === 1 ? "This page is in 1 task" : `This page is in ${tasks.length} tasks`;
   if (tasks.length === 0) {
     note.textContent = "No task lists this address.";
+    // [impl->dsn~browser-quick-task~1]
+    create.hidden = !/^https?:/.test(tab.url);
+    create.onclick = () => {
+      bg.createTask(tab.url);
+      window.close();
+    };
     return;
   }
   list.append(...tasks.map(row));

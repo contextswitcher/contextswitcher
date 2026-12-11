@@ -150,6 +150,7 @@ import com.contextswitcher.tasks.IdleRemoval;
 import com.contextswitcher.tasks.MergedCleanup;
 import com.contextswitcher.tasks.TaskEntry;
 import com.contextswitcher.tasks.FrontmatterCatalog;
+import com.contextswitcher.tasks.QuickTask;
 import com.contextswitcher.tasks.TaskFileParser;
 import com.contextswitcher.tasks.TaskGitBackup;
 import com.contextswitcher.tasks.TaskSync;
@@ -1236,6 +1237,9 @@ public class Main extends Application {
             }
             selectTaskForTab(repository, url, true);
         }));
+        // The popup's "Create task" for a page no task lists.
+        // [impl->dsn~browser-quick-task~1]
+        extensionServer.setCreateTaskHandler(url -> Platform.runLater(() -> quickTask(repository, stage, url)));
         // A duplicate tab was closed in favour of one in another browser
         // window: that window comes to the front where it is, so a window on
         // another desktop takes the user there — they asked for the page.
@@ -3016,6 +3020,72 @@ public class Main extends Application {
         stage.requestFocus();
     }
 
+    /// Creates a task for a browser page (FX thread): in the category whose
+    /// repository or organization the page belongs to, else in
+    /// [QuickTask#MISC]. A repository page outside its own category gets the
+    /// repository cloned with `ghq get -p` on the category's session host
+    /// first, and the clone as the task's directory; a failed clone leaves
+    /// the category's directory. A page some task lists already creates
+    /// nothing.
+    // [impl->dsn~browser-quick-task~1]
+    private void quickTask(TaskRepository repository, Stage stage, String url) {
+        MainWindow window = this.window;
+        ExecutorService executor = this.actionExecutor;
+        if (window == null || executor == null || !url.matches("https?://\\S+")) {
+            return;
+        }
+        raise(stage);
+        if (listedByTask(repository, url)) {
+            window.statusBar().message("A task lists " + url + " already.");
+            return;
+        }
+        QuickTask.Match match = QuickTask.match(url, window.categoryUrls());
+        String category = match == null ? QuickTask.MISC : match.category();
+        String repo = QuickTask.repository(url);
+        if (repo == null || (match != null && QuickTask.same(match.url(), repo))) {
+            window.createQuickTask(url, category, null);
+            return;
+        }
+        String remote = window.categoryRemote(category);
+        window.statusBar().message("Cloning " + repo + " with ghq …");
+        executor.execute(() -> {
+            String clone = ghqClone(remote, repo);
+            Platform.runLater(() -> {
+                window.createQuickTask(url, category, clone);
+                if (clone == null) {
+                    window.statusBar().message("ghq could not clone " + repo
+                            + " — task created in the category's directory.");
+                }
+            });
+        });
+    }
+
+    /// Clones `repo` with `ghq get -p` (a no-op for an existing clone) on
+    /// `remote` — null: this machine — and returns the clone's directory, or
+    /// null when ghq is missing or fails.
+    // [impl->dsn~browser-quick-task~1]
+    private static @Nullable String ghqClone(@Nullable String remote, String repo) {
+        // Clones take longer than the runners' default allows.
+        java.time.Duration timeout = java.time.Duration.ofMinutes(10);
+        List<String> get = List.of("ghq", "get", "-p", repo);
+        List<String> list = List.of("ghq", "list", "-p", "-e", QuickTask.ghqName(repo));
+        String out;
+        if (remote == null) {
+            LocalCommandRunner local = new LocalCommandRunner(timeout);
+            LocalCommandRunner.LocalResult got = local.run(get);
+            Logger.info("ghq get {} -> {} {}", repo, got.exitCode(), got.stderr().strip());
+            out = local.run(list).stdout();
+        } else {
+            SshCommandRunner ssh = new HostCommandRunner(new ProcessSshRunner(timeout));
+            SshCommandRunner.SshResult got = ssh.run(remote,
+                    List.of("ghq", "get", "-p", SshCommandRunner.quote(repo)));
+            Logger.info("ghq get {} on {} -> {} {}", repo, remote, got.exitCode(), got.stderr().strip());
+            out = ssh.run(remote, List.of("ghq", "list", "-p", "-e",
+                    SshCommandRunner.quote(QuickTask.ghqName(repo)))).stdout();
+        }
+        return out.lines().map(String::strip).filter(line -> !line.isEmpty()).findFirst().orElse(null);
+    }
+
     /// Whether any loaded task lists `url` among its browser URLs — the pages
     /// the extension badges with a count (FX thread).
     // [impl->dsn~browser-no-duplicate-tab~3]
@@ -3067,6 +3137,13 @@ public class Main extends Application {
         // the task" is undiagnosable — nothing else on it logs at all.
         Logger.debug("Tab activated {} -> {} ({} task(s) list it)",
                 url, match.map(Task::id).orElse("no task"), matches.size());
+        // A category's own address — its repository's front page — belongs to
+        // all of its tasks alike: the list stays where it is.
+        // [impl->dsn~browser-quick-task~1]
+        if (match.isPresent() && QuickTask.isCategoryUrl(url, window.categoryUrls())) {
+            Logger.debug("Tab {} is a category's address, no task selected", url);
+            return;
+        }
         match.ifPresent(task -> {
             // A task's tabs share one tab group, so moving between them
             // reports each tab and they all match the same task. Re-selecting
