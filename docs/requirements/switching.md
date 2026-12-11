@@ -497,7 +497,7 @@ Needs: impl, utest
 `dsn~local-terminal-focus~8`
 
 `LocalTerminalAction` focuses the task's `terminal.tabTitle`, or a tab titled like the task when the section names none.
-The form's *Open in Windows Terminal* checkbox is the section's presence: ticked alone it writes `terminal: {}`, and the tab title and folder fields show only while it is ticked. `WindowsTerminalFocus` builds a PowerShell UI Automation script (find the `CASCADIA_HOSTING_WINDOW_CLASS` window whose `TabItem` name equals the title, `SelectionItemPattern.Select` it, restore + Alt-tap + `SetForegroundWindow`/`BringWindowToTop`) and runs it as a base64 `-EncodedCommand` via `LocalCommandRunner` (a local child-process runner mirroring the ssh runner). The title is embedded as a single-quoted PowerShell literal with `'` doubled; exit code 0 = focused, 2 = no such tab.
+The form's *Open in Windows Terminal* checkbox is the section's presence: ticked alone it writes `terminal: {}`, and the tab title and folder fields show only while it is ticked. `WindowsTerminalFocus` builds a PowerShell UI Automation script (find the `CASCADIA_HOSTING_WINDOW_CLASS` window whose `TabItem` name equals the title, `SelectionItemPattern.Select` it, restore + Alt-tap + `SetForegroundWindow`/`BringWindowToTop`; on a switch the window is only laid behind ContextSwitcher instead, `dsn~switch-without-raise~1`) and runs it as a base64 `-EncodedCommand` via `LocalCommandRunner` (a local child-process runner mirroring the ssh runner). The title is embedded as a single-quoted PowerShell literal with `'` doubled; exit code 0 = focused, 2 = no such tab.
 The raise goes through `CsMv.Focus` (`dsn~window-move-here~2`): a window is raised only when it is on the virtual desktop in view, after a move there when needed; one that stays elsewhere is left alone, since raising it switches the user to its desktop.
 Windows parked on another virtual desktop are **cloaked** (`DWM_CLOAKED_SHELL`): absent from the UIA root, `Process.MainWindowHandle` skips them, and UIA cannot descend into their subtree — but `EnumWindows` does list them.
 A shell may write its directory into the tab title over the pinned one, `--suppressApplicationTitle` notwithstanding (field report 2026-12-11: MSYS2's UCRT64 titles every tab `UCRT64:/c/…`, so no tab ever matched and every switch opened another).
@@ -559,7 +559,7 @@ Needs: impl, utest
 A folder that fails does not stop the rest: the chip fails naming the folders that did not open (`n of m failed: …`), and a single-folder task keeps the plain wording of the one result.
 `TaskFileParser.parseFolders` reads the list from `folders`, accepting a `folder` scalar as the one-entry form (what a local category's generated task file writes, `dsn~group-config-apply~2`) and dropping blank entries; the same pair of keys is read from a category's `CONTEXTSWITCHER.md` (`dsn~category-action-defaults~2`).
 `LocalFolderFocus` handles one folder per call: it builds a PowerShell script that enumerates open File Explorer windows via the `Shell.Application` COM object (`.Windows()`) and matches each window's `Document.Folder.Self.Path` against the target (case-insensitive, trailing separators trimmed); a match is brought forward by its `HWND` through `CsMv.Focus` (`dsn~window-move-here~2`): moved here when on another desktop, then raised; when it stays elsewhere it is left alone and `explorer.exe <folder>` opens a new window here instead, reported as `opened here, the open window is on another desktop (…)`. With no window showing the folder, it opens as a **new tab** in an Explorer window already on this desktop (`CsMv.IsHere`): `CsMv.NewTab` raises that window and presses `Ctrl`+`T` — only when the window really came to the front, so the keystroke never lands in another app — and the tab that appears in `Shell.Application.Windows()` under the same `HWND` (polled for up to 3 s) is sent to the folder with `Navigate2`, reported as `opened as a tab: …`. The same is tried before the *elsewhere* fallback above. Only with no Explorer window on this desktop, or when no tab appears, does `explorer.exe <folder>` open a fresh window — the habit of the user's Win+E (focus an existing Explorer instead of a new one) and of the extension's tab moves (`dsn~switch-tabs-to-current-desktop~1`) applied to folders.
-The action (a switch) then hands the foreground back to ContextSwitcher: `LocalFolderFocus.focus(folder, true)` passes the app's own pid as `$back`, and after a focus — or, for a newly launched window, once `Shell.Application` lists one more window at the folder (up to 10 s; Explorer shows a new window after about 2 s, later on a cold start, and activates it then) — `CsMv.FrontProcess` raises the app's topmost visible window *on this desktop*, re-checked three times 150 ms apart; with none here nothing is raised, since raising a window elsewhere would switch desktops.
+The action (a switch) keeps ContextSwitcher in front: `LocalFolderFocus.focus(folder, task)` passes the app's own pid as `$back`; a window already open is only laid behind the app (`dsn~switch-without-raise~1`), and after opening a tab — or, for a newly launched window, once `Shell.Application` lists one more window at the folder (up to 10 s; Explorer shows a new window after about 2 s, later on a cold start, and activates it then) — `CsMv.FrontProcess` raises the app's topmost visible window *on this desktop*, re-checked three times 150 ms apart; with none here nothing is raised, since raising a window elsewhere would switch desktops.
 The category header's folder button (`dsn~category-folders-button~1`) is a request to see the folders and passes pid `0`: Explorer stays in front.
 The script runs as a base64 `-EncodedCommand` via `LocalCommandRunner`; the folder is a single-quoted PowerShell literal with `'` doubled. Exit code 0 = focused or opened, 2 = the folder does not exist.
 
@@ -809,6 +809,28 @@ Tags: windows
 
 Covers:
 - req~app-window-on-current-desktop~2
+
+Needs: impl, utest
+
+### Task windows laid behind the app on a switch
+`dsn~switch-without-raise~1`
+
+On a switch, ContextSwitcher keeps the keyboard; the task's File Explorer windows (`dsn~explorer-folder-focus~5`) and its Windows Terminal tab (`dsn~local-terminal-focus~8`) are only laid **right behind** ContextSwitcher's topmost window on this desktop, without being activated.
+Each used to be raised and ContextSwitcher raised again after it, so every switch flashed Explorer and the terminal in front (field report 2026-12-11).
+Both scripts get ContextSwitcher's pid as `$back` and the task's windows (`TaskWindows`: Explorer windows showing one of its `folders`, terminal windows whose title is its tab title or ends in its directory) and call `Show-TaskWindow` (`WindowsWindowMove.TASK_FUNCTIONS`) on the window they found: `Here` as before, then `CsTw.Behind`.
+`Behind` leaves the window as it is (`kept`) when nothing but ContextSwitcher's and the task's own windows lies between ContextSwitcher and it, so a switch to a task whose windows are already in place changes nothing.
+Otherwise it restores a minimised window without activating it (`SW_SHOWNOACTIVATE`) and moves it behind ContextSwitcher (`SetWindowPos`, `SWP_NOACTIVATE`).
+File Explorer ignores being reordered from outside (the call succeeds, the order stays), so `Behind` then puts the windows in between behind the target instead, keeping their order, and with the target above ContextSwitcher it moves ContextSwitcher's window above the target.
+Only windows a user sees count: visible, not minimised, titled, unowned and not cloaked (`DWMWA_CLOAKED`, another desktop's or a suspended app's).
+When the order still does not change (`stuck`), the window is raised and ContextSwitcher after it, as before; with no ContextSwitcher window on this desktop (`none`) the window is raised and nothing else, since raising a window elsewhere would switch desktops.
+Selecting another terminal tab (`SelectionItemPattern.Select`) makes Windows Terminal take the front itself, so a tab is selected only when it is not already, and then ContextSwitcher's window is raised again (`CsMv.FrontProcess`, three tries 100 ms apart).
+A tab or Explorer window that has to be opened activates itself too and keeps the earlier hand-back.
+The category header's folder button and every other caller pass no task (pid `0`) and raise the window as before.
+
+Tags: windows
+
+Covers:
+- req~switch-runs-configured-actions~1
 
 Needs: impl, utest
 

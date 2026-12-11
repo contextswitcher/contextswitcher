@@ -33,10 +33,9 @@ public class LocalTerminalAction implements SwitchAction {
         if (terminal == null) {
             return ActionResult.failure("terminal not configured");
         }
-        @Nullable String folder = terminal.folder() != null ? terminal.folder()
-                : task.folders().isEmpty() ? null : task.folders().getFirst();
+        @Nullable String folder = SwitchWindows.terminalFolder(task);
         WindowsTerminalFocus.FocusResult result = focus.focus(
-                terminal.tabTitle() != null ? terminal.tabTitle() : task.title(), folder);
+                terminal.tabTitle() != null ? terminal.tabTitle() : task.title(), folder, SwitchWindows.of(task));
         return result.ok() ? ActionResult.success(result.detail()) : ActionResult.failure(result.detail());
     }
 }

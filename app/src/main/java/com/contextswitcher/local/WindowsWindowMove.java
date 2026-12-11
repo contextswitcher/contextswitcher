@@ -106,9 +106,11 @@ public class WindowsWindowMove {
               static readonly Guid ImmersiveShell = new Guid("C2F03A33-21F5-47FA-B4BB-156362A2F239");
               static readonly Guid VdmInternal = new Guid("C5E0CDCA-7B6E-41B2-9FC4-D93975CC467B");
 
+              static ICsMvVdm vdm;
+
               public static bool IsHere(IntPtr hwnd) {
                 bool on;
-                var vdm = (ICsMvVdm)new CsMvVdmClass();
+                if (vdm == null) { vdm = (ICsMvVdm)new CsMvVdmClass(); }
                 return vdm.IsWindowOnCurrentVirtualDesktop(hwnd, out on) == 0 && on;
               }
 
@@ -232,6 +234,176 @@ public class WindowsWindowMove {
               }
             }
             """;
+
+    /// The C# [#TASK_FUNCTIONS] needs, after [#TYPES] in the same `Add-Type`.
+    public static final String TASK_TYPES = """
+            public static class CsTw {
+              public delegate bool EnumProc(IntPtr h, IntPtr l);
+              [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc cb, IntPtr l);
+              [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+              [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+              [DllImport("user32.dll")] static extern int GetWindowTextLength(IntPtr h);
+              [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+              [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+              [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint cmd);
+              [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+              [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int c);
+              [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
+              [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int attr, out int value, int size);
+
+              public static string ClassOf(IntPtr h) {
+                var sb = new StringBuilder(256);
+                GetClassName(h, sb, 256);
+                return sb.ToString();
+              }
+
+              public static string TitleOf(IntPtr h) {
+                var sb = new StringBuilder(512);
+                GetWindowText(h, sb, 512);
+                return sb.ToString();
+              }
+
+              static uint OwnerOf(IntPtr h) {
+                uint pid;
+                GetWindowThreadProcessId(h, out pid);
+                return pid;
+              }
+
+              // A window a user sees: visible, not minimised, titled, unowned,
+              // and not cloaked (another desktop's, or a suspended app's).
+              static bool Shown(IntPtr h) {
+                int cloaked;
+                if (!IsWindowVisible(h) || IsIconic(h) || GetWindowTextLength(h) == 0) { return false; }
+                if (GetWindow(h, 4) != IntPtr.Zero) { return false; }
+                return DwmGetWindowAttribute(h, 14, out cloaked, 4) != 0 || cloaked == 0;
+              }
+
+              // The shown windows, top first, with hwnd among them however it is.
+              static System.Collections.Generic.List<IntPtr> Order(IntPtr hwnd) {
+                var order = new System.Collections.Generic.List<IntPtr>();
+                EnumWindows((h, l) => {
+                  if (h == hwnd || Shown(h)) { order.Add(h); }
+                  return true;
+                }, IntPtr.Zero);
+                return order;
+              }
+
+              // pid's topmost window here, or -1.
+              static int App(System.Collections.Generic.List<IntPtr> order, IntPtr hwnd, uint pid) {
+                for (int i = 0; i < order.Count; i++) {
+                  if (order[i] != hwnd && OwnerOf(order[i]) == pid && CsMv.IsHere(order[i])) { return i; }
+                }
+                return -1;
+              }
+
+              // The windows between pid's topmost one and hwnd that are neither
+              // pid's nor the task's, top first; null when hwnd is above it.
+              static System.Collections.Generic.List<IntPtr> Between(System.Collections.Generic.List<IntPtr> order,
+                  int app, IntPtr hwnd, uint pid, Func<IntPtr, bool> isTask) {
+                int at = order.IndexOf(hwnd);
+                if (at < app) { return null; }
+                var between = new System.Collections.Generic.List<IntPtr>();
+                for (int i = app + 1; i < at; i++) {
+                  if (OwnerOf(order[i]) != pid && !isTask(order[i])) { between.Add(order[i]); }
+                }
+                return between;
+              }
+
+              // Gets the window right behind process pid's topmost window on
+              // this desktop, without activating anything: "kept" when only
+              // pid's and the task's windows (isTask) lie between already,
+              // "placed" when that took a change, "none" when pid has no
+              // window here and "stuck" when the order would not change;
+              // in those two the caller raises the window instead. File
+              // Explorer ignores being reordered, so what lies between is
+              // also put behind it.
+              public static string Behind(IntPtr hwnd, uint pid, Func<IntPtr, bool> isTask) {
+                if (IsIconic(hwnd)) { ShowWindow(hwnd, 4); }
+                var order = Order(hwnd);
+                int app = App(order, hwnd, pid);
+                if (app < 0) { return "none"; }
+                var between = Between(order, app, hwnd, pid, isTask);
+                if (between != null && between.Count == 0) { return "kept"; }
+                for (int round = 0; round < 2; round++) {
+                  if (round == 0) {
+                    SetWindowPos(hwnd, order[app], 0, 0, 0, 0, 0x0013);
+                  } else if (between == null) {
+                    int at = order.IndexOf(hwnd);
+                    SetWindowPos(order[app], at == 0 ? IntPtr.Zero : order[at - 1], 0, 0, 0, 0, 0x0013);
+                  } else {
+                    for (int i = between.Count - 1; i >= 0; i--) {
+                      SetWindowPos(between[i], hwnd, 0, 0, 0, 0, 0x0013);
+                    }
+                  }
+                  order = Order(hwnd);
+                  app = App(order, hwnd, pid);
+                  if (app < 0) { return "none"; }
+                  between = Between(order, app, hwnd, pid, isTask);
+                  if (between != null && between.Count == 0) { return "placed"; }
+                }
+                return "stuck";
+              }
+            }
+            """;
+
+    /// PowerShell functions for a focus script run during a switch, after
+    /// [#TYPES] and [#TASK_TYPES] and with `$back` set to ContextSwitcher's pid (`0`: no
+    /// switch). `Show-TaskWindow $hwnd` brings a window here and, during a
+    /// switch, only lays it right behind ContextSwitcher, untouched when
+    /// nothing but the task's own windows ([TaskWindows]) lies between
+    /// (`dsn~switch-without-raise~1`); otherwise it raises it as before. Its
+    /// outcome is [#TYPES]' `CsMv.Focus` one: `here`, `moved` or
+    /// `elsewhere: …`.
+    // [impl->dsn~switch-without-raise~1]
+    private static final String TASK_FUNCTIONS = """
+            $taskFolders = @(__TASK_FOLDERS__)
+            $taskTitle = '__TASK_TITLE__'
+            $taskTitlePaths = @(__TASK_TITLE_PATHS__)
+            function Test-TaskWindow([IntPtr] $h) {
+              $cls = [CsTw]::ClassOf($h)
+              if ($cls -eq 'CabinetWClass') {
+                foreach ($o in (New-Object -ComObject Shell.Application).Windows()) {
+                  try {
+                    if ([IntPtr]$o.HWND -eq $h -and $taskFolders -contains $o.Document.Folder.Self.Path.TrimEnd('\\', '/')) { return $true }
+                  } catch { }
+                }
+                return $false
+              }
+              if ($cls -eq 'CASCADIA_HOSTING_WINDOW_CLASS') {
+                $t = [CsTw]::TitleOf($h)
+                if ($taskTitle -and $t -eq $taskTitle) { return $true }
+                $n = $t.ToLowerInvariant().TrimEnd('/', '\\')
+                foreach ($p in $taskTitlePaths) { if ($n.EndsWith($p)) { return $true } }
+              }
+              return $false
+            }
+            function Show-TaskWindow([IntPtr] $h) {
+              if ($back -le 0) { return [CsMv]::Focus($h) }
+              $here = [CsMv]::Here($h)
+              if ($here -like 'failed*') { return 'elsewhere: ' + $here }
+              $placed = [CsTw]::Behind($h, [uint32]$back, [Func[IntPtr, bool]] { param($x) Test-TaskWindow $x })
+              if ($placed -eq 'none') { [CsMv]::Front($h) }
+              if ($placed -eq 'stuck') {
+                [CsMv]::Front($h)
+                Start-Sleep -Milliseconds 150
+                [CsMv]::FrontProcess([uint32]$back) | Out-Null
+              }
+              return $here
+            }
+            """;
+
+    /// [#TASK_FUNCTIONS] for a switch to a task with `windows`, or for no
+    /// switch when `windows` is null.
+    public static String taskFunctions(@Nullable TaskWindows windows) {
+        TaskWindows task = windows == null ? TaskWindows.NONE : windows;
+        return TASK_FUNCTIONS.replace("__TASK_FOLDERS__", literals(task.folders()))
+                .replace("__TASK_TITLE__", escape(task.tabTitle()))
+                .replace("__TASK_TITLE_PATHS__", literals(task.titlePaths()));
+    }
+
+    private static String literals(List<String> values) {
+        return String.join(", ", values.stream().map(value -> "'" + escape(value) + "'").toList());
+    }
 
     private static final String APP_SCRIPT = """
             $ErrorActionPreference = 'Stop'
