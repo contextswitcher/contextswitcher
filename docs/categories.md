@@ -55,6 +55,7 @@ A task's own frontmatter always wins over these defaults.
   For Vibe and Codex, resume continues their last session in the directory, and `claudeAuto` means `--auto-approve` or `--dangerously-bypass-approvals-and-sandbox`.
   Their model (and Codex's effort) is picked in *Add task* and applies at the start only — their `/model` opens a picker the app cannot drive; Vibe's thinking level is Vibe's own.
   OpenCode (`opencode`, `opencode --continue`, `--auto`) uses whatever provider the host has connected (`opencode auth login`, or for example `ANTHROPIC_API_KEY` in its shell) — a way to spend a plan's included API credits, which Claude Code itself does not accept; its model is picked inside OpenCode, and it cannot fork.
+  To keep it off the cloud, see [Local models](#local-models-no-prompts-to-a-cloud).
   The running dot works without hooks: OpenCode's is read from its *esc interrupt* footer; Vibe marks its pane title while it works; Codex's is read from its *esc to interrupt* line (untested).
   *Add task* also picks the agent for this one task, preset with the category's.
 * `desktop:` is the virtual desktop's name as shown in the Windows Task View; the header's play button switches to it, and the filter menu's **active desktop** entry narrows the list to it.
@@ -67,6 +68,40 @@ A task's own frontmatter always wins over these defaults.
 * `intellij:`, `browser:` and `directories:` are the **switch-action defaults**: written exactly as in a task file, they run for every task of the category that carries no such section itself.
   The fallback is per section: a task that overrides `browser:` still inherits the category's `intellij:` and `directories:`.
   Suspending a task closes only the task's *own* browser tabs — the category's URLs are shared by every task in it.
+
+## Local models: no prompts to a cloud
+
+With `agent: opencode` and [Ollama](https://ollama.com) on the task's host, prompts and code can stay on your own machine, but not by default: OpenCode finds a local Ollama by itself and *also* offers free cloud models, without any login (seen with 2.4.2).
+Put this into `~/.config/opencode/opencode.json` on that host:
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "ollama/qwen3-coder:latest",
+  "update": "disable",
+  "websearch": false,
+  "permissions": [
+    { "action": "webfetch", "resource": "*", "effect": "deny" }
+  ],
+  "policies": [
+    { "action": "provider.use", "resource": "*", "effect": "deny" },
+    { "action": "provider.use", "resource": "ollama", "effect": "allow" }
+  ]
+}
+```
+
+Then run `opencode reload`; `opencode models` must list `ollama/…` models only.
+The [policies](https://opencode.ai/docs/policies) block every other provider, and the denied `webfetch` stays denied under `claudeAuto` (`--auto`).
+Ollama has [cloud models](https://docs.ollama.com/faq) of its own: turn them off with `OLLAMA_NO_CLOUD=1` in the Ollama service's environment, and restart it.
+
+What the configuration doesn't cover:
+
+* **Tasks without a `remote:`** start Claude Code whatever agent you pick, and Claude also writes their titles.
+  Use a host from the host table; `wsl:<distro>` counts as one.
+* **A repository's own `opencode.json`** can point `ollama` at another server.
+  For repositories you don't trust, put the file into `/etc/opencode/` with `"providers": {"ollama": {"settings": {"baseURL": "http://127.0.0.1:11434/v1"}}}` added: the system configuration wins.
+* **Shell commands** the agent runs reach the network as you do; only a firewall or a container stops them.
+* **ContextSwitcher's own sync** pushes the task files to the remote you gave it, and hands a conflict it can't merge to Claude ([Backup and sync](backup.md)).
 
 ## Auto categories: a review list that fills itself
 
