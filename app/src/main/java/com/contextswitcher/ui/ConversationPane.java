@@ -20,6 +20,7 @@ import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.application.Platform;
+import javafx.collections.ObservableList;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -377,9 +378,8 @@ final class ConversationPane {
             Platform.runLater(() -> {
                 List<ChatMessage> messages = fold(read);
                 loading = loading && mine != load;
-                // An unchanged list is left alone: it keeps the scroll position and a selection.
-                if (mine == load && !messages.equals(chat.getMessages())) {
-                    chat.getMessages().setAll(messages);
+                if (mine == load) {
+                    update(messages);
                 }
                 showHint();
             });
@@ -397,7 +397,48 @@ final class ConversationPane {
             return;
         }
         unfolded.add(key);
-        chat.getMessages().replaceAll(message -> message.text().endsWith("(" + url + ")") ? message.withText(full) : message);
+        update(chat.getMessages().stream()
+                .map(message -> message.text().endsWith("(" + url + ")") ? message.withText(full) : message).toList());
+    }
+
+    /// Shows `messages`, a newer state of the same conversation. Only what differs is replaced, so
+    /// a selection stays; and as ChatPane goes to the end on every new message, the view is put
+    /// back where it was unless it was at the end.
+    // [impl->dsn~conversation-keeps-place~1]
+    private void update(List<ChatMessage> messages) {
+        ObservableList<ChatMessage> now = chat.getMessages();
+        int same = 0;
+        while (same < now.size() && same < messages.size() && now.get(same).equals(messages.get(same))) {
+            same++;
+        }
+        if (same == now.size() && same == messages.size()) {
+            return;
+        }
+        VirtualFlow<?> flow = (VirtualFlow<?>) chat.lookup(".virtual-flow");
+        // What was shown last may not be laid out yet, and then says nothing about the place.
+        chat.layout();
+        IndexedCell<?> top = flow == null || atEnd(flow) ? null : flow.getFirstVisibleCell();
+        int index = top == null ? -1 : top.getIndex();
+        double y = top == null ? 0 : top.getLayoutY();
+        now.remove(same, now.size());
+        now.addAll(messages.subList(same, messages.size()));
+        if (index < 0 || index >= now.size()) {
+            return;
+        }
+        chat.layout();
+        // ChatPane keeps to the end until the position changes, which it must even if the top
+        // message is the last one.
+        flow.setPosition(0.5);
+        flow.scrollToTop(index);
+        flow.layout();
+        flow.scrollPixels(-y);
+    }
+
+    /// Whether the end of the last message is in view.
+    private static boolean atEnd(VirtualFlow<?> flow) {
+        IndexedCell<?> last = flow.getLastVisibleCell();
+        return last == null || last.getIndex() == flow.getCellCount() - 1
+                && last.getLayoutY() + last.getHeight() <= flow.getHeight() + 1;
     }
 
     /// Claude's bubbles that hold nothing but shell blocks, folded unless clicked open.

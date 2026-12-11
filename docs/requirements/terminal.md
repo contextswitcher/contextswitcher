@@ -608,6 +608,19 @@ Covers:
 
 Needs: impl, utest
 
+### Conversation keeps its place
+`dsn~conversation-keeps-place~1`
+
+New messages, and a last one that grows, move the conversation lane only while the end of the chat is in view: then it follows.
+Scrolled up, the text in view stays where it is and the new messages wait below, so a reply can be read while Claude works; unfolding a command (`dsn~conversation-shell-fold~1`) keeps the place likewise.
+
+Tags: windows, linux
+
+Covers:
+- req~conversation-view~1
+
+Needs: impl, utest
+
 ### Conversation suggestion
 `dsn~conversation-suggestion~1`
 

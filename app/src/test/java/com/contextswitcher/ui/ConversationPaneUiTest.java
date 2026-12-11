@@ -288,6 +288,81 @@ class ConversationPaneUiTest {
         return top[0];
     }
 
+    // [utest->dsn~conversation-keeps-place~1]
+    @Test
+    void newMessagesMoveTheViewOnlyWhenItIsAtTheEnd() throws Exception {
+        String wall = "A paragraph.\n\n".repeat(40);
+        List<Message> transcript = new ArrayList<>();
+        for (int i = 0; i < 6; i++) {
+            transcript.add(new Message(false, wall + i, Instant.EPOCH));
+        }
+        ConversationPane[] own = new ConversationPane[1];
+        Stage[] stage = new Stage[1];
+        onFx(() -> {
+            own[0] = new ConversationPane(Runnable::run, (host, cwd, sessionId) -> List.copyOf(transcript));
+            stage[0] = new Stage();
+            stage[0].setScene(new Scene(new StackPane(own[0].getRoot()), 700, 500));
+            stage[0].getScene().getStylesheets().add(MainWindow.class.getResource("main.css").toExternalForm());
+            stage[0].show();
+        });
+        var source = new TerminalSession.ReplySource("devbox", new Task.ClaudeConfig("/r", "k", null, null), "k");
+        Thread.sleep(300);
+        onFx(() -> own[0].show(source, "0"));
+        Thread.sleep(500);
+        try {
+            // At the end: it follows.
+            assertThat(place(stage[0])[2]).isEqualTo(1);
+            transcript.add(new Message(false, wall + "new", Instant.EPOCH));
+            onFx(() -> own[0].show(source, "1"));
+            Thread.sleep(500);
+            assertThat(place(stage[0])[2]).isEqualTo(1);
+
+            // Scrolled up, at once within the last message, then far above it: nothing moves,
+            // whether the last message grows or others come.
+            for (int up : new int[] {100, 1500}) {
+                onFx(() -> flow(stage[0]).scrollPixels(-up));
+                Thread.sleep(300);
+                double[] before = place(stage[0]);
+                transcript.set(transcript.size() - 1, new Message(false, wall + "grown\n\n" + wall, Instant.EPOCH));
+                onFx(() -> own[0].show(source, "grown" + up));
+                Thread.sleep(500);
+                assertSamePlace(place(stage[0]), before);
+                transcript.add(new Message(false, wall + "more", Instant.EPOCH));
+                transcript.add(new Message(true, "mine", Instant.EPOCH));
+                transcript.add(new Message(false, wall + "last", Instant.EPOCH));
+                onFx(() -> own[0].show(source, "more" + up));
+                Thread.sleep(500);
+                assertSamePlace(place(stage[0]), before);
+                onFx(() -> own[0].jumpToBottom());
+                Thread.sleep(300);
+                assertThat(place(stage[0])[2]).isEqualTo(1);
+            }
+        } finally {
+            onFx(() -> stage[0].close());
+        }
+    }
+
+    private static void assertSamePlace(double[] now, double[] before) {
+        assertThat(now[0]).isEqualTo(before[0]);
+        assertThat(now[1]).isBetween(before[1] - 2, before[1] + 2);
+    }
+
+    private static javafx.scene.control.skin.VirtualFlow<?> flow(Stage stage) {
+        return (javafx.scene.control.skin.VirtualFlow<?>) stage.getScene().lookup(".virtual-flow");
+    }
+
+    /// The message at the top, where its bubble starts, and the scroll position.
+    private static double[] place(Stage stage) throws InterruptedException {
+        double[] place = new double[3];
+        onFx(() -> {
+            var top = flow(stage).getFirstVisibleCell();
+            place[0] = top.getIndex();
+            place[1] = top.getLayoutY();
+            place[2] = flow(stage).getPosition();
+        });
+        return place;
+    }
+
     // [utest->dsn~conversation-shell-fold~1]
     @Test
     void aShellOnlyBubbleShowsOneLineUntilItsEllipsisIsClicked() throws Exception {
