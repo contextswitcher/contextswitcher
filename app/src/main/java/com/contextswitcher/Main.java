@@ -258,6 +258,7 @@ public class Main extends Application {
     private @Nullable ScheduledExecutorService scheduler;
     private @Nullable Thread fxWatchdog;
     private @Nullable MainWindow window;
+    private @Nullable Runnable streamDeckPress;
     /// Number of async task creations (live, PR) currently running, so the
     /// status bar can report the parallel ones instead of the last one
     /// silently overwriting the others. FX thread only.
@@ -1222,6 +1223,13 @@ public class Main extends Application {
         // [impl->dsn~deep-link-url~1]
         extensionServer.setDeepLinkHandler(url -> Platform.runLater(
                 () -> handleDeepLink(orchestrator, repository, files, stage, url)));
+        // [impl->dsn~stream-deck-task-key~2]
+        streamDeckPress = () -> {
+            raise(stage);
+            window.focusForTyping(queuePane::focusAddBox);
+            keyboardToThisApp(stage);
+        };
+        extensionServer.setStreamDeckPressHandler(() -> Platform.runLater(this::streamDeckPressed));
         // [impl->dsn~stream-deck-task-key~2]
         window.setOnTaskShown(extensionServer::showTask);
         // Clicking a task's tab in the browser selects that task: the
@@ -2869,21 +2877,6 @@ public class Main extends Application {
         stage.setIconified(false);
         stage.toFront();
         stage.requestFocus();
-        if (link.kind() == DeepLink.Kind.SHOW
-                && System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("windows")) {
-            // A Stream Deck key is no input to this process, so Windows shows
-            // the window but leaves the keyboard where it was. Once in front,
-            // the process may pick the main window over a popped-out pane.
-            // [impl->dsn~stream-deck-task-key~2]
-            Thread.startVirtualThread(() -> {
-                if (new WindowsWindowMove(new LocalCommandRunner()).frontSelf()) {
-                    Platform.runLater(() -> {
-                        stage.toFront();
-                        stage.requestFocus();
-                    });
-                }
-            });
-        }
         if (link.kind() == DeepLink.Kind.SWITCH && loaded != null) {
             switchTo(orchestrator, files, loaded.task());
         } else if (link.kind() == DeepLink.Kind.SWITCH_CATEGORY) {
@@ -3026,6 +3019,35 @@ public class Main extends Application {
                                 .formatted(title, WindowTitleMatch.KEY));
             }
         }
+    }
+
+    /// A press of the Stream Deck's *Current task* key: the window comes up
+    /// with the keyboard in the box the user writes in (FX thread).
+    // [impl->dsn~stream-deck-task-key~2]
+    protected void streamDeckPressed() {
+        Runnable press = streamDeckPress;
+        if (press != null) {
+            press.run();
+        }
+    }
+
+    /// A Stream Deck key is no input to this process, so Windows shows the
+    /// window but leaves the keyboard where it was; [WindowsWindowMove#frontSelf]
+    /// gets past that. Once in front, the process may pick the main window
+    /// over a popped-out pane.
+    // [impl->dsn~stream-deck-task-key~2]
+    private static void keyboardToThisApp(Stage stage) {
+        if (!System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("windows")) {
+            return;
+        }
+        Thread.startVirtualThread(() -> {
+            if (new WindowsWindowMove(new LocalCommandRunner()).frontSelf()) {
+                Platform.runLater(() -> {
+                    stage.toFront();
+                    stage.requestFocus();
+                });
+            }
+        });
     }
 
     /// De-iconifies and raises the main window, as a deep link does.

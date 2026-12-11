@@ -104,6 +104,7 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
     /// The Stream Deck connections, by the plugin socket each was asked for on.
     // [impl->dsn~stream-deck-task-key~2]
     private final Map<WebSocket, StreamDeck> streamDecks = new ConcurrentHashMap<>();
+    private volatile @Nullable Runnable streamDeckPressHandler;
 
     /// The title of the task in view, for the Stream Deck; empty for none.
     private volatile String taskTitle = "";
@@ -181,8 +182,11 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
     // [impl->dsn~stream-deck-task-key~2]
     private void connectStreamDeck(WebSocket conn, ExtensionProtocol.StreamDeckHello hello) {
         StreamDeck deck = new StreamDeck(hello, taskTitle, () -> {
+            Runnable press = streamDeckPressHandler;
             Consumer<String> handler = deepLinkHandler;
-            if (handler != null) {
+            if (press != null) {
+                press.run();
+            } else if (handler != null) {
                 handler.accept(DeepLink.SHOW_URL);
             }
         }, () -> conn.close(1000, "Stream Deck connection ended"));
@@ -191,6 +195,13 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
             previous.close();
         }
         deck.connect();
+    }
+
+    /// Runs on a press of the *Current task* key; without one, a press is a
+    /// `show` deep link.
+    // [impl->dsn~stream-deck-task-key~2]
+    public void setStreamDeckPressHandler(Runnable handler) {
+        this.streamDeckPressHandler = handler;
     }
 
     public void setDeepLinkHandler(Consumer<String> handler) {

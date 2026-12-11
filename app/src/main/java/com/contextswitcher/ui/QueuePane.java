@@ -692,6 +692,12 @@ public class QueuePane {
         scroll.setHvalue(Math.clamp(target / range, 0, 1));
     }
 
+    /// Puts the caret into the add box, as a click there would.
+    // [impl->dsn~stream-deck-task-key~2]
+    public void focusAddBox() {
+        addBox.requestFocus();
+    }
+
     /// Starts a message with `text` in the add box (the conversation's
     /// **Reply**): appended, focused, caret at the end. Nothing without a task.
     // [impl->dsn~conversation-pane~5]

@@ -76,8 +76,8 @@ public final class ShellFxHost {
     /// shell's right edge (MADR 0034). `switchPanes(from, to)` remembers which
     /// tabs are in front for the file `from` and brings back those of `to` — the
     /// start layout's for a file not shown before.
-    public record Hosted(Scene scene, Runnable showConfiguration, InfoCenterView infoCenter,
-            BiConsumer<String, String> switchPanes) {
+    public record Hosted(Scene scene, Runnable showConfiguration, Runnable showNotes, Runnable showQueue,
+            InfoCenterView infoCenter, BiConsumer<String, String> switchPanes) {
     }
 
     /// What [#host] puts in the shell: the panes `MainWindow` builds, the status
@@ -335,7 +335,7 @@ public final class ShellFxHost {
         List<Lane> startFront = lanes.front();
         Map<String, List<Lane>> frontPerFile = new HashMap<>();
         return new Hosted(stage.getScene(), () -> lanes.bringToFront(configuration),
-                infoCenter.getInfoCenterView(), (from, to) -> {
+                () -> lanes.bringToFront(notesLane), () -> lanes.bringToFront(queueLane), infoCenter.getInfoCenterView(), (from, to) -> {
                     frontPerFile.put(from, lanes.front());
                     lanes.select(frontPerFile.getOrDefault(to, startFront));
                 });

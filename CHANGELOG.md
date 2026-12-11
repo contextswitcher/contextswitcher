@@ -10,7 +10,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 ### Added
 
-- A first plugin for the Elgato Stream Deck (Windows): a key shows the selected task, and pressing it brings ContextSwitcher to the front.
+- A first plugin for the Elgato Stream Deck (Windows): a key shows the selected task, and pressing it brings ContextSwitcher to the front, ready to type into the queue, or into the notes if you were writing there last.
 - In the settings, *Tasks directory* and *todo.txt file* have a browse button.
 - A bar above the task list tells when Claude reports no status on a host because the status hooks are missing there; its *Set up…* opens the setup wizard for that host.
 - The browser extension's popup creates a task for a page no task lists: in the category of the page's repository or organization (`repo:` and the new `matchUrls:` of a category), else in a category `misc`. A repository outside its own category is cloned with `ghq`. Update the browser extension to 0.9.6 for it.

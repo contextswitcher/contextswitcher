@@ -4115,7 +4115,8 @@ A message with a wrong token is answered by closing the connection.
 `StreamDeck` then registers with the Stream Deck software on the loopback port as that plugin, so the logic is in the application and the plugin has none.
 The plugin's connection and the one to the Stream Deck end together; the script starts over after three seconds, so either program may start first.
 
-The key *Current task* shows the title of the task in view, broken into lines, and nothing when none is; a press raises the main window.
+The key *Current task* shows the title of the task in view, broken into lines, and nothing when none is.
+A press raises the main window with the keyboard where the user writes: in the notes editor when that had it after the queue did, else in the queue's add box — which resumes a suspended task, as a click there does (Oliver, 2026-12-11).
 The press is no input to ContextSwitcher, so Windows' foreground lock would show the window and leave the keyboard with the window in front before: `WindowsWindowMove.frontSelf` gets past it (`CsMv.FrontProcess`), for a window on the desktop in view only.
 
 Tags: windows

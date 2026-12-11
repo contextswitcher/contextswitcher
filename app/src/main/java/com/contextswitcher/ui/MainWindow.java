@@ -326,6 +326,10 @@ public class MainWindow {
     /// (`System.nanoTime`); [#queueFieldFocused] only counts typing this recent.
     // [impl->dsn~desktop-last-task-selection~6]
     private long lastQueueKeystrokeNanos;
+    /// Whether the notes editor, not the queue, was the last of the two to
+    /// have the keyboard ([#focusForTyping]).
+    // [impl->dsn~stream-deck-task-key~2]
+    private boolean notesFocusedLast;
     /// How long after the last keystroke in the queue pane a desktop switch
     /// still counts as arriving mid-sentence.
     // [impl->dsn~desktop-last-task-selection~6]
@@ -1707,6 +1711,14 @@ public class MainWindow {
                 listToolbar.appControls(), contextsOnly));
         shell = hosted;
         Scene scene = hosted.scene();
+        // [impl->dsn~stream-deck-task-key~2]
+        scene.focusOwnerProperty().addListener((obs, old, owner) -> {
+            if (within(owner, notesEditor)) {
+                notesFocusedLast = true;
+            } else if (within(owner, queueNode)) {
+                notesFocusedLast = false;
+            }
+        });
         showCategoryInTitle("");
         // Before the find filter below, so that with the bash chords on
         // (`readlineKeys`) Ctrl+F inside a text input moves the caret — filters
@@ -9587,6 +9599,29 @@ public class MainWindow {
     /// report 2026-11-20).
     // [impl->dsn~task-from-pr~6]
     // [impl->dsn~desktop-last-task-selection~6]
+    private static boolean within(@Nullable Node node, Node ancestor) {
+        for (Node n = node; n != null; n = n.getParent()) {
+            if (n == ancestor) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// Puts the keyboard where the user writes: the notes editor when it had
+    /// the keyboard after the queue did, else the queue's add box
+    /// (`focusAddBox`); that pane's tab comes to the front.
+    // [impl->dsn~stream-deck-task-key~2]
+    public void focusForTyping(Runnable focusAddBox) {
+        ShellFxHost.Hosted hosted = shell;
+        boolean notes = notesFocusedLast;
+        if (hosted != null) {
+            (notes ? hosted.showNotes() : hosted.showQueue()).run();
+        }
+        // After the tab switch, which moves the focus into the tab itself.
+        Platform.runLater(notes ? notesEditor::requestFocus : focusAddBox);
+    }
+
     private boolean queueFieldFocused() {
         if (System.nanoTime() - lastQueueKeystrokeNanos >= QUEUE_TYPING_PAUSE_NANOS) {
             return false;
