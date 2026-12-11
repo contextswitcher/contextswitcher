@@ -279,7 +279,7 @@ public class TerminalPane {
     /// repository exists: receives the mirrored remote and the window the
     /// mirror says it is **really** showing, and selects that window's task.
     /// Null until wired (menu item no-ops).
-    // [impl->dsn~terminal-mirrored-task~1]
+    // [impl->dsn~terminal-mirrored-task~2]
     private @Nullable BiConsumer<String, String> mirroredTaskSelector;
 
     /// The Claude session of a mirrored window, wired by `Main` (which knows
@@ -351,7 +351,7 @@ public class TerminalPane {
         title.setMinWidth(0);
         // The title leads the band — no "Terminal" label: the dock tab already
         // says so. Right-click anywhere on the band for the mirrored task.
-        // [impl->dsn~terminal-mirrored-task~1]
+        // [impl->dsn~terminal-mirrored-task~2]
         MenuItem whose = new MenuItem("Select the mirrored task");
         whose.setId("select-mirrored-task");
         whose.setOnAction(event -> selectMirroredTask());
@@ -997,7 +997,7 @@ public class TerminalPane {
 
     /// Wires the header's "Select the mirrored task" item (called by `Main`,
     /// which knows tasks where the pane knows only windows).
-    // [impl->dsn~terminal-mirrored-task~1]
+    // [impl->dsn~terminal-mirrored-task~2]
     public void setMirroredTaskSelector(BiConsumer<String, String> selector) {
         this.mirroredTaskSelector = selector;
     }
@@ -1008,7 +1008,7 @@ public class TerminalPane {
     /// answer: a placeholder or a suspend snapshot is rendered from the
     /// selected task's own id, so the list already matches and the item says
     /// so instead of guessing.
-    // [impl->dsn~terminal-mirrored-task~1]
+    // [impl->dsn~terminal-mirrored-task~2]
     private void selectMirroredTask() {
         TerminalSession shown = session;
         if (shown == null) {
@@ -1019,7 +1019,7 @@ public class TerminalPane {
     }
 
     /// What **Select the mirrored task** says where nothing live is shown.
-    // [impl->dsn~terminal-mirrored-task~1]
+    // [impl->dsn~terminal-mirrored-task~2]
     static void noLiveMirror(javafx.stage.@Nullable Window owner) {
         Alerts.wrapping(owner, Alert.AlertType.INFORMATION,
                 "No live mirror here — what is shown belongs to the selected task.").show();

@@ -540,7 +540,7 @@ final class TmuxSession implements TerminalSession {
     /// `display-message` round-trip and the pane selects whichever task owns
     /// it — the list then agrees with the screen, and a jump to a *different*
     /// task is the mismatch made visible.
-    // [impl->dsn~terminal-mirrored-task~1]
+    // [impl->dsn~terminal-mirrored-task~2]
     @Override
     public void selectShownTask() {
         Task.TmuxConfig target = tmux;

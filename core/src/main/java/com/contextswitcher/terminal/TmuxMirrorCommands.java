@@ -138,7 +138,7 @@ public final class TmuxMirrorCommands {
     /// the times nothing is being selected and the question is only "whose
     /// terminal is this?" ([TerminalPane] "Select the mirrored task").
     /// Read back with [#selectedWindow], like the select's own answer.
-    // [impl->dsn~terminal-mirrored-task~1]
+    // [impl->dsn~terminal-mirrored-task~2]
     public static List<String> currentWindowCommand(Task.TmuxConfig tmux) {
         return List.of("tmux", "display-message", "-p", "-t", mirrorName(tmux.session()),
                 "'#{window_id}'");

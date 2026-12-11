@@ -786,11 +786,12 @@ Covers:
 Needs: impl, utest
 
 ### Which task is this terminal showing
-`dsn~terminal-mirrored-task~1`
+`dsn~terminal-mirrored-task~2`
 
 All tasks of one base session share a single mirror client, so the mirror's current window is the only thing that says which task is on screen (`dsn~terminal-pane~14`).
 Every guard there is one-way — it refuses to *uncover* a window it could not confirm — and none of them lets the user ask the question the other way round: "the list says A, the terminal reads like B — which is it?"
-The context menu of the Terminal pane's toolbar (right-click its title or anywhere on the band, `dsn~shell-layout~3`) answers it with **Select the mirrored task**: one `tmux display-message -p -t cs-mirror-<session> '#{window_id}'` over the ssh side channel (`TmuxMirrorCommands.currentWindowCommand`, the select's confirming half on its own), and `Main.selectWindowTask` moves the list to the task owning that window — resolved by remote + window id over the repository entries, the same match `dsn~terminal-diff-window~2` uses.
+The context menu of the Terminal pane's toolbar (right-click its title or anywhere on the band, `dsn~shell-layout~3`) answers it with **Select the mirrored task**: one `tmux display-message -p -t cs-mirror-<session> '#{window_id}'` over the ssh side channel (`TmuxMirrorCommands.currentWindowCommand`, the select's confirming half on its own), and `Main.selectWindowTask` moves the list to the task owning that window — resolved by remote + window id over the repository entries, the same match `dsn~terminal-diff-window~2` and the transcript lookups (`dsn~conversation-pane~5`, `dsn~terminal-markdown-copy~1`) use (`Main.windowTask`).
+An active task wins over a suspended or done one naming the same window (`~1`→`~2`): a restarted tmux server hands out window ids anew, so a stale task file can name another task's window, and the conversation lane then read the stale task's transcript (field report 2026-12-11).
 Landing on the task that was already selected *is* the answer "the terminal is not lying"; landing on another row names the task whose session is really on screen and repairs the disagreement in the same click, since the selection re-targets the mirror.
 
 The window must come from the remote, never from what the pane was asked to show: that request is precisely the claim under suspicion, and repeating it would confirm the mismatch being checked.

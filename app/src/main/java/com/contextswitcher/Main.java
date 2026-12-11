@@ -790,7 +790,7 @@ public class Main extends Application {
                 showDiffWindow(repository, files, ssh, terminalPane, remote, tmux));
         // [impl->dsn~terminal-owned-session~6]
         terminalPane.setOwnedDiffOpener(taskId -> showOwnedDiff(repository, taskId));
-        // [impl->dsn~terminal-mirrored-task~1]
+        // [impl->dsn~terminal-mirrored-task~2]
         terminalPane.setMirroredTaskSelector((remote, window) ->
                 selectWindowTask(repository, remote, window));
         // [impl->dsn~terminal-markdown-copy~1]
@@ -798,7 +798,7 @@ public class Main extends Application {
         // [impl->dsn~todo-txt-line~1]
         todoTxt.setPath(settings.todoTxt());
         terminalPane.setClaudeResolver((remote, tmux) -> {
-            Task task = tmux.window() == null ? null : windowTask(repository, remote, tmux.window());
+            Task task = tmux.window() == null ? null : windowTask(repository.entries(), remote, tmux.window());
             return task == null ? null : task.claude();
         }, text -> {
             MainWindow shown = this.window;
@@ -4957,19 +4957,22 @@ public class Main extends Application {
         });
     }
 
-    /// The Claude task running in `window` on `remote` (a pseudo-host for a
-    /// local session, [TmuxHost#of]), or null.
-    private static @Nullable Task windowTask(TaskRepository repository, String remote, String window) {
-        for (TaskEntry entry : repository.entries()) {
-            if (entry instanceof TaskEntry.Loaded loaded
-                    && remote.equals(TmuxHost.of(loaded.task()))
-                    && loaded.task().tmux() != null
-                    && window.equals(loaded.task().tmux().window())
-                    && loaded.task().claude() != null) {
-                return loaded.task();
-            }
-        }
-        return null;
+    /// The task `window` on `remote` (a pseudo-host for a local session,
+    /// [TmuxHost#of]) belongs to, or null. An active task wins: a restarted
+    /// tmux server hands out window ids anew, so a suspended or done task's
+    /// file may still name an id that is an active task's window by now. Among
+    /// several active ones, a task with a Claude session wins.
+    // [impl->dsn~terminal-mirrored-task~2]
+    static @Nullable Task windowTask(List<TaskEntry> entries, String remote, String window) {
+        return entries.stream()
+                .filter(TaskEntry.Loaded.class::isInstance)
+                .map(entry -> ((TaskEntry.Loaded) entry).task())
+                .filter(task -> task.tmux() != null
+                        && window.equals(task.tmux().window())
+                        && remote.equals(TmuxHost.of(task)))
+                .min(Comparator.comparing((Task task) -> task.status() != TaskStatus.ACTIVE)
+                        .thenComparing(task -> task.claude() == null))
+                .orElse(null);
     }
 
     /// The terminal pane's "Show diff" button: resolves the mirrored window
@@ -4991,9 +4994,9 @@ public class Main extends Application {
         String cwd = null;
         String commit = null;
         String checkout = null;
-        Task task = windowTask(repository, remote, window);
-        if (task != null) {
-            Task.ClaudeConfig claude = task.claude();
+        Task task = windowTask(repository.entries(), remote, window);
+        Task.ClaudeConfig claude = task == null ? null : task.claude();
+        if (task != null && claude != null) {
             cwd = claude.workspace() != null ? claude.workspace() : claude.cwd();
             commit = claude.commit();
             checkout = groupMainCheckout(files, taskGroup(task));
@@ -5768,24 +5771,20 @@ public class Main extends Application {
 
     /// Moves the list to the task owning the window the **mirror says it is
     /// showing** — the terminal's "Select the mirrored task"
-    /// (`dsn~terminal-mirrored-task~1`). Landing on the task that is already
+    /// (`dsn~terminal-mirrored-task~2`). Landing on the task that is already
     /// selected is the answer "the terminal is not lying"; landing elsewhere
     /// names the task whose session is really on screen.
-    // [impl->dsn~terminal-mirrored-task~1]
+    // [impl->dsn~terminal-mirrored-task~2]
     private void selectWindowTask(TaskRepository repository, String remote, String window) {
         MainWindow main = this.window;
         if (main == null) {
             return;
         }
-        for (TaskEntry entry : repository.entries()) {
-            if (entry instanceof TaskEntry.Loaded loaded
-                    && loaded.task().tmux() != null
-                    && remote.equals(TmuxHost.of(loaded.task()))
-                    && window.equals(loaded.task().tmux().window())) {
-                main.statusBar().message("The terminal shows " + loaded.task().title() + ".");
-                main.selectTask(loaded.task().id());
-                return;
-            }
+        Task task = windowTask(repository.entries(), remote, window);
+        if (task != null) {
+            main.statusBar().message("The terminal shows " + task.title() + ".");
+            main.selectTask(task.id());
+            return;
         }
         main.statusBar().message("Window %s on %s belongs to no task — \"Sync tmux windows…\" "
                 .formatted(window, remote) + "imports it.");

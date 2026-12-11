@@ -16,6 +16,10 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 - The *What's new* window of `just run`, `just run-debug` and `just loop` shows the ContextSwitcher icon instead of the generic Java one.
 
+### Fixed
+
+- The *Conversation* lane shows the chat of the task in the terminal instead of *No messages in the transcript yet* when a suspended task's file still names the same tmux window, as happens after a restart of the tmux server; copying replies, the diff window and *Select the mirrored task* are no longer misled either.
+
 ## [2026-12-10] - 2026-12-10
 
 ### Added

@@ -15,7 +15,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 // [utest->dsn~terminal-clear-input~3]
 // [utest->dsn~ssh-command-runner~8]
 // [utest->dsn~terminal-local-mirror~2]
-// [utest->dsn~terminal-mirrored-task~1]
+// [utest->dsn~terminal-mirrored-task~2]
 class TmuxMirrorCommandsTest {
 
     private static final Task.TmuxConfig TMUX = new Task.TmuxConfig("0", "@5");
