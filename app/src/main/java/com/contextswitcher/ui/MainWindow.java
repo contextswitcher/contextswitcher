@@ -5943,6 +5943,45 @@ public class MainWindow {
         return urls;
     }
 
+    /// Starts a new task from a queued message of `staleSource`: same
+    /// category, same session host, same agent, and the directory the source
+    /// works in — its `@cs_workspace`, else its session's cwd, else its first
+    /// directory — with `message` as the description, as if typed into *Add
+    /// task*. No worktree bootstrap: the directory is the point. A source
+    /// without any directory falls back to the category's, bootstrap included.
+    // [impl->dsn~message-queue-spawn~1]
+    public void spawnTask(Task staleSource, String message) {
+        Task source = freshTask(staleSource);
+        String group = groupOf(source.id());
+        GroupConfig defaults = groupDefaults(group);
+        Task.ClaudeConfig claude = source.claude();
+        String own = claude != null && claude.workspace() != null && !claude.workspace().isBlank()
+                ? claude.workspace()
+                : claude != null && !claude.cwd().isBlank() ? claude.cwd()
+                : source.folders().isEmpty() ? null : source.folders().getFirst();
+        String dir = own != null ? own : defaults.resolveWorkdir();
+        String remote = source.remote() != null ? source.remote() : defaults.remote();
+        Agent agent = source.agent(defaults);
+        ClaudeMode last = lastMode();
+        ClaudeMode mode = new ClaudeMode(last.model(), last.effort(),
+                agent == defaults.agentOrDefault() ? null : agent);
+        if (remote != null) {
+            onCreateLiveTask.create(message, remote, dir, own != null ? null : defaults.repo(),
+                    own == null && defaults.bootstrapWorktree(), group, mode, null, false,
+                    UnaryOperator.identity());
+        } else if (dir != null) {
+            String taskId = createTitleTask(message, group, null, false, UnaryOperator.identity(), dir);
+            if (taskId != null) {
+                onStartLocalClaude.start(taskId, dir, message, mode);
+            }
+        } else {
+            String taskId = createTitleTask(message, group);
+            if (taskId != null) {
+                unsentDescriptions.put(taskId, message);
+            }
+        }
+    }
+
     /// What *Create task* does for the page `url` ([QuickTask#plan]); `ghq`:
     /// whether this machine has it.
     // [impl->dsn~browser-quick-task~2]
