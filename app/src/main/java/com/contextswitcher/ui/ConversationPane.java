@@ -23,11 +23,14 @@ import javafx.application.Platform;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.IndexedCell;
 import javafx.scene.control.Label;
+import javafx.scene.control.Tooltip;
 import javafx.scene.control.skin.VirtualFlow;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.ScrollEvent;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
@@ -142,6 +145,9 @@ final class ConversationPane {
         });
         chat.setLinkHandler(this::link);
         chat.getMessageActions().add(new MessageAction("Reply", message -> composer.accept(ClaudeConversation.quote(message.text()))));
+        // [impl->dsn~conversation-jump-to-message~1]
+        chat.getMessageActions().add(jumpAction("Jump to previous", "↑", -1));
+        chat.getMessageActions().add(jumpAction("Jump to next", "↓", 1));
         hint.getStyleClass().add(Styles.TEXT_MUTED);
         hint.setMouseTransparent(true);
         Button refresh = new Button("Refresh");
@@ -153,7 +159,11 @@ final class ConversationPane {
         jump.setId("conversation-jump-to-bottom");
         jump.getStyleClass().addAll(Styles.SMALL, Styles.FLAT);
         jump.setOnAction(event -> jumpToBottom());
-        HBox bar = new HBox(jump, refresh);
+        // [impl->dsn~conversation-jump-to-message~1]
+        Button previous = jumpButton("Jump to previous", "conversation-jump-to-previous", -1);
+        Button next = jumpButton("Jump to next", "conversation-jump-to-next", 1);
+        // Wraps in a narrow lane rather than cutting the labels.
+        FlowPane bar = new FlowPane(previous, next, jump, refresh);
         bar.setAlignment(Pos.CENTER_RIGHT);
         StackPane body = new StackPane(chat, hint);
         VBox.setVgrow(body, Priority.ALWAYS);
@@ -244,6 +254,71 @@ final class ConversationPane {
         if (chat.lookup(".virtual-flow") instanceof VirtualFlow<?> flow) {
             flow.setPosition(1);
         }
+    }
+
+    /// A button for the jump from where the chat is scrolled to.
+    private Button jumpButton(String text, String id, int step) {
+        Button button = new Button(text);
+        button.setId(id);
+        button.getStyleClass().addAll(Styles.SMALL, Styles.FLAT);
+        button.setTooltip(new Tooltip(step < 0 ? "Your previous message" : "Your next message"));
+        button.setOnAction(event -> jump(step));
+        return button;
+    }
+
+    /// The same jump beside each of the user's bubbles, from that message.
+    private MessageAction jumpAction(String text, String arrow, int step) {
+        MessageAction action = new MessageAction(text, ConversationPane::fromUser, message -> {
+            // By identity: the same text may have been sent twice.
+            for (int i = 0; i < chat.getMessages().size(); i++) {
+                if (chat.getMessages().get(i) == message) {
+                    jumpTo(i + step, step);
+                    return;
+                }
+            }
+        });
+        action.setGraphic(() -> new Label(arrow));
+        return action;
+    }
+
+    /// Scrolls to the user's message before (`step` -1) or after (1) the top of the view.
+    // [impl->dsn~conversation-jump-to-message~1]
+    private void jump(int step) {
+        if (!(chat.lookup(".virtual-flow") instanceof VirtualFlow<?> flow) || flow.getFirstVisibleCell() == null) {
+            return;
+        }
+        IndexedCell<?> top = flow.getFirstVisibleCell();
+        int index = top.getIndex();
+        double y = top.getLayoutY();
+        if (y + top.getHeight() <= 1) {
+            // Only a rounding error of it is left in view.
+            index++;
+            y = 0;
+        }
+        // A message whose start is scrolled out of view is itself the previous one.
+        jumpTo(step > 0 ? index + 1 : y < -1 ? index : index - 1, step);
+    }
+
+    /// Puts the first message of the user's from `index` on in direction `step` at the top of the
+    /// view; without one, the start or the end of the chat.
+    private void jumpTo(int index, int step) {
+        if (!(chat.lookup(".virtual-flow") instanceof VirtualFlow<?> flow)) {
+            return;
+        }
+        List<ChatMessage> messages = chat.getMessages();
+        int target = index;
+        while (target >= 0 && target < messages.size() && !fromUser(messages.get(target))) {
+            target += step;
+        }
+        if (target >= messages.size()) {
+            jumpToBottom();
+        } else {
+            flow.scrollToTop(Math.max(0, target));
+        }
+    }
+
+    private static boolean fromUser(ChatMessage message) {
+        return message.direction() == ChatMessage.Direction.OUTGOING;
     }
 
     /// Shows Claude's spinner line and tip as the screen has them now, or

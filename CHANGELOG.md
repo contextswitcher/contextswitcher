@@ -12,6 +12,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 - A first plugin for the Elgato Stream Deck (Windows): a key shows the selected task, and pressing it brings ContextSwitcher to the front.
 - In the settings, *Tasks directory* and *todo.txt file* have a browse button.
+- The *Conversation* lane has *Jump to previous* and *Jump to next* buttons, which go from one message of yours to the other; ↑ and ↓ beside your bubbles do the same.
 
 ### Changed
 

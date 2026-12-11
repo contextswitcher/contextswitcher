@@ -231,6 +231,63 @@ class ConversationPaneUiTest {
         assertThat(position).containsExactly(0, 1);
     }
 
+    // [utest->dsn~conversation-jump-to-message~1]
+    @Test
+    void previousAndNextJumpBetweenTheUsersMessages() throws Exception {
+        ChatPane chat = (ChatPane) scene.lookup(".chat-pane");
+        String wall = "A paragraph.\n\n".repeat(40);
+        // You, Claude, Claude, You, Claude, Claude, You, Claude, Claude
+        onFx(() -> chat.getMessages().setAll(java.util.stream.IntStream.range(0, 9)
+                .mapToObj(i -> i % 3 == 0
+                        ? new ChatMessage(ConversationPane.YOU, "question " + i, Instant.EPOCH, ChatMessage.Direction.OUTGOING)
+                        : new ChatMessage(ConversationPane.CLAUDE, wall + i, Instant.EPOCH, ChatMessage.Direction.INCOMING))
+                .toList()));
+        Thread.sleep(500);
+
+        assertThat(topAfter("#conversation-jump-to-previous")).isEqualTo(6);
+        assertThat(topAfter("#conversation-jump-to-previous")).isEqualTo(3);
+        assertThat(topAfter("#conversation-jump-to-previous")).isZero();
+        assertThat(topAfter("#conversation-jump-to-previous")).isZero();
+        assertThat(topAfter("#conversation-jump-to-next")).isEqualTo(3);
+
+        // Inside the wall of text: previous is the message it answers, next the one after it.
+        onFx(() -> flow().scrollPixels(400));
+        Thread.sleep(200);
+        assertThat(topAfter("#conversation-jump-to-previous")).isEqualTo(3);
+        onFx(() -> flow().scrollPixels(400));
+        Thread.sleep(200);
+        assertThat(topAfter("#conversation-jump-to-next")).isEqualTo(6);
+
+        // The last message of one's own: on to the end.
+        topAfter("#conversation-jump-to-next");
+        double[] position = new double[1];
+        onFx(() -> position[0] = flow().getPosition());
+        assertThat(position[0]).isEqualTo(1);
+
+        // The arrows beside a bubble of one's own, from that message; Claude's have none.
+        var up = chat.getMessageActions().get(1);
+        assertThat(up.getAppliesTo().test(chat.getMessages().get(3))).isTrue();
+        assertThat(up.getAppliesTo().test(chat.getMessages().get(4))).isFalse();
+        onFx(() -> up.getOnAction().accept(chat.getMessages().get(6)));
+        Thread.sleep(200);
+        int[] top = new int[1];
+        onFx(() -> top[0] = flow().getFirstVisibleCell().getIndex());
+        assertThat(top[0]).isEqualTo(3);
+    }
+
+    private static javafx.scene.control.skin.VirtualFlow<?> flow() {
+        return (javafx.scene.control.skin.VirtualFlow<?>) scene.lookup(".chat-pane").lookup(".virtual-flow");
+    }
+
+    /// The index of the message at the top of the view once the button did its work.
+    private static int topAfter(String button) throws InterruptedException {
+        onFx(() -> ((javafx.scene.control.Button) scene.lookup(button)).fire());
+        Thread.sleep(200);
+        int[] top = new int[1];
+        onFx(() -> top[0] = flow().getFirstVisibleCell().getIndex());
+        return top[0];
+    }
+
     // [utest->dsn~conversation-shell-fold~1]
     @Test
     void aShellOnlyBubbleShowsOneLineUntilItsEllipsisIsClicked() throws Exception {
