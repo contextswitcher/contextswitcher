@@ -4195,12 +4195,14 @@ Covers:
 Needs: impl, utest
 
 ### Stream Deck keys of the tasks before
-`dsn~stream-deck-previous-keys~2`
+`dsn~stream-deck-previous-keys~3`
 
 `MainWindow` keeps the tasks shown, most recent first (each once, at most 30), and hands them to the extension server without the one in view whenever that changes.
 The *Previous task* keys on view, in reading order, show them in turn: the first the task shown before the one in view, the second the one before that, and so on (Oliver, 2026-12-11: four in a row, "the stack" of the last tasks).
 Each shows the task's title on the face of its dot as *Switch to* does (`dsn~stream-deck-switch-key~2`), skipping tasks that are done or gone and tasks a *Switch to* key already goes to, on view or on a page seen before (Oliver, 2026-12-11: those have their own key); a key beyond the list is grey and empty, and its press shows the Stream Deck's alert.
 A press switches to the task as *Switch to* does, so the task in view moves to the first key.
+The switch comes when the key is released (`keyUp`): held for two seconds (`StreamDeck.LONG_PRESS`), the key instead puts its task on a free *Switch to* key as *Put on the Stream Deck* does (`dsn~stream-deck-slots~2`) and shows the Stream Deck's check mark, or its alert when the task only waits for a free key; the release then does nothing (Oliver, 2026-12-11: "bei long press von previous task diesen in das nächste freie switch to übernehmen", two seconds so that it does not happen by mistake).
+The Stream Deck reports only `keyDown` and `keyUp`, so the plugin times the hold itself.
 
 Tags: windows
 

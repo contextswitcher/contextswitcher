@@ -25,7 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 // [utest->dsn~stream-deck-switch-key~2]
 // [utest->dsn~stream-deck-notes-key~1]
 // [utest->dsn~stream-deck-slots~2]
-// [utest->dsn~stream-deck-previous-keys~2]
+// [utest->dsn~stream-deck-previous-keys~3]
 class StreamDeckTest {
 
     private final BlockingQueue<String> links = new LinkedBlockingQueue<>();
@@ -290,6 +290,7 @@ class StreamDeckTest {
                 .anyMatch(m -> m.contains("setTitle") && m.contains("\"second\"") && m.contains("Task A"));
 
         deck.send("keyDown", "previous", "second", "{}");
+        deck.send("keyUp", "previous", "second", "{}");
         assertThat(presses.poll(5, TimeUnit.SECONDS)).isEqualTo("task:a");
 
         // Task B gets its own Switch to key: the row moves up past it.
@@ -300,6 +301,33 @@ class StreamDeckTest {
         }
         assertThat(sent).anyMatch(m -> m.contains("setTitle") && m.contains("\"first\"") && m.contains("Task A"))
                 .anyMatch(m -> m.contains("setTitle") && m.contains("\"second\"") && m.contains("\"title\":\"\""));
+    }
+
+    @Test
+    void holdingAPreviousKeyPutsItsTaskOnAFreeKeyWithoutSwitching() throws Exception {
+        BlockingQueue<String> presses = new LinkedBlockingQueue<>();
+        app.setStreamDeckPressHandler(presses::add);
+        app.showTargets(List.of(StreamDeckTarget.task("a", "Task A", "c", null)));
+        app.showPrevious(List.of("task:a"));
+        new Plugin().handOver("secret");
+        next();
+        deck.send("willAppear", "previous", "back", "{\"coordinates\":{\"row\":0,\"column\":0}}");
+        next();
+        next();
+        deck.send("willAppear", "switch", "free", "{\"settings\":{},\"coordinates\":{\"row\":1,\"column\":0}}");
+        for (int i = 0; i < 4; i++) {
+            next();
+        }
+
+        deck.send("keyDown", "previous", "back", "{}");
+        java.util.List<String> sent = new java.util.ArrayList<>();
+        for (int i = 0; i < 6; i++) {
+            sent.add(next());
+        }
+        assertThat(sent).anyMatch(m -> m.contains("setSettings") && m.contains("\"free\"") && m.contains("task:a"))
+                .anyMatch(m -> m.contains("showOk") && m.contains("\"back\""));
+        deck.send("keyUp", "previous", "back", "{}");
+        assertThat(presses.poll(500, TimeUnit.MILLISECONDS)).isNull();
     }
 
     @Test

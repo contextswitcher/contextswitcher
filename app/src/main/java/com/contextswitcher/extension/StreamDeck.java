@@ -88,6 +88,19 @@ final class StreamDeck extends WebSocketClient {
     // [impl->dsn~stream-deck-slots~2]
     private final List<String> waiting = new java.util.concurrent.CopyOnWriteArrayList<>();
 
+    /// How long a *Previous task* key is held to put its task on a free
+    /// *Switch to* key rather than switch to it (Oliver, 2026-12-11: two
+    /// seconds, "nicht, dass es versehentlich passiert").
+    // [impl->dsn~stream-deck-previous-keys~3]
+    static final java.time.Duration LONG_PRESS = java.time.Duration.ofSeconds(2);
+
+    /// A *Previous task* key held down: the task it showed then, and
+    /// whether the press is spent (put after [#LONG_PRESS], or released).
+    private record Hold(@Nullable String target, java.util.concurrent.atomic.AtomicBoolean spent) {
+    }
+
+    private final Map<String, Hold> holds = new ConcurrentHashMap<>();
+
     /// Where [#putOnFreeKey] put a target.
     enum Placement { IN_VIEW, OTHER_PAGE, WAITING }
     private volatile String taskId;
@@ -117,7 +130,7 @@ final class StreamDeck extends WebSocketClient {
         });
     }
 
-    // [impl->dsn~stream-deck-previous-keys~2]
+    // [impl->dsn~stream-deck-previous-keys~3]
     void showPrevious(List<String> fresh) {
         previous = fresh;
         renderPrevious();
@@ -194,7 +207,18 @@ final class StreamDeck extends WebSocketClient {
                     elsewhere.put(context, gone);
                 }
             }
-            case "keyDown" -> press(context, action);
+            case "keyDown" -> {
+                if (action.equals(PREVIOUS_ACTION)) {
+                    hold(context);
+                } else {
+                    press(context, action);
+                }
+            }
+            case "keyUp" -> {
+                if (action.equals(PREVIOUS_ACTION)) {
+                    release(context);
+                }
+            }
             case "sendToPlugin" -> sendTargets(context, action);
             default -> {
                 // Not of interest.
@@ -274,18 +298,46 @@ final class StreamDeck extends WebSocketClient {
         renderPrevious();
     }
 
+    /// A *Previous task* key goes down: held for [#LONG_PRESS], its task
+    /// goes on a free *Switch to* key; released before, [#release] switches.
+    // [impl->dsn~stream-deck-previous-keys~3]
+    private void hold(String context) {
+        Hold hold = new Hold(previousFor(context), new java.util.concurrent.atomic.AtomicBoolean());
+        holds.put(context, hold);
+        java.util.concurrent.CompletableFuture.delayedExecutor(LONG_PRESS.toMillis(),
+                java.util.concurrent.TimeUnit.MILLISECONDS).execute(() -> {
+                    if (hold.spent().getAndSet(true)) {
+                        return;
+                    }
+                    holds.remove(context, hold);
+                    if (hold.target() == null) {
+                        sendQuietly(event("showAlert", context));
+                        return;
+                    }
+                    Placement placement = putOnFreeKey(hold.target());
+                    Logger.info("Stream Deck: held Previous task put {} {}", hold.target(), placement);
+                    // Waiting for a free key to come into view: nothing to see yet.
+                    sendQuietly(event(placement == Placement.WAITING ? "showAlert" : "showOk", context));
+                });
+    }
+
+    // [impl->dsn~stream-deck-previous-keys~3]
+    private void release(String context) {
+        Hold hold = holds.remove(context);
+        if (hold == null || hold.spent().getAndSet(true)) {
+            return;
+        }
+        if (hold.target() == null) {
+            sendQuietly(event("showAlert", context));
+        } else {
+            onPress.accept(hold.target());
+        }
+    }
+
     private void press(String context, String action) {
         switch (action) {
             case TASK_ACTION -> onPress.accept(PRESS_CURRENT);
             case NOTES_ACTION -> onPress.accept(PRESS_NOTES);
-            case PREVIOUS_ACTION -> {
-                String target = previousFor(context);
-                if (target == null) {
-                    sendQuietly(event("showAlert", context));
-                } else {
-                    onPress.accept(target);
-                }
-            }
             case SWITCH_ACTION -> {
                 Key key = keys.get(context);
                 if (key == null || find(key.target()) == null) {
@@ -334,7 +386,7 @@ final class StreamDeck extends WebSocketClient {
 
     /// The *Previous task* keys in reading order each show the next task
     /// back: the first the one before the task in view.
-    // [impl->dsn~stream-deck-previous-keys~2]
+    // [impl->dsn~stream-deck-previous-keys~3]
     private void renderPrevious() {
         keys.forEach((context, key) -> {
             if (key.action().equals(PREVIOUS_ACTION)) {
@@ -345,13 +397,13 @@ final class StreamDeck extends WebSocketClient {
 
     /// The target the *Previous task* key `context` goes to: by its place
     /// among those keys, the task that many steps back that still exists.
-    // [impl->dsn~stream-deck-previous-keys~2]
+    // [impl->dsn~stream-deck-previous-keys~3]
     private @Nullable String previousFor(String context) {
         List<String> row = keys.entrySet().stream()
                 .filter(entry -> entry.getValue().action().equals(PREVIOUS_ACTION))
                 .sorted(READING_ORDER).map(Map.Entry::getKey).toList();
         // A task a Switch to key already goes to, on view or on a page seen
-        // before, has its own key. [impl->dsn~stream-deck-previous-keys~2]
+        // before, has its own key. [impl->dsn~stream-deck-previous-keys~3]
         List<String> back = previous.stream()
                 .filter(key -> find(key) != null && holding(keys, key).findAny().isEmpty()
                         && snapshot().stream().noneMatch(entry -> entry.getValue().target().equals(key)))

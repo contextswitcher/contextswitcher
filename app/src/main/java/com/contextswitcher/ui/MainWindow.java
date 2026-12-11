@@ -8665,17 +8665,17 @@ public class MainWindow {
 
     /// The tasks shown, most recent first, the one in view included; for the
     /// Stream Deck's *Previous task* keys.
-    // [impl->dsn~stream-deck-previous-keys~2]
+    // [impl->dsn~stream-deck-previous-keys~3]
     private final java.util.LinkedList<String> shownTasks = new java.util.LinkedList<>();
     private Consumer<List<String>> onPrevious = previous -> { };
 
-    // [impl->dsn~stream-deck-previous-keys~2]
+    // [impl->dsn~stream-deck-previous-keys~3]
     public void setOnPrevious(Consumer<List<String>> handler) {
         onPrevious = handler;
         publishPrevious();
     }
 
-    // [impl->dsn~stream-deck-previous-keys~2]
+    // [impl->dsn~stream-deck-previous-keys~3]
     private void publishPrevious() {
         Task shown = previewedTask;
         onPrevious.accept(shownTasks.stream()
@@ -8686,7 +8686,7 @@ public class MainWindow {
 
     private void refreshDock() {
         Task shown = previewedTask;
-        // [impl->dsn~stream-deck-previous-keys~2]
+        // [impl->dsn~stream-deck-previous-keys~3]
         if (shown == null || shownTasks.isEmpty() || !shownTasks.getFirst().equals(shown.id())) {
             if (shown != null) {
                 shownTasks.remove(shown.id());

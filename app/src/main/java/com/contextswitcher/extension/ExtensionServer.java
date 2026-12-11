@@ -216,7 +216,7 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
 
     /// The tasks shown before the one in view, most recent first, as
     /// [StreamDeckTarget#key]s, for the *Previous task* keys.
-    // [impl->dsn~stream-deck-previous-keys~2]
+    // [impl->dsn~stream-deck-previous-keys~3]
     public void showPrevious(List<String> previous) {
         if (!previous.equals(streamDeckPrevious)) {
             streamDeckPrevious = List.copyOf(previous);
