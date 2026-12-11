@@ -19,7 +19,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 - The docked window has a filter field below *In no task*: typing narrows the open tabs and windows to those that match, hiding the applications and browser windows left empty.
 - A first plugin for the Elgato Stream Deck (Windows): a key shows the selected task in the colour of its status dot, and pressing it brings ContextSwitcher to the front, ready to type into the queue, or into the notes if you were writing there last.
   Further keys switch to a task or category picked in the key's settings, coloured like the task's dot, or bring up the notes; a switch key of the task already in view only brings up the queue, and a task switch from the Stream Deck goes to the category's desktop first.
-  *Previous task* keys show the last tasks you had, one per key, to switch back with a press; held for two seconds, one puts its task on a free switch key instead.
+  *Previous task* keys show the last tasks you had, one per key and kept across restarts, to switch back with a press; held for two seconds, one puts its task on a free switch key instead.
   *Put on the Stream Deck* in the menu of a task or category puts it on the first free switch key.
 - In the settings, *Tasks directory* and *todo.txt file* have a browse button.
 - A bar above the task list tells when Claude reports no status on a host because the status hooks are missing there; its *Set up…* opens the setup wizard for that host.

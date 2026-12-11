@@ -91,7 +91,7 @@ final class StreamDeck extends WebSocketClient {
     /// How long a *Previous task* key is held to put its task on a free
     /// *Switch to* key rather than switch to it (Oliver, 2026-12-11: two
     /// seconds, "nicht, dass es versehentlich passiert").
-    // [impl->dsn~stream-deck-previous-keys~3]
+    // [impl->dsn~stream-deck-previous-keys~4]
     static final java.time.Duration LONG_PRESS = java.time.Duration.ofSeconds(2);
 
     /// A *Previous task* key held down: the task it showed then, and
@@ -130,7 +130,7 @@ final class StreamDeck extends WebSocketClient {
         });
     }
 
-    // [impl->dsn~stream-deck-previous-keys~3]
+    // [impl->dsn~stream-deck-previous-keys~4]
     void showPrevious(List<String> fresh) {
         previous = fresh;
         renderPrevious();
@@ -192,10 +192,6 @@ final class StreamDeck extends WebSocketClient {
                     renderPrevious();
                 } else {
                     render(context, key);
-                    if (action.equals(SWITCH_ACTION)) {
-                        // A task on a Switch to key leaves the Previous task row.
-                        renderPrevious();
-                    }
                 }
             }
             case "willDisappear" -> {
@@ -295,12 +291,11 @@ final class StreamDeck extends WebSocketClient {
         keys.put(context, key);
         sendSettings(context, key.target());
         render(context, key);
-        renderPrevious();
     }
 
     /// A *Previous task* key goes down: held for [#LONG_PRESS], its task
     /// goes on a free *Switch to* key; released before, [#release] switches.
-    // [impl->dsn~stream-deck-previous-keys~3]
+    // [impl->dsn~stream-deck-previous-keys~4]
     private void hold(String context) {
         Hold hold = new Hold(previousFor(context), new java.util.concurrent.atomic.AtomicBoolean());
         holds.put(context, hold);
@@ -322,7 +317,7 @@ final class StreamDeck extends WebSocketClient {
                 });
     }
 
-    // [impl->dsn~stream-deck-previous-keys~3]
+    // [impl->dsn~stream-deck-previous-keys~4]
     private void release(String context) {
         Hold hold = holds.remove(context);
         if (hold == null || hold.spent().getAndSet(true)) {
@@ -387,7 +382,7 @@ final class StreamDeck extends WebSocketClient {
 
     /// The *Previous task* keys in reading order each show the next task
     /// back: the first the one before the task in view.
-    // [impl->dsn~stream-deck-previous-keys~3]
+    // [impl->dsn~stream-deck-previous-keys~4]
     private void renderPrevious() {
         keys.forEach((context, key) -> {
             if (key.action().equals(PREVIOUS_ACTION)) {
@@ -398,17 +393,12 @@ final class StreamDeck extends WebSocketClient {
 
     /// The target the *Previous task* key `context` goes to: by its place
     /// among those keys, the task that many steps back that still exists.
-    // [impl->dsn~stream-deck-previous-keys~3]
+    // [impl->dsn~stream-deck-previous-keys~4]
     private @Nullable String previousFor(String context) {
         List<String> row = keys.entrySet().stream()
                 .filter(entry -> entry.getValue().action().equals(PREVIOUS_ACTION))
                 .sorted(READING_ORDER).map(Map.Entry::getKey).toList();
-        // A task a Switch to key already goes to, on view or on a page seen
-        // before, has its own key. [impl->dsn~stream-deck-previous-keys~3]
-        List<String> back = previous.stream()
-                .filter(key -> find(key) != null && holding(keys, key).findAny().isEmpty()
-                        && snapshot().stream().noneMatch(entry -> entry.getValue().target().equals(key)))
-                .toList();
+        List<String> back = previous.stream().filter(key -> find(key) != null).toList();
         int place = row.indexOf(context);
         return place < 0 || place >= back.size() ? null : back.get(place);
     }

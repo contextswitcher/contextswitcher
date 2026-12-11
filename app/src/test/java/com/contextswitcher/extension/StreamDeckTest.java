@@ -25,7 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 // [utest->dsn~stream-deck-switch-key~3]
 // [utest->dsn~stream-deck-notes-key~1]
 // [utest->dsn~stream-deck-slots~2]
-// [utest->dsn~stream-deck-previous-keys~3]
+// [utest->dsn~stream-deck-previous-keys~4]
 class StreamDeckTest {
 
     private final BlockingQueue<String> links = new LinkedBlockingQueue<>();
@@ -293,14 +293,6 @@ class StreamDeckTest {
         deck.send("keyUp", "previous", "second", "{}");
         assertThat(presses.poll(5, TimeUnit.SECONDS)).isEqualTo("task:a");
 
-        // Task B gets its own Switch to key: the row moves up past it.
-        deck.send("willAppear", "switch", "own", "{\"settings\":{\"target\":\"task:b\"}}");
-        sent.clear();
-        for (int i = 0; i < 6; i++) {
-            sent.add(next());
-        }
-        assertThat(sent).anyMatch(m -> m.contains("setTitle") && m.contains("\"first\"") && m.contains("Task A"))
-                .anyMatch(m -> m.contains("setTitle") && m.contains("\"second\"") && m.contains("\"title\":\"\""));
     }
 
     @Test
@@ -315,13 +307,12 @@ class StreamDeckTest {
         next();
         next();
         deck.send("willAppear", "switch", "free", "{\"settings\":{},\"coordinates\":{\"row\":1,\"column\":0}}");
-        for (int i = 0; i < 4; i++) {
-            next();
-        }
+        next();
+        next();
 
         deck.send("keyDown", "previous", "back", "{}");
         java.util.List<String> sent = new java.util.ArrayList<>();
-        for (int i = 0; i < 6; i++) {
+        for (int i = 0; i < 4; i++) {
             sent.add(next());
         }
         assertThat(sent).anyMatch(m -> m.contains("setSettings") && m.contains("\"free\"") && m.contains("task:a"))

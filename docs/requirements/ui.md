@@ -4197,11 +4197,12 @@ Covers:
 Needs: impl, utest
 
 ### Stream Deck keys of the tasks before
-`dsn~stream-deck-previous-keys~3`
+`dsn~stream-deck-previous-keys~4`
 
 `MainWindow` keeps the tasks shown, most recent first (each once, at most 30), and hands them to the extension server without the one in view whenever that changes.
+It keeps them in `recent-tasks.txt` in the configuration directory, one task id a line, written on every change, so the row is full again after a restart (Oliver, 2026-12-11: "session-übergreifend die last tasks merken").
 The *Previous task* keys on view, in reading order, show them in turn: the first the task shown before the one in view, the second the one before that, and so on (Oliver, 2026-12-11: four in a row, "the stack" of the last tasks).
-Each shows the task's title on the face of its dot as *Switch to* does (`dsn~stream-deck-switch-key~3`), skipping tasks that are done or gone and tasks a *Switch to* key already goes to, on view or on a page seen before (Oliver, 2026-12-11: those have their own key); a key beyond the list is grey and empty, and its press shows the Stream Deck's alert.
+Each shows the task's title on the face of its dot as *Switch to* does (`dsn~stream-deck-switch-key~3`), skipping tasks that are done or gone; a task with its own *Switch to* key stays in the row (Oliver, 2026-12-11, after trying it the other way: a key emptying on a click "ist seltsam", "lieber erstmal keep"); a key beyond the list is grey and empty, and its press shows the Stream Deck's alert.
 A press switches to the task as *Switch to* does, so the task in view moves to the first key.
 The switch comes when the key is released (`keyUp`): held for two seconds (`StreamDeck.LONG_PRESS`), the key instead puts its task on a free *Switch to* key as *Put on the Stream Deck* does (`dsn~stream-deck-slots~2`) shows the Stream Deck's check mark, also when the task only waits for a free key; it does not switch, and the release then does nothing (Oliver, 2026-12-11: "bei long press von previous task diesen in das nächste freie switch to übernehmen", two seconds so that it does not happen by mistake; "long press only the checkmark + add, NOT switch in addition").
 The Stream Deck reports only `keyDown` and `keyUp`, so the plugin times the hold itself.
