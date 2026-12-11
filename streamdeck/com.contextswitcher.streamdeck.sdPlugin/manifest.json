@@ -33,6 +33,14 @@
       "States": [{ "Image": "key", "TitleAlignment": "middle", "FontSize": 10 }]
     },
     {
+      "UUID": "com.contextswitcher.streamdeck.previous",
+      "Name": "Previous task",
+      "Icon": "previous",
+      "Tooltip": "The task shown before the one in view; the next such key the one before that, and so on",
+      "Controllers": ["Keypad"],
+      "States": [{ "Image": "key", "TitleAlignment": "middle", "FontSize": 10 }]
+    },
+    {
       "UUID": "com.contextswitcher.streamdeck.notes",
       "Name": "Notes",
       "Icon": "notes",

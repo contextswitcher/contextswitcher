@@ -107,6 +107,7 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
     private volatile @Nullable Consumer<String> streamDeckPressHandler;
     /// What *Switch to* keys can go to, for the Stream Deck.
     private volatile List<StreamDeckTarget> streamDeckTargets = List.of();
+    private volatile List<String> streamDeckPrevious = List.of();
 
     /// The title of the task in view, for the Stream Deck; empty for none.
     private volatile String taskTitle = "";
@@ -195,6 +196,7 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
                 handler.accept(DeepLink.SHOW_URL);
             }
         }, () -> conn.close(1000, "Stream Deck connection ended"));
+        deck.showPrevious(streamDeckPrevious);
         StreamDeck previous = streamDecks.put(conn, deck);
         if (previous != null) {
             previous.close();
@@ -212,34 +214,49 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
         }
     }
 
+    /// The tasks shown before the one in view, most recent first, as
+    /// [StreamDeckTarget#key]s, for the *Previous task* keys.
+    // [impl->dsn~stream-deck-previous-keys~1]
+    public void showPrevious(List<String> previous) {
+        if (!previous.equals(streamDeckPrevious)) {
+            streamDeckPrevious = List.copyOf(previous);
+            streamDecks.values().forEach(deck -> deck.showPrevious(streamDeckPrevious));
+        }
+    }
+
     /// Whether a Stream Deck is connected.
-    // [impl->dsn~stream-deck-slots~1]
+    // [impl->dsn~stream-deck-slots~2]
     public boolean streamDeckConnected() {
         return !streamDecks.isEmpty();
     }
 
     /// Whether a *Switch to* key on view goes to `target`.
-    // [impl->dsn~stream-deck-slots~1]
+    // [impl->dsn~stream-deck-slots~2]
     public boolean onStreamDeck(String target) {
         return streamDecks.values().stream().anyMatch(deck -> deck.shows(target));
     }
 
     /// Puts `target` on the first free *Switch to* key; a line for the status bar.
-    // [impl->dsn~stream-deck-slots~1]
+    // [impl->dsn~stream-deck-slots~2]
+    // [impl->dsn~stream-deck-slots~2]
     public String putOnStreamDeck(String target, String label) {
-        for (StreamDeck deck : streamDecks.values()) {
-            if (deck.putOnFreeKey(target)) {
-                return "\"" + label + "\" is on the Stream Deck";
-            }
+        StreamDeck deck = streamDecks.values().stream().findFirst().orElse(null);
+        if (deck == null) {
+            return "No Stream Deck connected";
         }
-        return "No free Switch to key on the Stream Deck's page in view: drag one there from the ContextSwitcher actions";
+        return switch (deck.putOnFreeKey(target)) {
+            case IN_VIEW -> "\"" + label + "\" is on the Stream Deck";
+            case OTHER_PAGE -> "\"" + label + "\" is on a free key on another page of the Stream Deck";
+            case WAITING -> "\"" + label + "\" goes on the next free Switch to key the Stream Deck shows:"
+                    + " turn the page, or drag one there";
+        };
     }
 
     /// Frees the *Switch to* keys going to `target`; a line for the status bar.
-    // [impl->dsn~stream-deck-slots~1]
+    // [impl->dsn~stream-deck-slots~2]
     public String takeOffStreamDeck(String target, String label) {
         int freed = streamDecks.values().stream().mapToInt(deck -> deck.takeOff(target)).sum();
-        return freed == 0 ? "\"" + label + "\" is not on the Stream Deck's page in view"
+        return freed == 0 ? "\"" + label + "\" is not on the Stream Deck"
                 : "\"" + label + "\" is off the Stream Deck";
     }
 
