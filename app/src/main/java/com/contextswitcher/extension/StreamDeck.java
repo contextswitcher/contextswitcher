@@ -25,7 +25,7 @@ import org.tinylog.Logger;
 /// settings, *Notes* has no face of its own. A press runs `onPress` with
 /// [#PRESS_CURRENT], [#PRESS_NOTES] or the picked target's key.
 // [impl->dsn~stream-deck-task-key~4]
-// [impl->dsn~stream-deck-switch-key~3]
+// [impl->dsn~stream-deck-switch-key~4]
 // [impl->dsn~stream-deck-notes-key~1]
 final class StreamDeck extends WebSocketClient {
 
@@ -96,7 +96,7 @@ final class StreamDeck extends WebSocketClient {
 
     /// A *Previous task* key held down: the task it showed then, and
     /// whether the press is spent (put after [#LONG_PRESS], or released).
-    private record Hold(@Nullable String target, Runnable shortPress,
+    private record Hold(@Nullable Runnable longPress, Runnable shortPress,
             java.util.concurrent.atomic.AtomicBoolean spent) {
     }
 
@@ -207,7 +207,7 @@ final class StreamDeck extends WebSocketClient {
             case "keyDown" -> {
                 if (action.equals(PREVIOUS_ACTION)) {
                     String target = previousFor(context);
-                    hold(context, target, () -> {
+                    hold(context, putting(context, target), () -> {
                         if (target == null) {
                             sendQuietly(event("showAlert", context));
                         } else {
@@ -216,8 +216,20 @@ final class StreamDeck extends WebSocketClient {
                     });
                 } else if (action.equals(TASK_ACTION)) {
                     // [impl->dsn~stream-deck-task-key~4]
-                    hold(context, taskId.isEmpty() ? null : StreamDeckTarget.TASK_PREFIX + taskId,
+                    hold(context, putting(context, taskId.isEmpty() ? null : StreamDeckTarget.TASK_PREFIX + taskId),
                             () -> onPress.accept(PRESS_CURRENT));
+                } else if (action.equals(SWITCH_ACTION)) {
+                    // Held, a Switch to key is free again (Oliver, 2026-12-11:
+                    // "long press auf -> entfernt es da einfach").
+                    // [impl->dsn~stream-deck-switch-key~4]
+                    Key key = keys.get(context);
+                    hold(context, key == null || key.target().isEmpty() ? null : () -> {
+                        Key now = keys.get(context);
+                        if (now != null) {
+                            setTarget(context, now.withTarget(""));
+                        }
+                        sendQuietly(event("showOk", context));
+                    }, () -> press(context, action));
                 } else {
                     press(context, action);
                 }
@@ -305,8 +317,23 @@ final class StreamDeck extends WebSocketClient {
     /// goes on a free *Switch to* key; released before, [#release] switches.
     // [impl->dsn~stream-deck-previous-keys~4]
     // [impl->dsn~stream-deck-task-key~4]
-    private void hold(String context, @Nullable String target, Runnable shortPress) {
-        Hold hold = new Hold(target, shortPress, new java.util.concurrent.atomic.AtomicBoolean());
+    /// What a held key that puts `target` on a free *Switch to* key does;
+    /// null without a target.
+    private @Nullable Runnable putting(String context, @Nullable String target) {
+        if (target == null) {
+            return null;
+        }
+        return () -> {
+            Placement placement = putOnFreeKey(target);
+            Logger.info("Stream Deck: held key put {} {}", target, placement);
+            // Put, or waiting for a free key to come into view: either way
+            // the task has its key now (no switch; Oliver, 2026-12-11).
+            sendQuietly(event("showOk", context));
+        };
+    }
+
+    private void hold(String context, @Nullable Runnable longPress, Runnable shortPress) {
+        Hold hold = new Hold(longPress, shortPress, new java.util.concurrent.atomic.AtomicBoolean());
         holds.put(context, hold);
         java.util.concurrent.CompletableFuture.delayedExecutor(LONG_PRESS.toMillis(),
                 java.util.concurrent.TimeUnit.MILLISECONDS).execute(() -> {
@@ -314,15 +341,11 @@ final class StreamDeck extends WebSocketClient {
                         return;
                     }
                     holds.remove(context, hold);
-                    if (hold.target() == null) {
+                    if (longPress == null) {
                         sendQuietly(event("showAlert", context));
-                        return;
+                    } else {
+                        longPress.run();
                     }
-                    Placement placement = putOnFreeKey(hold.target());
-                    Logger.info("Stream Deck: held key put {} {}", hold.target(), placement);
-                    // Put, or waiting for a free key to come into view: either
-                    // way the task has its key now (no switch; Oliver, 2026-12-11).
-                    sendQuietly(event("showOk", context));
                 });
     }
 

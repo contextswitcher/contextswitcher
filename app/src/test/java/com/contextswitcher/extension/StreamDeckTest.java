@@ -22,7 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /// The Stream Deck plugin's hand-over, against a stand-in for the Stream Deck
 /// software.
 // [utest->dsn~stream-deck-task-key~4]
-// [utest->dsn~stream-deck-switch-key~3]
+// [utest->dsn~stream-deck-switch-key~4]
 // [utest->dsn~stream-deck-notes-key~1]
 // [utest->dsn~stream-deck-slots~2]
 // [utest->dsn~stream-deck-previous-keys~4]
@@ -187,6 +187,7 @@ class StreamDeckTest {
         assertThat(next()).contains("setImage", "%23228833");
 
         deck.send("keyDown", "switch", "s1", "{}");
+        deck.send("keyUp", "switch", "s1", "{}");
         assertThat(presses.poll(5, TimeUnit.SECONDS)).isEqualTo("task:lecture/prog1");
         deck.send("keyDown", "notes", "n1", "{}");
         assertThat(presses.poll(5, TimeUnit.SECONDS)).isEqualTo("notes");
@@ -204,6 +205,7 @@ class StreamDeckTest {
         assertThat(next()).contains("setTitle", "Free");
         next();
         deck.send("keyDown", "switch", "s1", "{}");
+        deck.send("keyUp", "switch", "s1", "{}");
         assertThat(next()).contains("showAlert", "s1");
 
         deck.send("sendToPlugin", "switch", "s1", "{\"request\":\"targets\"}");
@@ -213,6 +215,7 @@ class StreamDeckTest {
         assertThat(next()).contains("setTitle", "lecture");
         next();
         deck.send("keyDown", "switch", "s1", "{}");
+        deck.send("keyUp", "switch", "s1", "{}");
         assertThat(presses.poll(5, TimeUnit.SECONDS)).isEqualTo("category:lecture");
     }
 
@@ -254,6 +257,7 @@ class StreamDeckTest {
         deck.send("willDisappear", "switch", "page2", "{}");
         // The page turned: a show alert to a key on view comes back only after it.
         deck.send("keyDown", "switch", "page2", "{}");
+        deck.send("keyUp", "switch", "page2", "{}");
         assertThat(next()).contains("showAlert", "page2");
         assertThat(app.putOnStreamDeck("category:one", "one")).contains("another page");
         assertThat(next()).contains("setSettings", "page2", "category:one");
@@ -340,6 +344,26 @@ class StreamDeckTest {
         next();
         assertThat(next()).contains("showOk", "k1");
         deck.key("keyUp");
+        assertThat(presses.poll(500, TimeUnit.MILLISECONDS)).isNull();
+    }
+
+    @Test
+    void holdingASwitchKeyFreesIt() throws Exception {
+        BlockingQueue<String> presses = new LinkedBlockingQueue<>();
+        app.setStreamDeckPressHandler(presses::add);
+        app.showTargets(List.of(StreamDeckTarget.category("lecture")));
+        new Plugin().handOver("secret");
+        next();
+        deck.send("willAppear", "switch", "s1", "{\"settings\":{\"target\":\"category:lecture\"}}");
+        next();
+        next();
+
+        deck.send("keyDown", "switch", "s1", "{}");
+        assertThat(next()).contains("setSettings", "s1", "\"target\":\"\"");
+        assertThat(next()).contains("setTitle", "s1", "Free");
+        next();
+        assertThat(next()).contains("showOk", "s1");
+        deck.send("keyUp", "switch", "s1", "{}");
         assertThat(presses.poll(500, TimeUnit.MILLISECONDS)).isNull();
     }
 
