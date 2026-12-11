@@ -159,6 +159,7 @@ import com.contextswitcher.ui.Alerts;
 import com.contextswitcher.ui.AnsiTextWindow;
 import com.contextswitcher.ui.CloseConfirmation;
 import com.contextswitcher.ui.MainWindow;
+import com.contextswitcher.ui.RecommendedTools;
 import com.contextswitcher.ui.SetupWizard;
 import com.contextswitcher.ui.WhatsNew;
 import com.contextswitcher.ui.QueuePane;
@@ -1086,7 +1087,9 @@ public class Main extends Application {
         window.setOnTaskRenamed(queuePane::taskRenamed);
         // [impl->dsn~start-claude-button~2]
         // [impl->dsn~setup-wizard~13]
-        window.setOnSetupWizard(this::rerunSetupWizard);
+        window.setOnSetupWizard(() -> rerunSetupWizard(null));
+        // [impl->dsn~missing-hooks-bar~1]
+        window.setOnSetUpHooks(this::rerunSetupWizard);
         // [impl->dsn~todo-txt-line~1]
         window.setTodoLines(todoTxt::linesFor);
         // [impl->dsn~task-field-form~9]
@@ -1343,7 +1346,15 @@ public class Main extends Application {
                     Platform.runLater(() -> window.updateSessionIds(owned));
                 },
                 // [impl->dsn~start-claude-button~2]
-                commands -> Platform.runLater(() -> window.updateWindowCommands(commands)),
+                commands -> {
+                    // [impl->dsn~missing-hooks-bar~1]
+                    for (String host : TmuxStatusPoller.silentClaudeHosts(commands, liveStatuses)) {
+                        if (hooksProbed.add(host)) {
+                            probeStatusHooks(ssh, host, window);
+                        }
+                    }
+                    Platform.runLater(() -> window.updateWindowCommands(commands));
+                },
                 // Last consumer of the tick, so the statuses it judges by are
                 // already in the window. [impl->dsn~auto-suspend-idle~2]
                 idle -> Platform.runLater(() -> {
@@ -3746,8 +3757,9 @@ public class Main extends Application {
     /// remotes are read fresh by every consumer, so a new one works at once;
     /// the refactoring badge's poller starts at startup only, so a newly
     /// installed RefactoringMiner is announced as needing a restart.
+    /// `sessionHost` is the host it starts from, null for the default one.
     // [impl->dsn~setup-wizard~13]
-    private void rerunSetupWizard() {
+    private void rerunSetupWizard(@Nullable String sessionHost) {
         MainWindow window = this.window;
         if (window == null) {
             return;
@@ -3761,12 +3773,19 @@ public class Main extends Application {
             String first = before.hosts().stream().filter(HostSettings::active)
                     .map(HostSettings::destination).findFirst()
                     .orElse(before.remotes().isEmpty() ? null : before.remotes().getFirst());
+            if (sessionHost != null) {
+                first = TmuxHost.isLocal(sessionHost) ? null : sessionHost;
+            }
             SetupWizard.Prefill prefill = new SetupWizard.Prefill(first,
                     window::configuredWorkspacesParent,
                     before.refactoringMinerHome(first),
                     window.hasCategories(), before.remotes(), window.activeDesktop(),
                     window.knownDesktops());
             SetupWizard.Result result = showSetupWizard(false, prefill, before).orElse(null);
+            // Its tools page may have installed the hooks, cancelled or not.
+            // [impl->dsn~missing-hooks-bar~1]
+            SshCommandRunner ssh = new HostCommandRunner(new ProcessSshRunner());
+            window.hostsMissingHooks().forEach(host -> probeStatusHooks(ssh, host, window));
             if (result == null) {
                 return;
             }
@@ -3781,6 +3800,24 @@ public class Main extends Application {
             Logger.warn("Setup wizard: cannot read settings.yaml: {}", e.getMessage());
             Alerts.plain(dialogOwner(), Alert.AlertType.ERROR, "Cannot read settings.yaml: " + e.getMessage()).show();
         }
+    }
+
+    /// The hosts already probed for the status hooks in this run.
+    // [impl->dsn~missing-hooks-bar~1]
+    private final Set<String> hooksProbed = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /// Looks whether `host` has the status hooks and shows or hides its bar;
+    /// a host that does not answer is asked again on a later tick.
+    // [impl->dsn~missing-hooks-bar~1]
+    private void probeStatusHooks(SshCommandRunner ssh, String host, MainWindow window) {
+        Thread.ofVirtual().start(() -> {
+            int exit = ssh.run(host, RecommendedTools.statusHookProbe()).exitCode();
+            if (exit >= 0 && exit <= 2) {
+                Platform.runLater(() -> window.setHooksMissing(host, exit != 0));
+            } else {
+                hooksProbed.remove(host);
+            }
+        });
     }
 
     /// The category the wizard's last page asked for, if any: from a

@@ -691,6 +691,19 @@ public class TmuxStatusPoller implements AutoCloseable {
         }
     }
 
+    /// The hosts with a window that runs Claude but publishes no status —
+    /// where the reporting hooks may be missing.
+    // [impl->dsn~missing-hooks-bar~1]
+    public static Set<String> silentClaudeHosts(Map<String, String> commands, Map<String, String> statuses) {
+        Set<String> silent = new HashSet<>();
+        commands.forEach((key, command) -> {
+            if ("claude".equals(command) && !statuses.containsKey(key)) {
+                silent.add(key.substring(0, key.lastIndexOf(' ')));
+            }
+        });
+        return silent;
+    }
+
     /// The map key identifying a window across hosts.
     public static String key(String host, String windowId) {
         return host + " " + windowId;
