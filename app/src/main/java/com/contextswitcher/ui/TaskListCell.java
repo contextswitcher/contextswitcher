@@ -455,6 +455,10 @@ public class TaskListCell extends ListCell<Object> {
     // [impl->dsn~switch-submenu~1]
     private final Function<Task, SwitchMenu.Targets> switchTargets;
     private final BiConsumer<Task, java.util.Set<String>> onSwitchOnly;
+    /// *Put on / Take off the Stream Deck* for a [com.contextswitcher.extension.StreamDeckTarget]
+    /// key; null while no Stream Deck is connected.
+    // [impl->dsn~stream-deck-slots~1]
+    private final Function<String, @Nullable MenuItem> streamDeckItem;
 
     public TaskListCell(Consumer<Task> onSwitch, Consumer<Task> onOpenInIntellij,
             Consumer<Task> onRename, Consumer<Task> onDelete,
@@ -497,7 +501,9 @@ public class TaskListCell extends ListCell<Object> {
             BiConsumer<String, Runnable> onSyncLocalSessions,
             Function<Task, List<TodoTxt.Line>> todoLines,
             Function<Task, SwitchMenu.Targets> switchTargets,
-            BiConsumer<Task, java.util.Set<String>> onSwitchOnly) {
+            BiConsumer<Task, java.util.Set<String>> onSwitchOnly,
+            Function<String, @Nullable MenuItem> streamDeckItem) {
+        this.streamDeckItem = streamDeckItem;
         this.todoLines = todoLines;
         this.switchTargets = switchTargets;
         this.onSwitchOnly = onSwitchOnly;
@@ -822,6 +828,11 @@ public class TaskListCell extends ListCell<Object> {
             Clipboard.getSystemClipboard().setContent(content);
         });
         menu.getItems().add(copyLink);
+        // [impl->dsn~stream-deck-slots~1]
+        MenuItem deck = streamDeckItem.apply(com.contextswitcher.extension.StreamDeckTarget.TASK_PREFIX + task.id());
+        if (deck != null) {
+            menu.getItems().add(deck);
+        }
 
         MenuItem rename = new MenuItem("Rename task… (F2)");
         rename.setOnAction(event -> onRename.accept(task));
@@ -966,6 +977,11 @@ public class TaskListCell extends ListCell<Object> {
             Clipboard.getSystemClipboard().setContent(content);
         });
         menu.getItems().add(copyLink);
+        // [impl->dsn~stream-deck-slots~1]
+        MenuItem deck = streamDeckItem.apply(com.contextswitcher.extension.StreamDeckTarget.CATEGORY_PREFIX + group);
+        if (deck != null) {
+            menu.getItems().add(deck);
+        }
         MenuItem config = new MenuItem(
                 hasGroupConfig.test(group) ? "Edit CS config…" : "Add CS config…");
         config.setOnAction(event -> onOpenGroupConfig.accept(group));

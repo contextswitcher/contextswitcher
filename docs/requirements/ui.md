@@ -4161,10 +4161,28 @@ Needs: impl, utest
 
 The action *Switch to* keeps its target in the key's settings, `task:<id>` or `category:<name>` (`StreamDeckTarget`).
 Its settings page (`switch.html`, the Stream Deck's property inspector) asks the plugin for the list with `sendToPlugin`; `StreamDeck` answers with `sendToPropertyInspector`: the categories, then every task not done, under its category.
+The page shows them in a list box of twelve rows under a search field that keeps the entries holding every typed word, in the title or the category: a drop-down's list opens across the whole screen in the Stream Deck software (Oliver, 2026-12-11: "hard to find something").
+A task's title on the key and in the list leaves out the `[image: <path>]` markers of a title taken from a first prompt (`MainWindow.keyLabel`).
 `MainWindow` hands that list over at every rebuild of the rows and every change of the running statuses; the extension server passes it on only when it changed.
-The key shows the target's title, broken into lines, on a face in the colour of the task's dot (the `-cs-*` colours of `main.css`), grey for a suspended task, dark blue for a category; *Pick in settings* without a target and *Gone* for one that no longer exists, whose press only shows the Stream Deck's alert.
+The key shows the target's title, broken into lines, on a face in the colour of the task's dot (the `-cs-*` colours of `main.css`), grey for a suspended task, dark blue for a category; *Free* without a target and *Gone* for one that no longer exists, whose press only shows the Stream Deck's alert.
 A press runs the target's switch deep link (`contextswitcher://switch/<id>`, `contextswitcher://switch-category/<name>`), as a click on that link in a note does; once the switch's actions are done (within 30 s), the keyboard goes where *Current task* puts it.
 A press on the task already in view, or on the category whose header is selected, switches nothing again and is a press of *Current task* (Oliver, 2026-12-11: a second press opened a second Windows Terminal tab).
+
+Tags: windows
+
+Covers:
+- req~stream-deck~2
+
+Needs: impl, utest
+
+### Putting a task or category on the Stream Deck
+`dsn~stream-deck-slots~1`
+
+The Stream Deck's interface lets a plugin change the keys it has, not lay out new ones; so a free *Switch to* key is a slot, and the task list fills it.
+The context menu of a task row and of a category header has *Put on the Stream Deck* while a Stream Deck is connected, and *Take off the Stream Deck* instead while a *Switch to* key on view goes there.
+*Put* gives the target to the first free *Switch to* key on view, in reading order (device, row, column of the key's `coordinates`), and stores it in that key's settings (`setSettings`), as a pick on the key's page would; with none free, the status bar says to drag one there.
+*Take off* frees every such key.
+Keys on a page not in view are not known to the plugin and are left alone.
 
 Tags: windows
 

@@ -212,6 +212,37 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
         }
     }
 
+    /// Whether a Stream Deck is connected.
+    // [impl->dsn~stream-deck-slots~1]
+    public boolean streamDeckConnected() {
+        return !streamDecks.isEmpty();
+    }
+
+    /// Whether a *Switch to* key on view goes to `target`.
+    // [impl->dsn~stream-deck-slots~1]
+    public boolean onStreamDeck(String target) {
+        return streamDecks.values().stream().anyMatch(deck -> deck.shows(target));
+    }
+
+    /// Puts `target` on the first free *Switch to* key; a line for the status bar.
+    // [impl->dsn~stream-deck-slots~1]
+    public String putOnStreamDeck(String target, String label) {
+        for (StreamDeck deck : streamDecks.values()) {
+            if (deck.putOnFreeKey(target)) {
+                return "\"" + label + "\" is on the Stream Deck";
+            }
+        }
+        return "No free Switch to key on the Stream Deck's page in view: drag one there from the ContextSwitcher actions";
+    }
+
+    /// Frees the *Switch to* keys going to `target`; a line for the status bar.
+    // [impl->dsn~stream-deck-slots~1]
+    public String takeOffStreamDeck(String target, String label) {
+        int freed = streamDecks.values().stream().mapToInt(deck -> deck.takeOff(target)).sum();
+        return freed == 0 ? "\"" + label + "\" is not on the Stream Deck's page in view"
+                : "\"" + label + "\" is off the Stream Deck";
+    }
+
     /// Runs on a press of a Stream Deck key, with what was pressed: empty for
     /// *Current task*, `notes` for *Notes*, else the [StreamDeckTarget#key]
     /// of a *Switch to* key. Without one, *Current task* is a `show` deep

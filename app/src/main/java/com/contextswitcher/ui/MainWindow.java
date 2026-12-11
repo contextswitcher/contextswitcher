@@ -1518,7 +1518,8 @@ public class MainWindow {
                 this::groupAutoQuery, this::openAutoSearch,
                 group -> openCategoryJump(false), this::scopeToCategory, this::groupPath, this::isCurrentGroup, this::syncGroupsMenu,
                 this::sessionStopped, this::syncLocalSessions, task -> todoLines.apply(task.id()),
-                task -> switchTargets.apply(freshTask(task)), (task, only) -> onSwitchOnly.accept(task, only)));
+                task -> switchTargets.apply(freshTask(task)), (task, only) -> onSwitchOnly.accept(task, only),
+                this::streamDeckItem));
         // A session started or ended flips its row's pause/play toggle.
         // [impl->dsn~task-row-hover-actions~7]
         // A started or exited owned session changes its row's dot, and the
@@ -9724,6 +9725,59 @@ public class MainWindow {
         Platform.runLater(notesEditor::requestFocus);
     }
 
+    /// The Stream Deck's *Switch to* keys as the task list's menus place
+    /// targets on them ([com.contextswitcher.extension.ExtensionServer]).
+    // [impl->dsn~stream-deck-slots~1]
+    public interface StreamDeckKeys {
+        boolean connected();
+
+        boolean shows(String target);
+
+        String put(String target, String label);
+
+        String takeOff(String target, String label);
+    }
+
+    private @Nullable StreamDeckKeys streamDeckKeys;
+
+    // [impl->dsn~stream-deck-slots~1]
+    public void setStreamDeckKeys(StreamDeckKeys keys) {
+        streamDeckKeys = keys;
+    }
+
+    /// *Put on the Stream Deck* or, when a key already goes there, *Take off
+    /// the Stream Deck*; null while no Stream Deck is connected.
+    // [impl->dsn~stream-deck-slots~1]
+    private @Nullable MenuItem streamDeckItem(String target) {
+        StreamDeckKeys keys = streamDeckKeys;
+        if (keys == null || !keys.connected()) {
+            return null;
+        }
+        String label = target.startsWith(com.contextswitcher.extension.StreamDeckTarget.TASK_PREFIX)
+                ? targetLabel(target) : target.substring(target.indexOf(':') + 1);
+        boolean on = keys.shows(target);
+        MenuItem item = new MenuItem(on ? "Take off the Stream Deck" : "Put on the Stream Deck");
+        item.setOnAction(event -> statusBar.message(on ? keys.takeOff(target, label) : keys.put(target, label)));
+        return item;
+    }
+
+    private String targetLabel(String target) {
+        String id = target.substring(com.contextswitcher.extension.StreamDeckTarget.TASK_PREFIX.length());
+        return entries.stream().filter(TaskEntry.Loaded.class::isInstance)
+                .map(entry -> ((TaskEntry.Loaded) entry).task())
+                .filter(task -> task.id().equals(id))
+                .map(task -> keyLabel(task.title()))
+                .findFirst().orElse(id);
+    }
+
+    /// A task title as a key shows it: without the `[image: <path>]`
+    /// markers a title taken from a first prompt starts with.
+    // [impl->dsn~stream-deck-switch-key~2]
+    static String keyLabel(String title) {
+        String text = title.replaceAll("\\[image: [^\\]]*\\]", " ").strip().replaceAll("\\s+", " ");
+        return text.isEmpty() ? title : text;
+    }
+
     /// Told what a Stream Deck *Switch to* key can go to whenever the list
     /// or a status may have changed.
     // [impl->dsn~stream-deck-switch-key~2]
@@ -9749,7 +9803,7 @@ public class MainWindow {
                 .sorted(Comparator.comparing((Task task) -> groupOf(task.id()))
                         .thenComparing(task -> task.title().toLowerCase(Locale.ROOT)))
                 .forEach(task -> targets.add(com.contextswitcher.extension.StreamDeckTarget.task(task.id(),
-                        task.title(), groupOf(task.id()).isEmpty() ? "Tasks" : groupOf(task.id()),
+                        keyLabel(task.title()), groupOf(task.id()).isEmpty() ? "Tasks" : groupOf(task.id()),
                         task.status() == TaskStatus.SUSPENDED ? "suspended" : dotStatusFor(task))));
         onTargets.accept(targets);
     }

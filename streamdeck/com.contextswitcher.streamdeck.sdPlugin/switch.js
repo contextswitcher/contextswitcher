@@ -1,12 +1,16 @@
-// The settings of a "Switch to" key: a list of ContextSwitcher's categories
-// and tasks, which ContextSwitcher (the plugin side) sends on request. The
-// pick is stored as the key's settings ("target": "task:<id>" or
-// "category:<name>"); ContextSwitcher reads it from there.
+// The settings of a "Switch to" key: ContextSwitcher's categories and tasks,
+// which ContextSwitcher (the plugin side) sends on request, narrowed by the
+// search field. The pick is stored as the key's settings ("target":
+// "task:<id>" or "category:<name>"); ContextSwitcher reads it from there.
+// A list box rather than a drop-down: the Stream Deck software opens a
+// drop-down's list across the whole screen.
 "use strict";
 let socket;
 let uuid;
 let action;
 let current = "";
+let all = [];
+const filter = document.getElementById("filter");
 const select = document.getElementById("target");
 
 // Called by the Stream Deck software.
@@ -24,30 +28,48 @@ function connectElgatoStreamDeckSocket(port, propertyInspectorUuid, registerEven
   socket.addEventListener("message", (message) => {
     const event = JSON.parse(message.data);
     if (event.event === "sendToPropertyInspector" && Array.isArray(event.payload?.targets)) {
-      show(event.payload.targets);
+      all = event.payload.targets;
+      show();
+    } else if (event.event === "didReceiveSettings") {
+      current = event.payload?.settings?.target ?? "";
+      show();
     }
   });
 }
 
-function show(targets) {
-  select.replaceChildren(new Option("Pick one …", ""));
+function show() {
+  const words = filter.value.toLowerCase().split(/\s+/).filter((word) => word);
+  const matches = (target) => words.every((word) =>
+    `${target.label} ${target.group}`.toLowerCase().includes(word));
+  select.replaceChildren();
   const groups = new Map();
-  for (const target of targets) {
+  for (const target of all.filter(matches)) {
     if (!groups.has(target.group)) {
       const group = document.createElement("optgroup");
       group.label = target.group;
       groups.set(target.group, group);
       select.append(group);
     }
-    groups.get(target.group).append(new Option(target.label, target.key));
+    const option = new Option(target.label, target.key);
+    option.title = target.label;
+    groups.get(target.group).append(option);
   }
-  if (current && !targets.some((target) => target.key === current)) {
+  if (current && !all.some((target) => target.key === current)) {
     select.append(new Option(`${current} (gone)`, current));
+  }
+  if (select.options.length === 0) {
+    const none = new Option(all.length ? "Nothing matches" : "Waiting for ContextSwitcher …", "");
+    none.disabled = true;
+    select.append(none);
   }
   select.value = current;
 }
 
+filter.addEventListener("input", show);
 select.addEventListener("change", () => {
+  if (!select.value) {
+    return;
+  }
   current = select.value;
   socket.send(JSON.stringify({ event: "setSettings", context: uuid, payload: { target: current } }));
 });

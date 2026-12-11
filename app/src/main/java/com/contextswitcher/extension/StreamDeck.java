@@ -53,10 +53,24 @@ final class StreamDeck extends WebSocketClient {
             "waiting", "#228833",
             "done", "#228833");
 
-    /// A key on view: which action, and for *Switch to* the target its
-    /// settings name.
-    private record Key(String action, String target) {
+    /// A key on view: which action, for *Switch to* the target its settings
+    /// name, and where it sits (device, row, column) — the reading order in
+    /// which [#putOnFreeKey] fills free keys.
+    private record Key(String action, String target, String device, int row, int column) {
+
+        Key withTarget(String other) {
+            return new Key(action, other, device, row, column);
+        }
+
+        boolean free() {
+            return action.equals(SWITCH_ACTION) && target.isEmpty();
+        }
     }
+
+    private static final java.util.Comparator<Map.Entry<String, Key>> READING_ORDER =
+            java.util.Comparator.comparing((Map.Entry<String, Key> entry) -> entry.getValue().device())
+                    .thenComparingInt(entry -> entry.getValue().row())
+                    .thenComparingInt(entry -> entry.getValue().column());
 
     private final ExtensionProtocol.StreamDeckHello hello;
     private final Consumer<String> onPress;
@@ -125,7 +139,10 @@ final class StreamDeck extends WebSocketClient {
         Logger.debug("Stream Deck: {} {}", name, action);
         switch (name) {
             case "willAppear", "didReceiveSettings" -> {
-                Key key = new Key(action, event.path("payload").path("settings").path("target").asText());
+                JsonNode payload = event.path("payload");
+                Key key = new Key(action, payload.path("settings").path("target").asText(),
+                        event.path("device").asText(), payload.path("coordinates").path("row").asInt(),
+                        payload.path("coordinates").path("column").asInt());
                 keys.put(context, key);
                 render(context, key);
             }
@@ -136,6 +153,42 @@ final class StreamDeck extends WebSocketClient {
                 // Not of interest.
             }
         }
+    }
+
+    /// Whether a *Switch to* key on view goes to `target`.
+    // [impl->dsn~stream-deck-slots~1]
+    boolean shows(String target) {
+        return keys.values().stream().anyMatch(key -> key.action().equals(SWITCH_ACTION)
+                && key.target().equals(target));
+    }
+
+    /// Puts `target` on the first free *Switch to* key on view, in reading
+    /// order, kept in that key's settings; false when there is none.
+    // [impl->dsn~stream-deck-slots~1]
+    boolean putOnFreeKey(String target) {
+        var free = keys.entrySet().stream().filter(entry -> entry.getValue().free())
+                .sorted(READING_ORDER).findFirst();
+        free.ifPresent(entry -> setTarget(entry.getKey(), entry.getValue().withTarget(target)));
+        return free.isPresent();
+    }
+
+    /// Frees every *Switch to* key on view that goes to `target`; how many.
+    // [impl->dsn~stream-deck-slots~1]
+    int takeOff(String target) {
+        var holding = keys.entrySet().stream()
+                .filter(entry -> entry.getValue().action().equals(SWITCH_ACTION)
+                        && entry.getValue().target().equals(target))
+                .toList();
+        holding.forEach(entry -> setTarget(entry.getKey(), entry.getValue().withTarget("")));
+        return holding.size();
+    }
+
+    private void setTarget(String context, Key key) {
+        keys.put(context, key);
+        ObjectNode message = event("setSettings", context);
+        message.putObject("payload").put("target", key.target());
+        sendQuietly(message);
+        render(context, key);
     }
 
     private void press(String context, String action) {
@@ -168,7 +221,7 @@ final class StreamDeck extends WebSocketClient {
             case SWITCH_ACTION -> {
                 StreamDeckTarget target = find(key.target());
                 sendTitle(context, target == null
-                        ? (key.target().isEmpty() ? "Pick in\nsettings" : "Gone")
+                        ? (key.target().isEmpty() ? "Free" : "Gone")
                         : wrapped(target.label()));
                 ObjectNode message = event("setImage", context);
                 message.putObject("payload").put("image", face(target));

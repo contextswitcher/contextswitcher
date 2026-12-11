@@ -24,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 // [utest->dsn~stream-deck-task-key~3]
 // [utest->dsn~stream-deck-switch-key~2]
 // [utest->dsn~stream-deck-notes-key~1]
+// [utest->dsn~stream-deck-slots~1]
 class StreamDeckTest {
 
     private final BlockingQueue<String> links = new LinkedBlockingQueue<>();
@@ -198,7 +199,7 @@ class StreamDeckTest {
         next();
 
         deck.send("willAppear", "switch", "s1", "{\"settings\":{}}");
-        assertThat(next()).contains("setTitle", "Pick in");
+        assertThat(next()).contains("setTitle", "Free");
         next();
         deck.send("keyDown", "switch", "s1", "{}");
         assertThat(next()).contains("showAlert", "s1");
@@ -211,6 +212,33 @@ class StreamDeckTest {
         next();
         deck.send("keyDown", "switch", "s1", "{}");
         assertThat(presses.poll(5, TimeUnit.SECONDS)).isEqualTo("category:lecture");
+    }
+
+    @Test
+    void aTargetGoesOnTheFirstFreeKeyInReadingOrderAndComesOffAgain() throws Exception {
+        app.showTargets(List.of(StreamDeckTarget.category("lecture")));
+        new Plugin().handOver("secret");
+        next();
+        deck.send("willAppear", "switch", "late", "{\"settings\":{},\"coordinates\":{\"row\":1,\"column\":0}}");
+        next();
+        next();
+        deck.send("willAppear", "switch", "early", "{\"settings\":{},\"coordinates\":{\"row\":0,\"column\":3}}");
+        next();
+        next();
+        assertThat(app.streamDeckConnected()).isTrue();
+        assertThat(app.onStreamDeck("category:lecture")).isFalse();
+
+        assertThat(app.putOnStreamDeck("category:lecture", "lecture")).contains("is on the Stream Deck");
+        assertThat(next()).contains("setSettings", "early", "category:lecture");
+        assertThat(next()).contains("setTitle", "early", "lecture");
+        next();
+        assertThat(app.onStreamDeck("category:lecture")).isTrue();
+
+        assertThat(app.takeOffStreamDeck("category:lecture", "lecture")).contains("is off");
+        assertThat(next()).contains("setSettings", "early", "\"target\":\"\"");
+        assertThat(next()).contains("setTitle", "early", "Free");
+        next();
+        assertThat(app.onStreamDeck("category:lecture")).isFalse();
     }
 
     @Test
