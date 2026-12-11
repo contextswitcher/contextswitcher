@@ -358,7 +358,7 @@ public final class ShellFxHost {
         // Everforest recolouring in particular) goes back on top — forced, since
         // JavaFX ignores a re-set of the same Nord URL. MainWindow.show forces it
         // once more when the window is up.
-        Themes.markLightness(stage.getScene().getRoot());
+        Themes.markLightnessEverywhere();
         // A live switch in the settings: ShellFX learns of the new lightness
         // and swaps its per-theme sheets (material-nord-light/dark.css, …).
         // The same lightness is the same theme to it, and nothing happens.
@@ -386,8 +386,8 @@ public final class ShellFxHost {
     /// like the shell: ShellFX's stylesheets (core, the theme's variant,
     /// material, icon fonts, and `main.css` after them) as the shell's scene
     /// holds them — bound, so a light/dark switch swaps them here too —, its
-    /// compact density, and the lightness mark that gives the text the theme's
-    /// colour back ([Themes#markLightness]).
+    /// and its compact density. The text's colour comes back as in every
+    /// window ([Themes#markLightnessEverywhere]).
     // [impl->dsn~theme-select~9]
     static void styleLikeShell(Scene scene, Stage owner) {
         @Nullable Scene shell = owner.getScene();
@@ -395,7 +395,6 @@ public final class ShellFxHost {
             Bindings.bindContent(scene.getStylesheets(), shell.getStylesheets());
         }
         scene.getRoot().getStyleClass().add(Density.S.getStyleClass());
-        Themes.markLightness(scene.getRoot());
     }
 
     /// Lets `pane` pop out of `lane`'s tab into a window of its own and back.

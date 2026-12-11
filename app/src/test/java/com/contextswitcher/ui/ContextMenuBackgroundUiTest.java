@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 
 import javafx.application.Platform;
+import javafx.scene.control.Alert;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuButton;
 import javafx.scene.layout.Background;
@@ -79,5 +80,29 @@ class ContextMenuBackgroundUiTest {
                         && sheets.stream().noneMatch(sheet -> sheet.endsWith(before))
                         && sheets.getLast().endsWith("/main.css")),
                 "ShellFX's sheets of the new lightness, main.css last");
+    }
+
+    /// A dialog of the main window takes its stylesheets — ShellFX's among them
+    /// — from its owner, and still draws text in the theme's foreground
+    /// (Oliver's *Add task* screenshot, 2026-12-11).
+    @Test
+    void dialogTextKeepsTheThemesForeground() {
+        Window owner = awaitPresent(() -> FX_ROBOT.selectNodes(Label.class).fromAll()
+                .filter(candidate -> candidate.getScene() != null
+                        && candidate.getScene().getRoot().getStyleClass().contains("window"))
+                .findFirst(), "a label in the shell window").getScene().getWindow();
+        Label content = new Label("Text in a dialog");
+        Platform.runLater(() -> Alerts.withContent(owner, Alert.AlertType.INFORMATION, content).show());
+        awaitPresent(() -> Optional.ofNullable(content.getScene())
+                .filter(scene -> scene.getWindow() != null && scene.getWindow().isShowing()
+                        && scene.getStylesheets().stream().anyMatch(sheet -> sheet.endsWith("/material.css"))),
+                "the dialog on screen with its owner's sheets");
+        Platform.runLater(content::applyCss);
+        awaitPresent(() -> Optional.of(content.getTextFill())
+                .filter(fill -> !fill.equals(Color.web("#3a404b")) && !fill.equals(Color.web("#e1e4e9"))
+                        && content.getScene().getRoot().getStyleClass().stream()
+                                .anyMatch(style -> style.startsWith("theme-"))),
+                "the dialog's text in the theme's foreground");
+        Platform.runLater(() -> content.getScene().getWindow().hide());
     }
 }

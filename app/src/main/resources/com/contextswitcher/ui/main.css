@@ -65,7 +65,8 @@
    2026-12-11) sets -color-fg-default on .root to a softened Nord colour, over
    whatever theme is applied. Back to the theme's own: every theme here draws
    text with the far end of its base scale. Two classes, so the sheets' order
-   does not matter (Themes.markLightness). */
+   does not matter; on every window, as dialogs take their owner's sheets
+   (Themes.markLightnessEverywhere). */
 .root.theme-light {
     -color-fg-default: -color-base-9;
 }

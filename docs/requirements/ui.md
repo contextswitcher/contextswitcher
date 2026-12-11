@@ -4176,13 +4176,31 @@ Covers:
 Needs: impl, utest
 
 ### Putting a task or category on the Stream Deck
-`dsn~stream-deck-slots~1`
+`dsn~stream-deck-slots~2`
 
 The Stream Deck's interface lets a plugin change the keys it has, not lay out new ones; so a free *Switch to* key is a slot, and the task list fills it.
 The context menu of a task row and of a category header has *Put on the Stream Deck* while a Stream Deck is connected, and *Take off the Stream Deck* instead while a *Switch to* key on view goes there.
-*Put* gives the target to the first free *Switch to* key on view, in reading order (device, row, column of the key's `coordinates`), and stores it in that key's settings (`setSettings`), as a pick on the key's page would; with none free, the status bar says to drag one there.
-*Take off* frees every such key.
-Keys on a page not in view are not known to the plugin and are left alone.
+*Put* gives the target to the first free *Switch to* key on view, in reading order (device, row, column of the key's `coordinates`), and stores it in that key's settings (`setSettings`), as a pick on the key's page would.
+The plugin hears of a key only while its page is in view, and cannot turn pages (Oliver, 2026-12-11: free keys on the next page).
+So `StreamDeck` remembers the *Switch to* keys of pages seen before; with no free key on view, the target goes to the first free one of those, in the order seen: its settings are sent at once, and again when the key comes back into view without them.
+With no free key known at all, the target waits, and the first free *Switch to* key that comes into view takes it.
+The status bar says which of the three happened.
+*Take off* frees every key that goes there, seen or remembered, and ends the wait.
+
+Tags: windows
+
+Covers:
+- req~stream-deck~2
+
+Needs: impl, utest
+
+### Stream Deck keys of the tasks before
+`dsn~stream-deck-previous-keys~1`
+
+`MainWindow` keeps the tasks shown, most recent first (each once, at most 30), and hands them to the extension server without the one in view whenever that changes.
+The *Previous task* keys on view, in reading order, show them in turn: the first the task shown before the one in view, the second the one before that, and so on (Oliver, 2026-12-11: four in a row, "the stack" of the last tasks).
+Each shows the task's title on the face of its dot as *Switch to* does (`dsn~stream-deck-switch-key~2`), skipping tasks that are done or gone; a key beyond the list is grey and empty, and its press shows the Stream Deck's alert.
+A press switches to the task as *Switch to* does, so the task in view moves to the first key.
 
 Tags: windows
 

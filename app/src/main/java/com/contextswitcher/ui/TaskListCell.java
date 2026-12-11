@@ -457,7 +457,7 @@ public class TaskListCell extends ListCell<Object> {
     private final BiConsumer<Task, java.util.Set<String>> onSwitchOnly;
     /// *Put on / Take off the Stream Deck* for a [com.contextswitcher.extension.StreamDeckTarget]
     /// key; null while no Stream Deck is connected.
-    // [impl->dsn~stream-deck-slots~1]
+    // [impl->dsn~stream-deck-slots~2]
     private final Function<String, @Nullable MenuItem> streamDeckItem;
 
     public TaskListCell(Consumer<Task> onSwitch, Consumer<Task> onOpenInIntellij,
@@ -828,7 +828,7 @@ public class TaskListCell extends ListCell<Object> {
             Clipboard.getSystemClipboard().setContent(content);
         });
         menu.getItems().add(copyLink);
-        // [impl->dsn~stream-deck-slots~1]
+        // [impl->dsn~stream-deck-slots~2]
         MenuItem deck = streamDeckItem.apply(com.contextswitcher.extension.StreamDeckTarget.TASK_PREFIX + task.id());
         if (deck != null) {
             menu.getItems().add(deck);
@@ -977,7 +977,7 @@ public class TaskListCell extends ListCell<Object> {
             Clipboard.getSystemClipboard().setContent(content);
         });
         menu.getItems().add(copyLink);
-        // [impl->dsn~stream-deck-slots~1]
+        // [impl->dsn~stream-deck-slots~2]
         MenuItem deck = streamDeckItem.apply(com.contextswitcher.extension.StreamDeckTarget.CATEGORY_PREFIX + group);
         if (deck != null) {
             menu.getItems().add(deck);
