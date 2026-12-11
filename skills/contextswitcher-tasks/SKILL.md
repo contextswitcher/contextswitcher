@@ -92,7 +92,7 @@ Created on 2026-11-26.
 - Body: `# Notes`, free Markdown, one sentence per line, closing line `Created on <date>.`.
   Attachments as `[file: <absolute path>]` and `[image: <absolute path>]` lines.
 
-Do **not** write these — the app writes them once a session exists: `tmux:`, `claude:` (`sessionId`, `cwd`, `workspace`, `commit`), `intellij:`, `storedTabs:`, `suspended:`, `autoPrClosed:`, `syncId:`.
+Do **not** write these — the app writes them once a session exists: `tmux:`, `claude:` (`sessionId`, `cwd`, `workspace`, `commit`), `intellij:`, `storedTabs:`, `suspended:`, `autoPrClosed:`, `syncId:`, `id:` (the stable link id the app adds to every task file).
 
 ## Updating a task
 

@@ -1306,6 +1306,23 @@ Covers:
 
 Needs: impl, utest
 
+### Task links name a stable id
+`dsn~task-link-id~1`
+
+The file name of a task is its path id, and it changes: a title Claude publishes renames the file (`dsn~claude-title-sync~3`), a drag'n'drop moves it.
+A link naming the path id broke at each such rename (field report 2026-12-11), so every task file carries a frontmatter `id:`, a [cuid2](https://github.com/paralleldrive/cuid2) written once and never changed (`TaskLinkIds`, parsed into `Task.linkId`).
+*Copy link* and the OneNote backlinks (`dsn~onenote-backlinks~1`) hand out `contextswitcher://task/<id>` with it (`Task.linkTarget`); `Main.handleDeepLink` looks a `task`/`switch` link up by `id:` first and by path id second, so links copied before keep working as long as the file is not renamed.
+The desktop app writes the id in two places: every task-file save through `TaskFileAccess.save` adds one when the text lacks it — the id the file on disk already has, else a fresh one, so an editor buffer read before the id was written does not drop it — and `TaskRepository` backfills a file loaded without one (created by hand, by an importer, on the phone, or before ids existed), inserting the line right after the opening fence.
+The phone's repository does not backfill: it reads a git clone it must not write.
+The id stays local to the task file; group sync (`dsn~task-sync-groups~1`) does not share it.
+
+Tags: windows, linux
+
+Covers:
+- req~task-link-copy~1
+
+Needs: impl, utest
+
 ### Deep-link single instance via extension server
 `dsn~deep-link-forward~1`
 

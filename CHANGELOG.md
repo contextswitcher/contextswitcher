@@ -10,6 +10,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 ### Changed
 
+- *Copy link* and the OneNote backlinks point to a task by a fixed `id:` the app writes into each task file, so a link keeps working when the title Claude publishes renames the task file. Older links still open their task until its file is renamed.
 - A switch no longer brings File Explorer and Windows Terminal to the front for a moment: their windows are laid right behind ContextSwitcher, and left as they are when no other window lies between.
 
 ## [2026-12-11] - 2026-12-11

@@ -150,7 +150,9 @@ public class TaskFileParser {
                 // [impl->dsn~pinned-tasks~2]
                 Boolean.parseBoolean(String.valueOf(data.get("pinned"))),
                 // [impl->dsn~auto-pr-category~3]
-                Boolean.parseBoolean(String.valueOf(data.get(AUTO_PR_CLOSED))));
+                Boolean.parseBoolean(String.valueOf(data.get(AUTO_PR_CLOSED))),
+                // [impl->dsn~task-link-id~1]
+                TaskLinkIds.valid(optionalString(data, TaskLinkIds.KEY, null)));
     }
 
     /// The `storedTabs:` list a complete-control suspend wrote — the URLs of

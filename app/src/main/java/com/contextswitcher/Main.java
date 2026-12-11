@@ -154,6 +154,7 @@ import com.contextswitcher.tasks.FrontmatterCatalog;
 import com.contextswitcher.tasks.QuickTask;
 import com.contextswitcher.tasks.TaskFileParser;
 import com.contextswitcher.tasks.TaskGitBackup;
+import com.contextswitcher.tasks.TaskLinkIds;
 import com.contextswitcher.tasks.TaskSync;
 import com.contextswitcher.tasks.TaskRepository;
 import com.contextswitcher.tasks.TaskStatus;
@@ -613,6 +614,8 @@ public class Main extends Application {
         ObservableSet<String> taskFolders = FXCollections.observableSet();
         TaskRepository repository = new TaskRepository(
                 settings.tasksDir(), new TaskFileParser(), Platform::runLater, taskEntries, taskFolders);
+        // [impl->dsn~task-link-id~1]
+        repository.backfillLinkIds();
         this.repository = repository;
 
         ExecutorService actionExecutor = Executors.newVirtualThreadPerTaskExecutor();
@@ -2938,14 +2941,22 @@ public class Main extends Application {
         } else {
             loaded = repository.entries().stream()
                     .filter(entry -> entry instanceof TaskEntry.Loaded l
-                            && l.id().equals(link.target()))
+                            && link.target().equals(l.task().linkId()))
                     .map(entry -> (TaskEntry.Loaded) entry)
-                    .findFirst().orElse(null);
+                    .findFirst()
+                    // A link copied before the stable id names the path id.
+                    // [impl->dsn~task-link-id~1]
+                    .or(() -> repository.entries().stream()
+                            .filter(entry -> entry instanceof TaskEntry.Loaded l
+                                    && l.id().equals(link.target()))
+                            .map(entry -> (TaskEntry.Loaded) entry)
+                            .findFirst())
+                    .orElse(null);
             if (loaded == null) {
                 window.statusBar().message("No task '" + link.target() + "' for link " + url);
                 return;
             }
-            window.selectTask(link.target());
+            window.selectTask(loaded.id());
         }
         stage.setIconified(false);
         stage.toFront();
@@ -4183,6 +4194,15 @@ public class Main extends Application {
         }
     }
 
+    /// Whether `fileName` (relative to the tasks directory) names a task file —
+    /// not the `TEMPLATE.md` reference, not a category's `CONTEXTSWITCHER.md`.
+    // [impl->dsn~task-link-id~1]
+    private static boolean isTaskFileName(String fileName) {
+        String name = fileName.substring(fileName.lastIndexOf('/') + 1);
+        return name.endsWith(".md") && !name.equals(TaskRepository.TEMPLATE_FILE_NAME)
+                && !name.equals(TaskRepository.GROUP_CONFIG_FILE_NAME);
+    }
+
     /// File names come from TaskEntry (watcher-derived), i.e. from within the
     /// tasks directory; resolution stays inside it.
     // [impl->dsn~richtext-markdown-editor~10]
@@ -4216,7 +4236,14 @@ public class Main extends Application {
                     if (file.getParent() != null) {
                         Files.createDirectories(file.getParent());
                     }
-                    writeAtomically(file, content);
+                    // Every task file the app writes carries its link id: a
+                    // new one gets a fresh id, a rewrite keeps the file's
+                    // even when the text saved lost it (an editor buffer
+                    // read before the backfill wrote it).
+                    // [impl->dsn~task-link-id~1]
+                    writeAtomically(file, isTaskFileName(fileName)
+                            ? TaskLinkIds.ensure(content, Files.exists(file) ? Files.readString(file) : null)
+                            : content);
                     // Folder now holds a real file — drop its .gitkeep.
                     // [impl->dsn~empty-category-gitkeep~1]
                     Gitkeep.drop(tasksDir, file.getParent());

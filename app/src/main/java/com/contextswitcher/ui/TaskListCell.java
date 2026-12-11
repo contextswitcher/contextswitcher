@@ -824,7 +824,7 @@ public class TaskListCell extends ListCell<Object> {
         MenuItem copyLink = new MenuItem("Copy link");
         copyLink.setOnAction(event -> {
             ClipboardContent content = new ClipboardContent();
-            content.putString(DeepLink.taskUrl(task.id()));
+            content.putString(DeepLink.taskUrl(task.linkTarget()));
             Clipboard.getSystemClipboard().setContent(content);
         });
         menu.getItems().add(copyLink);

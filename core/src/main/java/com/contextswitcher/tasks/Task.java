@@ -24,7 +24,12 @@ import org.jspecify.annotations.Nullable;
 /// it ([TaskFileParser#withStatus]), so a suspend the user made by hand — the
 /// way a pull request is dismissed from an auto category — never carries it
 /// and is never resurrected.
+/// `linkId` is the frontmatter `id:`, a cuid2 the app writes once per task
+/// file and never changes: `contextswitcher://task/<linkId>` links survive
+/// every rename and move of the file, which change [#id()] (`dsn~task-link-id~1`).
+/// Null only for a file the repository has not backfilled yet.
 // [impl->dsn~task-file-parsing~4]
+// [impl->dsn~task-link-id~1]
 // [impl->dsn~complete-control-desktop~1]
 // [impl->dsn~pinned-tasks~2]
 // [impl->dsn~auto-pr-category~3]
@@ -46,7 +51,28 @@ public record Task(
         @Nullable String chat,
         String notes,
         boolean pinned,
-        boolean autoPrClosed) {
+        boolean autoPrClosed,
+        @Nullable String linkId) {
+
+    /// Convenience constructor without `linkId` (a task file not yet given its
+    /// `id:`).
+    // [impl->dsn~task-link-id~1]
+    public Task(String id, String title, TaskStatus status, @Nullable String remote,
+            @Nullable TmuxConfig tmux, @Nullable TerminalConfig terminal, @Nullable IntellijConfig intellij,
+            @Nullable BrowserConfig browser, @Nullable ClaudeConfig claude, @Nullable String note,
+            List<String> folders, List<String> tags, List<String> storedTabs,
+            @Nullable String suspendedAt, @Nullable String chat, String notes, boolean pinned,
+            boolean autoPrClosed) {
+        this(id, title, status, remote, tmux, terminal, intellij, browser, claude, note,
+                folders, tags, storedTabs, suspendedAt, chat, notes, pinned, autoPrClosed, null);
+    }
+
+    /// The identifier a `contextswitcher://task/…` link names: the stable
+    /// [#linkId()] when the file has one, else the path id.
+    // [impl->dsn~task-link-id~1]
+    public String linkTarget() {
+        return linkId != null ? linkId : id;
+    }
 
     /// Convenience constructor without `autoPrClosed` (defaults to a suspend
     /// no auto category made).
@@ -418,7 +444,7 @@ public record Task(
         }
         return new Task(id, title, status, remote, tmux, categoryTerminal, categoryIntellij,
                 categoryBrowser, categoryClaude, note, categoryFolders, tags, storedTabs, suspendedAt,
-                chat, notes, pinned, autoPrClosed);
+                chat, notes, pinned, autoPrClosed, linkId);
     }
 
     /// The agent CLI the task's window runs: its own `claude.agent`, else the
@@ -441,7 +467,7 @@ public record Task(
             return this;
         }
         return new Task(id, title, status, remote, new TmuxConfig(tmux.session(), window), terminal, intellij,
-                browser, claude, note, folders, tags, storedTabs, suspendedAt, chat, notes, pinned, autoPrClosed);
+                browser, claude, note, folders, tags, storedTabs, suspendedAt, chat, notes, pinned, autoPrClosed, linkId);
     }
 
     /// This task with the Claude session its live window published
@@ -452,7 +478,7 @@ public record Task(
         ClaudeConfig next = claude == null ? new ClaudeConfig(cwd, sessionId, null)
                 : new ClaudeConfig(claude.cwd(), sessionId, claude.workspace(), claude.commit(), claude.agent());
         return new Task(id, title, status, remote, tmux, terminal, intellij, browser, next, note, folders, tags,
-                storedTabs, suspendedAt, chat, notes, pinned, autoPrClosed);
+                storedTabs, suspendedAt, chat, notes, pinned, autoPrClosed, linkId);
     }
 
     /// This task narrowed to one folder or one URL — for running that element
@@ -461,7 +487,7 @@ public record Task(
     // [impl->dsn~switch-submenu~1]
     public Task withOnly(List<String> folders, @Nullable BrowserConfig browser) {
         return new Task(id, title, status, remote, tmux, terminal, intellij, browser, claude, note,
-                folders, tags, List.of(), suspendedAt, chat, notes, pinned, autoPrClosed);
+                folders, tags, List.of(), suspendedAt, chat, notes, pinned, autoPrClosed, linkId);
     }
 
     /// Remote for the IntelliJ action: section override, falling back to the task remote.
