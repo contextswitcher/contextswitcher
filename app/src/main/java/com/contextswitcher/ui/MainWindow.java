@@ -1723,7 +1723,7 @@ public class MainWindow {
         stage.setScene(scene);
         // [impl->dsn~app-icon~6]
         AppIcon.applyTo(stage);
-        stage.show();
+        hosted.show().run();
         // The shell's scene is on screen now, and JavaFX will not restyle it
         // for a stylesheet it already holds: force the restyle a theme switch
         // in the settings dialog did (field report 2026-09-13).

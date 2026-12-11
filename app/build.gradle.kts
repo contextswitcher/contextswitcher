@@ -1,6 +1,3 @@
-import java.util.zip.ZipEntry
-import java.util.zip.ZipFile
-import java.util.zip.ZipOutputStream
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.gradle.nativeplatform.MachineArchitecture
 import org.gradle.nativeplatform.OperatingSystemFamily
@@ -91,63 +88,6 @@ configurations.configureEach {
     }
 }
 
-// The pinned ShellFX is built against JavaFX 26, whose preview method
-// HeaderBar.setPrefButtonHeight JavaFX 27 renamed to setSystemButtonHeight: its
-// window would fail with a NoSuchMethodError. That rename is all ShellFX itself
-// changed for JavaFX 27, but in builds after its move to MVVM, which
-// ShellFxHost and DockLanes are not written for. So the name is changed in the
-// jar's one class calling it. Drop this with the next ShellFX bump.
-@CacheableTransform
-abstract class ShellFxForJavaFx27 : TransformAction<TransformParameters.None> {
-
-    @get:InputArtifact
-    @get:PathSensitive(PathSensitivity.NAME_ONLY)
-    abstract val input: Provider<FileSystemLocation>
-
-    override fun transform(outputs: TransformOutputs) {
-        val jar = input.get().asFile
-        if (!jar.name.startsWith("shellfx-core-")) {
-            outputs.file(input)
-            return
-        }
-        var patched = 0
-        ZipFile(jar).use { zip ->
-            ZipOutputStream(outputs.file(jar.name).outputStream()).use { out ->
-                for (entry in zip.entries()) {
-                    var bytes = zip.getInputStream(entry).readBytes()
-                    if (entry.name == "com/techsenger/shellfx/core/window/AbstractWindowFxView.class") {
-                        // ISO 8859-1 maps bytes to chars one to one; a name in
-                        // the constant pool is a 1, its length in two bytes, its text.
-                        val text = String(bytes, Charsets.ISO_8859_1)
-                        bytes = text.replace(utf8("setPrefButtonHeight"), utf8("setSystemButtonHeight"))
-                            .toByteArray(Charsets.ISO_8859_1)
-                        patched += text.split(utf8("setPrefButtonHeight")).size - 1
-                    }
-                    out.putNextEntry(ZipEntry(entry.name))
-                    out.write(bytes)
-                    out.closeEntry()
-                }
-            }
-        }
-        check(patched == 1) { "${jar.name}: setPrefButtonHeight found $patched times, not once; is this transform still needed?" }
-    }
-
-    private fun utf8(name: String) = "\u0001\u0000" + name.length.toChar() + name
-}
-
-val forJavaFx27 = Attribute.of("com.contextswitcher.shellfx-for-javafx-27", Boolean::class.javaObjectType)
-dependencies {
-    attributesSchema { attribute(forJavaFx27) }
-    artifactTypes.named("jar") { attributes.attribute(forJavaFx27, false) }
-    registerTransform(ShellFxForJavaFx27::class) {
-        from.attribute(forJavaFx27, false).attribute(ArtifactTypeDefinition.ARTIFACT_TYPE_ATTRIBUTE, "jar")
-        to.attribute(forJavaFx27, true).attribute(ArtifactTypeDefinition.ARTIFACT_TYPE_ATTRIBUTE, "jar")
-    }
-}
-listOf("compileClasspath", "runtimeClasspath", "testCompileClasspath", "testRuntimeClasspath").forEach {
-    configurations.named(it) { attributes.attribute(forJavaFx27, true) }
-}
-
 dependencies {
     implementation(project(":core"))
     implementation("io.github.java-diff-utils:java-diff-utils:4.18")
@@ -174,20 +114,24 @@ dependencies {
     // the same day): floating, PatternFX moved its ports to another package on
     // 2026-09-18 and the pinned ShellFX stopped compiling against it.
     // Bump all of them together.
-    implementation("com.techsenger.shellfx:shellfx-core:2.0.0-20260909.144252-100")
-    implementation("com.techsenger.shellfx:shellfx-layout:2.0.0-20260909.144252-99")
-    implementation("com.techsenger.shellfx:shellfx-material:2.0.0-20260909.144252-99")
-    implementation("com.techsenger.shellfx:shellfx-icons:2.0.0-20260909.144252-99")
+    // Since the builds of 2026-12-11 (ShellFX on MVVM) it pulls ControlsFX
+    // (BSD-3-Clause), ph-css (Apache-2.0) and jakarta.xml.bind-api (BSD-3-Clause).
+    implementation("com.techsenger.shellfx:shellfx-core:2.0.0-20261211.001740-211")
+    implementation("com.techsenger.shellfx:shellfx-layout:2.0.0-20261211.001740-210")
+    implementation("com.techsenger.shellfx:shellfx-material:2.0.0-20261211.001740-210")
+    implementation("com.techsenger.shellfx:shellfx-icons:2.0.0-20261211.001740-208")
     constraints {
         listOf(
-            "com.techsenger.shellfx:shellfx-shared:2.0.0-20260909.144252-100",
-            "com.techsenger.patternfx:patternfx-core:2.0.0-20260909.092200-71",
-            "com.techsenger.patternfx:patternfx-mvp:2.0.0-20260909.092200-43",
-            "com.techsenger.patternfx:patternfx-mvvm:2.0.0-20260909.092200-51",
+            "com.techsenger.shellfx:shellfx-shared:2.0.0-20261211.001740-211",
+            "com.techsenger.shellfx:shellfx-base:2.0.0-20261211.001740-35",
+            "com.techsenger.patternfx:patternfx-core:2.0.0-20261209.224424-83",
+            "com.techsenger.patternfx:patternfx-mvvm:2.0.0-20261209.224424-63",
             "com.techsenger.annotations:annotations:1.0.0-20260317.165229-5",
-            "com.techsenger.tabpanepro:tabpanepro-core:2.0.0-20260829.195212-3",
-            "com.techsenger.toolkit:toolkit-core:1.2.0-20260731.193956-22",
-            "com.techsenger.toolkit:toolkit-fx:1.2.0-20260731.193956-22",
+            "com.techsenger.tabpanepro:tabpanepro-core:2.0.0-20261108.172759-5",
+            "com.techsenger.toolkit:toolkit-core:1.2.0-20261209.211143-27",
+            "com.techsenger.toolkit:toolkit-fx:1.2.0-20261209.211143-27",
+            "com.techsenger.fontjars:fontjars-mdi:1.0.0-20261101.165336-2",
+            "com.techsenger.fontjars:fontjars-techsenger-icons:1.0.0-20261101.165336-2",
         ).forEach { pinned ->
             implementation(pinned) { version { strictly(pinned.substringAfterLast(':')) } }
         }

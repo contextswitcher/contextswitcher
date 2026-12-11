@@ -4,29 +4,30 @@ import com.contextswitcher.ui.DockLanes.Lane;
 import com.dlsc.gemsfx.infocenter.InfoCenterPane;
 import com.dlsc.gemsfx.infocenter.InfoCenterView;
 import com.techsenger.shellfx.core.DefaultShellContext;
-import com.techsenger.shellfx.core.DefaultShellFxView;
 import com.techsenger.shellfx.core.DefaultShellParams;
-import com.techsenger.shellfx.core.DefaultShellPresenter;
-import com.techsenger.shellfx.core.ShellFxView;
-import com.techsenger.shellfx.core.history.InMemoryHistoryManager;
-import com.techsenger.shellfx.core.registry.ControlRegistry;
+import com.techsenger.shellfx.core.DefaultShellView;
+import com.techsenger.shellfx.core.DefaultShellViewModel;
+import com.techsenger.shellfx.core.ShellConfig;
+import com.techsenger.shellfx.core.ShellContext;
+import com.techsenger.shellfx.core.ShellView;
+import com.techsenger.shellfx.core.config.ConfigData;
+import com.techsenger.shellfx.core.config.DefaultConfigManager;
+import com.techsenger.shellfx.core.settings.AbstractShellSettings;
 import com.techsenger.shellfx.core.settings.AppearanceSettings;
 import com.techsenger.shellfx.core.settings.DefaultAppearanceSettings;
 import com.techsenger.shellfx.core.settings.ShellSettings;
-import com.techsenger.shellfx.core.window.WindowContainerFxView;
+import com.techsenger.shellfx.core.window.AbstractWindowView;
 import com.techsenger.shellfx.icons.Fonts;
 import com.techsenger.shellfx.icons.IconStylesheetFactory;
-import com.techsenger.shellfx.layout.dockhost.DockHostFxView;
-import com.techsenger.shellfx.layout.dockhost.DockHostHistory;
+import com.techsenger.shellfx.layout.LayoutComponentFactory;
+import com.techsenger.shellfx.layout.dockhost.DockHostConfig;
 import com.techsenger.shellfx.layout.dockhost.DockHostParams;
-import com.techsenger.shellfx.layout.dockhost.DockHostPresenter;
+import com.techsenger.shellfx.layout.dockhost.DockHostView;
 import com.techsenger.shellfx.layout.dockhost.ModelNodeBuilder;
-import com.techsenger.shellfx.layout.dockhost.TabDockFxView;
+import com.techsenger.shellfx.layout.dockhost.TabDockView;
 import com.techsenger.shellfx.material.icon.FontIconView;
-import com.techsenger.shellfx.material.menu.DefaultMenuGroupName;
-import com.techsenger.shellfx.material.menu.MenuGroupName;
+import com.techsenger.shellfx.material.slot.MenuBarSlot;
 import com.techsenger.shellfx.material.style.Density;
-import com.techsenger.shellfx.material.style.IconStylesheets;
 import com.techsenger.shellfx.material.theme.AtlantaFxTheme;
 import com.techsenger.shellfx.material.theme.Theme;
 import com.techsenger.shellfx.material.theme.ThemePalette;
@@ -75,8 +76,11 @@ public final class ShellFxHost {
     /// out. `infoCenter` slides notifications about background work in over the
     /// shell's right edge (MADR 0034). `switchPanes(from, to)` remembers which
     /// tabs are in front for the file `from` and brings back those of `to` — the
-    /// start layout's for a file not shown before.
-    public record Hosted(Scene scene, Runnable showConfiguration, InfoCenterView infoCenter,
+    /// start layout's for a file not shown before. `show` shows the stage the
+    /// way ShellFX does: its first layout is at the stage's size, not at the
+    /// content's preferred one — docks keep their pixel width when the window
+    /// then shrinks to its size, which squeezed the rightmost one to nothing.
+    public record Hosted(Scene scene, Runnable show, Runnable showConfiguration, InfoCenterView infoCenter,
             BiConsumer<String, String> switchPanes) {
     }
 
@@ -92,8 +96,9 @@ public final class ShellFxHost {
         }
     }
 
-    private static final MenuGroupName<ShellFxView<?>> MAIN_MENU_GROUP =
-            new DefaultMenuGroupName<>(ShellFxView.class, "Main");
+    /// The shell wants a slot for its menu bar; nothing registers a menu in it,
+    /// and the bar is never built.
+    private static final MenuBarSlot<ShellView<?>> MAIN_MENU = new MenuBarSlot<>(ShellView.class, "Main");
 
     /// The style class every dock carries: `main.css` hides its tabs' × under
     /// it — one click beside a tab title closed a pane by accident, and the tab
@@ -198,14 +203,11 @@ public final class ShellFxHost {
     /// Builds the shell on `stage` (not yet shown). The caller keeps installing
     /// its scene filters and stylesheets on the returned scene, and shows the stage.
     static Hosted host(Application application, Stage stage, Panes panes) {
-        FontIconView.setDefaultIconFont(Fonts.MATERIAL_DESIGN_ICONS.getFamily());
-        IconStylesheets.addAll(IconStylesheetFactory.forAll());
-
-        var appearance = new DefaultAppearanceSettings(null, Font.getDefault(),
+        var appearance = new DefaultAppearanceSettings(Font.getDefault(),
                 Font.font("Monospace", Font.getDefault().getSize()));
         // ShellFX sets the user-agent stylesheet itself: every top-level window
-        // presenter hands its theme's URL to Application.setUserAgentStylesheet
-        // in postInitialize, which runs after the two refreshes below when the
+        // hands its theme's URL to Application.setUserAgentStylesheet
+        // while it initializes, which runs after the two refreshes below when the
         // FX thread is busy at start — the window then came up in ShellFX's Nord
         // (or JavaFX's Modena where that URL did not load) with Everforest gone
         // (field reports 2026-09-13/14). So the theme it gets *is* ours: Nord of
@@ -213,32 +215,37 @@ public final class ShellFxHost {
         // for what it sets on JavaFX. [impl->dsn~theme-select~9]
         appearance.setTheme(AppTheme.INSTANCE);
         appearance.setDensity(Density.S);
-        ShellSettings settings = new ShellSettings() {
+        ShellSettings settings = new AbstractShellSettings() {
             @Override
             public AppearanceSettings getAppearance() {
                 return appearance;
             }
         };
 
-        var shellView = new AppShellView(application, stage);
-        var context = new DefaultShellContext(settings, new InMemoryHistoryManager(),
+        // The configs (window and dock state ShellFX would keep between runs)
+        // stay in memory: the app saves its own geometry.
+        var context = new DefaultShellContext(settings, new DefaultConfigManager(new ConfigData()),
                 application.getHostServices());
-        var shellPresenter = new DefaultShellPresenter<>(shellView, new DefaultShellParams(context));
-        shellPresenter.initialize();
+        FontIconView.setDefaultIconFamily(Fonts.MATERIAL_DESIGN_ICONS.getFamily());
+        var stylesheets = context.getStylesheetRegistry();
+        stylesheets.register(IconStylesheetFactory.forDefaultFont(Fonts.MATERIAL_DESIGN_ICONS));
+        stylesheets.register(IconStylesheetFactory.forAllModules());
+        stylesheets.register(AbstractWindowView.createDefaultStylesheets());
+        var shellView = new AppShellView(
+                new DefaultShellViewModel<>(new DefaultShellParams(new ShellConfig(), context)), context, stage);
+        shellView.initialize();
         // The shell binds Stage.title to its own title property; MainWindow sets
         // the title itself (category + live counts), and the shell's header shows
         // the menu bar, not the title — so the stage title goes back to us.
         stage.titleProperty().unbind();
         // The side bars keep their default policy: they appear only while a dock
         // is minimized into them — which, with minimize off (see tidyDocks), is never.
-        var dockHost = new DockHostFxView<>();
-        new DockHostPresenter<>(dockHost, new DockHostParams(() -> context.getHistoryManager()
-                .getOrCreateHistory(DockHostHistory.class, DockHostHistory::new))).initialize();
+        DockHostView<?> dockHost = LayoutComponentFactory.createDockHost(new DockHostParams(new DockHostConfig()));
 
-        TabDockFxView<?> left = tabDock(dockHost);
-        TabDockFxView<?> center = tabDock(dockHost);
-        TabDockFxView<?> rightTop = tabDock(dockHost);
-        TabDockFxView<?> rightBottom = tabDock(dockHost);
+        TabDockView<?> left = tabDock(dockHost);
+        TabDockView<?> center = tabDock(dockHost);
+        TabDockView<?> rightTop = tabDock(dockHost);
+        TabDockView<?> rightBottom = tabDock(dockHost);
         var lanes = new DockLanes(shellView, dockHost);
         Lane tasks = lanes.add("Tasks", panes.tasks());
         Lane terminal = lanes.add("Terminal", panes.terminal());
@@ -258,7 +265,7 @@ public final class ShellFxHost {
             lanes.open(terminal, center);
             // Behind the terminal: opening a tab selects it.
             lanes.open(conversation, center);
-            center.selectTab(0);
+            center.getViewModel().selectTab(0);
             lanes.open(notesLane, rightTop);
         }
         lanes.open(switchActions, rightTop);
@@ -266,7 +273,7 @@ public final class ShellFxHost {
         if (!panes.contextsOnly()) {
             lanes.open(queueLane, rightBottom);
         }
-        rightTop.selectTab(0);
+        rightTop.getViewModel().selectTab(0);
         // Focusing the queue's tab — clicking its header — puts the caret in the
         // add box (QueuePane forwards its root's focus there), as if the user had
         // clicked into it. Only a focus the user gives the tab pane: a tab
@@ -275,8 +282,8 @@ public final class ShellFxHost {
         stage.getScene().focusOwnerProperty().addListener((obs, old, owner) -> lanes.focusContent());
         // No main area. ShellFX keeps a main area's pane even when every tab has
         // been dragged out of it (an empty split stays behind), and dragging the
-        // dock that sits there by its grip throws (a ClassCastException in
-        // DropPositionResolver.validate, ShellFX 2.0.0-SNAPSHOT). Without one,
+        // dock that sat there by its grip threw (a ClassCastException in
+        // DropPositionResolver.validate, ShellFX of 2026-09-09). Without one,
         // every dock is an ordinary tab dock: one that loses its last tab closes
         // and its split collapses, so the tabs share whatever panes are left.
         // The proportions keep the three-lane layout the shell replaced (0.28 /
@@ -319,7 +326,6 @@ public final class ShellFxHost {
         titleBarControls.add(lanes.panesButton());
         shellView.fillTitleBar(titleBarControls);
         shellView.addBelowWorkspace(panes.statusBar());
-        shellView.upgradeMenuBar();
 
         detachable(stage, lanes, configuration, panes.configuration());
         detachable(stage, lanes, switchActions, panes.switchActions());
@@ -334,7 +340,8 @@ public final class ShellFxHost {
         // [impl->dsn~richtext-markdown-editor~10]
         List<Lane> startFront = lanes.front();
         Map<String, List<Lane>> frontPerFile = new HashMap<>();
-        return new Hosted(stage.getScene(), () -> lanes.bringToFront(configuration),
+        return new Hosted(stage.getScene(), () -> shellView.getViewModel().setVisible(true),
+                () -> lanes.bringToFront(configuration),
                 infoCenter.getInfoCenterView(), (from, to) -> {
                     frontPerFile.put(from, lanes.front());
                     lanes.select(frontPerFile.getOrDefault(to, startFront));
@@ -388,13 +395,13 @@ public final class ShellFxHost {
     /// (every tab in it goes to the side bar, which read as the wrong tab going
     /// along), and has no public per-tab minimize to build one on. Hiding a single
     /// lane is the toolbar's lanes menu instead.
-    private static void tidyDocks(DockHostFxView<?> dockHost) {
+    private static void tidyDocks(DockHostView<?> dockHost) {
         for (Object child : List.copyOf(dockHost.getComposer().getChildren())) {
-            if (!(child instanceof TabDockFxView<?> dock)) {
+            if (!(child instanceof TabDockView<?> dock)) {
                 continue;
             }
-            dock.getPresenter().setMinimizable(false);
-            dock.getPresenter().setDraggable(false);
+            dock.getViewModel().setMinimizable(false);
+            dock.getViewModel().setDraggable(false);
             // The docks ShellFX creates on a drop come without it.
             if (!dock.getNode().getStyleClass().contains(DOCK_STYLE)) {
                 dock.getNode().getStyleClass().add(DOCK_STYLE);
@@ -409,47 +416,29 @@ public final class ShellFxHost {
     }
 
     /// A new dock in the shared-pane model's shape (see [#tidyDocks]).
-    static TabDockFxView<?> tabDock(DockHostFxView<?> dockHost) {
+    static TabDockView<?> tabDock(DockHostView<?> dockHost) {
         var dock = dockHost.getComposer().createTabDock();
         // No minimize either: whole-dock only in ShellFX (see tidyDocks).
-        dock.getPresenter().setMinimizable(false);
+        dock.getViewModel().setMinimizable(false);
         // No dock grip: the docks ShellFX creates on a tab drop come without one,
         // so a grip on the initial docks only looked like a stray handle that
         // vanished as soon as a tab moved. Tabs stay draggable, which is all the
         // shared-pane layout needs.
-        dock.getPresenter().setDraggable(false);
+        dock.getViewModel().setDraggable(false);
         dock.getNode().getStyleClass().add(DOCK_STYLE);
         return dock;
     }
 
-    static boolean isAttached(TabDockFxView<?> dock) {
+    static boolean isAttached(TabDockView<?> dock) {
         return dock.getNode().getScene() != null;
     }
 
-    /// The shell's window view: ShellFX's default, with a component-tree walk
-    /// that ends at the shell, a title bar that takes the app's controls and
-    /// room below the workspace for the status bar.
-    private static final class AppShellView extends DefaultShellFxView<DefaultShellPresenter<?>> {
+    /// The shell's window view: ShellFX's default, with a title bar that takes
+    /// the app's controls and room below the workspace for the status bar.
+    private static final class AppShellView extends DefaultShellView<DefaultShellViewModel<?>> {
 
-        AppShellView(Application application, Stage stage) {
-            super(application, stage, null, MAIN_MENU_GROUP, new ControlRegistry());
-        }
-
-        public class Composer extends DefaultShellFxView<DefaultShellPresenter<?>>.Composer {
-
-            // Works around a ShellFX 2.0.0-SNAPSHOT (2026-09-09) bug: on every
-            // focus change its window manager walks the component tree up
-            // through getParent(), and a TOP_LEVEL window's getParent() throws
-            // instead of ending the walk. The shell never has a parent.
-            @Override
-            public @Nullable WindowContainerFxView<?> getParent() {
-                return null;
-            }
-        }
-
-        @Override
-        protected Composer createComposer() {
-            return new Composer();
+        AppShellView(DefaultShellViewModel<?> viewModel, ShellContext context, Stage stage) {
+            super(viewModel, context, stage, MAIN_MENU);
         }
 
         /// Fills ShellFX's title bar — a JavaFX `HeaderBar`, the window being an
@@ -458,7 +447,7 @@ public final class ShellFxHost {
         /// the window buttons. The OS frame drew the icon; an extended stage
         /// has none, so it is ours to draw. [impl->dsn~app-icon~6]
         void fillTitleBar(List<Node> controls) {
-            Stage stage = getStage();
+            Stage stage = getWindow();
             var title = new Label();
             title.textProperty().bind(stage.titleProperty());
             title.setMinWidth(0);
@@ -471,7 +460,7 @@ public final class ShellFxHost {
             List<Node> right = getRightBox().getChildren();
             right.add(0, new Separator(Orientation.VERTICAL));
             right.addAll(0, controls);
-            // ShellFX's close button closes the stage directly; a close request
+            // ShellFX's close button asks its view model directly; a close request
             // instead, as the OS frame's × sent one, so that CloseConfirmation's
             // filter is asked first. ShellFX's own onCloseRequest then closes.
             getCloseButton().setOnAction(event ->
