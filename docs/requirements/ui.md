@@ -259,9 +259,9 @@ Covers:
 Needs: dsn
 
 ### Stream Deck
-`req~stream-deck~1`
+`req~stream-deck~2`
 
-An Elgato Stream Deck shows the task in view and brings the application to the front.
+An Elgato Stream Deck shows the task in view and brings the application to the front, ready to type into the queue or the notes, and switches to a task or category with one key each.
 
 Tags: windows, linux_no
 
@@ -4122,7 +4122,35 @@ The press is no input to ContextSwitcher, so Windows' foreground lock would show
 Tags: windows
 
 Covers:
-- req~stream-deck~1
+- req~stream-deck~2
+
+Needs: impl, utest
+
+### Stream Deck key switching to a task or category
+`dsn~stream-deck-switch-key~1`
+
+The action *Switch to* keeps its target in the key's settings, `task:<id>` or `category:<name>` (`StreamDeckTarget`).
+Its settings page (`switch.html`, the Stream Deck's property inspector) asks the plugin for the list with `sendToPlugin`; `StreamDeck` answers with `sendToPropertyInspector`: the categories, then every task not done, under its category.
+`MainWindow` hands that list over at every rebuild of the rows and every change of the running statuses; the extension server passes it on only when it changed.
+The key shows the target's title, broken into lines, on a face in the colour of the task's dot (the `-cs-*` colours of `main.css`), grey for a suspended task, dark blue for a category; *Pick in settings* without a target and *Gone* for one that no longer exists, whose press only shows the Stream Deck's alert.
+A press runs the target's switch deep link (`contextswitcher://switch/<id>`, `contextswitcher://switch-category/<name>`), as a click on that link in a note does.
+
+Tags: windows
+
+Covers:
+- req~stream-deck~2
+
+Needs: impl, utest
+
+### Stream Deck key for the notes
+`dsn~stream-deck-notes-key~1`
+
+The action *Notes* raises the main window as *Current task* does (`dsn~stream-deck-task-key~2`), but always with the Notes tab in front and the keyboard in the notes editor.
+
+Tags: windows
+
+Covers:
+- req~stream-deck~2
 
 Needs: impl, utest
 

@@ -2,6 +2,7 @@ package com.contextswitcher.extension;
 
 import java.net.InetSocketAddress;
 import java.net.URI;
+import java.util.List;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -21,6 +22,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 /// The Stream Deck plugin's hand-over, against a stand-in for the Stream Deck
 /// software.
 // [utest->dsn~stream-deck-task-key~2]
+// [utest->dsn~stream-deck-switch-key~1]
+// [utest->dsn~stream-deck-notes-key~1]
 class StreamDeckTest {
 
     private final BlockingQueue<String> links = new LinkedBlockingQueue<>();
@@ -55,6 +58,11 @@ class StreamDeckTest {
         @Override
         public void onStart() {
             started.countDown();
+        }
+
+        void send(String event, String action, String context, String payload) {
+            broadcast("{\"event\":\"" + event + "\",\"action\":\"com.contextswitcher.streamdeck." + action
+                    + "\",\"context\":\"" + context + "\",\"payload\":" + payload + "}");
         }
 
         void key(String event) {
@@ -155,6 +163,52 @@ class StreamDeckTest {
         assertThat(plugin.closed.await(5, TimeUnit.SECONDS)).isTrue();
         assertThat(plugin.closeCode).isEqualTo(4001);
         assertThat(deck.received).isEmpty();
+    }
+
+    @Test
+    void aSwitchKeyShowsItsTargetInTheColourOfItsStatusAndSwitchesToIt() throws Exception {
+        BlockingQueue<String> presses = new LinkedBlockingQueue<>();
+        app.setStreamDeckPressHandler(presses::add);
+        app.showTargets(List.of(StreamDeckTarget.category("lecture"),
+                StreamDeckTarget.task("lecture/prog1", "Prepare slides", "lecture", "working")));
+        new Plugin().handOver("secret");
+        next();
+
+        deck.send("willAppear", "switch", "s1", "{\"settings\":{\"target\":\"task:lecture/prog1\"}}");
+        assertThat(next()).contains("setTitle", "s1", "Prepare\\nslides");
+        assertThat(next()).contains("setImage", "s1", "%23CCBB44");
+        app.showTargets(List.of(StreamDeckTarget.task("lecture/prog1", "Prepare slides", "lecture", "waiting")));
+        assertThat(next()).contains("setTitle", "s1");
+        assertThat(next()).contains("setImage", "%23228833");
+
+        deck.send("keyDown", "switch", "s1", "{}");
+        assertThat(presses.poll(5, TimeUnit.SECONDS)).isEqualTo("task:lecture/prog1");
+        deck.send("keyDown", "notes", "n1", "{}");
+        assertThat(presses.poll(5, TimeUnit.SECONDS)).isEqualTo("notes");
+    }
+
+    @Test
+    void theKeysPickerGetsTheTargetsAndAPickIsTakenOver() throws Exception {
+        BlockingQueue<String> presses = new LinkedBlockingQueue<>();
+        app.setStreamDeckPressHandler(presses::add);
+        app.showTargets(List.of(StreamDeckTarget.category("lecture")));
+        new Plugin().handOver("secret");
+        next();
+
+        deck.send("willAppear", "switch", "s1", "{\"settings\":{}}");
+        assertThat(next()).contains("setTitle", "Pick in");
+        next();
+        deck.send("keyDown", "switch", "s1", "{}");
+        assertThat(next()).contains("showAlert", "s1");
+
+        deck.send("sendToPlugin", "switch", "s1", "{\"request\":\"targets\"}");
+        assertThat(next()).contains("sendToPropertyInspector", "s1",
+                "\"key\":\"category:lecture\"", "\"group\":\"Categories\"");
+        deck.send("didReceiveSettings", "switch", "s1", "{\"settings\":{\"target\":\"category:lecture\"}}");
+        assertThat(next()).contains("setTitle", "lecture");
+        next();
+        deck.send("keyDown", "switch", "s1", "{}");
+        assertThat(presses.poll(5, TimeUnit.SECONDS)).isEqualTo("category:lecture");
     }
 
     @Test

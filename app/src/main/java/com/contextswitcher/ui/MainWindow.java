@@ -3121,6 +3121,7 @@ public class MainWindow {
         }
         runningStatusByKey.clear();
         runningStatusByKey.putAll(fresh);
+        publishTargets();
         // The title carries the same counts as the rows. [impl->dsn~window-title-category~3]
         updateWindowTitle();
         // With the "Awaits input only" filter on, a status change alters which rows
@@ -3257,6 +3258,7 @@ public class MainWindow {
     // [impl->dsn~task-folder-grouping-ui~8]
     // [impl->dsn~done-section~1]
     private void rebuildRows() {
+        publishTargets();
         groupConfigCache.clear();   // [impl->dsn~group-config-cache~1]
         selectableTagsCache = null;
         // The find bar (Ctrl+F) and the tag filter both narrow the list; while
@@ -9634,13 +9636,56 @@ public class MainWindow {
     /// (`focusAddBox`); that pane's tab comes to the front.
     // [impl->dsn~stream-deck-task-key~2]
     public void focusForTyping(Runnable focusAddBox) {
+        if (notesFocusedLast) {
+            focusNotes();
+            return;
+        }
         ShellFxHost.Hosted hosted = shell;
-        boolean notes = notesFocusedLast;
         if (hosted != null) {
-            (notes ? hosted.showNotes() : hosted.showQueue()).run();
+            hosted.showQueue().run();
         }
         // After the tab switch, which moves the focus into the tab itself.
-        Platform.runLater(notes ? notesEditor::requestFocus : focusAddBox);
+        Platform.runLater(focusAddBox);
+    }
+
+    /// Brings the Notes tab to the front with the caret in the editor.
+    // [impl->dsn~stream-deck-notes-key~1]
+    public void focusNotes() {
+        ShellFxHost.Hosted hosted = shell;
+        if (hosted != null) {
+            hosted.showNotes().run();
+        }
+        Platform.runLater(notesEditor::requestFocus);
+    }
+
+    /// Told what a Stream Deck *Switch to* key can go to whenever the list
+    /// or a status may have changed.
+    // [impl->dsn~stream-deck-switch-key~1]
+    private Consumer<List<com.contextswitcher.extension.StreamDeckTarget>> onTargets = targets -> { };
+
+    // [impl->dsn~stream-deck-switch-key~1]
+    public void setOnTargets(Consumer<List<com.contextswitcher.extension.StreamDeckTarget>> handler) {
+        onTargets = handler;
+        publishTargets();
+    }
+
+    /// The categories, then every task not done, by category and title, each
+    /// with the status its dot shows (FX thread).
+    // [impl->dsn~stream-deck-switch-key~1]
+    private void publishTargets() {
+        List<com.contextswitcher.extension.StreamDeckTarget> targets = new ArrayList<>();
+        new TreeSet<>(folders).stream().filter(folder -> !folder.isEmpty())
+                .forEach(folder -> targets.add(com.contextswitcher.extension.StreamDeckTarget.category(folder)));
+        entries.stream()
+                .filter(TaskEntry.Loaded.class::isInstance)
+                .map(entry -> ((TaskEntry.Loaded) entry).task())
+                .filter(task -> task.status() != TaskStatus.DONE)
+                .sorted(Comparator.comparing((Task task) -> groupOf(task.id()))
+                        .thenComparing(task -> task.title().toLowerCase(Locale.ROOT)))
+                .forEach(task -> targets.add(com.contextswitcher.extension.StreamDeckTarget.task(task.id(),
+                        task.title(), groupOf(task.id()).isEmpty() ? "Tasks" : groupOf(task.id()),
+                        task.status() == TaskStatus.SUSPENDED ? "suspended" : dotStatusFor(task))));
+        onTargets.accept(targets);
     }
 
     private boolean queueFieldFocused() {

@@ -66,7 +66,7 @@ class StreamDeckPressUiTest {
         }
 
         void press() {
-            Platform.runLater(this::streamDeckPressed);
+            Platform.runLater(() -> streamDeckPressed(""));
         }
     }
 

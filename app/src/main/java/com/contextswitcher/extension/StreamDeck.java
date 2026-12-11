@@ -1,48 +1,98 @@
 package com.contextswitcher.extension;
 
 import java.net.URI;
-import java.util.Set;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.java_websocket.client.WebSocketClient;
 import org.java_websocket.handshake.ServerHandshake;
+import org.jspecify.annotations.Nullable;
 import org.tinylog.Logger;
 
 /// The connection to the Stream Deck software, as the plugin it started: the
 /// plugin's `plugin.js` only hands over how to register
-/// ([ExtensionProtocol.StreamDeckHello]). The key shows the current task; a
-/// press runs `onPress`.
+/// ([ExtensionProtocol.StreamDeckHello]). Three kinds of key: *Current task*
+/// shows the task in view, *Switch to* a task or category picked in the key's
+/// settings, *Notes* has no face of its own. A press runs `onPress` with
+/// [#PRESS_CURRENT], [#PRESS_NOTES] or the picked target's key.
 // [impl->dsn~stream-deck-task-key~2]
+// [impl->dsn~stream-deck-switch-key~1]
+// [impl->dsn~stream-deck-notes-key~1]
 final class StreamDeck extends WebSocketClient {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
-    /// Must match `manifest.json`.
-    private static final String TASK_ACTION = "com.contextswitcher.streamdeck.task";
+    /// The action UUIDs; must match `manifest.json`.
+    static final String TASK_ACTION = "com.contextswitcher.streamdeck.task";
+    static final String SWITCH_ACTION = "com.contextswitcher.streamdeck.switch";
+    static final String NOTES_ACTION = "com.contextswitcher.streamdeck.notes";
+
+    static final String PRESS_CURRENT = "";
+    static final String PRESS_NOTES = "notes";
+
+    /// The key faces of *Switch to*, by the dot colour of the task: the same
+    /// colours as `main.css`'s `-cs-*`, which a Stream Deck key cannot read.
+    private static final String FACE_PLAIN = "#0077BB";
+    private static final String FACE_CATEGORY = "#004488";
+    private static final String FACE_SUSPENDED = "#555555";
+    private static final Map<String, String> FACE_BY_STATUS = Map.of(
+            "working", "#CCBB44",
+            "attention", "#33BBEE",
+            "limit", "#CC3311",
+            "not-running", "#CC3311",
+            "interrupted", "#EE3377",
+            "waiting", "#228833",
+            "done", "#228833");
+
+    /// A key on view: which action, and for *Switch to* the target its
+    /// settings name.
+    private record Key(String action, String target) {
+    }
 
     private final ExtensionProtocol.StreamDeckHello hello;
-    private final Runnable onPress;
+    private final Consumer<String> onPress;
     private final Runnable onClosed;
 
     /// The keys on view, by the context Stream Deck names them with.
-    private final Set<String> keys = ConcurrentHashMap.newKeySet();
+    private final Map<String, Key> keys = new ConcurrentHashMap<>();
     private volatile String title;
+    private volatile List<StreamDeckTarget> targets;
 
-    StreamDeck(ExtensionProtocol.StreamDeckHello hello, String title, Runnable onPress, Runnable onClosed) {
+    StreamDeck(ExtensionProtocol.StreamDeckHello hello, String title, List<StreamDeckTarget> targets,
+            Consumer<String> onPress, Runnable onClosed) {
         super(URI.create("ws://127.0.0.1:" + hello.port()));
         this.hello = hello;
         this.title = title;
+        this.targets = targets;
         this.onPress = onPress;
         this.onClosed = onClosed;
     }
 
     void showTitle(String text) {
         title = text;
-        keys.forEach(this::sendTitle);
+        keys.forEach((context, key) -> {
+            if (key.action().equals(TASK_ACTION)) {
+                sendTitle(context, wrapped(text));
+            }
+        });
+    }
+
+    void showTargets(List<StreamDeckTarget> fresh) {
+        targets = fresh;
+        keys.forEach((context, key) -> {
+            if (key.action().equals(SWITCH_ACTION)) {
+                render(context, key);
+            }
+        });
     }
 
     @Override
@@ -63,29 +113,106 @@ final class StreamDeck extends WebSocketClient {
             Logger.warn("Dropping unparseable Stream Deck message: {}", e.getMessage());
             return;
         }
-        if (!TASK_ACTION.equals(event.path("action").asText())) {
+        String action = event.path("action").asText();
+        if (!action.startsWith("com.contextswitcher.streamdeck.")) {
             return;
         }
-        String key = event.path("context").asText();
-        Logger.debug("Stream Deck: {}", event.path("event").asText());
-        switch (event.path("event").asText()) {
-            case "willAppear" -> {
-                keys.add(key);
-                sendTitle(key);
+        String context = event.path("context").asText();
+        String name = event.path("event").asText();
+        Logger.debug("Stream Deck: {} {}", name, action);
+        switch (name) {
+            case "willAppear", "didReceiveSettings" -> {
+                Key key = new Key(action, event.path("payload").path("settings").path("target").asText());
+                keys.put(context, key);
+                render(context, key);
             }
-            case "willDisappear" -> keys.remove(key);
-            case "keyDown" -> onPress.run();
+            case "willDisappear" -> keys.remove(context);
+            case "keyDown" -> press(context, action);
+            case "sendToPlugin" -> sendTargets(context, action);
             default -> {
                 // Not of interest.
             }
         }
     }
 
-    private void sendTitle(String key) {
+    private void press(String context, String action) {
+        switch (action) {
+            case TASK_ACTION -> onPress.accept(PRESS_CURRENT);
+            case NOTES_ACTION -> onPress.accept(PRESS_NOTES);
+            case SWITCH_ACTION -> {
+                Key key = keys.get(context);
+                if (key == null || find(key.target()) == null) {
+                    sendQuietly(event("showAlert", context));
+                } else {
+                    onPress.accept(key.target());
+                }
+            }
+            default -> {
+                // An action of a newer plugin.
+            }
+        }
+    }
+
+    private void render(String context, Key key) {
+        switch (key.action()) {
+            case TASK_ACTION -> sendTitle(context, wrapped(title));
+            case SWITCH_ACTION -> {
+                StreamDeckTarget target = find(key.target());
+                sendTitle(context, target == null
+                        ? (key.target().isEmpty() ? "Pick in\nsettings" : "Gone")
+                        : wrapped(target.label()));
+                ObjectNode message = event("setImage", context);
+                message.putObject("payload").put("image", face(target));
+                sendQuietly(message);
+            }
+            default -> {
+                // Notes: the face from the manifest.
+            }
+        }
+    }
+
+    private @Nullable StreamDeckTarget find(String key) {
+        return targets.stream().filter(target -> target.key().equals(key)).findFirst().orElse(null);
+    }
+
+    /// The key's picker asked for the list (it is a page of its own, shown
+    /// while the key is selected in the Stream Deck software).
+    private void sendTargets(String context, String action) {
+        ObjectNode message = event("sendToPropertyInspector", context);
+        message.put("action", action);
+        ArrayNode list = message.putObject("payload").putArray("targets");
+        for (StreamDeckTarget target : targets) {
+            list.addObject().put("key", target.key()).put("label", target.label()).put("group", target.group());
+        }
+        sendQuietly(message);
+    }
+
+    /// An SVG key face in the colour of `target`'s status, as a data URL.
+    static String face(@Nullable StreamDeckTarget target) {
+        String colour = target == null ? FACE_SUSPENDED
+                : target.key().startsWith(StreamDeckTarget.CATEGORY_PREFIX) ? FACE_CATEGORY
+                : "suspended".equals(target.status()) ? FACE_SUSPENDED
+                : FACE_BY_STATUS.getOrDefault(String.valueOf(target.status()), FACE_PLAIN);
+        String svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"144\" height=\"144\">"
+                + "<rect width=\"144\" height=\"144\" fill=\"" + colour + "\"/></svg>";
+        return "data:image/svg+xml;charset=utf8,"
+                + URLEncoder.encode(svg, StandardCharsets.UTF_8).replace("+", "%20");
+    }
+
+    private static ObjectNode event(String name, String context) {
         ObjectNode message = MAPPER.createObjectNode();
-        message.put("event", "setTitle");
-        message.put("context", key);
-        message.putObject("payload").put("title", wrapped(title));
+        message.put("event", name);
+        message.put("context", context);
+        return message;
+    }
+
+    private void sendTitle(String context, String text) {
+        ObjectNode message = event("setTitle", context);
+        message.putObject("payload").put("title", text);
+        sendQuietly(message);
+    }
+
+    private void sendQuietly(ObjectNode message) {
         try {
             send(message.toString());
         } catch (RuntimeException e) {

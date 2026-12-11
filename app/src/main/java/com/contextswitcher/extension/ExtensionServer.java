@@ -104,7 +104,9 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
     /// The Stream Deck connections, by the plugin socket each was asked for on.
     // [impl->dsn~stream-deck-task-key~2]
     private final Map<WebSocket, StreamDeck> streamDecks = new ConcurrentHashMap<>();
-    private volatile @Nullable Runnable streamDeckPressHandler;
+    private volatile @Nullable Consumer<String> streamDeckPressHandler;
+    /// What *Switch to* keys can go to, for the Stream Deck.
+    private volatile List<StreamDeckTarget> streamDeckTargets = List.of();
 
     /// The title of the task in view, for the Stream Deck; empty for none.
     private volatile String taskTitle = "";
@@ -181,12 +183,12 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
     /// and that connection end together, and the plugin then tries again.
     // [impl->dsn~stream-deck-task-key~2]
     private void connectStreamDeck(WebSocket conn, ExtensionProtocol.StreamDeckHello hello) {
-        StreamDeck deck = new StreamDeck(hello, taskTitle, () -> {
-            Runnable press = streamDeckPressHandler;
+        StreamDeck deck = new StreamDeck(hello, taskTitle, streamDeckTargets, what -> {
+            Consumer<String> press = streamDeckPressHandler;
             Consumer<String> handler = deepLinkHandler;
             if (press != null) {
-                press.run();
-            } else if (handler != null) {
+                press.accept(what);
+            } else if (handler != null && what.isEmpty()) {
                 handler.accept(DeepLink.SHOW_URL);
             }
         }, () -> conn.close(1000, "Stream Deck connection ended"));
@@ -197,10 +199,24 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
         deck.connect();
     }
 
-    /// Runs on a press of the *Current task* key; without one, a press is a
-    /// `show` deep link.
+    /// Shows on *Switch to* keys what they can go to, each in the colour of
+    /// its status.
+    // [impl->dsn~stream-deck-switch-key~1]
+    public void showTargets(List<StreamDeckTarget> targets) {
+        if (!targets.equals(streamDeckTargets)) {
+            streamDeckTargets = List.copyOf(targets);
+            streamDecks.values().forEach(deck -> deck.showTargets(streamDeckTargets));
+        }
+    }
+
+    /// Runs on a press of a Stream Deck key, with what was pressed: empty for
+    /// *Current task*, `notes` for *Notes*, else the [StreamDeckTarget#key]
+    /// of a *Switch to* key. Without one, *Current task* is a `show` deep
+    /// link and the others do nothing.
     // [impl->dsn~stream-deck-task-key~2]
-    public void setStreamDeckPressHandler(Runnable handler) {
+    // [impl->dsn~stream-deck-switch-key~1]
+    // [impl->dsn~stream-deck-notes-key~1]
+    public void setStreamDeckPressHandler(Consumer<String> handler) {
         this.streamDeckPressHandler = handler;
     }
 

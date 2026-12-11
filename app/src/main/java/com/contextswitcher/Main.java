@@ -86,6 +86,7 @@ import com.contextswitcher.local.WindowsHotkey;
 import com.contextswitcher.config.WindowHotkey;
 import com.contextswitcher.tasks.WindowTitleMatch;
 import com.contextswitcher.local.WindowsWindowMove;
+import com.contextswitcher.extension.StreamDeckTarget;
 import com.contextswitcher.local.ClaudeCliSummarizer;
 import com.contextswitcher.local.LocalCommandRunner;
 import com.contextswitcher.local.RequiredTools;
@@ -258,7 +259,7 @@ public class Main extends Application {
     private @Nullable ScheduledExecutorService scheduler;
     private @Nullable Thread fxWatchdog;
     private @Nullable MainWindow window;
-    private @Nullable Runnable streamDeckPress;
+    private @Nullable Consumer<String> streamDeckPress;
     /// Number of async task creations (live, PR) currently running, so the
     /// status bar can report the parallel ones instead of the last one
     /// silently overwriting the others. FX thread only.
@@ -1224,12 +1225,25 @@ public class Main extends Application {
         extensionServer.setDeepLinkHandler(url -> Platform.runLater(
                 () -> handleDeepLink(orchestrator, repository, files, stage, url)));
         // [impl->dsn~stream-deck-task-key~2]
-        streamDeckPress = () -> {
+        // [impl->dsn~stream-deck-switch-key~1]
+        window.setOnTargets(extensionServer::showTargets);
+        // [impl->dsn~stream-deck-switch-key~1]
+        // [impl->dsn~stream-deck-notes-key~1]
+        streamDeckPress = what -> {
+            if (what.startsWith(StreamDeckTarget.TASK_PREFIX) || what.startsWith(StreamDeckTarget.CATEGORY_PREFIX)) {
+                // As a click on a switch link in a note.
+                handleDeepLink(orchestrator, repository, files, stage, switchUrl(what));
+                return;
+            }
             raise(stage);
-            window.focusForTyping(queuePane::focusAddBox);
+            if (what.equals("notes")) {
+                window.focusNotes();
+            } else {
+                window.focusForTyping(queuePane::focusAddBox);
+            }
             keyboardToThisApp(stage);
         };
-        extensionServer.setStreamDeckPressHandler(() -> Platform.runLater(this::streamDeckPressed));
+        extensionServer.setStreamDeckPressHandler(what -> Platform.runLater(() -> streamDeckPressed(what)));
         // [impl->dsn~stream-deck-task-key~2]
         window.setOnTaskShown(extensionServer::showTask);
         // Clicking a task's tab in the browser selects that task: the
@@ -3029,14 +3043,26 @@ public class Main extends Application {
         }
     }
 
-    /// A press of the Stream Deck's *Current task* key: the window comes up
-    /// with the keyboard in the box the user writes in (FX thread).
+    /// A press of a Stream Deck key ([ExtensionServer#setStreamDeckPressHandler]):
+    /// *Current task* and *Notes* bring the window up with the keyboard where
+    /// the user writes, *Switch to* switches (FX thread).
     // [impl->dsn~stream-deck-task-key~2]
-    protected void streamDeckPressed() {
-        Runnable press = streamDeckPress;
+    protected void streamDeckPressed(String what) {
+        Consumer<String> press = streamDeckPress;
         if (press != null) {
-            press.run();
+            press.accept(what);
         }
+    }
+
+    /// The `switch` deep link to a *Switch to* key's target.
+    // [impl->dsn~stream-deck-switch-key~1]
+    static String switchUrl(String target) {
+        if (target.startsWith(StreamDeckTarget.TASK_PREFIX)) {
+            return DeepLink.taskUrl(target.substring(StreamDeckTarget.TASK_PREFIX.length()))
+                    .replaceFirst("^contextswitcher://task/", "contextswitcher://switch/");
+        }
+        return DeepLink.categoryUrl(target.substring(StreamDeckTarget.CATEGORY_PREFIX.length()))
+                .replaceFirst("^contextswitcher://category/", "contextswitcher://switch-category/");
     }
 
     /// A Stream Deck key is no input to this process, so Windows shows the
