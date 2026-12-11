@@ -64,6 +64,8 @@ public final class Themes {
     /// [#apply]. Picks the terminal's palette (`dsn~terminal-theme~2`).
     private static boolean everforest;
 
+    private static Runnable onApplied = () -> { };
+
     private Themes() {
     }
 
@@ -121,6 +123,15 @@ public final class Themes {
         // [impl->dsn~everforest-theme~2]
         requested = stylesheet;
         applied(stylesheet, "set");
+        onApplied.run();
+    }
+
+    /// Runs `listener` after every [#apply] — the ShellFX shell's cue to
+    /// follow a live switch. One listener: the main window's shell, replaced
+    /// when another one is built (as UI tests do).
+    // [impl->dsn~theme-select~9]
+    static void setOnApplied(Runnable listener) {
+        onApplied = listener;
     }
 
     /// Where the generated stylesheet lives: beside the app's other state, not
