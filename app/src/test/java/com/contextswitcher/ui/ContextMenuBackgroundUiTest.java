@@ -1,6 +1,7 @@
 package com.contextswitcher.ui;
 
 import java.util.List;
+import java.util.Optional;
 
 import javafx.application.Platform;
 import javafx.scene.control.Label;
@@ -58,5 +59,25 @@ class ContextMenuBackgroundUiTest {
                         && candidate.getScene().getRoot().getStyleClass().contains("window"))
                 .findFirst(), "a plain label in the shell window");
         assertThat(label.getTextFill()).isNotIn(Color.web("#3a404b"), Color.web("#e1e4e9"));
+    }
+
+    /// A live light/dark switch reaches ShellFX: its per-theme sheets are those
+    /// of the new lightness, and `main.css` still comes after them.
+    @Test
+    void shellFollowsALiveLightnessSwitch() {
+        Label label = awaitPresent(() -> FX_ROBOT.selectNodes(Label.class).fromAll()
+                .filter(candidate -> candidate.getScene() != null
+                        && candidate.getScene().getRoot().getStyleClass().contains("window"))
+                .findFirst(), "a label in the shell window");
+        boolean toDark = !Themes.isDark();
+        Platform.runLater(() -> Themes.apply(toDark ? "dark" : "light"));
+
+        String now = toDark ? "-nord-dark.css" : "-nord-light.css";
+        String before = toDark ? "-nord-light.css" : "-nord-dark.css";
+        awaitPresent(() -> Optional.of(List.copyOf(label.getScene().getStylesheets()))
+                .filter(sheets -> sheets.stream().anyMatch(sheet -> sheet.endsWith("material" + now))
+                        && sheets.stream().noneMatch(sheet -> sheet.endsWith(before))
+                        && sheets.getLast().endsWith("/main.css")),
+                "ShellFX's sheets of the new lightness, main.css last");
     }
 }

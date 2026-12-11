@@ -28,11 +28,13 @@ import com.techsenger.shellfx.layout.dockhost.TabDockView;
 import com.techsenger.shellfx.material.icon.FontIconView;
 import com.techsenger.shellfx.material.slot.MenuBarSlot;
 import com.techsenger.shellfx.material.style.Density;
+import com.techsenger.shellfx.material.style.Stylesheet;
 import com.techsenger.shellfx.material.theme.AtlantaFxTheme;
 import com.techsenger.shellfx.material.theme.Theme;
 import com.techsenger.shellfx.material.theme.ThemePalette;
 import com.techsenger.shellfx.material.theme.ThemePalette16;
 import com.techsenger.shellfx.material.theme.ThemePalette32;
+import java.net.URL;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -112,7 +114,9 @@ public final class ShellFxHost {
     /// ShellFX's Nord of the current lightness, except that its user-agent
     /// stylesheet is the one [Themes#apply] resolved — so ShellFX's own
     /// `setUserAgentStylesheet` installs the app's theme, not Nord over it.
-    /// Both reads are live, so a theme switch needs no new instance.
+    /// The stylesheet read is live; the lightness is the instance's, so that
+    /// ShellFX sees another theme on a light/dark switch and swaps its
+    /// per-theme sheets ([#of]).
     ///
     /// It poses as that Nord constant to ShellFX (`name`, `equals`, `hashCode`):
     /// ShellFX adds its per-theme sheets (`material-nord-dark.css`, …) only for a
@@ -122,10 +126,22 @@ public final class ShellFxHost {
     /// the popup to the window behind (field report 2026-09-14).
     // [impl->dsn~theme-select~9]
     private static final class AppTheme implements Theme {
-        static final AppTheme INSTANCE = new AppTheme();
+        private static final AppTheme LIGHT = new AppTheme(AtlantaFxTheme.NORD_LIGHT);
+        private static final AppTheme DARK = new AppTheme(AtlantaFxTheme.NORD_DARK);
 
-        private static Theme base() {
-            return Themes.isDark() ? AtlantaFxTheme.NORD_DARK : AtlantaFxTheme.NORD_LIGHT;
+        private final Theme base;
+
+        private AppTheme(Theme base) {
+            this.base = base;
+        }
+
+        /// The theme of the lightness [Themes#apply] last resolved.
+        static AppTheme current() {
+            return Themes.isDark() ? DARK : LIGHT;
+        }
+
+        private Theme base() {
+            return base;
         }
 
         @Override
@@ -213,7 +229,7 @@ public final class ShellFxHost {
         // (field reports 2026-09-13/14). So the theme it gets *is* ours: Nord of
         // the same lightness for the chrome it styles itself, our stylesheet URL
         // for what it sets on JavaFX. [impl->dsn~theme-select~9]
-        appearance.setTheme(AppTheme.INSTANCE);
+        appearance.setTheme(AppTheme.current());
         appearance.setDensity(Density.S);
         ShellSettings settings = new AbstractShellSettings() {
             @Override
@@ -231,6 +247,13 @@ public final class ShellFxHost {
         stylesheets.register(IconStylesheetFactory.forDefaultFont(Fonts.MATERIAL_DESIGN_ICONS));
         stylesheets.register(IconStylesheetFactory.forAllModules());
         stylesheets.register(AbstractWindowView.createDefaultStylesheets());
+        // The app's own sheet is ShellFX's to place too: on a theme switch it
+        // takes its sheets out of the scene and appends them again — behind a
+        // main.css the scene only held, whose rules of equal weight then lost.
+        URL appSheet = ShellFxHost.class.getResource("main.css");
+        if (appSheet != null) {
+            stylesheets.register(new Stylesheet(appSheet.toExternalForm()));
+        }
         var shellView = new AppShellView(
                 new DefaultShellViewModel<>(new DefaultShellParams(new ShellConfig(), context)), context, stage);
         shellView.initialize();
@@ -335,6 +358,14 @@ public final class ShellFxHost {
         // JavaFX ignores a re-set of the same Nord URL. MainWindow.show forces it
         // once more when the window is up.
         Themes.markLightness(stage.getScene().getRoot());
+        // A live switch in the settings: ShellFX learns of the new lightness
+        // and swaps its per-theme sheets (material-nord-light/dark.css, …).
+        // The same lightness is the same theme to it, and nothing happens.
+        // [impl->dsn~theme-select~9]
+        Themes.setOnApplied(() -> {
+            appearance.setTheme(AppTheme.current());
+            settings.notifyListeners();
+        });
         Themes.refresh();
         stage.setWidth(1100);
         stage.setHeight(650);

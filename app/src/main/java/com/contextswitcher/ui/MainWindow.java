@@ -1793,9 +1793,9 @@ public class MainWindow {
         // [impl->dsn~theme-select~9]
         URL css = MainWindow.class.getResource("main.css");
         if (css != null) {
-            String sheet = css.toExternalForm();
-            scene.getStylesheets().add(sheet);
-            Themes.addToEveryWindow(sheet);
+            // The shell's scene has it already (ShellFxHost registers it with
+            // ShellFX's own sheets); addToEveryWindow adds it where it is missing.
+            Themes.addToEveryWindow(css.toExternalForm());
         }
         stage.setScene(scene);
         // [impl->dsn~app-icon~6]
