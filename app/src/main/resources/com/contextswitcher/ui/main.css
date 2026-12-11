@@ -61,6 +61,19 @@
     -cs-row-bg: -color-cell-bg-selected;
 }
 
+/* ShellFX's per-theme sheet (material-nord-*.css, since its build of
+   2026-12-11) sets -color-fg-default on .root to a softened Nord colour, over
+   whatever theme is applied. Back to the theme's own: every theme here draws
+   text with the far end of its base scale. Two classes, so the sheets' order
+   does not matter (Themes.markLightness). */
+.root.theme-light {
+    -color-fg-default: -color-base-9;
+}
+
+.root.theme-dark {
+    -color-fg-default: -color-base-0;
+}
+
 /* One shared definition for EVERY control in the task-list toolbar — plain icon
    button, group-by-labels toggle, and the filter/sort/group menu buttons alike —
    so they are all the same size and the same flat look. AtlantaFX otherwise

@@ -1,9 +1,13 @@
 package com.contextswitcher.ui;
 
+import java.util.List;
+
 import javafx.application.Platform;
+import javafx.scene.control.Label;
 import javafx.scene.control.MenuButton;
 import javafx.scene.layout.Background;
 import javafx.scene.layout.Region;
+import javafx.scene.paint.Color;
 import javafx.stage.Window;
 
 import io.gitlab.fxlabs.testfx.junit.jupiter.TestFxApplication;
@@ -12,6 +16,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import static com.contextswitcher.ui.UiTestSupport.awaitPresent;
+import static org.assertj.core.api.Assertions.assertThat;
 import static io.gitlab.fxlabs.testfx.util.FxRobotService.FX_ROBOT;
 
 /// A menu popup in the shell paints a background. Field report 2026-09-14: the
@@ -41,5 +46,17 @@ class ContextMenuBackgroundUiTest {
                 })
                 .findFirst(), "a context menu popup with a background fill");
         Platform.runLater(more::hide);
+    }
+
+    /// Text is drawn in the theme's foreground, not in the softened Nord grey
+    /// ShellFX's per-theme sheet sets on the root since its build of 2026-12-11.
+    @Test
+    void textKeepsTheThemesForeground() {
+        Label label = awaitPresent(() -> FX_ROBOT.selectNodes(Label.class).fromAll()
+                .filter(candidate -> candidate.getStyleClass().equals(List.of("label"))
+                        && candidate.getScene() != null
+                        && candidate.getScene().getRoot().getStyleClass().contains("window"))
+                .findFirst(), "a plain label in the shell window");
+        assertThat(label.getTextFill()).isNotIn(Color.web("#3a404b"), Color.web("#e1e4e9"));
     }
 }

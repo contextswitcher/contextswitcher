@@ -168,6 +168,7 @@ final class PaneDetacher {
         stage.focusedProperty().addListener(
                 (obs, was, focused) -> root.pseudoClassStateChanged(inactiveState, !focused));
         Scene scene = new Scene(root, WIDTH, HEIGHT);
+        Themes.markLightness(root);
         // ShellFX attaches its CSS per window (core, the theme's variant,
         // material, icon fonts) and MainWindow adds main.css: take the main
         // window's resolved set instead of re-deriving it.
