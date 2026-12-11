@@ -2754,6 +2754,7 @@ Every stage the app opens — the main window, the "What's new" window, the sync
 A `Stage` does not inherit its owner's icons, so each one sets them itself; a stage without them showed the toolkit's default Duke in the taskbar (2026-10-25).
 The main window is an `EXTENDED` stage whose title bar the app draws itself (`dsn~shell-layout~3`), so the OS draws no icon there: the title bar shows the mark at 16 px left of the title.
 `AppIcon` loads the extension's `icon-128.png`, which `processResources` copies into the app jar — one raster for the whole product, and no second drawing to keep in sync.
+The `just` recipes' "What's new" gate is a program of its own ([changelog-news](https://github.com/koppor/changelog-news)) and gets the same file through `--icon`.
 Loading rather than drawing is what makes the window icon appear at all: `WindowStage.findBestImage` accepts only byte-based pixels (`BYTE_RGB`, `BYTE_BGRA_PRE`, `BYTE_GRAY`) and silently ignores the rest, so the `INT_ARGB_PRE` image a canvas snapshot produces was dropped and the window kept the toolkit's default icon — twice (2026-09-09, 2026-09-12).
 One mark for the app and its extension is what makes it recognizable as the same tool as the browser toolbar button.
 
