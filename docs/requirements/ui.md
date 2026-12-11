@@ -3591,6 +3591,23 @@ Covers:
 
 Needs: impl, utest
 
+### A queued message becomes a task of its own
+`dsn~message-queue-spawn~1`
+
+Every queued message carries a third button in its right-hand column, **below the read tick** and, like 🗑, shown while the card is hovered: *Start a new task with this message, in this task's working directory*.
+It is for the follow-up that turns out to be a side quest: it needs the files, not the conversation, and should not wait for the running turn.
+A click takes the message out of the queue (`QueuePane.spawnButton`) and hands it to `MainWindow.spawnTask`, which creates a task as *Add task* would with that description: same category, same session host (the source's `remote`, else the category's), same agent, and the directory the source works in — its `claude.workspace`, else its `claude.cwd`, else its first directory.
+A remote source yields a live task there, a local one a local session; neither gets the category's worktree bootstrap, since the directory is what was asked for.
+A source without any directory falls back to the category's, bootstrap included, and one without a directory anywhere yields a plain task.
+Unlike a fork (`dsn~task-fork~1`), the new session starts empty.
+
+Tags: windows, linux
+
+Covers:
+- req~message-queue~2
+
+Needs: impl, utest
+
 ### Marking a queued message read
 `dsn~message-queue-read-mark~1`
 

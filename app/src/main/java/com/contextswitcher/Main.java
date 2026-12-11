@@ -1166,6 +1166,9 @@ public class Main extends Application {
         // [impl->dsn~koppter-sync~1]
         window.installProjectContextFilter(selection -> actionExecutor.execute(() -> sendToKoppter(selection)));
         this.window = window;
+        // A queued message becomes a new task in the same working directory.
+        // [impl->dsn~message-queue-spawn~1]
+        queuePane.setOnSpawn(window::spawnTask);
         this.stage = stage;
         this.windowPositions = new WindowPositions(configDir());
         this.trackWindowPosition = positionTrackingEnabled(settings);

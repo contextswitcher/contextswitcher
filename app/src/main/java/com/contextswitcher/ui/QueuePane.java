@@ -182,6 +182,16 @@ public class QueuePane {
     /// description. FX thread, like every queue write.
     // [impl->dsn~task-url-collect~2]
     private final BiConsumer<Task, String> onMessageQueued;
+    /// Starts a new task in the shown task's working directory with a queued
+    /// message as its description; set by the owner once the window is up.
+    // [impl->dsn~message-queue-spawn~1]
+    private BiConsumer<Task, String> onSpawn = (source, message) -> { };
+
+    // [impl->dsn~message-queue-spawn~1]
+    public void setOnSpawn(BiConsumer<Task, String> onSpawn) {
+        this.onSpawn = onSpawn;
+    }
+
     /// Resumes a suspended task (status back to active, window recreated) —
     /// a send into a suspended chat first brings the chat back.
     // [impl->dsn~message-queue-resume-send~2]
@@ -1092,6 +1102,11 @@ public class QueuePane {
             save();
             rebuild();
         });
+        // Below the read tick, last in the right-hand column, shown while
+        // hovered like the delete button. [impl->dsn~message-queue-spawn~1]
+        Button spawn = spawnButton(index);
+        spawn.visibleProperty().bind(card.hoverProperty());
+        ((VBox) card.getChildren().getLast()).getChildren().add(spawn);
 
         // Reorder by dragging the handle onto another card; the payload is
         // the message index (same string-payload pattern as the task-list
@@ -1127,6 +1142,32 @@ public class QueuePane {
         Button delete = new Button(null, svg);
         delete.getStyleClass().addAll(Styles.BUTTON_ICON, Styles.FLAT, Styles.SMALL);
         return delete;
+    }
+
+    /// The card's "new task" button: the message leaves this queue and
+    /// becomes the description of a new task that starts in this task's
+    /// working directory — a side quest that needs no conversation history.
+    // [impl->dsn~message-queue-spawn~1]
+    private Button spawnButton(int index) {
+        Button spawn = new Button(null, new SvgNode(MDIInterface.OPEN_IN_NEW.path(), 14));
+        spawn.getStyleClass().addAll(Styles.BUTTON_ICON, Styles.FLAT, Styles.SMALL);
+        spawn.getStyleClass().add("queue-spawn");
+        spawn.setFocusTraversable(false);
+        spawn.setTooltip(new Tooltip(
+                "Start a new task with this message, in this task's working directory"));
+        spawn.setOnAction(event -> {
+            commitEdits();
+            Task source = task;
+            if (source == null || index >= messages.size()) {
+                return;
+            }
+            String message = messages.remove(index);
+            save();
+            rebuild();
+            status.setText("Starting a new task with this message …");
+            onSpawn.accept(source, message);
+        });
+        return spawn;
     }
 
     /// The open-in-browser button of a qodo-sourced message: it focuses (or
