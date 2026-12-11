@@ -9778,18 +9778,33 @@ public class MainWindow {
     }
 
     /// *Put on the Stream Deck* or, when a key already goes there, *Take off
-    /// the Stream Deck*; null while no Stream Deck is connected.
+    /// the Stream Deck*; hidden while no Stream Deck is connected. Decided
+    /// each time its menu opens: a row's menu is built when the row is drawn,
+    /// often before the Stream Deck connects.
     // [impl->dsn~stream-deck-slots~2]
     private @Nullable MenuItem streamDeckItem(String target) {
         StreamDeckKeys keys = streamDeckKeys;
-        if (keys == null || !keys.connected()) {
+        if (keys == null) {
             return null;
         }
-        String label = target.startsWith(com.contextswitcher.extension.StreamDeckTarget.TASK_PREFIX)
-                ? targetLabel(target) : target.substring(target.indexOf(':') + 1);
-        boolean on = keys.shows(target);
-        MenuItem item = new MenuItem(on ? "Take off the Stream Deck" : "Put on the Stream Deck");
-        item.setOnAction(event -> statusBar.message(on ? keys.takeOff(target, label) : keys.put(target, label)));
+        MenuItem item = new MenuItem();
+        Runnable refresh = () -> {
+            item.setVisible(keys.connected());
+            item.setText(keys.shows(target) ? "Take off the Stream Deck" : "Put on the Stream Deck");
+        };
+        refresh.run();
+        item.parentPopupProperty().addListener((observable, old, popup) -> {
+            if (popup != null) {
+                popup.addEventHandler(javafx.stage.WindowEvent.WINDOW_SHOWING, event -> refresh.run());
+            }
+        });
+        item.setOnAction(event -> {
+            String label = target.startsWith(com.contextswitcher.extension.StreamDeckTarget.TASK_PREFIX)
+                    ? targetLabel(target) : target.substring(target.indexOf(':') + 1);
+            String outcome = keys.shows(target) ? keys.takeOff(target, label) : keys.put(target, label);
+            Logger.info("Stream Deck: {}", outcome);
+            statusBar.message(outcome);
+        });
         return item;
     }
 

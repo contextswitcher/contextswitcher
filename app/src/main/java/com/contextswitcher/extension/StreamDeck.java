@@ -223,6 +223,8 @@ final class StreamDeck extends WebSocketClient {
     /// Kept in the key's settings, as a pick on the key's page would be.
     // [impl->dsn~stream-deck-slots~2]
     Placement putOnFreeKey(String target) {
+        Logger.debug("Putting {} on the Stream Deck: {} keys in view, {} seen on other pages, {} waiting",
+                target, keys.size(), elsewhere.size(), waiting.size());
         var free = keys.entrySet().stream().filter(entry -> entry.getValue().free())
                 .sorted(READING_ORDER).findFirst();
         if (free.isPresent()) {
