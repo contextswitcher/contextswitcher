@@ -11,7 +11,7 @@ Recommended on the remote: `tmux set -g mouse on` (wheel scrolls inside tmux) an
   New messages scroll the chat only while you are at its end; scrolled up, it stays where you read.
   **Jump to previous** and **Jump to next** go from one message of yours to the other, past the long replies between them, as do ↑ and ↓ beside your bubbles; **Jump to bottom** scrolls to the last message.
   Claude's greyed-out prompt suggestion shows under the chat with an **Accept suggestion** button ([`dsn~conversation-suggestion~1`](requirements/terminal.md)).
-  A reply that is only a command and its output shows the command's first line and `…`; click `…` to see it whole ([`dsn~conversation-shell-fold~1`](requirements/terminal.md)).
+  A reply that is only a command and its output shows the start of the command's first line and `…`; click `…` to see it whole ([`dsn~conversation-shell-fold~1`](requirements/terminal.md)).
 * **Markdown copy** — a selection of Claude's text is copied as the Markdown Claude wrote, and **Copy reply** copies the whole last reply; `autoCopyReplies: true` copies each reply as it finishes.
 * **Links** — URLs are clickable, and so are issue numbers: `#17038` or `PR 17038` opens that issue or PR of the category's `repo:` (guessed from the checkout's git remote when the category names none). Hovering any link spells out its target in the status bar.
 * **Show diff** — pages the task workspace's uncommitted changes, or the last commit when the worktree is clean, through the remote's own git pager in a throwaway tmux window. With `@cs_commit` published and the category's `mainCheckout:` set, it still works after the session deleted its worktree — [see below](claude-status.md).

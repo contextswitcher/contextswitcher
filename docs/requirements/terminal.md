@@ -682,7 +682,8 @@ Needs: impl, utest
 `dsn~conversation-shell-fold~1`
 
 A reply of Claude's that holds nothing but code blocks, the first a command (`dsn~conversation-tools~2`), shows only the command's first line and a `…` under it; a click on `…` shows the whole reply (`ConversationPane.folded`).
-A reply with words of Claude's, or a one-line command without output, is shown as it is.
+That line is cut after 50 characters (`FOLDED_CHARS`): a long one wraps over many lines in the bubble, and the fold would hide nothing (field report 2026-12-11, a `cd …; git fetch …; git status …` chain filled four lines).
+A reply with words of Claude's, or a short one-line command without output, is shown as it is.
 What was clicked open stays open while the app runs.
 
 Covers:
