@@ -1,5 +1,6 @@
 package com.contextswitcher.ui;
 
+import java.io.File;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -43,10 +44,13 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
+import javafx.stage.DirectoryChooser;
+import javafx.stage.FileChooser;
 import javafx.stage.Screen;
 import javafx.stage.Window;
 import org.jspecify.annotations.Nullable;
 import tools.maran.svg.materialdesign.MDIInterface;
+import tools.maran.svg.materialdesign.MDITechnology;
 import tools.maran.svgnode.SvgNode;
 
 /// The settings dialog behind the title bar's gear: the generated form over
@@ -233,7 +237,7 @@ final class SettingsDialog {
         for (SettingsCatalog.Option option : SettingsCatalog.OPTIONS) {
             String key = option.key();
             Region control = switch (option.type()) {
-                case STRING -> new TextField((String) seed.yamlValue(key));
+                case STRING, DIRECTORY, FILE -> new TextField((String) seed.yamlValue(key));
                 case INTEGER -> new TextField(String.valueOf(seed.yamlValue(key)));
                 case BOOLEAN -> {
                     CheckBox box = new CheckBox();
@@ -293,10 +297,51 @@ final class SettingsDialog {
         tabs.getSelectionModel().select(Math.max(selected, 0));
     }
 
-    /// One settings form row — the shared [FieldForm] row.
+    /// One settings form row — the shared [FieldForm] row, a path's with a
+    /// browse button right of its field.
     // [impl->dsn~settings-editor~5]
     private Node fieldRow(SettingsCatalog.Option option, Map<String, Region> controls) {
-        return FieldForm.row(option.label(), option.help(), controls.get(option.key()));
+        Region control = controls.get(option.key());
+        return switch (option.type()) {
+            case DIRECTORY, FILE -> FieldForm.row(option.label(), option.help(), control,
+                    browseButton(option, (TextField) control));
+            default -> FieldForm.row(option.label(), option.help(), control);
+        };
+    }
+
+    /// Fills `field` from the system's directory or file chooser, which starts
+    /// where the field points.
+    // [impl->dsn~settings-editor~5]
+    private static Button browseButton(SettingsCatalog.Option option, TextField field) {
+        boolean directory = option.type() == SettingsCatalog.Type.DIRECTORY;
+        Button browse = ConfigForm.iconButton(MDITechnology.FOLDER_OPEN_OUTLINE.path(),
+                directory ? "Choose a directory" : "Choose a file");
+        browse.setId(option.key() + "-browse");
+        browse.setOnAction(event -> {
+            Window window = field.getScene().getWindow();
+            File current = new File(field.getText().strip());
+            File picked;
+            if (directory) {
+                DirectoryChooser chooser = new DirectoryChooser();
+                chooser.setTitle(option.label());
+                if (current.isDirectory()) {
+                    chooser.setInitialDirectory(current);
+                }
+                picked = chooser.showDialog(window);
+            } else {
+                FileChooser chooser = new FileChooser();
+                chooser.setTitle(option.label());
+                File parent = current.getParentFile();
+                if (parent != null && parent.isDirectory()) {
+                    chooser.setInitialDirectory(parent);
+                }
+                picked = chooser.showOpenDialog(window);
+            }
+            if (picked != null) {
+                field.setText(picked.getAbsolutePath());
+            }
+        });
+        return browse;
     }
 
     /// Patches every changed catalog key from the form back into `raw`, leaving

@@ -11,6 +11,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 ### Added
 
 - A first plugin for the Elgato Stream Deck (Windows): a key shows the selected task, and pressing it brings ContextSwitcher to the front.
+- In the settings, *Tasks directory* and *todo.txt file* have a browse button.
 
 ### Changed
 
