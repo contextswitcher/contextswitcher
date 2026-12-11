@@ -16,6 +16,9 @@ workspacesRoot: /data/koppor/jabref-workspaces    # where a task's Claude sessio
 workdir: /data/koppor/jabref                      # fixed session directory instead
 mainCheckout: /data/koppor/jabref-workspaces/jabref   # permanent checkout, for "Show diff"
 repo: https://github.com/JabRef/jabref          # header's repository icon, bootstrap prompt
+matchUrls:                                      # more addresses whose pages belong here
+  - https://github.com/JabRef/jabref-koppor     #   another repository
+  - https://github.com/JabRef                   #   a whole organization
 baseBranch: upstream/develop                    # base of the refactoring diff
 agent: vibe                                     # claude (default), claude-api, vibe, codex, opencode or shell
 desktop: jabref                                 # virtual desktop this category lives on
@@ -69,6 +72,19 @@ A task's own frontmatter always wins over these defaults.
   The fallback is per section: a task that overrides `browser:` still inherits the category's `intellij:` and `directories:`.
   Suspending a task closes only the task's *own* browser tabs — the category's URLs are shared by every task in it.
 
+## Tasks from a browser page
+
+On a page no task lists, the popup of the [browser extension](browser-extension.md) offers *Create task for this page*.
+The task goes into the category whose `repo:` or `matchUrls:` address the page is or lies below.
+The longest address wins, so a repository's category comes before the category of its organization.
+A page no category claims goes into the category `misc`, which is created when missing; its directory is `%LOCALAPPDATA%\ContextSwitcher\misc` on Windows and `~/.local/share/contextswitcher/misc` on Linux.
+
+The new task's session only waits for your input.
+A page of a repository that is not the category's own gets that repository cloned with `ghq get -p` first, on the category's `remote` or on this machine for a local category, and the session starts in the clone.
+Without `ghq` the session starts in the category's directory.
+
+A category's own address, such as its repository's front page, selects no task when you show it in the browser.
+
 ## Local models: no prompts to a cloud
 
 With `agent: opencode` and [Ollama](https://ollama.com) on the task's host, prompts and code can stay on your own machine, but not by default: OpenCode finds a local Ollama by itself and *also* offers free cloud models, without any login (seen with 2.4.2).
@@ -94,10 +110,25 @@ Then run `opencode reload`; `opencode models` must list `ollama/…` models only
 The [policies](https://opencode.ai/docs/policies) block every other provider, and the denied `webfetch` stays denied under `claudeAuto` (`--auto`).
 Ollama has [cloud models](https://docs.ollama.com/faq) of its own: turn them off with `OLLAMA_NO_CLOUD=1` in the Ollama service's environment, and restart it.
 
+[vLLM](https://docs.vllm.ai) works too; OpenCode finds it on port 8000.
+In the configuration, set `model` to `vllm/<model>`, allow `vllm` instead of `ollama`, and turn the model's tools on, as OpenCode [leaves them off](https://opencode.ai/docs/providers/) for a vLLM model:
+
+```json
+"providers": {
+  "vllm": {
+    "models": {
+      "Qwen/Qwen3-Coder-30B-A3B-Instruct": {
+        "capabilities": { "tools": true, "input": ["text"], "output": ["text"] }
+      }
+    }
+  }
+}
+```
+
+Start vLLM with `--enable-auto-tool-choice` and the [`--tool-call-parser`](https://docs.vllm.ai/en/latest/features/tool_calling.html) of the model (`qwen3_xml` for this one), and with `VLLM_NO_USAGE_STATS=1`: it reports [usage statistics](https://docs.vllm.ai/en/latest/usage/usage_stats.html) about the hardware and the model otherwise.
+
 What the configuration doesn't cover:
 
-* **Tasks without a `remote:`** start Claude Code whatever agent you pick, and Claude also writes their titles.
-  Use a host from the host table; `wsl:<distro>` counts as one.
 * **A repository's own `opencode.json`** can point `ollama` at another server.
   For repositories you don't trust, put the file into `/etc/opencode/` with `"providers": {"ollama": {"settings": {"baseURL": "http://127.0.0.1:11434/v1"}}}` added: the system configuration wins.
 * **Shell commands** the agent runs reach the network as you do; only a firewall or a container stops them.

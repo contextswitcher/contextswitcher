@@ -72,6 +72,7 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
 
     /// Receives the URL of a tab activated in the browser (unsolicited).
     private volatile @Nullable Consumer<String> tabActivatedHandler;
+    private volatile @Nullable Consumer<String> createTaskHandler;
 
     /// Receives the caption-forming title of a browser window to raise where
     /// it is, and the browser that asked (null when its `hello` named none we
@@ -101,7 +102,7 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
     private volatile @Nullable Consumer<@Nullable Browser> connectionHandler;
 
     /// The Stream Deck connections, by the plugin socket each was asked for on.
-    // [impl->dsn~stream-deck-task-key~1]
+    // [impl->dsn~stream-deck-task-key~2]
     private final Map<WebSocket, StreamDeck> streamDecks = new ConcurrentHashMap<>();
 
     /// The title of the task in view, for the Stream Deck; empty for none.
@@ -167,7 +168,7 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
     }
 
     /// Shows `title` (empty for no task) on the Stream Deck.
-    // [impl->dsn~stream-deck-task-key~1]
+    // [impl->dsn~stream-deck-task-key~2]
     public void showTask(String title) {
         if (!title.equals(taskTitle)) {
             taskTitle = title;
@@ -177,7 +178,7 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
 
     /// Connects to the Stream Deck `hello` names; the plugin's socket `conn`
     /// and that connection end together, and the plugin then tries again.
-    // [impl->dsn~stream-deck-task-key~1]
+    // [impl->dsn~stream-deck-task-key~2]
     private void connectStreamDeck(WebSocket conn, ExtensionProtocol.StreamDeckHello hello) {
         StreamDeck deck = new StreamDeck(hello, taskTitle, () -> {
             Consumer<String> handler = deepLinkHandler;
@@ -199,6 +200,12 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
     /// Receives the URL of a tab the user activated in the browser; set by the
     /// app once its window exists.
     // [impl->dsn~browser-tab-selects-task~8]
+    /// Who creates the task the popup asks for (`create-task`).
+    // [impl->dsn~browser-quick-task~1]
+    public void setCreateTaskHandler(Consumer<String> handler) {
+        this.createTaskHandler = handler;
+    }
+
     public void setTabActivatedHandler(Consumer<String> handler) {
         this.tabActivatedHandler = handler;
     }
@@ -525,6 +532,17 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
                 }
                 Logger.info("Extension asks to open {}", open.url());
                 handler.accept(open.url());
+            }
+            case ExtensionProtocol.CreateTask create -> {
+                // Starts a session, so only the authenticated client may ask.
+                // [impl->dsn~browser-quick-task~1]
+                Consumer<String> handler = createTaskHandler;
+                if (conn != client || handler == null) {
+                    Logger.debug("Dropping create-task for {}", create.url());
+                    return;
+                }
+                Logger.info("Extension asks for a task for {}", create.url());
+                handler.accept(create.url());
             }
             case ExtensionProtocol.AddWindowUrls add -> {
                 // Writes into a task file, so only the authenticated client

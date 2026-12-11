@@ -1,4 +1,4 @@
-# ContextSwitcher — Related Work
+# General Related Work
 
 When working with code in Eclipse, one has opened many files by the time.
 Often, not all opened files are required for a specific project.

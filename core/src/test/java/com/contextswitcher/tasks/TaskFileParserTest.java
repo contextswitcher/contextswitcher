@@ -550,7 +550,7 @@ class TaskFileParserTest {
     // The sync's session-id backfill: fills only an existing claude section
     // (comments and siblings preserved); a task without one stays unchanged —
     // a sessionId without cwd would not parse.
-    // [utest->dsn~tmux-sync~7]
+    // [utest->dsn~tmux-sync~8]
     @Test
     void withClaudeSessionIdFillsExistingClaudeSection() throws Exception {
         String content = """
@@ -576,7 +576,7 @@ class TaskFileParserTest {
         assertThat(updated).contains("# keep me").contains("notes stay verbatim");
     }
 
-    // [utest->dsn~tmux-sync~7]
+    // [utest->dsn~tmux-sync~8]
     @Test
     void withClaudeSessionIdReplacesExistingIdAndSkipsSectionlessFiles() {
         String withId = """

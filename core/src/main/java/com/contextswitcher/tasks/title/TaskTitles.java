@@ -12,7 +12,7 @@ import java.util.regex.Pattern;
 
 /// The rules shared by every [TaskTitleSummarizer]: when a text is a
 /// description rather than a title, and what a usable title looks like.
-// [impl->dsn~task-create-local-title~3]
+// [impl->dsn~task-create-local-title~4]
 public final class TaskTitles {
 
     /// The longest title kept — about what a task row shows before it

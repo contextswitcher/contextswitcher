@@ -791,7 +791,7 @@ Needs: dsn
 `dsn~stranded-mirror-windows~1`
 
 `TmuxDiscovery.parse` drops the lines of `cs-mirror-*` sessions, because a grouped mirror **shares** the base session's windows and every one of them would otherwise be listed — and imported — twice (`dsn~tmux-task-import~12`).
-That holds only while the base session is alive. When it is gone, the mirror is the last session holding those windows, and dropping its lines makes live windows disappear from the listing entirely — whereupon `dsn~tmux-sync~7` reconciles every task pointing at one to *suspended*.
+That holds only while the base session is alive. When it is gone, the mirror is the last session holding those windows, and dropping its lines makes live windows disappear from the listing entirely — whereupon `dsn~tmux-sync~8` reconciles every task pointing at one to *suspended*.
 
 Field report 2026-09-12: eight tasks went suspended in a single round, seconds after the app had pasted a message into `@646` and pointed the mirror at `@644`.
 `tmux list-sessions` on the remote showed `cs-mirror-old-group` with `session_group_size` 1 and eight windows, and no `old-group` — discovery reported "2 sessions, 6 windows" where the round before had seen 3 and 14.

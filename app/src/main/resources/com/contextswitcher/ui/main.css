@@ -673,3 +673,10 @@
 .dock-drop {
     -fx-background-color: -color-accent-muted;
 }
+
+/* The bar above the task list for a host without the status hooks.
+   [impl->dsn~missing-hooks-bar~1] */
+.hooks-bar {
+    -fx-background-color: -color-warning-subtle;
+    -fx-padding: 4 8 4 8;
+}

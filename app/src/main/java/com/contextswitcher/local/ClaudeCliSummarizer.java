@@ -20,7 +20,7 @@ import com.contextswitcher.tasks.title.TaskTitles;
 /// The description goes in on **stdin**, never as an argument: on Windows
 /// the call runs through `cmd`, which would re-parse quotes, `%VAR%`, `<`,
 /// `>` and `&` in it, and newlines survive a pipe but not a command line.
-// [impl->dsn~task-create-local-title~3]
+// [impl->dsn~task-create-local-title~4]
 public final class ClaudeCliSummarizer implements TaskTitleSummarizer {
 
     /// A cold `claude -p` start plus a small model's answer is a few seconds;

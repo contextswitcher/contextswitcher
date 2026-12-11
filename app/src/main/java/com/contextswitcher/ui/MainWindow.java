@@ -88,6 +88,7 @@ import com.contextswitcher.switching.PrState;
 import com.contextswitcher.switching.PrTitleLookup;
 import com.contextswitcher.switching.TmuxWindowOwnership;
 import com.contextswitcher.tasks.OneNoteLink;
+import com.contextswitcher.tasks.QuickTask;
 import com.contextswitcher.tasks.TaskFileParser;
 import com.contextswitcher.tasks.TaskFileReadWrite;
 import com.contextswitcher.tasks.TaskOrder;
@@ -1013,6 +1014,70 @@ public class MainWindow {
         this.hostWorkspaces = lookup;
     }
 
+    /// Hosts whose Claude sessions report no status, for [#hooksBar].
+    // [impl->dsn~missing-hooks-bar~1]
+    private final javafx.collections.ObservableList<String> hooksMissing =
+            javafx.collections.FXCollections.observableArrayList();
+    private Consumer<String> onSetUpHooks = host -> { };
+
+    /// Installs the handler that opens the setup wizard for a host.
+    // [impl->dsn~missing-hooks-bar~1]
+    public void setOnSetUpHooks(Consumer<String> handler) {
+        this.onSetUpHooks = handler;
+    }
+
+    /// Shows or hides the bar for `host`. Must run on the FX thread.
+    // [impl->dsn~missing-hooks-bar~1]
+    public void setHooksMissing(String host, boolean missing) {
+        hooksMissing.remove(host);
+        if (missing) {
+            hooksMissing.add(host);
+        }
+    }
+
+    /// The hosts the bar is up for.
+    // [impl->dsn~missing-hooks-bar~1]
+    public List<String> hostsMissingHooks() {
+        return List.copyOf(hooksMissing);
+    }
+
+    /// The bar above the task list naming a host whose sessions report no
+    /// status, one host at a time.
+    // [impl->dsn~missing-hooks-bar~1]
+    private Node hooksBar() {
+        Label text = new Label();
+        text.setWrapText(true);
+        text.setMinHeight(Region.USE_PREF_SIZE);
+        text.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(text, Priority.ALWAYS);
+        Button setUp = new Button("Set up…");
+        setUp.getStyleClass().add(Styles.SMALL);
+        setUp.setMinWidth(Region.USE_PREF_SIZE);
+        setUp.setTooltip(new Tooltip(
+                "Open the setup wizard, whose tools page installs the status reporting hooks"));
+        setUp.setOnAction(event -> onSetUpHooks.accept(hooksMissing.getFirst()));
+        Button hide = iconButton(MDIInterface.CLOSE, "Hide until the next start");
+        hide.setMinWidth(Region.USE_PREF_SIZE);
+        hide.setOnAction(event -> hooksMissing.removeFirst());
+        HBox bar = new HBox(8, text, setUp, hide);
+        bar.setId("hooks-bar");
+        bar.getStyleClass().add("hooks-bar");
+        bar.setAlignment(Pos.CENTER_LEFT);
+        Runnable update = () -> {
+            boolean shown = !hooksMissing.isEmpty();
+            bar.setVisible(shown);
+            bar.setManaged(shown);
+            if (shown) {
+                String host = hooksMissing.getFirst();
+                text.setText("Claude reports no status on "
+                        + (TmuxHost.isLocal(host) ? "this machine" : host) + ".");
+            }
+        };
+        hooksMissing.addListener((javafx.beans.InvalidationListener) change -> update.run());
+        update.run();
+        return bar;
+    }
+
     /// Installs the setup-wizard handler (see [#onSetupWizard]).
     // [impl->dsn~setup-wizard~13]
     public void setOnSetupWizard(Runnable handler) {
@@ -1525,7 +1590,7 @@ public class MainWindow {
         Node findBarNode = findBar();
         StackPane listStack = installStickyHeader(list);
         ListToolbar listToolbar = toolBar();
-        VBox leftPane = new VBox(listToolbar.bar(), findBarNode, listStack);
+        VBox leftPane = new VBox(hooksBar(), listToolbar.bar(), findBarNode, listStack);
         VBox.setVgrow(listStack, Priority.ALWAYS);
 
         // The notes editor; the task's message queue docks below it by default.
@@ -4467,21 +4532,21 @@ public class MainWindow {
                         + "\" (configured remote; add a group CS config to override).";
             }
             remoteHint.setText(agent == Agent.CLAUDE_API ? hint + " " + Agent.API_KEY_HINT : hint);
-            // ponytail: local sessions start `claude` (or, on Windows, a shell) only; teach LocalClaudeLauncher the agent's start line when wanted.
-            boolean local = agent.isClaude() || agent == Agent.SHELL && localShells;
+            // Off Windows a local plain shell has no use: the user has a terminal.
+            boolean local = agent != Agent.SHELL || localShells;
             localHint.setText(agent == Agent.SHELL && localShells
                     ? (claudeFolder.isEmpty() ? "Add local shell needs a directory — type one into Claude directory or Directories."
                             : "Local shell opens the picked Windows Terminal profile in \"" + claudeFolder
                                     + "\", hosted by this app's terminal pane.")
                     : !local
-                    ? "Add local " + name + " is not supported yet — local sessions run Claude."
+                    ? "Add local " + name + " is for Windows only."
                     : !claudeFolder.isEmpty()
                     ? (com.contextswitcher.terminal.LocalClaudeLauncher.onWindows()
-                            ? "Local Claude opens a session in \"" + claudeFolder
+                            ? "Local " + name + " opens a session in \"" + claudeFolder
                                     + "\", hosted by this app's terminal pane."
-                            : "Local Claude opens a tmux window in \"" + claudeFolder
+                            : "Local " + name + " opens a tmux window in \"" + claudeFolder
                                     + "\"; attach with tmux attach -t 0.")
-                    : "Add local Claude needs a Claude directory — type one, or one into Directories, or set"
+                    : "Add local " + name + " needs a Claude directory — type one, or one into Directories, or set"
                             + " workspacesRoot/workdir (and no remote) in the category's CS config.");
             remoteButton.setDisable(remote == null);
             localButton.setDisable(claudeFolder.isEmpty() || !local);
@@ -5839,6 +5904,76 @@ public class MainWindow {
         }
     }
 
+    /// Every category's addresses — its `repo:` and its `matchUrls:` — by
+    /// category name: what a browser page is matched against.
+    // ponytail: reads each CONTEXTSWITCHER.md per call (once per tab
+    // activation); cache beside groupConfigCache if a profile ever shows it.
+    // [impl->dsn~browser-quick-task~1]
+    public Map<String, List<String>> categoryUrls() {
+        Map<String, List<String>> urls = new TreeMap<>();
+        for (String folder : folders) {
+            String configFile = groupConfigFileName(folder);
+            if (!files.exists(configFile)) {
+                continue;
+            }
+            List<String> own = new ArrayList<>(
+                    TaskFileParser.frontmatterStrings(files.load(configFile), QuickTask.KEY));
+            String repo = groupDefaults(folder).repo();
+            if (repo != null) {
+                own.add(repo);
+            }
+            if (!own.isEmpty()) {
+                urls.put(folder, own);
+            }
+        }
+        return urls;
+    }
+
+    /// The session host of `category`'s tasks; null for a local category
+    /// and for one that does not exist (yet).
+    // [impl->dsn~browser-quick-task~1]
+    public @Nullable String categoryRemote(String category) {
+        return groupDefaults(category).remote();
+    }
+
+    /// Creates the task the browser popup asked for: one for the page `url`
+    /// in `category`, its agent told to wait for input. `directory` — the
+    /// page's repository, cloned for this — replaces the category's own
+    /// directory and its worktree bootstrap. A missing
+    /// [QuickTask#MISC] is created first, as a local category.
+    // [impl->dsn~browser-quick-task~1]
+    public void createQuickTask(String url, String category, @Nullable String directory) {
+        String misc = QuickTask.miscDirectory(System.getenv(), System.getProperty("user.home")).toString();
+        if (category.equals(QuickTask.MISC) && !folders.contains(category)
+                && !createConfiguredCategory(category, null, null, misc, null)) {
+            return;
+        }
+        GroupConfig defaults = groupDefaults(category);
+        String remote = defaults.remote();
+        String dir = directory != null ? directory
+                : defaults.resolveWorkdir() != null ? defaults.resolveWorkdir()
+                : category.equals(QuickTask.MISC) ? misc : null;
+        String description = "Wait for input on " + url;
+        ClaudeMode mode = lastMode();
+        if (remote != null) {
+            onCreateLiveTask.create(description, remote, dir, directory != null ? null : defaults.repo(),
+                    directory == null && defaults.bootstrapWorktree(), category, mode, null, false,
+                    UnaryOperator.identity());
+        } else if (dir != null) {
+            try {
+                Files.createDirectories(Path.of(dir));
+            } catch (IOException | RuntimeException e) {
+                Logger.warn("Cannot create {}: {}", dir, e.toString());
+            }
+            String taskId = createTitleTask(description, category, null, false, UnaryOperator.identity(), dir);
+            if (taskId != null) {
+                onStartLocalClaude.start(taskId, dir, description, mode);
+            }
+        } else {
+            createTitleTask(description, category);
+        }
+    }
+
     /// Where new workspaces roots on `host` go: the host table's workspaces
     /// directory, else the parent of that host's existing roots
     /// ([#categoriesWorkspacesParent]), else null — the setup wizard then
@@ -6487,7 +6622,7 @@ public class MainWindow {
     ///    recreate the window but could not `claude --resume` the conversation,
     ///    so the session context would be lost (the id is published a few
     ///    seconds after the session starts and the post-create backfill records
-    ///    it, `dsn~tmux-sync~7`; suspending before then is the risky case worth
+    ///    it, `dsn~tmux-sync~8`; suspending before then is the risky case worth
     ///    a warning).
     /// `action` ("Suspend"/"Complete") titles the dialog and its confirm button
     /// ("Suspend nevertheless" / "Return").
@@ -7422,7 +7557,7 @@ public class MainWindow {
 
     /// Reloads the editor lane if it currently shows `fileName` and has **no**
     /// unsaved edits — for a **background** write to the open file (the sync's
-    /// session-id backfill / status reconcile, `dsn~tmux-sync~7`): a stale clean
+    /// session-id backfill / status reconcile, `dsn~tmux-sync~8`): a stale clean
     /// editor would otherwise both hide the written value and overwrite it on
     /// its next auto-save. Nulling `editedFileName` first keeps [#openInEditor]'s
     /// `saveEditorIfDirty` from re-flushing the (identical) content before the
@@ -7430,7 +7565,7 @@ public class MainWindow {
     /// in-progress edits must not be discarded; the on-disk write stands and a
     /// later sync re-applies it if the editor's save meanwhile dropped it. FX
     /// thread only; a no-op when another file is open.
-    // [impl->dsn~tmux-sync~7]
+    // [impl->dsn~tmux-sync~8]
     public void reloadEditorIfShowing(String fileName) {
         if (fileName.equals(editedFileName) && editorText().equals(editorLoadedContent)) {
             editedFileName = null;
@@ -8080,7 +8215,7 @@ public class MainWindow {
             onRestartTmux.accept(() -> restartTmux.setDisable(false));
         });
 
-        // [impl->dsn~tmux-sync~7]
+        // [impl->dsn~tmux-sync~8]
         MenuItem syncTmux = tooltipMenuItem("Sync tmux windows…",
                 "Mark tasks running or suspended as their tmux windows exist, and import windows without a task.");
         syncTmux.setOnAction(event -> {
@@ -8430,10 +8565,10 @@ public class MainWindow {
 
     /// Told the title of the task in view, empty for none, at least whenever
     /// it changes.
-    // [impl->dsn~stream-deck-task-key~1]
+    // [impl->dsn~stream-deck-task-key~2]
     private Consumer<String> onTaskShown = title -> { };
 
-    // [impl->dsn~stream-deck-task-key~1]
+    // [impl->dsn~stream-deck-task-key~2]
     public void setOnTaskShown(Consumer<String> handler) {
         onTaskShown = handler;
         refreshDock();

@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-// [utest->dsn~tmux-sync~7]
+// [utest->dsn~tmux-sync~8]
 class TaskDisposableShellTest {
 
     private static final Task.TmuxConfig TMUX = new Task.TmuxConfig("0", "@1");

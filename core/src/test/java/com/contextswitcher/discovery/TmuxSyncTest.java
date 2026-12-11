@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-// [utest->dsn~tmux-sync~7]
+// [utest->dsn~tmux-sync~8]
 class TmuxSyncTest {
 
     /// A bare shell task (no claude/notes) — disposable when its window dies.
@@ -76,7 +76,8 @@ class TmuxSyncTest {
                 notedTask("back", TaskStatus.SUSPENDED, "h", "@3"),
                 notedTask("stillgone", TaskStatus.SUSPENDED, "h", "@4"));
 
-        List<TmuxSync.Reconciliation> changes = TmuxSync.reconcile(tasks, "h", ids("@1", "@3"), task -> true);
+        List<TmuxSync.Reconciliation> changes = TmuxSync.reconcile(tasks, "h",
+                sessions(List.of(window("@1", null), named("@3", "back", null))), task -> true);
 
         assertThat(changes).containsExactlyInAnyOrder(
                 new TmuxSync.Reconciliation.SetStatus("gone", TaskStatus.SUSPENDED, "window @2 is gone"),
@@ -278,6 +279,46 @@ class TmuxSyncTest {
                 "@61", "1", "/w", "claude", "w", "", "/w/live", "", "0664-live", null)));
 
         assertThat(TmuxSync.workspaceRefreshes(tasks, "h", live)).isEmpty();
+    }
+
+    /// Field report 2026-12-11: the app created a task, its new window got
+    /// `@577` — the id a task suspended in September still recorded — and
+    /// published no session id yet. The stale task woke up and took over the
+    /// new session's id, workspace and commit.
+    @Test
+    void suspendedTaskNeedsProofThatAReusedWindowIdIsItsOwn() {
+        Task noSection = notedTask("noSection", TaskStatus.SUSPENDED, "h", "@577");
+        Task noId = suspendedClaude("noId", new Task.ClaudeConfig("/w", null, null));
+        Task oldId = suspendedClaude("oldId", new Task.ClaudeConfig("/w", "sept", null));
+        List<Task> stale = List.of(noSection, noId, oldId);
+
+        List<TmuxDiscovery.TmuxSession> booting = sessions(List.of(named("@577", "bash", null)));
+        assertThat(TmuxSync.reconcile(stale, "h", booting, task -> true)).isEmpty();
+
+        List<TmuxDiscovery.TmuxSession> published = sessions(List.of(new TmuxDiscovery.TmuxWindow(
+                "@577", "1", "/w", "claude", "new task", "", "/w/new", "", "dec", null, "abc1234")));
+        assertThat(TmuxSync.reconcile(stale, "h", published, task -> true)).isEmpty();
+        assertThat(TmuxSync.sessionIdBackfills(stale, "h", published)).isEmpty();
+        assertThat(TmuxSync.workspaceRefreshes(stale, "h", published)).isEmpty();
+        assertThat(TmuxSync.commitRefreshes(stale, "h", published)).isEmpty();
+
+        assertThat(TmuxSync.reconcile(stale, "h", sessions(List.of(named("@577", "w", "sept"))), task -> true))
+                .as("the same Claude session id is proof")
+                .containsExactly(new TmuxSync.Reconciliation.SetStatus("oldId", TaskStatus.ACTIVE,
+                        "window @577 is back"));
+        assertThat(TmuxSync.reconcile(stale, "h", sessions(List.of(named("@577", "noId", "dec"))), task -> true))
+                .as("so is a window named after the task")
+                .containsExactly(new TmuxSync.Reconciliation.SetStatus("noId", TaskStatus.ACTIVE,
+                        "window @577 is back"));
+    }
+
+    private static TmuxDiscovery.TmuxWindow named(String id, String name, String sessionId) {
+        return new TmuxDiscovery.TmuxWindow(id, "1", "/w", "claude", name, "", "", "", sessionId, null);
+    }
+
+    private static Task suspendedClaude(String id, Task.ClaudeConfig claude) {
+        return new Task(id, id, TaskStatus.SUSPENDED, "h", new Task.TmuxConfig("0", "@577"),
+                null, null, null, claude, null, List.of(), List.of(), "");
     }
 
     private static Task inSession(String id, TaskStatus status, String session,

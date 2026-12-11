@@ -13,6 +13,7 @@ import javafx.application.Platform;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
@@ -215,9 +216,13 @@ class AddTaskDialogUiTest {
         // Last thing fillModes does — reading the lists before it would race the FX thread.
         awaitPresent(() -> Optional.of(effort).filter(box -> !box.isVisible()), "the effort box hidden");
         assertThat(model.getItems()).contains("mistral-large-4-0").doesNotContain("opus");
-        // The buttons name the picked agent; local sessions run Claude only.
-        Button local = awaitButton("Add local Vibe");
-        assertThat(local.isDisabled()).isTrue();
+        // The buttons name the picked agent; a local session runs it too,
+        // and only needs a directory.
+        awaitButton("Add local Vibe");
+        Label hint = (Label) plain.getScene().getRoot().lookupAll(".label").stream()
+                .filter(node -> node instanceof Label label && label.getText().startsWith("Add local Vibe needs"))
+                .findFirst().orElse(null);
+        assertThat(hint).isNotNull();
         awaitButton("Add remote Vibe");
         FX_ROBOT.keyboard().type(KeyCode.ESCAPE);
     }

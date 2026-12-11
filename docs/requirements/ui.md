@@ -1105,7 +1105,7 @@ The task is `<category>/<slugged title>.md` (`-2`, … when taken), `status: sus
 It runs at three points:
 - `createConfiguredCategory`, for a category created without a remote (`dsn~category-from-folder~3`, `dsn~category-from-url~5`), reporting the count on the status bar when there was any;
 - the sync icon button (MDI `sync`, id `group-sync-sessions-button`) right of the name of every local category's header that has a directory — where a remote category carries its terminal icon — disabled for the round-trip, with "Looking for Claude sessions in …" → "Added N Claude sessions in … as tasks." / "No new Claude sessions in …." on the status bar;
-- *Sync tmux windows…* (`dsn~tmux-sync~7`), for every local category at once.
+- *Sync tmux windows…* (`dsn~tmux-sync~8`), for every local category at once.
 
 The imported tasks are suspended, so the standing filters (*Show running tasks only*, `dsn~running-tasks-filter~2`) hide them — and a category whose every task is filtered out drops from the list, which left the list empty right after adding a category.
 A category created in this window (`MainWindow.createdCategories`) therefore keeps its header under the standing filters for the rest of the session; a typed query or a tag filter still hides it, those look for tasks.
@@ -1397,6 +1397,24 @@ An owned session not started since the app came up shows no dot: the app ends it
 While an owned session runs, its dot follows the status file its hooks write (`OwnedStatus`): `Main` hands the status map with those entries merged in to `MainWindow.updateRunningStatuses`, and `runningStatusFor` looks an owned task up by `OwnedStatus.key` — so local tasks on Windows get the same dots, counts and awaits-input filter as tmux ones.
 `~10`→`~11` (field report 2026-11-29): a Claude that never came up showed the green "done" the `SessionStart` hook had left, and local tasks on Windows showed no dot at all ("claude did not start at all — contextswitcher flags that as red, I hope?").
 A **suspended** task never shows a dot: its window was killed, so a window on the host matching a lingering id is some other context's (tmux window ids restart per server). `Main` recomputes the polled host set on the FX thread whenever the task list changes and reads it (volatile) from the poller thread; suspended tasks do not contribute their host, so a host whose tmux tasks are all suspended is not polled at all. Status is state Claude sets for itself with `tmux set -w @cs_status …`, best driven by Claude Code `UserPromptSubmit`/`Stop` hooks.
+
+Tags: windows, linux
+
+Covers:
+- req~task-running-indicator~2
+
+Needs: impl, utest
+
+### Bar for a host without the status hooks
+`dsn~missing-hooks-bar~1`
+
+A host without the reporting hooks (`dsn~claude-report-hooks~1`) fails silently: its rows just show no dot.
+So when a poll finds a window that runs `claude` but publishes no status (`TmuxStatusPoller.silentClaudeHosts`), `Main` probes that host once per run for `cs_status` in `~/.claude/settings.json` (`RecommendedTools.statusHookProbe`).
+The probe settles what the silent window alone does not: a session started before the hooks were installed, or one whose `SessionStart` has not run yet, is silent on a host that is set up.
+It is laxer than the wizard's probe, so hooks copied by hand in part do not count as missing; a host that does not answer is probed again on a later tick.
+A host without them gets a bar above the task list (`MainWindow.hooksBar`), one host at a time: *Claude reports no status on devbox.*
+*Set up…* opens the setup wizard (`dsn~setup-wizard~13`) starting from that host; whenever the wizard closes, the hosts the bar is up for are probed again, and the bar goes once the hooks are there.
+The *×* hides it until the next start.
 
 Tags: windows, linux
 
@@ -1898,7 +1916,7 @@ Needs: impl, utest
 `dsn~task-create-claude-folder~5`
 
 The Folders field (`dsn~task-create-context-fields~2`) looked like the place to say where a local session runs, but it is only the task's context; the session started in the category's directory, and without one `Add local Claude` stayed disabled however many folders were typed (Oliver, 2026-11-28).
-The dialog therefore has its own **Claude directory** field (`add-task-claude-folder`) under the context fields: `Add local Claude` (`dsn~task-create-local~5`) is enabled exactly while it holds a folder (and the agent is Claude), starts the session there and writes it as the new task's `folder:`.
+The dialog therefore has its own **Claude directory** field (`add-task-claude-folder`) under the context fields: `Add local Claude` (`dsn~task-create-local~5`) is enabled exactly while it holds a folder, starts the session there and writes it as the new task's `folder:`.
 `Files.createDirectories` makes a folder that does not exist yet, as before.
 
 The field suggests a folder from the category (`TaskContextFields.claudeFolder`) until it is typed into: a fixed `workdir`, else the `workspacesRoot`, as is; nothing for a category with a `remote:`, whose directories are on the remote.
@@ -2037,7 +2055,7 @@ The task file is the **plain** one (`MainWindow.createTitleTask`, `dsn~task-crea
 Off Windows the tmux window the session runs in is then written back into it (`Main.writeLocalWindowBack`: `tmux:` with session `0` and the window id, plus `claude.cwd`) — without a `remote:`, which is exactly what marks the session as local and lets the pane mirror it (`dsn~terminal-local-mirror~2`).
 On Windows the same call writes `claude.cwd` alone: there is no tmux window, and the cwd is what finds the transcript again for a later resume (`dsn~terminal-owned-session~6`).
 Nothing else is: a local session is not polled, so there is no `@cs_title` to sync and none of the live flow's id bookkeeping.
-The description-as-title is shortened by the app itself instead (`dsn~task-create-local-title~3`).
+The description-as-title is shortened by the app itself instead (`dsn~task-create-local-title~4`).
 
 `Main.startLocalClaude` then runs `LocalClaudeLauncher` off the FX thread, with the status bar's "Starting …"/outcome shape.
 A failure names its **reason** in the status bar (the launcher returns the attempt's stderr, else its exit code) rather than pointing at the log: a packaged app has no console to look at while it is running.
@@ -2060,7 +2078,7 @@ Covers:
 Needs: impl, utest
 
 ### A local Claude task gets a short title
-`dsn~task-create-local-title~3`
+`dsn~task-create-local-title~4`
 
 A local Claude task (`dsn~task-create-local~5`) starts with the typed description as its `title:`, and a description is routinely a paragraph — far more than a row shows before it ellipsizes.
 Unlike a remote task, nothing replaces it later: the local prompt asks for no `@cs_title`, and the local tmux window is named after its directory, so the title is shortened by the app and no tmux is involved.
@@ -2071,6 +2089,7 @@ When the title reads as a description — more than one line, more than 60 chara
 A description with pasted screenshots (`[image: <path>]` markers) gives the model the `Read` tool — the only one, pre-approved with `--allowedTools Read` — and the screenshots' directories with `--add-dir` (`TaskTitles.imageDirectories`), and the instruction tells it to look at them; without that, `[image: …] what is this?` has nothing to name, and haiku answered "I can't see the image".
 `FirstWordsSummarizer` drops attachment markers (`TaskTitles.withoutAttachments`) before taking the first words, so a screenshot's path never becomes the title.
 `~2`→`~3` (field report 2026-11-29): such a description was titled `[image`.
+A task of another agent skips `claude`: `FirstWordsSummarizer` alone titles it, so its description goes to no provider the user did not pick (`~3`→`~4`; Oliver, 2026-12-11: OpenCode on a local Ollama must not leak).
 Every answer is cleaned by `TaskTitles.sanitize`: the first non-blank line, without enclosing quotes or emphasis and trailing punctuation, cut at a word boundary to 60 characters.
 A description is often itself a prompt ("Set up the folder … Write a CLAUDE.md …"), and a model told only to title it may start carrying it out instead: field report 2026-10-31, where haiku — given no tools — answered `<invoke_tool>` and that became the task's name.
 The instruction therefore says the text on stdin is to be named, not carried out, and `TaskTitles.fromModelAnswer` refuses an answer whose first line holds a markup tag or has more than 8 words (a sentence, not a title); `ClaudeCliSummarizer` then has no title and `FirstWordsSummarizer` answers.
@@ -2091,7 +2110,7 @@ The terminal bar's "Fork…" button (`TerminalPane.jumpToBottomBar`, id `fork-ta
 
 The click opens `MainWindow.openForkDialog`: title "Fork &lt;source title&gt;", a `TextArea` ("What should the fork do?"), the model/effort `ComboBox`es built exactly as the Add-task dialog's (`QueuePane.modeBox`, pre-filled from `MainWindow.lastMode`), and **Back** (cancel, creates nothing) / **Fork** (default, disabled while the field is blank). The field holds a message for a Claude chat, so it gets the Add-task dialog's compose chords (`QueuePane.installComposeKeys`) — a shared behavior needing a UI test at each call site (`dsn~message-queue-ui~31`'s rationale). The dialog closes the instant Fork is clicked or the chord fires; creation runs in the background through `MainWindow.TaskForker` (implemented by `Main.forkTask`, next to `createLiveTask`), and the picked mode is remembered like the Add-task dialog's.
 
-`Main.forkTask` resolves the same category as the source task (its id's group folder) and that group's `repo`/`bootstrapWorktree` from its `CONTEXTSWITCHER.md`, like `startRemoteWindow`. It uses the source's own `remote`, `claude.cwd` as the new window's working directory (Claude stores sessions per directory, so `--resume <id>` must run where the source session ran) and the remote's usual tmux session (`usualSession`). The task file is written first, like `createLiveTask`: title/slug from the instruction, `remote`, `claude.cwd`, the instruction under `# Notes` plus a "Forked from &lt;source title&gt; (`&lt;source task id&gt;`)" line; the launcher's row progress steps (`dsn~task-create-progress~6`), the prompt recorded via `QueueFile.saveSent` and the post-create session-id sync (`dsn~tmux-sync~7`) all run as they do there. Unlike `createLiveTask`, the new row is **not** selected — the user stays on the source task, since a fork is meant to run unattended alongside it — and start/outcome are reported through the status bar ("Forking &lt;instruction's first line&gt; …" → "Forked …"/"Forking … failed.") instead of the terminal lane.
+`Main.forkTask` resolves the same category as the source task (its id's group folder) and that group's `repo`/`bootstrapWorktree` from its `CONTEXTSWITCHER.md`, like `startRemoteWindow`. It uses the source's own `remote`, `claude.cwd` as the new window's working directory (Claude stores sessions per directory, so `--resume <id>` must run where the source session ran) and the remote's usual tmux session (`usualSession`). The task file is written first, like `createLiveTask`: title/slug from the instruction, `remote`, `claude.cwd`, the instruction under `# Notes` plus a "Forked from &lt;source title&gt; (`&lt;source task id&gt;`)" line; the launcher's row progress steps (`dsn~task-create-progress~6`), the prompt recorded via `QueueFile.saveSent` and the post-create session-id sync (`dsn~tmux-sync~8`) all run as they do there. Unlike `createLiveTask`, the new row is **not** selected — the user stays on the source task, since a fork is meant to run unattended alongside it — and start/outcome are reported through the status bar ("Forking &lt;instruction's first line&gt; …" → "Forked …"/"Forking … failed.") instead of the terminal lane.
 
 `ClaudeWindowLauncher` gained a `forkFrom` parameter (`launch(…, @Nullable String forkFrom)`, `startClaudeCommand(windowId, auto, @Nullable forkFrom)`): non-null, it starts `claude --resume <forkFrom> --fork-session` (plus `--dangerously-skip-permissions` when `claudeAuto`) instead of a plain `claude`, so the fresh session continues the source conversation as a fork — the source session itself is untouched. `Main.forkPrompt` (next to `liveTaskPrompt`, sharing its `@cs_title` clause and worktree-bootstrap clause) tells Claude it is a fork of the source task's conversation and to first check the recorded `claude.workspace()` — or, when none was recorded, `claude.cwd()` — since the workspace may have moved on since the remembered conversation, then do the instruction, which travels verbatim between `-----` fence lines like a live task's description.
 
@@ -2176,7 +2195,7 @@ Needs: impl, utest
 `dsn~shell-agent~1`
 
 The agent pickers offer `(none)` (`shell` in `agent:`/`claude.agent:`): the app creates the task's tmux window as for any agent but types nothing into it — no start line, no prompt paste, nothing on resurrect or restart — and never offers *Start Claude* there, whatever the pane runs.
-*Add local* runs a shell only on Windows (`dsn~local-shell~1`); elsewhere it stays disabled, as for the other non-Claude agents.
+*Add local* runs a shell only on Windows (`dsn~local-shell~1`); elsewhere it stays disabled.
 
 Tags: windows, linux
 
@@ -2222,7 +2241,9 @@ Needs: impl, utest
 Each lists that agent's models and efforts (`Agent.models()`/`efforts()`): Claude Code's aliases, Vibe's catalog ids with no effort box (Vibe's thinking level cannot be set from outside), Codex's guessed ids with `minimal` … `xhigh`, and neither box for OpenCode (its model depends on the host's providers and is picked inside it).
 Claude Code gets the picks as `/model`/`/effort` after the start (`dsn~claude-mode-select~3`); Vibe and Codex only take them on the start line — `VIBE_ACTIVE_MODEL=<id>`, `-m <id> -c model_reasoning_effort=<e>` — since their `/model` only opens a picker; a value not in the agent's list is dropped.
 An agent other than the category's is carried in `ClaudeMode.agent` and, for a live task with a working directory, written as `claude.agent` into the new file; a PR task has no `claude:` section yet, so there the pick holds for the first start only.
-The *Add remote*/*Add local* buttons and their hints name the picked agent (`Agent.displayName()`); local sessions start Claude only, so *Add local* is disabled for any other agent.
+The *Add remote*/*Add local* buttons and their hints name the picked agent (`Agent.displayName()`).
+A local session runs the picked agent too, else the category's (`LocalClaudeLauncher`), through the remote flow's launcher on this machine's tmux (Windows: the app's own terminal); the description is pasted once the CLI is up, as `opencode --prompt` (2.4.2) picks its model before it knows the configured one and may take a cloud one. A pick is written as `claude.agent` before the launch, so a failed start is not retried as Claude.
+On Windows such a session is resumed with the agent's own continue line; `claude-api` runs as plain `claude` locally.
 
 Tags: windows, linux
 
@@ -2911,7 +2932,7 @@ Needs: impl
 `dsn~task-list-toolbar~3`
 
 `MainWindow.toolBar` builds a `ToolBar` placed at the top of the left `VBox`, above the find bar and the list (it was previously the whole window's top bar) — so every list-wide action sits over the list it acts on.
-The controls, left to right: the back/forward history `Button`s (`ARROW_LEFT`/`ARROW_RIGHT`, `dsn~task-history-navigation~3`); the `Add task…` `Button` (`PLUS`, `dsn~task-create-ui~15`) and the `Add category…` `Button` (`FOLDER_PLUS`, the setup wizard, `dsn~category-create-ui~3`), two buttons rather than one menu so adding a task takes a single click; the filter `MenuButton` (`FILTER_VARIANT`) holding the three narrowing filters as `CheckMenuItem`s (`dsn~awaits-input-filter~1`, `dsn~active-desktop-filter~6`, `dsn~running-tasks-filter~2`) plus, after a separator, the tag filter as a `Tags` submenu (`Menu`, `dsn~task-tag-filter~2`) and the `Hosts` submenu that switches hosts on and off (`dsn~host-on-off~2`); the sort `MenuButton` (`SORT_VARIANT`, `dsn~task-sort-modes~2`); the group `MenuButton` (`FORMAT_LIST_GROUP`, one `CheckMenuItem` per grouping, `dsn~task-label-grouping~3`, `dsn~pr-status-grouping~1`, `dsn~activity-grouping~1`, `dsn~nested-grouping~2`); the energy-saver `ToggleButton` (`LEAF`, `dsn~energy-saver~1`); the restart-to-update `Button` (`UPDATE`, always shown, blue once an update exists, with a badge counting the pending changes, its tooltip listing the pending news of `dsn~whats-new-upstream~8`, `dsn~restart-to-update~13`); a "more" `MenuButton` (`DOTS_VERTICAL`) whose items — each a `CustomMenuItem` label carrying a tooltip that explains the action, since a plain `MenuItem` takes none — are open-tasks-directory, sync-tmux-windows (`dsn~tmux-sync~7`), restart-running-tasks (`dsn~tmux-restart-running~1`), and refresh-now (`dsn~energy-saver~1`); and the settings gear (`COG`, `settingsButton`, `dsn~settings-editor~5`) at the right end.
+The controls, left to right: the back/forward history `Button`s (`ARROW_LEFT`/`ARROW_RIGHT`, `dsn~task-history-navigation~3`); the `Add task…` `Button` (`PLUS`, `dsn~task-create-ui~15`) and the `Add category…` `Button` (`FOLDER_PLUS`, the setup wizard, `dsn~category-create-ui~3`), two buttons rather than one menu so adding a task takes a single click; the filter `MenuButton` (`FILTER_VARIANT`) holding the three narrowing filters as `CheckMenuItem`s (`dsn~awaits-input-filter~1`, `dsn~active-desktop-filter~6`, `dsn~running-tasks-filter~2`) plus, after a separator, the tag filter as a `Tags` submenu (`Menu`, `dsn~task-tag-filter~2`) and the `Hosts` submenu that switches hosts on and off (`dsn~host-on-off~2`); the sort `MenuButton` (`SORT_VARIANT`, `dsn~task-sort-modes~2`); the group `MenuButton` (`FORMAT_LIST_GROUP`, one `CheckMenuItem` per grouping, `dsn~task-label-grouping~3`, `dsn~pr-status-grouping~1`, `dsn~activity-grouping~1`, `dsn~nested-grouping~2`); the energy-saver `ToggleButton` (`LEAF`, `dsn~energy-saver~1`); the restart-to-update `Button` (`UPDATE`, always shown, blue once an update exists, with a badge counting the pending changes, its tooltip listing the pending news of `dsn~whats-new-upstream~8`, `dsn~restart-to-update~13`); a "more" `MenuButton` (`DOTS_VERTICAL`) whose items — each a `CustomMenuItem` label carrying a tooltip that explains the action, since a plain `MenuItem` takes none — are open-tasks-directory, sync-tmux-windows (`dsn~tmux-sync~8`), restart-running-tasks (`dsn~tmux-restart-running~1`), and refresh-now (`dsn~energy-saver~1`); and the settings gear (`COG`, `settingsButton`, `dsn~settings-editor~5`) at the right end.
 The four occasional actions used to be icon buttons of their own; with a fifteenth control on the way the bar outgrew the narrow list pane, so they share one menu (a ribbon library was considered and dropped: unmaintained since 2018, and a tabbed band costs more list height than it saves width).
 Every control is icon-only via the shared `iconButton`/`iconMenuButton`/`iconToggle` helpers (`SvgNode`, MADR 0010 — `Styles.SMALL`/`BUTTON_ICON`/`FLAT`, muted fill, a tooltip naming it), so the whole bar stays narrow over a list that can be squeezed to `minWidth`.
 The filter button's text badges the count of active narrowing dimensions — each of the three toggles plus a non-empty tag selection — blank when none, since an icon alone cannot show that a filter is on.
@@ -3687,7 +3708,7 @@ Needs: impl, utest
 ### Energy saver
 `dsn~energy-saver~1`
 
-`EnergySaver` is a process-wide gate (a static flag — the app has one window and one set of pollers; threading a flag through six poller constructors buys nothing) that every poller consults before its periodic tick: `TmuxStatusPoller`, `TmuxPrPoller`, `TmuxTitlePoller`, `PrStatePoller`, `QodoReviewPoller` and `RefactoringMinerPoller` each schedule a `tick()` that calls their `poll()` only while the gate is open, and `Main`'s periodic reconcile (`dsn~tmux-sync~7`) and active-desktop read (`dsn~active-desktop-filter~6`) skip their tick the same way.
+`EnergySaver` is a process-wide gate (a static flag — the app has one window and one set of pollers; threading a flag through six poller constructors buys nothing) that every poller consults before its periodic tick: `TmuxStatusPoller`, `TmuxPrPoller`, `TmuxTitlePoller`, `PrStatePoller`, `QodoReviewPoller` and `RefactoringMinerPoller` each schedule a `tick()` that calls their `poll()` only while the gate is open, and `Main`'s periodic reconcile (`dsn~tmux-sync~8`) and active-desktop read (`dsn~active-desktop-filter~6`) skip their tick the same way.
 The gate stops the *scheduled* work only: every poller keeps a `pollNow()` that runs one poll on its own thread past the gate, so an explicitly requested refresh always works.
 The embedded terminal is untouched — it is a live pty stream, not a poll, and the whole point is to keep working in the selected task's session.
 `Main` installs two refresh actions on the gate: the cheap one (the status poll alone) for a task change, and one that calls `pollNow()` on every poller for the manual refresh.
@@ -3724,7 +3745,7 @@ Needs: impl, utest
 
 Every periodic job in the app is scheduled with `scheduleWithFixedDelay`, never `scheduleAtFixedRate`.
 A fixed rate keeps a schedule: a run that could not happen is still owed, so `ScheduledThreadPoolExecutor` runs the whole backlog back to back as fast as the pool allows once the machine wakes.
-That is not a theoretical difference here — a laptop asleep from 03:35 to 08:36 (field report 2026-09-12) left the periodic reconcile (`dsn~tmux-sync~7`) owing 300 ticks, and each reconcile costs one `list-windows` plus one `capture-pane` per window over the six global ssh slots of `dsn~ssh-command-runner~8`.
+That is not a theoretical difference here — a laptop asleep from 03:35 to 08:36 (field report 2026-09-12) left the periodic reconcile (`dsn~tmux-sync~8`) owing 300 ticks, and each reconcile costs one `list-windows` plus one `capture-pane` per window over the six global ssh slots of `dsn~ssh-command-runner~8`.
 The app spent the next eleven minutes after wake running ~9 `ssh` processes a second, draining a backlog of work whose answers were all superseded by the next item in the same backlog.
 Everything else needing ssh queued behind it: the terminal mirror's attach for the task the user selected waited seventeen seconds for a slot and read "Connecting to koppor@devbox old-group …" the whole time, which is indistinguishable from a hung remote.
 A fixed delay measures from the *end* of the previous run, so a machine that was away simply resumes: one tick, then the interval.
@@ -4086,7 +4107,7 @@ Covers:
 Needs: impl, utest
 
 ### Stream Deck key of the current task
-`dsn~stream-deck-task-key~1`
+`dsn~stream-deck-task-key~2`
 
 The Stream Deck software starts `plugin.js` of `streamdeck/com.contextswitcher.streamdeck.sdPlugin` with the port and the identifiers to register with.
 The script sends them to the extension server in one `stream-deck` message, with the `wsToken` it reads from `~/.contextswitcher/settings.yaml`; it is no `hello`, which would make the plugin the browser that tab commands go to.
@@ -4095,6 +4116,7 @@ A message with a wrong token is answered by closing the connection.
 The plugin's connection and the one to the Stream Deck end together; the script starts over after three seconds, so either program may start first.
 
 The key *Current task* shows the title of the task in view, broken into lines, and nothing when none is; a press raises the main window.
+The press is no input to ContextSwitcher, so Windows' foreground lock would show the window and leave the keyboard with the window in front before: `WindowsWindowMove.frontSelf` gets past it (`CsMv.FrontProcess`), for a window on the desktop in view only.
 
 Tags: windows
 

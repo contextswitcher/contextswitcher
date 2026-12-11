@@ -95,6 +95,13 @@ class ExtensionProtocolTest {
                 .isEqualTo(new ExtensionProtocol.OpenLink("contextswitcher://switch/jabref/fix-npe"));
     }
 
+    // [utest->dsn~browser-quick-task~1]
+    @Test
+    void createTaskParses() {
+        assertThat(ExtensionProtocol.parse("{\"type\":\"create-task\",\"url\":\"https://github.com/adr/madr\"}"))
+                .isEqualTo(new ExtensionProtocol.CreateTask("https://github.com/adr/madr"));
+    }
+
     // [utest->dsn~browser-tab-task-popup~2]
     @Test
     void openLinkWithoutUrlRejected() {

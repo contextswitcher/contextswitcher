@@ -12,15 +12,20 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 - A first plugin for the Elgato Stream Deck (Windows): a key shows the selected task, and pressing it brings ContextSwitcher to the front.
 - In the settings, *Tasks directory* and *todo.txt file* have a browse button.
+- A bar above the task list tells when Claude reports no status on a host because the status hooks are missing there; its *Set up…* opens the setup wizard for that host.
+- The browser extension's popup creates a task for a page no task lists: in the category of the page's repository or organization (`repo:` and the new `matchUrls:` of a category), else in a category `misc`. A repository outside its own category is cloned with `ghq`. Update the browser extension to 0.9.6 for it.
 - The *Conversation* lane has *Jump to previous* and *Jump to next* buttons, which go from one message of yours to the other; ↑ and ↓ beside your bubbles do the same.
 
 ### Changed
 
+- *Add local* works with every agent, not only Claude: a local task starts the agent picked or the category's, and the description of a task for another agent is no longer sent to Claude for a title.
+- Showing a category's own address in the browser, such as its repository's front page, no longer selects one of the category's tasks.
 - The `+` above the task list opens *Add task* right away instead of a menu; *Add category* has its own button next to it.
 - The *What's new* window of `just run`, `just run-debug` and `just loop` shows the ContextSwitcher icon instead of the generic Java one.
 
 ### Fixed
 
+- A new task no longer shows twice in the list: a suspended task whose file still names the tmux window id of the new window is not woken up and no longer takes over the new task's title and Claude session.
 - The *Conversation* lane no longer jumps to the end when Claude writes while you read further up; it follows only at the end of the chat.
 - The *Conversation* lane shows the chat of the task in the terminal instead of *No messages in the transcript yet* when a suspended task's file still names the same tmux window, as happens after a restart of the tmux server; copying replies, the diff window and *Select the mirrored task* are no longer misled either.
 - Tables show again in the *Conversation* lane.
