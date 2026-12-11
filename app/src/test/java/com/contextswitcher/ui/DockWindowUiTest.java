@@ -19,6 +19,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
+import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
@@ -253,6 +254,36 @@ class DockWindowUiTest {
             return null;
         });
         assertThat(FOCUSED).containsExactly("https://news.example/", "window: Downloads");
+
+        // The filter keeps the matching rows and only the captions above them.
+        TextField filter = node("#dock-loose-filter");
+        try {
+            onFxThread(() -> {
+                filter.setText("down");
+                return null;
+            });
+            assertThat(rowTexts(".dock-loose-row")).containsExactly("Downloads");
+            assertThat(looseCaptions()).containsExactly("explorer");
+            onFxThread(() -> {
+                filter.setText("wish");
+                return null;
+            });
+            assertThat(rowTexts(".dock-loose-row")).isEmpty();
+            assertThat(looseCaptions()).isEmpty();
+        } finally {
+            onFxThread(() -> {
+                filter.clear();
+                return null;
+            });
+        }
+        assertThat(rowTexts(".dock-loose-row")).containsExactly("News", "Downloads");
+    }
+
+    /// The captions of the lower list, without the hint shown when it is empty.
+    private List<String> looseCaptions() {
+        return onFxThread(() -> this.<VBox>node("#dock-loose").getChildren().stream()
+                .filter(label -> label instanceof Label caption && !caption.isWrapText())
+                .map(label -> ((Label) label).getText()).toList());
     }
 
     private static void click(Node row) {
