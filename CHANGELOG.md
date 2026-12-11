@@ -12,13 +12,16 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 - A first plugin for the Elgato Stream Deck (Windows): a key shows the selected task, and pressing it brings ContextSwitcher to the front.
 - In the settings, *Tasks directory* and *todo.txt file* have a browse button.
+- The *Conversation* lane has *Jump to previous* and *Jump to next* buttons, which go from one message of yours to the other; ↑ and ↓ beside your bubbles do the same.
 
 ### Changed
 
+- The `+` above the task list opens *Add task* right away instead of a menu; *Add category* has its own button next to it.
 - The *What's new* window of `just run`, `just run-debug` and `just loop` shows the ContextSwitcher icon instead of the generic Java one.
 
 ### Fixed
 
+- The *Conversation* lane no longer jumps to the end when Claude writes while you read further up; it follows only at the end of the chat.
 - The *Conversation* lane shows the chat of the task in the terminal instead of *No messages in the transcript yet* when a suspended task's file still names the same tmux window, as happens after a restart of the tmux server; copying replies, the diff window and *Select the mirrored task* are no longer misled either.
 - Tables show again in the *Conversation* lane.
 - The terminal icon of a category header reacts to a click also when the task list is narrow, or the header is at the list's top or bottom edge.

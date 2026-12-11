@@ -156,7 +156,7 @@ class AddTaskDialogUiTest {
     }
 
     /// Submitting leaves the keyboard on the left task list, not on the
-    /// toolbar add menu the dialog was opened from, so the arrow keys and the
+    /// toolbar button the dialog was opened from, so the arrow keys and the
     /// switch chord act on the new task.
     @Test
     void creatingATaskMovesTheKeyboardToTheTaskList() throws Exception {

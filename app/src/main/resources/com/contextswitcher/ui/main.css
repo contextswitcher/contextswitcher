@@ -62,7 +62,7 @@
 }
 
 /* One shared definition for EVERY control in the task-list toolbar — plain icon
-   button, group-by-labels toggle, and the filter/sort/add menu buttons alike —
+   button, group-by-labels toggle, and the filter/sort/group menu buttons alike —
    so they are all the same size and the same flat look. AtlantaFX otherwise
    styles the three types differently: it pads `.button`/`.menu-button` icon
    buttons 8x12 in a toolbar (bigger), and — because it ships no

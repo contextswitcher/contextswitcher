@@ -594,6 +594,33 @@ Covers:
 
 Needs: impl, utest
 
+### Conversation jump to previous and next message
+`dsn~conversation-jump-to-message~1`
+
+**Jump to previous** and **Jump to next** buttons left of **Jump to bottom** put the user's own previous or next message at the top of the conversation lane, seen from where it is scrolled to, so that a long reply is skipped with one click.
+Inside a reply, the previous message is the one it answers; before the first message the jump goes to the start of the chat, after the last one to its end.
+Each of the user's bubbles offers the same jumps from that message, as ↑ and ↓ beside it under the pointer and in its context menu.
+
+Tags: windows, linux
+
+Covers:
+- req~conversation-view~1
+
+Needs: impl, utest
+
+### Conversation keeps its place
+`dsn~conversation-keeps-place~1`
+
+New messages, and a last one that grows, move the conversation lane only while the end of the chat is in view: then it follows.
+Scrolled up, the text in view stays where it is and the new messages wait below, so a reply can be read while Claude works; unfolding a command (`dsn~conversation-shell-fold~1`) keeps the place likewise.
+
+Tags: windows, linux
+
+Covers:
+- req~conversation-view~1
+
+Needs: impl, utest
+
 ### Conversation suggestion
 `dsn~conversation-suggestion~1`
 

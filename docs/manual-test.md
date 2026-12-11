@@ -622,7 +622,7 @@ Code-complete + unit-tested + trace-green; **not yet run against devbox.**
       appears on hover.
       Clicking the header's ▸/▾ arrow only collapses/expands the group.
 - [ ] `Add category…` opens the setup wizard (titled "Add category"); the
-      add menu has no separator and no *Setup wizard…* item any more.
+      toolbar's plus opens *Add task* directly, without a menu.
 - [ ] Its last page's *Virtual desktop* field holds the current desktop; the
       created `CONTEXTSWITCHER.md` names it. Emptied → no `desktop:` line.
 - [ ] A new task in a group inherits `remote` and `claude.cwd` =
@@ -783,7 +783,7 @@ Setup (one-time, in `%USERPROFILE%\.contextswitcher\tasks`):
       (or what is missing) within a second of opening; with `claude` off the
       PATH, *Next* with "On this machine" stays on the page.
 - [ ] With tasks already present (dir non-empty) → no wizard on start.
-- [ ] **Wizard re-run:** add menu → *Add category…* → the host field holds
+- [ ] **Wizard re-run:** toolbar → *Add category…* → the host field holds
       the first configured remote, the tools page finds RefactoringMiner at
       the configured directory, a project root is proposed next to the
       existing ones; no clone page; a new

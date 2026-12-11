@@ -15,7 +15,7 @@ import static com.contextswitcher.ui.UiTestSupport.awaitPresent;
 import static io.gitlab.fxlabs.testfx.util.FxRobotService.FX_ROBOT;
 
 /// A menu popup in the shell paints a background. Field report 2026-09-14: the
-/// add menu showed its items over the window behind, and on Windows clicks fell
+/// add menu of the time showed its items over the window behind, and on Windows clicks fell
 /// through it — ShellFX's `.window-box .context-menu` fill needs a colour only
 /// its per-theme sheet defines, which it did not add for the app's theme.
 // [utest->dsn~theme-select~9]
@@ -24,11 +24,12 @@ import static io.gitlab.fxlabs.testfx.util.FxRobotService.FX_ROBOT;
 class ContextMenuBackgroundUiTest {
 
     @Test
-    void addMenuPopupHasBackground() {
-        MenuButton add = awaitPresent(() -> FX_ROBOT.selectNodes(MenuButton.class).fromAll()
-                .filter(button -> "add-menu".equals(button.getId()))
-                .findFirst(), "the add menu button");
-        Platform.runLater(add::show);
+    void menuPopupHasBackground() {
+        MenuButton more = awaitPresent(() -> FX_ROBOT.selectNodes(MenuButton.class).fromAll()
+                .filter(button -> button.getTooltip() != null
+                        && "More list actions".equals(button.getTooltip().getText()))
+                .findFirst(), "the ⋮ menu button");
+        Platform.runLater(more::show);
 
         awaitPresent(() -> Window.getWindows().stream()
                 .filter(window -> window.getScene() != null)
@@ -39,6 +40,6 @@ class ContextMenuBackgroundUiTest {
                     return background != null && !background.getFills().isEmpty();
                 })
                 .findFirst(), "a context menu popup with a background fill");
-        Platform.runLater(add::hide);
+        Platform.runLater(more::hide);
     }
 }

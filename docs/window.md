@@ -7,7 +7,7 @@ A row carries: the running dot, the title (one line, pinned tasks marked and lis
 Hovering shows the row actions (switch, pause, …); right-clicking gives the full menu (rename, mark done, pin, move to category, open in IntelliJ, add link, delete, …).
 Drag a row onto a group header to move the task into that directory; drop it on a root-level row to ungroup it.
 
-**Toolbar** (above the find field, icon-only) — back/forward through visited tasks, add menu, filter menu (with a badge while anything is narrowed), sort menu, group menu (directory, labels, or PR status), and at its right end a ⋮ menu with open tasks directory, sync tmux windows, restart running tasks, and refresh now ([`req~task-list-toolbar~2`](requirements/ui.md)).
+**Toolbar** (above the find field, icon-only) — back/forward through visited tasks, add task, add category, filter menu (with a badge while anything is narrowed), sort menu, group menu (directory, labels, or PR status), and at its right end a ⋮ menu with open tasks directory, sync tmux windows, restart running tasks, and refresh now ([`req~task-list-toolbar~2`](requirements/ui.md)).
 The toolbar across the top of the window holds what is app-wide — the energy saver, the browser extension status, the update button, the settings gear — and the panes menu at its right end; the window title names the selected category and how its tasks are doing (`JabRef | 1 waiting | 2 working | ContextSwitcher`).
 
 **Terminal** — the live mirror of the selected task's tmux window, [described below](terminal.md).
