@@ -95,7 +95,16 @@ class ExtensionProtocolTest {
                 .isEqualTo(new ExtensionProtocol.OpenLink("contextswitcher://switch/jabref/fix-npe"));
     }
 
-    // [utest->dsn~browser-quick-task~1]
+    // [utest->dsn~browser-quick-task~2]
+    @Test
+    void tabCountTellsWhatCreateDoes() {
+        assertThat(ExtensionProtocol.encodeTabCount("https://example.org/", java.util.List.of(), null,
+                new ExtensionProtocol.Create("adr", true, "https://github.com/adr/madr")))
+                .isEqualTo("{\"type\":\"tab-count\",\"url\":\"https://example.org/\",\"tasks\":[],"
+                        + "\"create\":{\"category\":\"adr\",\"created\":true,\"clone\":\"https://github.com/adr/madr\"}}");
+    }
+
+    // [utest->dsn~browser-quick-task~2]
     @Test
     void createTaskParses() {
         assertThat(ExtensionProtocol.parse("{\"type\":\"create-task\",\"url\":\"https://github.com/adr/madr\"}"))

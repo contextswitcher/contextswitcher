@@ -5920,7 +5920,7 @@ public class MainWindow {
     /// category name: what a browser page is matched against.
     // ponytail: reads each CONTEXTSWITCHER.md per call (once per tab
     // activation); cache beside groupConfigCache if a profile ever shows it.
-    // [impl->dsn~browser-quick-task~1]
+    // [impl->dsn~browser-quick-task~2]
     public Map<String, List<String>> categoryUrls() {
         Map<String, List<String>> urls = new TreeMap<>();
         for (String folder : folders) {
@@ -5941,9 +5941,16 @@ public class MainWindow {
         return urls;
     }
 
+    /// What *Create task* does for the page `url` ([QuickTask#plan]); `ghq`:
+    /// whether this machine has it.
+    // [impl->dsn~browser-quick-task~2]
+    public QuickTask.Plan quickTaskPlan(String url, boolean ghq) {
+        return QuickTask.plan(url, categoryUrls(), folders, ghq);
+    }
+
     /// The session host of `category`'s tasks; null for a local category
     /// and for one that does not exist (yet).
-    // [impl->dsn~browser-quick-task~1]
+    // [impl->dsn~browser-quick-task~2]
     public @Nullable String categoryRemote(String category) {
         return groupDefaults(category).remote();
     }
@@ -5953,12 +5960,26 @@ public class MainWindow {
     /// page's repository, cloned for this — replaces the category's own
     /// directory and its worktree bootstrap. A missing
     /// [QuickTask#MISC] is created first, as a local category.
-    // [impl->dsn~browser-quick-task~1]
-    public void createQuickTask(String url, String category, @Nullable String directory) {
+    // [impl->dsn~browser-quick-task~2]
+    public void createQuickTask(String url, QuickTask.Plan plan, @Nullable String directory,
+            @Nullable String ghqRoot) {
+        String category = plan.category();
         String misc = QuickTask.miscDirectory(System.getenv(), System.getProperty("user.home")).toString();
-        if (category.equals(QuickTask.MISC) && !folders.contains(category)
-                && !createConfiguredCategory(category, null, null, misc, null)) {
-            return;
+        if (!folders.contains(category)) {
+            // A repository owner's category lives where ghq keeps that
+            // owner's clones, and claims the owner's pages from now on.
+            // [impl->dsn~browser-quick-task~2]
+            String ownerUrl = ghqRoot == null ? null : plan.ownerUrl();
+            String root = ownerUrl != null ? plan.ownerDirectory(ghqRoot).toString() : misc;
+            if (!createConfiguredCategory(category, null, null, root, null)) {
+                return;
+            }
+            if (ownerUrl != null) {
+                String configFile = groupConfigFileName(category);
+                files.save(configFile, TaskFileParser.withBlockList(files.load(configFile), QuickTask.KEY,
+                        List.of(ownerUrl)));
+                groupConfigCache.remove(category);
+            }
         }
         GroupConfig defaults = groupDefaults(category);
         String remote = defaults.remote();

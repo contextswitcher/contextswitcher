@@ -1246,8 +1246,16 @@ public class Main extends Application {
             selectTaskForTab(repository, url, true);
         }));
         // The popup's "Create task" for a page no task lists.
-        // [impl->dsn~browser-quick-task~1]
+        // [impl->dsn~browser-quick-task~2]
         extensionServer.setCreateTaskHandler(url -> Platform.runLater(() -> quickTask(repository, stage, url)));
+        // ghq's own answer rather than its configuration read by hand: the
+        // root may come from `ghq.root`, `GHQ_ROOT` or the default.
+        actionExecutor.execute(() -> {
+            LocalCommandRunner.LocalResult root = new LocalCommandRunner().run(List.of("ghq", "root"));
+            ghqRoot = root.exitCode() != 0 ? null
+                    : root.stdout().lines().map(String::strip).filter(line -> !line.isEmpty()).findFirst().orElse(null);
+            Logger.info("ghq root: {}", ghqRoot == null ? "no ghq on this machine" : ghqRoot);
+        });
         // A duplicate tab was closed in favour of one in another browser
         // window: that window comes to the front where it is, so a window on
         // another desktop takes the user there — they asked for the page.
@@ -3057,6 +3065,10 @@ public class Main extends Application {
         stage.requestFocus();
     }
 
+    /// This machine's `ghq root`, asked once at startup; null without ghq.
+    // [impl->dsn~browser-quick-task~2]
+    private volatile @Nullable String ghqRoot;
+
     /// Creates a task for a browser page (FX thread): in the category whose
     /// repository or organization the page belongs to, else in
     /// [QuickTask#MISC]. A repository page outside its own category gets the
@@ -3064,7 +3076,7 @@ public class Main extends Application {
     /// first, and the clone as the task's directory; a failed clone leaves
     /// the category's directory. A page some task lists already creates
     /// nothing.
-    // [impl->dsn~browser-quick-task~1]
+    // [impl->dsn~browser-quick-task~2]
     private void quickTask(TaskRepository repository, Stage stage, String url) {
         MainWindow window = this.window;
         ExecutorService executor = this.actionExecutor;
@@ -3076,19 +3088,19 @@ public class Main extends Application {
             window.statusBar().message("A task lists " + url + " already.");
             return;
         }
-        QuickTask.Match match = QuickTask.match(url, window.categoryUrls());
-        String category = match == null ? QuickTask.MISC : match.category();
-        String repo = QuickTask.repository(url);
-        if (repo == null || (match != null && QuickTask.same(match.url(), repo))) {
-            window.createQuickTask(url, category, null);
+        String root = ghqRoot;
+        QuickTask.Plan plan = window.quickTaskPlan(url, root != null);
+        String repo = plan.cloned();
+        if (repo == null) {
+            window.createQuickTask(url, plan, null, root);
             return;
         }
-        String remote = window.categoryRemote(category);
+        String remote = window.categoryRemote(plan.category());
         window.statusBar().message("Cloning " + repo + " with ghq …");
         executor.execute(() -> {
             String clone = ghqClone(remote, repo);
             Platform.runLater(() -> {
-                window.createQuickTask(url, category, clone);
+                window.createQuickTask(url, plan, clone, root);
                 if (clone == null) {
                     window.statusBar().message("ghq could not clone " + repo
                             + " — task created in the category's directory.");
@@ -3100,7 +3112,7 @@ public class Main extends Application {
     /// Clones `repo` with `ghq get -p` (a no-op for an existing clone) on
     /// `remote` — null: this machine — and returns the clone's directory, or
     /// null when ghq is missing or fails.
-    // [impl->dsn~browser-quick-task~1]
+    // [impl->dsn~browser-quick-task~2]
     private static @Nullable String ghqClone(@Nullable String remote, String repo) {
         // Clones take longer than the runners' default allows.
         java.time.Duration timeout = java.time.Duration.ofMinutes(10);
@@ -3167,8 +3179,15 @@ public class Main extends Application {
             // the popup offers to move the window into.
             // [impl->dsn~browser-window-to-task~1]
             Task selected = match.orElseGet(() -> loadedTask(repository, window.selectedTaskId()));
+            // What the popup's "Create task" would do, for a page no task lists.
+            // [impl->dsn~browser-quick-task~2]
+            ExtensionProtocol.Create create = null;
+            if (ranked.isEmpty() && url.matches("https?://\\S+")) {
+                QuickTask.Plan plan = window.quickTaskPlan(url, ghqRoot != null);
+                create = new ExtensionProtocol.Create(plan.category(), plan.created(), plan.cloned());
+            }
             server.sendTabCount(url, ranked.stream().map(Main::tabTask).toList(),
-                    selected == null ? null : tabTask(selected));
+                    selected == null ? null : tabTask(selected), create);
         }
         // The one log line of this path: without it "why did my tab not select
         // the task" is undiagnosable — nothing else on it logs at all.
@@ -3176,7 +3195,7 @@ public class Main extends Application {
                 url, match.map(Task::id).orElse("no task"), matches.size());
         // A category's own address — its repository's front page — belongs to
         // all of its tasks alike: the list stays where it is.
-        // [impl->dsn~browser-quick-task~1]
+        // [impl->dsn~browser-quick-task~2]
         if (match.isPresent() && QuickTask.isCategoryUrl(url, window.categoryUrls())) {
             Logger.debug("Tab {} is a category's address, no task selected", url);
             return;

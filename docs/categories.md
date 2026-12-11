@@ -77,7 +77,9 @@ A task's own frontmatter always wins over these defaults.
 On a page no task lists, the popup of the [browser extension](browser-extension.md) offers *Create task for this page*.
 The task goes into the category whose `repo:` or `matchUrls:` address the page is or lies below.
 The longest address wins, so a repository's category comes before the category of its organization.
-A page no category claims goes into the category `misc`, which is created when missing; its directory is `%LOCALAPPDATA%\ContextSwitcher\misc` on Windows and `~/.local/share/contextswitcher/misc` on Linux.
+A page of a repository no category claims gets a category named after the repository's owner, if this machine has `ghq`: its directory is ghq's directory of that owner, such as `~/ghq/github.com/adr`, and it claims the owner's other repositories from then on.
+The button names the category and says when it is new.
+Any other page no category claims goes into the category `misc`, which is created when missing; its directory is `%LOCALAPPDATA%\ContextSwitcher\misc` on Windows and `~/.local/share/contextswitcher/misc` on Linux.
 
 The new task's session only waits for your input.
 A page of a repository that is not the category's own gets that repository cloned with `ghq get -p` first, on the category's `remote` or on this machine for a local category, and the session starts in the clone.

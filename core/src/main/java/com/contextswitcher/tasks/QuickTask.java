@@ -10,11 +10,11 @@ import java.util.regex.Pattern;
 
 import org.jspecify.annotations.Nullable;
 
-/// Where a task created from a browser page goes (`dsn~browser-quick-task~1`):
+/// Where a task created from a browser page goes (`dsn~browser-quick-task~2`):
 /// the category whose `repo:` or [#KEY] address the page is, or lies below.
 /// The longest such address wins, so a repository's category beats its
 /// organization's; no category at all means [#MISC].
-// [impl->dsn~browser-quick-task~1]
+// [impl->dsn~browser-quick-task~2]
 public final class QuickTask {
 
     /// The `CONTEXTSWITCHER.md` key listing further addresses of a category:
@@ -26,6 +26,40 @@ public final class QuickTask {
 
     /// A category and the address of it that claimed the page.
     public record Match(String category, String url) {
+    }
+
+    /// What *Create task* does for a page: the `category` the task goes to,
+    /// whether that is `created` for it, the repository `cloned` with ghq
+    /// first (null: none), and — for a category created for a repository's
+    /// owner — the `ownerUrl` it claims from then on (`https://host/owner`).
+    public record Plan(String category, boolean created, @Nullable String cloned, @Nullable String ownerUrl) {
+
+        /// The created owner category's directory below the ghq root: where
+        /// ghq puts that owner's clones.
+        public Path ownerDirectory(String ghqRoot) {
+            return Path.of(ghqRoot, ghqName(java.util.Objects.requireNonNull(ownerUrl)).split("/"));
+        }
+    }
+
+    /// Plans the task for `url`. A category claiming the page takes it. A
+    /// repository page nobody claims gets a category named after the
+    /// repository's owner when this machine has ghq (`ghq`), which then also
+    /// holds the owner's other repositories; everything else goes to [#MISC].
+    /// `folders` are the existing categories.
+    public static Plan plan(String url, Map<String, List<String>> categoryUrls, Set<String> folders, boolean ghq) {
+        Match match = match(url, categoryUrls);
+        String repo = repository(url);
+        if (match != null) {
+            return new Plan(match.category(), false, repo != null && !same(match.url(), repo) ? repo : null, null);
+        }
+        if (repo != null && ghq) {
+            String ownerUrl = repo.substring(0, repo.lastIndexOf('/'));
+            String name = TaskFileParser.slug(ownerUrl.substring(ownerUrl.lastIndexOf('/') + 1));
+            if (!name.isEmpty() && !name.equals(MISC)) {
+                return new Plan(name, !folders.contains(name), repo, folders.contains(name) ? null : ownerUrl);
+            }
+        }
+        return new Plan(MISC, !folders.contains(MISC), ghq ? repo : null, null);
     }
 
     private QuickTask() {
@@ -52,7 +86,7 @@ public final class QuickTask {
 
     /// Whether `url` is itself an address of a category — its repository's
     /// or organization's front page — rather than a page below one. Such a
-    /// tab selects no task (`dsn~browser-quick-task~1`).
+    /// tab selects no task (`dsn~browser-quick-task~2`).
     public static boolean isCategoryUrl(String url, Map<String, List<String>> categoryUrls) {
         String page = normalize(url);
         return categoryUrls.values().stream().flatMap(List::stream).anyMatch(base -> normalize(base).equals(page));

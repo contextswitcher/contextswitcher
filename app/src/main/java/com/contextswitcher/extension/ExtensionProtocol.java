@@ -129,7 +129,7 @@ public final class ExtensionProtocol {
     /// category the app picks. Unsolicited, and only honoured on the
     /// authenticated connection — no `contextswitcher://` link does this, so
     /// no web page can start a session.
-    // [impl->dsn~browser-quick-task~1]
+    // [impl->dsn~browser-quick-task~2]
     public record CreateTask(String url) implements Incoming {
     }
 
@@ -292,6 +292,39 @@ public final class ExtensionProtocol {
     /// into (`dsn~browser-window-to-task~1`); omitted when none is.
     // [impl->dsn~browser-window-to-task~1]
     public static String encodeTabCount(String url, List<TabTask> tasks, @Nullable TabTask selected) {
+        return encodeTabCount(url, tasks, selected, null);
+    }
+
+    /// What the popup's *Create task for this page* would do, so its button
+    /// can say so: the target `category`, whether it is `created` for the
+    /// task, and the repository ghq clones first (null: none).
+    // [impl->dsn~browser-quick-task~2]
+    public record Create(String category, boolean created, @Nullable String cloned) {
+    }
+
+    /// As above, with the [Create] of a page no task lists.
+    // [impl->dsn~browser-quick-task~2]
+    public static String encodeTabCount(String url, List<TabTask> tasks, @Nullable TabTask selected,
+            @Nullable Create create) {
+        String plain = encodeTabCountPlain(url, tasks, selected);
+        if (create == null) {
+            return plain;
+        }
+        try {
+            ObjectNode node = (ObjectNode) MAPPER.readTree(plain);
+            ObjectNode entry = node.putObject("create");
+            entry.put("category", create.category());
+            entry.put("created", create.created());
+            if (create.cloned() != null) {
+                entry.put("clone", create.cloned());
+            }
+            return node.toString();
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static String encodeTabCountPlain(String url, List<TabTask> tasks, @Nullable TabTask selected) {
         ObjectNode node = MAPPER.createObjectNode();
         node.put("type", "tab-count");
         node.put("url", url);

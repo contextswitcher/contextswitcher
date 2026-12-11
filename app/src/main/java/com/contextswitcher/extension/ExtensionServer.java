@@ -212,7 +212,7 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
     /// app once its window exists.
     // [impl->dsn~browser-tab-selects-task~8]
     /// Who creates the task the popup asks for (`create-task`).
-    // [impl->dsn~browser-quick-task~1]
+    // [impl->dsn~browser-quick-task~2]
     public void setCreateTaskHandler(Consumer<String> handler) {
         this.createTaskHandler = handler;
     }
@@ -380,12 +380,19 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
     // [impl->dsn~browser-window-to-task~1]
     public void sendTabCount(String url, List<ExtensionProtocol.TabTask> tasks,
             ExtensionProtocol.@Nullable TabTask selected) {
+        sendTabCount(url, tasks, selected, null);
+    }
+
+    /// As above, also telling what *Create task for this page* would do.
+    // [impl->dsn~browser-quick-task~2]
+    public void sendTabCount(String url, List<ExtensionProtocol.TabTask> tasks,
+            ExtensionProtocol.@Nullable TabTask selected, ExtensionProtocol.@Nullable Create create) {
         WebSocket target = client;
         if (target == null || !target.isOpen()) {
             return;
         }
         try {
-            target.send(ExtensionProtocol.encodeTabCount(url, tasks, selected));
+            target.send(ExtensionProtocol.encodeTabCount(url, tasks, selected, create));
         } catch (RuntimeException e) {
             Logger.debug("Could not send tab count for {}: {}", url, e.toString());
         }
@@ -546,7 +553,7 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
             }
             case ExtensionProtocol.CreateTask create -> {
                 // Starts a session, so only the authenticated client may ask.
-                // [impl->dsn~browser-quick-task~1]
+                // [impl->dsn~browser-quick-task~2]
                 Consumer<String> handler = createTaskHandler;
                 if (conn != client || handler == null) {
                     Logger.debug("Dropping create-task for {}", create.url());

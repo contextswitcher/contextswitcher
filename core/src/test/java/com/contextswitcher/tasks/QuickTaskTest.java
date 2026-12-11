@@ -12,7 +12,7 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
-// [utest->dsn~browser-quick-task~1]
+// [utest->dsn~browser-quick-task~2]
 class QuickTaskTest {
 
     private static Map<String, List<String>> categories() {
@@ -62,6 +62,36 @@ class QuickTaskTest {
         assertNull(QuickTask.repository("https://github.com/orgs/adr/repositories"));
         assertNull(QuickTask.repository("https://example.org/a/b"));
         assertEquals("github.com/adr/madr", QuickTask.ghqName("https://github.com/adr/madr"));
+    }
+
+    @Test
+    void planNamesCategoryAndClone() {
+        java.util.Set<String> folders = categories().keySet();
+        // The category's own repository: nothing to clone.
+        assertEquals(new QuickTask.Plan("madr", false, null, null),
+                QuickTask.plan("https://github.com/adr/madr/issues/3", categories(), folders, true));
+        // Another repository of a claimed organization.
+        assertEquals(new QuickTask.Plan("adr-org", false, "https://github.com/adr/adr.github.io", null),
+                QuickTask.plan("https://github.com/adr/adr.github.io", categories(), folders, true));
+        // Nobody's repository: a category for its owner, in ghq's directory of that owner.
+        QuickTask.Plan owner = QuickTask.plan("https://codeberg.org/Forgejo/forgejo/issues", categories(), folders, true);
+        assertEquals(new QuickTask.Plan("forgejo", true, "https://codeberg.org/Forgejo/forgejo",
+                "https://codeberg.org/Forgejo"), owner);
+        assertEquals(Path.of("/home/o/ghq/codeberg.org/Forgejo"), owner.ownerDirectory("/home/o/ghq"));
+        // Without ghq, and for a page of no repository: misc.
+        assertEquals(new QuickTask.Plan("misc", true, null, null),
+                QuickTask.plan("https://codeberg.org/Forgejo/forgejo", categories(), folders, false));
+        assertEquals(new QuickTask.Plan("misc", false, null, null),
+                QuickTask.plan("https://example.org/a", categories(), java.util.Set.of("misc"), true));
+    }
+
+    @Test
+    void ownerCategoryConfigClaimsTheOwner() {
+        String config = TaskFileParser.withBlockList(
+                TaskFileParser.groupConfigForRepo("adr", null, null, "/home/o/ghq/github.com/adr", null),
+                QuickTask.KEY, List.of("https://github.com/adr"));
+        assertEquals(List.of("https://github.com/adr"), TaskFileParser.frontmatterStrings(config, QuickTask.KEY));
+        assertEquals("/home/o/ghq/github.com/adr", new TaskFileParser().parseGroupConfig(config).resolveWorkdir());
     }
 
     @Test
