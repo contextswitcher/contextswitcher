@@ -110,6 +110,23 @@ Then run `opencode reload`; `opencode models` must list `ollama/…` models only
 The [policies](https://opencode.ai/docs/policies) block every other provider, and the denied `webfetch` stays denied under `claudeAuto` (`--auto`).
 Ollama has [cloud models](https://docs.ollama.com/faq) of its own: turn them off with `OLLAMA_NO_CLOUD=1` in the Ollama service's environment, and restart it.
 
+[vLLM](https://docs.vllm.ai) works too; OpenCode finds it on port 8000.
+In the configuration, set `model` to `vllm/<model>`, allow `vllm` instead of `ollama`, and turn the model's tools on, as OpenCode [leaves them off](https://opencode.ai/docs/providers/) for a vLLM model:
+
+```json
+"providers": {
+  "vllm": {
+    "models": {
+      "Qwen/Qwen3-Coder-30B-A3B-Instruct": {
+        "capabilities": { "tools": true, "input": ["text"], "output": ["text"] }
+      }
+    }
+  }
+}
+```
+
+Start vLLM with `--enable-auto-tool-choice` and the [`--tool-call-parser`](https://docs.vllm.ai/en/latest/features/tool_calling.html) of the model (`qwen3_xml` for this one), and with `VLLM_NO_USAGE_STATS=1`: it reports [usage statistics](https://docs.vllm.ai/en/latest/usage/usage_stats.html) about the hardware and the model otherwise.
+
 What the configuration doesn't cover:
 
 * **A repository's own `opencode.json`** can point `ollama` at another server.

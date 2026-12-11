@@ -4107,7 +4107,7 @@ Covers:
 Needs: impl, utest
 
 ### Stream Deck key of the current task
-`dsn~stream-deck-task-key~1`
+`dsn~stream-deck-task-key~2`
 
 The Stream Deck software starts `plugin.js` of `streamdeck/com.contextswitcher.streamdeck.sdPlugin` with the port and the identifiers to register with.
 The script sends them to the extension server in one `stream-deck` message, with the `wsToken` it reads from `~/.contextswitcher/settings.yaml`; it is no `hello`, which would make the plugin the browser that tab commands go to.
@@ -4116,6 +4116,7 @@ A message with a wrong token is answered by closing the connection.
 The plugin's connection and the one to the Stream Deck end together; the script starts over after three seconds, so either program may start first.
 
 The key *Current task* shows the title of the task in view, broken into lines, and nothing when none is; a press raises the main window.
+The press is no input to ContextSwitcher, so Windows' foreground lock would show the window and leave the keyboard with the window in front before: `WindowsWindowMove.frontSelf` gets past it (`CsMv.FrontProcess`), for a window on the desktop in view only.
 
 Tags: windows
 

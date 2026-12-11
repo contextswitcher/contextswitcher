@@ -7,6 +7,7 @@
   "Description": "The current task of ContextSwitcher on a key",
   "URL": "https://github.com/contextswitcher/contextswitcher",
   "Category": "ContextSwitcher",
+  "CategoryIcon": "action",
   "Icon": "plugin",
   "SDKVersion": 3,
   "Software": { "MinimumVersion": "7.1" },

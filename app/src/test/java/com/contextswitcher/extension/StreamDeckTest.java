@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /// The Stream Deck plugin's hand-over, against a stand-in for the Stream Deck
 /// software.
-// [utest->dsn~stream-deck-task-key~1]
+// [utest->dsn~stream-deck-task-key~2]
 class StreamDeckTest {
 
     private final BlockingQueue<String> links = new LinkedBlockingQueue<>();
