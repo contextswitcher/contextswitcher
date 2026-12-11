@@ -34,7 +34,9 @@ class LocalFolderFocusTest {
     void scriptMovesAWindowFromAnotherDesktopHereBeforeFocusingIt() {
         String script = LocalFolderFocus.script("C:\\p", 0);
         assertThat(script).contains(WindowsWindowMove.TYPES.strip())
-                .contains("$outcome = [CsMv]::Focus([IntPtr]$w.HWND)")
+                .contains("$outcome = Show-TaskWindow ([IntPtr]$w.HWND)")
+                .contains("$here = [CsMv]::Here($h)")
+                .contains("if ($here -like 'failed*') { return 'elsewhere: ' + $here }")
                 .contains("moved here: ");
     }
 
@@ -76,24 +78,27 @@ class LocalFolderFocusTest {
     void commandIsAnEncodedPowershellInvocation() {
         var command = LocalFolderFocus.command("C:\\p", 4711);
         assertThat(command).startsWith("powershell", "-NoProfile", "-NonInteractive", "-EncodedCommand");
-        String decoded = new String(Base64.getDecoder().decode(command.get(4)), StandardCharsets.UTF_16LE);
-        assertThat(decoded).isEqualTo(LocalFolderFocus.script("C:\\p", 4711));
+        assertThat(PowerShellScripts.scriptOf(command)).isEqualTo(LocalFolderFocus.script("C:\\p", 4711));
     }
 
-    /// A switch keeps ContextSwitcher in front: the script gets the app's pid
-    /// and raises its window again after every path that focuses or opens
-    /// Explorer — for a new window only once it has shown up, since Explorer
-    /// activates it late (field report 2026-11-17). Pid 0 leaves Explorer in
-    /// front, and the app's window is raised only when it is on this desktop.
+    /// A switch keeps ContextSwitcher in front: the script gets the app's pid.
+    /// An open window is only laid behind the app (`dsn~switch-without-raise~1`);
+    /// after every path that opens a tab or window, which Explorer activates
+    /// itself, the app's window is raised again — for a new window only once
+    /// it has shown up, since Explorer activates it late (field report
+    /// 2026-11-17). Pid 0 leaves Explorer in front, and the app's window is
+    /// raised only when it is on this desktop.
+    // [utest->dsn~switch-without-raise~1]
     @Test
     void aSwitchRaisesTheAppAgainAfterExplorer() {
         String script = LocalFolderFocus.script("C:\\p", 4711);
         assertThat(script).contains("$back = 4711")
                 .contains("[CsMv]::FrontProcess([uint32]$back)")
-                .contains("if ($back -le 0) { return }");
+                .contains("if ($back -le 0) { return }")
+                .contains("$outcome = Show-TaskWindow ([IntPtr]$w.HWND)");
         String body = script.substring(script.indexOf("$shell = New-Object"));
-        // focus, tab elsewhere, window elsewhere, tab, new window
-        assertThat(body.split("Restore-Back", -1)).hasSize(6);
+        // tab elsewhere, window elsewhere, tab, new window
+        assertThat(body.split("Restore-Back", -1)).hasSize(5);
         assertThat(body.indexOf("Restore-Back 0"))
                 .isGreaterThan(body.lastIndexOf("Start-Process explorer.exe"));
         assertThat(WindowsWindowMove.TYPES).contains("owner != pid || !IsHere(h)");
