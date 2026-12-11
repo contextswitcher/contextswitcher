@@ -316,8 +316,9 @@ final class StreamDeck extends WebSocketClient {
                     }
                     Placement placement = putOnFreeKey(hold.target());
                     Logger.info("Stream Deck: held Previous task put {} {}", hold.target(), placement);
-                    // Waiting for a free key to come into view: nothing to see yet.
-                    sendQuietly(event(placement == Placement.WAITING ? "showAlert" : "showOk", context));
+                    // Put, or waiting for a free key to come into view: either
+                    // way the task has its key now (no switch; Oliver, 2026-12-11).
+                    sendQuietly(event("showOk", context));
                 });
     }
 
