@@ -194,14 +194,16 @@ final class UiTestSupport {
     /// its type at all throws [NoNodeFoundException] — during a poll that just
     /// means "not yet", so it counts as empty. So does a
     /// [java.util.ConcurrentModificationException]: queries read the list's
-    /// items from the test thread, and a poll can catch a rebuild mid-change.
+    /// items from the test thread, and a poll can catch a rebuild mid-change; and
+    /// an [IndexOutOfBoundsException], the same for the text of a text area.
     static <T> T awaitPresent(Supplier<Optional<T>> query, String what) {
         long deadline = System.currentTimeMillis() + 10_000;
         while (System.currentTimeMillis() < deadline) {
             Optional<T> result;
             try {
                 result = query.get();
-            } catch (NoNodeFoundException | java.util.ConcurrentModificationException e) {
+            } catch (NoNodeFoundException | java.util.ConcurrentModificationException
+                     | IndexOutOfBoundsException e) {
                 result = Optional.empty();
             }
             if (result.isPresent()) {
