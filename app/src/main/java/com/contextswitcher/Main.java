@@ -1233,7 +1233,7 @@ public class Main extends Application {
         // [impl->dsn~deep-link-url~1]
         extensionServer.setDeepLinkHandler(url -> Platform.runLater(
                 () -> handleDeepLink(orchestrator, repository, files, stage, url)));
-        // [impl->dsn~stream-deck-task-key~3]
+        // [impl->dsn~stream-deck-task-key~4]
         // [impl->dsn~stream-deck-switch-key~3]
         window.setOnTargets(extensionServer::showTargets);
         // [impl->dsn~stream-deck-previous-keys~4]
@@ -1295,7 +1295,7 @@ public class Main extends Application {
             }
         };
         extensionServer.setStreamDeckPressHandler(what -> Platform.runLater(() -> streamDeckPressed(what)));
-        // [impl->dsn~stream-deck-task-key~3]
+        // [impl->dsn~stream-deck-task-key~4]
         window.setOnTaskShown(extensionServer::showTask);
         // Clicking a task's tab in the browser selects that task: the
         // extension reports the activated tab, the app follows.
@@ -3097,7 +3097,7 @@ public class Main extends Application {
     /// A press of a Stream Deck key ([ExtensionServer#setStreamDeckPressHandler]):
     /// *Current task* and *Notes* bring the window up with the keyboard where
     /// the user writes, *Switch to* switches (FX thread).
-    // [impl->dsn~stream-deck-task-key~3]
+    // [impl->dsn~stream-deck-task-key~4]
     protected void streamDeckPressed(String what) {
         Consumer<String> press = streamDeckPress;
         if (press != null) {
@@ -3129,7 +3129,7 @@ public class Main extends Application {
     /// window but leaves the keyboard where it was; [WindowsWindowMove#frontSelf]
     /// gets past that. Once in front, the process may pick the main window
     /// over a popped-out pane.
-    // [impl->dsn~stream-deck-task-key~3]
+    // [impl->dsn~stream-deck-task-key~4]
     private static void keyboardToThisApp(Stage stage) {
         if (!System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("windows")) {
             return;

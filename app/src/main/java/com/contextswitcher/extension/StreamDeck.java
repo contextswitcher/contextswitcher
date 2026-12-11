@@ -24,7 +24,7 @@ import org.tinylog.Logger;
 /// shows the task in view, *Switch to* a task or category picked in the key's
 /// settings, *Notes* has no face of its own. A press runs `onPress` with
 /// [#PRESS_CURRENT], [#PRESS_NOTES] or the picked target's key.
-// [impl->dsn~stream-deck-task-key~3]
+// [impl->dsn~stream-deck-task-key~4]
 // [impl->dsn~stream-deck-switch-key~3]
 // [impl->dsn~stream-deck-notes-key~1]
 final class StreamDeck extends WebSocketClient {
@@ -96,7 +96,8 @@ final class StreamDeck extends WebSocketClient {
 
     /// A *Previous task* key held down: the task it showed then, and
     /// whether the press is spent (put after [#LONG_PRESS], or released).
-    private record Hold(@Nullable String target, java.util.concurrent.atomic.AtomicBoolean spent) {
+    private record Hold(@Nullable String target, Runnable shortPress,
+            java.util.concurrent.atomic.AtomicBoolean spent) {
     }
 
     private final Map<String, Hold> holds = new ConcurrentHashMap<>();
@@ -205,16 +206,23 @@ final class StreamDeck extends WebSocketClient {
             }
             case "keyDown" -> {
                 if (action.equals(PREVIOUS_ACTION)) {
-                    hold(context);
+                    String target = previousFor(context);
+                    hold(context, target, () -> {
+                        if (target == null) {
+                            sendQuietly(event("showAlert", context));
+                        } else {
+                            onPress.accept(target);
+                        }
+                    });
+                } else if (action.equals(TASK_ACTION)) {
+                    // [impl->dsn~stream-deck-task-key~4]
+                    hold(context, taskId.isEmpty() ? null : StreamDeckTarget.TASK_PREFIX + taskId,
+                            () -> onPress.accept(PRESS_CURRENT));
                 } else {
                     press(context, action);
                 }
             }
-            case "keyUp" -> {
-                if (action.equals(PREVIOUS_ACTION)) {
-                    release(context);
-                }
-            }
+            case "keyUp" -> release(context);
             case "sendToPlugin" -> sendTargets(context, action);
             default -> {
                 // Not of interest.
@@ -296,8 +304,9 @@ final class StreamDeck extends WebSocketClient {
     /// A *Previous task* key goes down: held for [#LONG_PRESS], its task
     /// goes on a free *Switch to* key; released before, [#release] switches.
     // [impl->dsn~stream-deck-previous-keys~4]
-    private void hold(String context) {
-        Hold hold = new Hold(previousFor(context), new java.util.concurrent.atomic.AtomicBoolean());
+    // [impl->dsn~stream-deck-task-key~4]
+    private void hold(String context, @Nullable String target, Runnable shortPress) {
+        Hold hold = new Hold(target, shortPress, new java.util.concurrent.atomic.AtomicBoolean());
         holds.put(context, hold);
         java.util.concurrent.CompletableFuture.delayedExecutor(LONG_PRESS.toMillis(),
                 java.util.concurrent.TimeUnit.MILLISECONDS).execute(() -> {
@@ -310,7 +319,7 @@ final class StreamDeck extends WebSocketClient {
                         return;
                     }
                     Placement placement = putOnFreeKey(hold.target());
-                    Logger.info("Stream Deck: held Previous task put {} {}", hold.target(), placement);
+                    Logger.info("Stream Deck: held key put {} {}", hold.target(), placement);
                     // Put, or waiting for a free key to come into view: either
                     // way the task has its key now (no switch; Oliver, 2026-12-11).
                     sendQuietly(event("showOk", context));
@@ -323,16 +332,11 @@ final class StreamDeck extends WebSocketClient {
         if (hold == null || hold.spent().getAndSet(true)) {
             return;
         }
-        if (hold.target() == null) {
-            sendQuietly(event("showAlert", context));
-        } else {
-            onPress.accept(hold.target());
-        }
+        hold.shortPress().run();
     }
 
     private void press(String context, String action) {
         switch (action) {
-            case TASK_ACTION -> onPress.accept(PRESS_CURRENT);
             case NOTES_ACTION -> onPress.accept(PRESS_NOTES);
             case SWITCH_ACTION -> {
                 Key key = keys.get(context);

@@ -102,7 +102,7 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
     private volatile @Nullable Consumer<@Nullable Browser> connectionHandler;
 
     /// The Stream Deck connections, by the plugin socket each was asked for on.
-    // [impl->dsn~stream-deck-task-key~3]
+    // [impl->dsn~stream-deck-task-key~4]
     private final Map<WebSocket, StreamDeck> streamDecks = new ConcurrentHashMap<>();
     private volatile @Nullable Consumer<String> streamDeckPressHandler;
     /// What *Switch to* keys can go to, for the Stream Deck.
@@ -174,7 +174,7 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
 
     /// Shows the task `id` titled `title` (both empty for no task) on the
     /// Stream Deck.
-    // [impl->dsn~stream-deck-task-key~3]
+    // [impl->dsn~stream-deck-task-key~4]
     public void showTask(String id, String title) {
         if (!id.equals(taskId) || !title.equals(taskTitle)) {
             taskId = id;
@@ -185,7 +185,7 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
 
     /// Connects to the Stream Deck `hello` names; the plugin's socket `conn`
     /// and that connection end together, and the plugin then tries again.
-    // [impl->dsn~stream-deck-task-key~3]
+    // [impl->dsn~stream-deck-task-key~4]
     private void connectStreamDeck(WebSocket conn, ExtensionProtocol.StreamDeckHello hello) {
         StreamDeck deck = new StreamDeck(hello, taskId, taskTitle, streamDeckTargets, what -> {
             Consumer<String> press = streamDeckPressHandler;
@@ -264,7 +264,7 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
     /// *Current task*, `notes` for *Notes*, else the [StreamDeckTarget#key]
     /// of a *Switch to* key. Without one, *Current task* is a `show` deep
     /// link and the others do nothing.
-    // [impl->dsn~stream-deck-task-key~3]
+    // [impl->dsn~stream-deck-task-key~4]
     // [impl->dsn~stream-deck-switch-key~3]
     // [impl->dsn~stream-deck-notes-key~1]
     public void setStreamDeckPressHandler(Consumer<String> handler) {

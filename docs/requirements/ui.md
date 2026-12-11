@@ -4137,7 +4137,7 @@ Covers:
 Needs: impl, utest
 
 ### Stream Deck key of the current task
-`dsn~stream-deck-task-key~3`
+`dsn~stream-deck-task-key~4`
 
 The Stream Deck software starts `plugin.js` of `streamdeck/com.contextswitcher.streamdeck.sdPlugin` with the port and the identifiers to register with.
 The script sends them to the extension server in one `stream-deck` message, with the `wsToken` it reads from `~/.contextswitcher/settings.yaml`; it is no `hello`, which would make the plugin the browser that tab commands go to.
@@ -4148,6 +4148,7 @@ The plugin's connection and the one to the Stream Deck end together; the script 
 The key *Current task* shows the title of the task in view, broken into lines, on a face in the colour of its dot as *Switch to* draws it (`dsn~stream-deck-switch-key~3`), and nothing on the plain face when none is.
 A press raises the main window with the keyboard where the user writes: in the notes editor when that had it after the queue did, else in the queue's add box — which resumes a suspended task, as a click there does (Oliver, 2026-12-11).
 The press is no input to ContextSwitcher, so Windows' foreground lock would show the window and leave the keyboard with the window in front before: `WindowsWindowMove.frontSelf` gets past it (`CsMv.FrontProcess`), for a window on the desktop in view only.
+The press counts when the key is released; held for two seconds (`StreamDeck.LONG_PRESS`), the key instead puts the task in view on a free *Switch to* key and shows the check mark, as a held *Previous task* key does (`dsn~stream-deck-previous-keys~4`; Oliver, 2026-12-11: "long press on current task does not offer pinning it?").
 
 Tags: windows
 
@@ -4217,7 +4218,7 @@ Needs: impl, utest
 ### Stream Deck key for the notes
 `dsn~stream-deck-notes-key~1`
 
-The action *Notes* raises the main window as *Current task* does (`dsn~stream-deck-task-key~3`), but always with the Notes tab in front and the keyboard in the notes editor.
+The action *Notes* raises the main window as *Current task* does (`dsn~stream-deck-task-key~4`), but always with the Notes tab in front and the keyboard in the notes editor.
 
 Tags: windows
 

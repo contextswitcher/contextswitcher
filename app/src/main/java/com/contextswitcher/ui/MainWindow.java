@@ -328,7 +328,7 @@ public class MainWindow {
     private long lastQueueKeystrokeNanos;
     /// Whether the notes editor, not the queue, was the last of the two to
     /// have the keyboard ([#focusForTyping]).
-    // [impl->dsn~stream-deck-task-key~3]
+    // [impl->dsn~stream-deck-task-key~4]
     private boolean notesFocusedLast;
     /// How long after the last keystroke in the queue pane a desktop switch
     /// still counts as arriving mid-sentence.
@@ -1712,7 +1712,7 @@ public class MainWindow {
                 listToolbar.appControls(), contextsOnly));
         shell = hosted;
         Scene scene = hosted.scene();
-        // [impl->dsn~stream-deck-task-key~3]
+        // [impl->dsn~stream-deck-task-key~4]
         scene.focusOwnerProperty().addListener((obs, old, owner) -> {
             if (within(owner, notesEditor)) {
                 notesFocusedLast = true;
@@ -8653,10 +8653,10 @@ public class MainWindow {
 
     /// Told the id and title of the task in view, both empty for none, at
     /// least whenever it changes.
-    // [impl->dsn~stream-deck-task-key~3]
+    // [impl->dsn~stream-deck-task-key~4]
     private java.util.function.BiConsumer<String, String> onTaskShown = (id, title) -> { };
 
-    // [impl->dsn~stream-deck-task-key~3]
+    // [impl->dsn~stream-deck-task-key~4]
     public void setOnTaskShown(java.util.function.BiConsumer<String, String> handler) {
         onTaskShown = handler;
         refreshDock();
@@ -9780,7 +9780,7 @@ public class MainWindow {
     /// Puts the keyboard where the user writes: the notes editor when it had
     /// the keyboard after the queue did, else the queue's add box
     /// (`focusAddBox`); that pane's tab comes to the front.
-    // [impl->dsn~stream-deck-task-key~3]
+    // [impl->dsn~stream-deck-task-key~4]
     public void focusForTyping(Runnable focusAddBox) {
         if (notesFocusedLast) {
             focusNotes();

@@ -21,7 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /// The Stream Deck plugin's hand-over, against a stand-in for the Stream Deck
 /// software.
-// [utest->dsn~stream-deck-task-key~3]
+// [utest->dsn~stream-deck-task-key~4]
 // [utest->dsn~stream-deck-switch-key~3]
 // [utest->dsn~stream-deck-notes-key~1]
 // [utest->dsn~stream-deck-slots~2]
@@ -147,6 +147,7 @@ class StreamDeckTest {
         assertThat(next()).contains("setTitle", "Next one");
         assertThat(next()).contains("setImage");
         deck.key("keyDown");
+        deck.key("keyUp");
         assertThat(links.poll(5, TimeUnit.SECONDS)).isEqualTo(DeepLink.SHOW_URL);
         assertThat(app.hasClient()).as("not the browser").isFalse();
     }
@@ -318,6 +319,27 @@ class StreamDeckTest {
         assertThat(sent).anyMatch(m -> m.contains("setSettings") && m.contains("\"free\"") && m.contains("task:a"))
                 .anyMatch(m -> m.contains("showOk") && m.contains("\"back\""));
         deck.send("keyUp", "previous", "back", "{}");
+        assertThat(presses.poll(500, TimeUnit.MILLISECONDS)).isNull();
+    }
+
+    @Test
+    void holdingTheCurrentTaskKeyPutsTheTaskOnAFreeKey() throws Exception {
+        BlockingQueue<String> presses = new LinkedBlockingQueue<>();
+        app.setStreamDeckPressHandler(presses::add);
+        app.showTargets(List.of(StreamDeckTarget.task("a", "Task A", "c", null)));
+        app.showTask("a", "Task A");
+        new Plugin().handOver("secret");
+        next();
+        deck.send("willAppear", "switch", "free", "{\"settings\":{},\"coordinates\":{\"row\":1,\"column\":0}}");
+        next();
+        next();
+
+        deck.key("keyDown");
+        assertThat(next()).contains("setSettings", "free", "task:a");
+        next();
+        next();
+        assertThat(next()).contains("showOk", "k1");
+        deck.key("keyUp");
         assertThat(presses.poll(500, TimeUnit.MILLISECONDS)).isNull();
     }
 
