@@ -4467,21 +4467,21 @@ public class MainWindow {
                         + "\" (configured remote; add a group CS config to override).";
             }
             remoteHint.setText(agent == Agent.CLAUDE_API ? hint + " " + Agent.API_KEY_HINT : hint);
-            // ponytail: local sessions start `claude` (or, on Windows, a shell) only; teach LocalClaudeLauncher the agent's start line when wanted.
-            boolean local = agent.isClaude() || agent == Agent.SHELL && localShells;
+            // Off Windows a local plain shell has no use: the user has a terminal.
+            boolean local = agent != Agent.SHELL || localShells;
             localHint.setText(agent == Agent.SHELL && localShells
                     ? (claudeFolder.isEmpty() ? "Add local shell needs a directory — type one into Claude directory or Directories."
                             : "Local shell opens the picked Windows Terminal profile in \"" + claudeFolder
                                     + "\", hosted by this app's terminal pane.")
                     : !local
-                    ? "Add local " + name + " is not supported yet — local sessions run Claude."
+                    ? "Add local " + name + " is for Windows only."
                     : !claudeFolder.isEmpty()
                     ? (com.contextswitcher.terminal.LocalClaudeLauncher.onWindows()
-                            ? "Local Claude opens a session in \"" + claudeFolder
+                            ? "Local " + name + " opens a session in \"" + claudeFolder
                                     + "\", hosted by this app's terminal pane."
-                            : "Local Claude opens a tmux window in \"" + claudeFolder
+                            : "Local " + name + " opens a tmux window in \"" + claudeFolder
                                     + "\"; attach with tmux attach -t 0.")
-                    : "Add local Claude needs a Claude directory — type one, or one into Directories, or set"
+                    : "Add local " + name + " needs a Claude directory — type one, or one into Directories, or set"
                             + " workspacesRoot/workdir (and no remote) in the category's CS config.");
             remoteButton.setDisable(remote == null);
             localButton.setDisable(claudeFolder.isEmpty() || !local);

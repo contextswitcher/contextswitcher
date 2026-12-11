@@ -16,6 +16,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 ### Changed
 
+- *Add local* works with every agent, not only Claude: a local task starts the agent picked or the category's, and the description of a task for another agent is no longer sent to Claude for a title.
 - The `+` above the task list opens *Add task* right away instead of a menu; *Add category* has its own button next to it.
 - The *What's new* window of `just run`, `just run-debug` and `just loop` shows the ContextSwitcher icon instead of the generic Java one.
 

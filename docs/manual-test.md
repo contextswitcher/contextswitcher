@@ -471,7 +471,7 @@ Load per [extension/firefox/README.md](https://github.com/contextswitcher/contex
       **Add plain task** is the default — even when `settings.yaml` configures a
       fallback remote (the remote button stays clickable).
 
-### A local Claude task gets a short title (`dsn~task-create-local-title~3`)
+### A local Claude task gets a short title (`dsn~task-create-local-title~4`)
 
 - [ ] **Windows**, local category: add a local Claude task with a two-sentence description.
       Within about ten seconds the row shows a 3–6 word title, the task file's `# Notes` ends with the description, the file name is unchanged, and the session keeps running in the pane.

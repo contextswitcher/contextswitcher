@@ -96,8 +96,6 @@ Ollama has [cloud models](https://docs.ollama.com/faq) of its own: turn them off
 
 What the configuration doesn't cover:
 
-* **Tasks without a `remote:`** start Claude Code whatever agent you pick, and Claude also writes their titles.
-  Use a host from the host table; `wsl:<distro>` counts as one.
 * **A repository's own `opencode.json`** can point `ollama` at another server.
   For repositories you don't trust, put the file into `/etc/opencode/` with `"providers": {"ollama": {"settings": {"baseURL": "http://127.0.0.1:11434/v1"}}}` added: the system configuration wins.
 * **Shell commands** the agent runs reach the network as you do; only a firewall or a container stops them.

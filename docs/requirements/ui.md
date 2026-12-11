@@ -1898,7 +1898,7 @@ Needs: impl, utest
 `dsn~task-create-claude-folder~5`
 
 The Folders field (`dsn~task-create-context-fields~2`) looked like the place to say where a local session runs, but it is only the task's context; the session started in the category's directory, and without one `Add local Claude` stayed disabled however many folders were typed (Oliver, 2026-11-28).
-The dialog therefore has its own **Claude directory** field (`add-task-claude-folder`) under the context fields: `Add local Claude` (`dsn~task-create-local~5`) is enabled exactly while it holds a folder (and the agent is Claude), starts the session there and writes it as the new task's `folder:`.
+The dialog therefore has its own **Claude directory** field (`add-task-claude-folder`) under the context fields: `Add local Claude` (`dsn~task-create-local~5`) is enabled exactly while it holds a folder, starts the session there and writes it as the new task's `folder:`.
 `Files.createDirectories` makes a folder that does not exist yet, as before.
 
 The field suggests a folder from the category (`TaskContextFields.claudeFolder`) until it is typed into: a fixed `workdir`, else the `workspacesRoot`, as is; nothing for a category with a `remote:`, whose directories are on the remote.
@@ -2037,7 +2037,7 @@ The task file is the **plain** one (`MainWindow.createTitleTask`, `dsn~task-crea
 Off Windows the tmux window the session runs in is then written back into it (`Main.writeLocalWindowBack`: `tmux:` with session `0` and the window id, plus `claude.cwd`) — without a `remote:`, which is exactly what marks the session as local and lets the pane mirror it (`dsn~terminal-local-mirror~2`).
 On Windows the same call writes `claude.cwd` alone: there is no tmux window, and the cwd is what finds the transcript again for a later resume (`dsn~terminal-owned-session~6`).
 Nothing else is: a local session is not polled, so there is no `@cs_title` to sync and none of the live flow's id bookkeeping.
-The description-as-title is shortened by the app itself instead (`dsn~task-create-local-title~3`).
+The description-as-title is shortened by the app itself instead (`dsn~task-create-local-title~4`).
 
 `Main.startLocalClaude` then runs `LocalClaudeLauncher` off the FX thread, with the status bar's "Starting …"/outcome shape.
 A failure names its **reason** in the status bar (the launcher returns the attempt's stderr, else its exit code) rather than pointing at the log: a packaged app has no console to look at while it is running.
@@ -2060,7 +2060,7 @@ Covers:
 Needs: impl, utest
 
 ### A local Claude task gets a short title
-`dsn~task-create-local-title~3`
+`dsn~task-create-local-title~4`
 
 A local Claude task (`dsn~task-create-local~5`) starts with the typed description as its `title:`, and a description is routinely a paragraph — far more than a row shows before it ellipsizes.
 Unlike a remote task, nothing replaces it later: the local prompt asks for no `@cs_title`, and the local tmux window is named after its directory, so the title is shortened by the app and no tmux is involved.
@@ -2071,6 +2071,7 @@ When the title reads as a description — more than one line, more than 60 chara
 A description with pasted screenshots (`[image: <path>]` markers) gives the model the `Read` tool — the only one, pre-approved with `--allowedTools Read` — and the screenshots' directories with `--add-dir` (`TaskTitles.imageDirectories`), and the instruction tells it to look at them; without that, `[image: …] what is this?` has nothing to name, and haiku answered "I can't see the image".
 `FirstWordsSummarizer` drops attachment markers (`TaskTitles.withoutAttachments`) before taking the first words, so a screenshot's path never becomes the title.
 `~2`→`~3` (field report 2026-11-29): such a description was titled `[image`.
+A task of another agent skips `claude`: `FirstWordsSummarizer` alone titles it, so its description goes to no provider the user did not pick (`~3`→`~4`; Oliver, 2026-12-11: OpenCode on a local Ollama must not leak).
 Every answer is cleaned by `TaskTitles.sanitize`: the first non-blank line, without enclosing quotes or emphasis and trailing punctuation, cut at a word boundary to 60 characters.
 A description is often itself a prompt ("Set up the folder … Write a CLAUDE.md …"), and a model told only to title it may start carrying it out instead: field report 2026-10-31, where haiku — given no tools — answered `<invoke_tool>` and that became the task's name.
 The instruction therefore says the text on stdin is to be named, not carried out, and `TaskTitles.fromModelAnswer` refuses an answer whose first line holds a markup tag or has more than 8 words (a sentence, not a title); `ClaudeCliSummarizer` then has no title and `FirstWordsSummarizer` answers.
@@ -2176,7 +2177,7 @@ Needs: impl, utest
 `dsn~shell-agent~1`
 
 The agent pickers offer `(none)` (`shell` in `agent:`/`claude.agent:`): the app creates the task's tmux window as for any agent but types nothing into it — no start line, no prompt paste, nothing on resurrect or restart — and never offers *Start Claude* there, whatever the pane runs.
-*Add local* runs a shell only on Windows (`dsn~local-shell~1`); elsewhere it stays disabled, as for the other non-Claude agents.
+*Add local* runs a shell only on Windows (`dsn~local-shell~1`); elsewhere it stays disabled.
 
 Tags: windows, linux
 
@@ -2222,7 +2223,9 @@ Needs: impl, utest
 Each lists that agent's models and efforts (`Agent.models()`/`efforts()`): Claude Code's aliases, Vibe's catalog ids with no effort box (Vibe's thinking level cannot be set from outside), Codex's guessed ids with `minimal` … `xhigh`, and neither box for OpenCode (its model depends on the host's providers and is picked inside it).
 Claude Code gets the picks as `/model`/`/effort` after the start (`dsn~claude-mode-select~3`); Vibe and Codex only take them on the start line — `VIBE_ACTIVE_MODEL=<id>`, `-m <id> -c model_reasoning_effort=<e>` — since their `/model` only opens a picker; a value not in the agent's list is dropped.
 An agent other than the category's is carried in `ClaudeMode.agent` and, for a live task with a working directory, written as `claude.agent` into the new file; a PR task has no `claude:` section yet, so there the pick holds for the first start only.
-The *Add remote*/*Add local* buttons and their hints name the picked agent (`Agent.displayName()`); local sessions start Claude only, so *Add local* is disabled for any other agent.
+The *Add remote*/*Add local* buttons and their hints name the picked agent (`Agent.displayName()`).
+A local session runs the picked agent too, else the category's (`LocalClaudeLauncher`), through the remote flow's launcher on this machine's tmux (Windows: the app's own terminal); the description is pasted once the CLI is up, as `opencode --prompt` (2.4.2) picks its model before it knows the configured one and may take a cloud one. A pick is written as `claude.agent` before the launch, so a failed start is not retried as Claude.
+On Windows such a session is resumed with the agent's own continue line; `claude-api` runs as plain `claude` locally.
 
 Tags: windows, linux
 

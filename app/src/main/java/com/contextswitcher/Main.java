@@ -246,8 +246,11 @@ public class Main extends Application {
     });
     private @Nullable ExecutorService actionExecutor;
     /// Shortens a local Claude task's description-as-title once it is created.
-    // [impl->dsn~task-create-local-title~3]
+    // [impl->dsn~task-create-local-title~4]
     private @Nullable InitialTitleAdopter initialTitles;
+    /// For a task of another agent: its description never goes to Claude.
+    // [impl->dsn~task-create-local-title~4]
+    private @Nullable InitialTitleAdopter initialTitlesOffline;
     /// Fires the one-shot post-create sync (`dsn~tmux-sync~7`) — a daemon so a
     /// pending 30 s wait cannot hold the JVM open after the window closes.
     private @Nullable ScheduledExecutorService scheduler;
@@ -672,15 +675,18 @@ public class Main extends Application {
             }
         }, TASK_BACKUP_MINUTES, TASK_BACKUP_MINUTES, TimeUnit.MINUTES);
         MainWindow.TaskFileAccess files = taskFileAccess(settings.tasksDir(), queueDir);
-        // [impl->dsn~task-create-local-title~3]
+        // [impl->dsn~task-create-local-title~4]
+        Consumer<String> titleAdopted = fileName -> {
+            MainWindow shown = this.window;
+            if (shown != null) {
+                shown.reloadEditorIfShowing(fileName);
+            }
+        };
         initialTitles = new InitialTitleAdopter(
                 new FallbackSummarizer(new ClaudeCliSummarizer(), new FirstWordsSummarizer()),
-                files, actionExecutor, Platform::runLater, fileName -> {
-                    MainWindow shown = this.window;
-                    if (shown != null) {
-                        shown.reloadEditorIfShowing(fileName);
-                    }
-                });
+                files, actionExecutor, Platform::runLater, titleAdopted);
+        initialTitlesOffline = new InitialTitleAdopter(new FirstWordsSummarizer(),
+                files, actionExecutor, Platform::runLater, titleAdopted);
         // Held on its own too: the category header's folder button opens the
         // same folders the switch action does, without a task in between.
         // [impl->dsn~category-folders-button~1]
@@ -967,7 +973,7 @@ public class Main extends Application {
                 (source, instruction, mode) ->
                         forkTask(repository, files, ssh, messageSender, settings, source, instruction, mode),
                 (taskId, workdir, description, mode) ->
-                        startLocalClaude(files, taskId, workdir, description, mode),
+                        startLocalClaude(files, ssh, messageSender, taskId, workdir, description, mode),
                 (task, withClaude, mode) -> startRemoteWindow(orchestrator, repository, files, ssh,
                         messageSender, settings, task, withClaude, mode),
                 (remote, cwd, onSettled) -> startScratchWindow(repository, ssh, terminalPane, remote, cwd, onSettled),
@@ -4735,32 +4741,50 @@ public class Main extends Application {
     /// Off the FX thread with the status-bar "Opening …"/outcome shape the
     /// other single-shot buttons use.
     // [impl->dsn~task-create-local~5]
-    private void startLocalClaude(MainWindow.TaskFileAccess files, String taskId, String workdir,
-            String description, ClaudeMode mode) {
+    private void startLocalClaude(MainWindow.TaskFileAccess files, SshCommandRunner ssh,
+            MessageSender sender, String taskId, String workdir, String description, ClaudeMode mode) {
         ExecutorService executor = this.actionExecutor;
         if (executor == null) {
             return;
         }
+        // The dialog's pick wins over the category's, as for a remote task.
+        // [impl->dsn~task-agent~1]
+        int slash = taskId.lastIndexOf('/');
+        Agent agent = mode.agent() != null ? mode.agent()
+                : groupConfig(files, slash < 0 ? "" : taskId.substring(0, slash)).agentOrDefault();
+        // Recorded before the launch: a failed start must not be retried as
+        // Claude. Not claude-api, which runs as plain `claude` here.
+        if (mode.agent() != null && mode.agent() != Agent.CLAUDE_API) {
+            writeLocalWindowBack(files, taskId, null, workdir, null, mode.agent());
+        }
         // Independent of the launch: the title is the task file's, and a
         // failed start leaves a task that still deserves a readable row.
-        // [impl->dsn~task-create-local-title~3]
-        InitialTitleAdopter titles = this.initialTitles;
+        // [impl->dsn~task-create-local-title~4]
+        InitialTitleAdopter titles = agent.isClaude() ? this.initialTitles : this.initialTitlesOffline;
         if (titles != null) {
             titles.adopt(taskId);
         }
         MainWindow currentWindow = this.window;
         if (currentWindow != null) {
-            currentWindow.statusBar().message("Starting Claude in " + workdir + " …");
+            currentWindow.statusBar().message("Starting " + agent.displayName() + " in " + workdir + " …");
         }
         TerminalPane terminal = this.terminalPane;
         // No agent: the task's picked Windows Terminal profile, in the pane.
         // [impl->dsn~local-shell~1]
-        if (mode.agent() == Agent.SHELL && LocalClaudeLauncher.onWindows() && terminal != null) {
+        if (agent == Agent.SHELL && LocalClaudeLauncher.onWindows() && terminal != null) {
             terminal.startOwned(taskId, ShellProfiles.commandFor(taskId), workdir);
             if (currentWindow != null) {
                 currentWindow.statusBar().message("Shell started in " + workdir + ".");
             }
-            writeLocalWindowBack(files, taskId, null, workdir, null, Agent.SHELL);
+            writeLocalWindowBack(files, taskId, null, workdir, null);
+            return;
+        }
+        if (!agent.isClaude() && LocalClaudeLauncher.onWindows() && terminal != null) {
+            startOwnedAgent(terminal, taskId, agent, mode, sender.localText(description), false, workdir);
+            if (currentWindow != null) {
+                currentWindow.statusBar().message(agent.displayName() + " started in " + workdir + ".");
+            }
+            writeLocalWindowBack(files, taskId, null, workdir, null);
             return;
         }
         if (LocalClaudeLauncher.onWindows() && terminal != null) {
@@ -4783,20 +4807,64 @@ public class Main extends Application {
             writeLocalWindowBack(files, taskId, null, workdir, sessionId);
             return;
         }
+        // The remote flow, its "remote" being this machine's tmux: it pastes
+        // the prompt once the CLI is up.
+        // [impl->dsn~task-agent~1]
+        if (!agent.isClaude()) {
+            executor.execute(() -> {
+                String unmade = makeDirectory(ssh, TmuxHost.LOCAL, workdir);
+                ClaudeWindowLauncher launcher = new ClaudeWindowLauncher(ssh, sender, false, agent);
+                String windowId = unmade != null ? null
+                        : launcher.launch(TmuxHost.LOCAL, LocalClaudeLauncher.SESSION,
+                                String.valueOf(Path.of(workdir).getFileName()), description, workdir, mode,
+                                step -> { },
+                                fresh -> Platform.runLater(() ->
+                                        writeLocalWindowBack(files, taskId, fresh, workdir, null)));
+                Platform.runLater(() -> {
+                    if (currentWindow != null) {
+                        currentWindow.statusBar().message(windowId != null
+                                ? agent.displayName() + " started in " + workdir + " (tmux attach -t 0)."
+                                : "Cannot start " + agent.displayName() + " in " + workdir + ": "
+                                        + (unmade != null ? unmade : launcher.failure()));
+                    }
+                });
+            });
+            return;
+        }
         executor.execute(() -> {
             LocalClaudeLauncher.Launch launch = new LocalClaudeLauncher(new LocalCommandRunner())
                     .launch(workdir, description, mode.model());
             Platform.runLater(() -> {
                 if (currentWindow != null) {
                     currentWindow.statusBar().message(launch.error() == null
-                            ? "Claude started in " + workdir + " (tmux attach -t 0)."
-                            : "Cannot start Claude in " + workdir + ": " + launch.error());
+                            ? agent.displayName() + " started in " + workdir + " (tmux attach -t 0)."
+                            : "Cannot start " + agent.displayName() + " in " + workdir + ": " + launch.error());
                 }
                 if (launch.window() != null) {
                     writeLocalWindowBack(files, taskId, launch.window(), workdir, null);
                 }
             });
         });
+    }
+
+    /// Starts `agent` (not Claude) in the app's own terminal and types
+    /// `prompt` once its TUI is up — the pause the remote flow makes too.
+    // [impl->dsn~task-agent~1]
+    // [impl->dsn~terminal-owned-session~6]
+    private void startOwnedAgent(TerminalPane terminal, String taskId, Agent agent, ClaudeMode mode,
+            String prompt, boolean resume, String cwd) {
+        terminal.startOwned(taskId, LocalClaudeLauncher.ownedAgentCommand(agent, mode, resume), cwd);
+        ExecutorService executor = this.actionExecutor;
+        if (prompt.isBlank() || executor == null) {
+            return;
+        }
+        java.util.concurrent.CompletableFuture.delayedExecutor(5, TimeUnit.SECONDS, executor)
+                .execute(() -> {
+                    SendResult sent = terminal.sendToOwned(taskId, prompt);
+                    if (sent instanceof SendResult.Failed failed) {
+                        Logger.warn("Cannot send the prompt of {}: {}", taskId, failed);
+                    }
+                });
     }
 
     /// Records the local tmux window a just-started local Claude session runs
@@ -5589,7 +5657,9 @@ public class Main extends Application {
         // conversation lane, wherever its Claude runs.
         // [impl->dsn~conversation-pane~5]
         Task.ClaudeConfig claude = task.claude();
-        boolean here = task.remote() == null && taskRemote(files, task) == null;
+        // Not for another agent: the directory's Claude chat is not its own.
+        boolean here = task.remote() == null && taskRemote(files, task) == null
+                && task.agent(groupConfig(files, task)).isClaude();
         terminal.setTaskSource(here && claude != null ? claude.cwd() : null,
                 here && claude != null ? claude.sessionId() : null);
         // On Windows a task with no host runs in the app's own ConPTY, so the
@@ -5693,9 +5763,26 @@ public class Main extends Application {
             return false;
         }
         // [impl->dsn~local-shell~1]
-        if (task.agent(groupConfig(files, task)) == Agent.SHELL) {
+        Agent agent = task.agent(groupConfig(files, task));
+        if (agent == Agent.SHELL) {
             terminal.showActionMessage(task.id(), "No shell running — open one in " + cwd + ".", "open",
                     () -> terminal.startOwned(task.id(), ShellProfiles.commandFor(task.id()), cwd));
+            return true;
+        }
+        // [impl->dsn~task-agent~1]
+        if (!agent.isClaude()) {
+            terminal.showActionMessage(task.id(),
+                    "No session running — start " + agent.displayName() + " in " + cwd + ".", "start", () -> {
+                        MainWindow main = this.window;
+                        String description = main == null ? null : main.takeUnsentDescription(task.id());
+                        // A `claude:` section means it was started before.
+                        boolean resume = description == null && task.claude() != null;
+                        startOwnedAgent(terminal, task.id(), agent, ClaudeMode.DEFAULT,
+                                description == null ? "" : description, resume, cwd);
+                        if (task.claude() == null) {
+                            writeLocalWindowBack(files, task.id(), null, cwd, null);
+                        }
+                    });
             return true;
         }
         String recorded = task.claude() == null ? null : task.claude().sessionId();
