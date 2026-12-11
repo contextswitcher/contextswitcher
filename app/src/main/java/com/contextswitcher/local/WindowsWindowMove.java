@@ -272,6 +272,18 @@ public class WindowsWindowMove {
             exit 0
             """;
 
+    /// Raises this very process's topmost window on this desktop, unless one
+    /// of its windows is in front already.
+    private static final String SELF_SCRIPT = """
+            $ErrorActionPreference = 'Stop'
+            Add-Type -TypeDefinition @"
+            __TYPES__
+            "@
+            if ([CsMv]::ProcessInFront([uint32]__PID__)) { Write-Output 'here'; exit 0 }
+            Write-Output ([CsMv]::FrontProcess([uint32]__PID__))
+            exit 0
+            """;
+
     private final LocalCommandRunner runner;
 
     public WindowsWindowMove(LocalCommandRunner runner) {
@@ -307,6 +319,24 @@ public class WindowsWindowMove {
             return new MoveResult("unavailable", "cannot move " + label + " here");
         }
         return parse(label, result.stdout());
+    }
+
+    static String selfScript(long pid) {
+        return SELF_SCRIPT.replace("__TYPES__", TYPES.strip()).replace("__PID__", Long.toString(pid));
+    }
+
+    /// Gives this application the keyboard, which Windows denies a process
+    /// that got no input itself (the foreground lock): `Stage.requestFocus`
+    /// alone then shows the window, but the keys keep going to the window in
+    /// front before. False when it did not work, as with no window on this
+    /// desktop; a window elsewhere is never raised.
+    // [impl->dsn~stream-deck-task-key~3]
+    public boolean frontSelf() {
+        LocalCommandRunner.LocalResult result =
+                runner.run(PowerShellCommand.of(selfScript(ProcessHandle.current().pid())));
+        String outcome = result.stdout().strip();
+        Logger.debug("Own window to the front: exit {}, {} {}", result.exitCode(), outcome, result.stderr().strip());
+        return result.exitCode() == 0 && (outcome.equals("front") || outcome.equals("here"));
     }
 
     static String oneNoteScript(String url) {

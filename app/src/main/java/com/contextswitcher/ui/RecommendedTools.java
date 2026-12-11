@@ -88,6 +88,14 @@ public final class RecommendedTools {
                 HOOKS_INSTALL.getBytes(StandardCharsets.UTF_8));
     }
 
+    /// Whether any status hook is set up on the host: exit 0 when one is, 1
+    /// or 2 (no such file) when not. Laxer than the wizard's probe, so hooks
+    /// copied by hand in part do not count as missing.
+    // [impl->dsn~missing-hooks-bar~1]
+    public static List<String> statusHookProbe() {
+        return script("grep -qs cs_status $HOME/.claude/settings.json");
+    }
+
     /// The hooks installer, fed to `sh -s` on stdin — a script of its own
     /// rather than an argv, since the hooks' JSON is full of the double
     /// quotes no argv may carry. `jq` merges per event: a hook is added when

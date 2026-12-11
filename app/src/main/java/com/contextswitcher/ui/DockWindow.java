@@ -31,10 +31,12 @@ import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.SplitPane;
+import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.Dragboard;
+import javafx.scene.input.KeyCode;
 import javafx.scene.input.TransferMode;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -123,6 +125,10 @@ final class DockWindow {
         /// Brings up the browser tab showing `url`.
         void focusTab(String url);
 
+        /// Brings up the open window whose title contains `titlePart`, on its
+        /// own virtual desktop.
+        void focusWindow(String titlePart);
+
         void message(String text);
 
         /// Reserves the window's strip of the screen, so that other windows
@@ -149,6 +155,9 @@ final class DockWindow {
     private final VBox groups = new VBox(2);
     private final VBox loose = new VBox(2);
     private final Button refresh = MainWindow.iconButton(MDIInterface.RELOAD, "Read the open tabs and windows again");
+    private final TextField looseFilter = new TextField();
+    /// The last answer of [Host#unassigned], filtered anew on every keystroke.
+    private Unassigned found = new Unassigned(List.of(), List.of());
     /// The row being dragged, a [Thing] or a [Loose]; null for a drag from
     /// outside the app.
     private @Nullable Object dragged;
@@ -208,9 +217,21 @@ final class DockWindow {
         HBox looseBar = new HBox(looseTitle, gap, refresh);
         looseBar.setAlignment(Pos.CENTER_LEFT);
         looseBar.setPadding(new Insets(0, 0, 0, 8));
+        // [impl->dsn~docked-window-unassigned~1]
+        looseFilter.setId("dock-loose-filter");
+        looseFilter.setPromptText("Filter");
+        looseFilter.getStyleClass().add(Styles.SMALL);
+        looseFilter.textProperty().addListener((obs, old, now) -> showUnassigned(found));
+        looseFilter.setOnKeyPressed(event -> {
+            if (event.getCode() == KeyCode.ESCAPE && !looseFilter.getText().isEmpty()) {
+                looseFilter.clear();
+                event.consume();
+            }
+        });
+        VBox.setMargin(looseFilter, new Insets(2, 4, 0, 8));
         loose.setId("dock-loose");
         loose.setPadding(new Insets(4));
-        VBox bottom = new VBox(looseBar, scroll(loose));
+        VBox bottom = new VBox(looseBar, looseFilter, scroll(loose));
 
         SplitPane split = new SplitPane(top, bottom);
         split.setOrientation(Orientation.VERTICAL);
@@ -225,7 +246,10 @@ final class DockWindow {
         stage.setTitle(TITLE);
         stage.getIcons().setAll(owner.getIcons());
         stage.setAlwaysOnTop(true);
-        stage.setScene(new Scene(split));
+        Scene scene = new Scene(split);
+        // The main window's compact density, not AtlantaFX's roomier default.
+        ShellFxHost.styleLikeShell(scene, owner);
+        stage.setScene(scene);
         // ponytail: always the right edge of the main window's screen; a
         // remembered edge once somebody wants the left one.
         Rectangle2D area = Screen.getScreensForRectangle(owner.getX(), owner.getY(), owner.getWidth(),
@@ -479,17 +503,31 @@ final class DockWindow {
         });
     }
 
-    /// Tabs under their browser window, windows under their application.
+    /// Tabs under their browser window, windows under their application;
+    /// with text in the filter only the rows it matches ([DockThings#matches]),
+    /// and only the captions left with a row.
     void showUnassigned(Unassigned found) {
+        this.found = found;
+        String query = looseFilter.getText();
         loose.getChildren().clear();
-        if (!found.tabs().isEmpty()) {
-            loose.getChildren().add(caption("Browser", Styles.TEXT_BOLD));
-        }
+        boolean browserShown = false;
         for (TabWindow window : found.tabs()) {
-            loose.getChildren().add(caption(window.title().isBlank() ? "Window" : window.title(), Styles.TEXT_MUTED));
+            String windowTitle = window.title().isBlank() ? "Window" : window.title();
+            boolean windowShown = false;
             for (int i = 0; i < window.urls().size(); i++) {
                 String url = window.urls().get(i);
                 String title = window.titles().get(i);
+                if (!DockThings.matches(query, title, url, windowTitle)) {
+                    continue;
+                }
+                if (!browserShown) {
+                    loose.getChildren().add(caption("Browser", Styles.TEXT_BOLD));
+                    browserShown = true;
+                }
+                if (!windowShown) {
+                    loose.getChildren().add(caption(windowTitle, Styles.TEXT_MUTED));
+                    windowShown = true;
+                }
                 Node row = looseRow(title.isBlank() ? url : title, url,
                         new Loose(title.isBlank() ? url : url + FrontmatterCatalog.URL_TITLE_SEPARATOR + title, false));
                 row.setCursor(Cursor.HAND);
@@ -504,13 +542,27 @@ final class DockWindow {
         Map<String, List<OpenWindows.Entry>> byApp = new LinkedHashMap<>();
         found.windows().forEach(window ->
                 byApp.computeIfAbsent(window.app(), app -> new java.util.ArrayList<>()).add(window));
-        byApp.forEach((app, windows) -> {
+        byApp.forEach((app, all) -> {
+            List<OpenWindows.Entry> windows = all.stream()
+                    .filter(window -> DockThings.matches(query, window.title(), app)).toList();
+            if (windows.isEmpty()) {
+                return;
+            }
             loose.getChildren().add(caption(app, Styles.TEXT_BOLD));
-            windows.forEach(window ->
-                    loose.getChildren().add(looseRow(window.title(), window.title(), new Loose(window.title(), true))));
+            windows.forEach(window -> {
+                Node row = looseRow(window.title(), window.title(), new Loose(window.title(), true));
+                row.setCursor(Cursor.HAND);
+                row.setOnMouseClicked(event -> {
+                    if (event.isStillSincePress()) {
+                        host.focusWindow(window.title());
+                    }
+                });
+                loose.getChildren().add(row);
+            });
         });
         if (loose.getChildren().isEmpty()) {
-            loose.getChildren().add(hint("Every open tab and window belongs to a task."));
+            loose.getChildren().add(hint(query.isBlank() ? "Every open tab and window belongs to a task."
+                    : "Nothing open of no task matches \"" + query.strip() + "\"."));
         }
     }
 

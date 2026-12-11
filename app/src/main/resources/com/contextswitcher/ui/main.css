@@ -61,8 +61,21 @@
     -cs-row-bg: -color-cell-bg-selected;
 }
 
+/* ShellFX's per-theme sheet (material-nord-*.css, since its build of
+   2026-12-11) sets -color-fg-default on .root to a softened Nord colour, over
+   whatever theme is applied. Back to the theme's own: every theme here draws
+   text with the far end of its base scale. Two classes, so the sheets' order
+   does not matter (Themes.markLightness). */
+.root.theme-light {
+    -color-fg-default: -color-base-9;
+}
+
+.root.theme-dark {
+    -color-fg-default: -color-base-0;
+}
+
 /* One shared definition for EVERY control in the task-list toolbar — plain icon
-   button, group-by-labels toggle, and the filter/sort/add menu buttons alike —
+   button, group-by-labels toggle, and the filter/sort/group menu buttons alike —
    so they are all the same size and the same flat look. AtlantaFX otherwise
    styles the three types differently: it pads `.button`/`.menu-button` icon
    buttons 8x12 in a toolbar (bigger), and — because it ships no
@@ -651,6 +664,12 @@
 /* The docked window: a row of a thing lights up under the mouse, a group
    (or the space beside the groups) while a drag is over it.
    [impl->dsn~docked-window~1] */
+/* Its root is a split pane, which the theme leaves transparent: without a
+   ground of its own the scene's white showed, under a dark theme's light text. */
+.dock-window {
+    -fx-background-color: -color-bg-default;
+}
+
 /* The category reads as the heading of the window, at the task's size. */
 .dock-window #dock-category {
     -fx-font-size: 1em;
@@ -672,4 +691,11 @@
 
 .dock-drop {
     -fx-background-color: -color-accent-muted;
+}
+
+/* The bar above the task list for a host without the status hooks.
+   [impl->dsn~missing-hooks-bar~1] */
+.hooks-bar {
+    -fx-background-color: -color-warning-subtle;
+    -fx-padding: 4 8 4 8;
 }

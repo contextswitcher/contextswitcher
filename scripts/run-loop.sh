@@ -43,7 +43,7 @@ export CONTEXTSWITCHER_NEWS_SHOWN=1
 while :; do
     git pull --no-rebase
     ./gradlew :app:jpackageImage
-    jbang changelog-news@koppor/changelog-news
+    jbang changelog-news@koppor/changelog-news --icon extension/chrome/icon-128.png
     set +e
     app/build/jpackage/image/ContextSwitcher/bin/ContextSwitcher
     code=$?

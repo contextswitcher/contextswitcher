@@ -594,6 +594,33 @@ Covers:
 
 Needs: impl, utest
 
+### Conversation jump to previous and next message
+`dsn~conversation-jump-to-message~1`
+
+**Jump to previous** and **Jump to next** buttons left of **Jump to bottom** put the user's own previous or next message at the top of the conversation lane, seen from where it is scrolled to, so that a long reply is skipped with one click.
+Inside a reply, the previous message is the one it answers; before the first message the jump goes to the start of the chat, after the last one to its end.
+Each of the user's bubbles offers the same jumps from that message, as ↑ and ↓ beside it under the pointer and in its context menu.
+
+Tags: windows, linux
+
+Covers:
+- req~conversation-view~1
+
+Needs: impl, utest
+
+### Conversation keeps its place
+`dsn~conversation-keeps-place~1`
+
+New messages, and a last one that grows, move the conversation lane only while the end of the chat is in view: then it follows.
+Scrolled up, the text in view stays where it is and the new messages wait below, so a reply can be read while Claude works; unfolding a command (`dsn~conversation-shell-fold~1`) keeps the place likewise.
+
+Tags: windows, linux
+
+Covers:
+- req~conversation-view~1
+
+Needs: impl, utest
+
 ### Conversation suggestion
 `dsn~conversation-suggestion~1`
 
@@ -655,7 +682,8 @@ Needs: impl, utest
 `dsn~conversation-shell-fold~1`
 
 A reply of Claude's that holds nothing but code blocks, the first a command (`dsn~conversation-tools~2`), shows only the command's first line and a `…` under it; a click on `…` shows the whole reply (`ConversationPane.folded`).
-A reply with words of Claude's, or a one-line command without output, is shown as it is.
+That line is cut after 50 characters (`FOLDED_CHARS`): a long one wraps over many lines in the bubble, and the fold would hide nothing (field report 2026-12-11, a `cd …; git fetch …; git status …` chain filled four lines).
+A reply with words of Claude's, or a short one-line command without output, is shown as it is.
 What was clicked open stays open while the app runs.
 
 Covers:
@@ -764,7 +792,7 @@ Needs: dsn
 `dsn~stranded-mirror-windows~1`
 
 `TmuxDiscovery.parse` drops the lines of `cs-mirror-*` sessions, because a grouped mirror **shares** the base session's windows and every one of them would otherwise be listed — and imported — twice (`dsn~tmux-task-import~12`).
-That holds only while the base session is alive. When it is gone, the mirror is the last session holding those windows, and dropping its lines makes live windows disappear from the listing entirely — whereupon `dsn~tmux-sync~7` reconciles every task pointing at one to *suspended*.
+That holds only while the base session is alive. When it is gone, the mirror is the last session holding those windows, and dropping its lines makes live windows disappear from the listing entirely — whereupon `dsn~tmux-sync~8` reconciles every task pointing at one to *suspended*.
 
 Field report 2026-09-12: eight tasks went suspended in a single round, seconds after the app had pasted a message into `@646` and pointed the mirror at `@644`.
 `tmux list-sessions` on the remote showed `cs-mirror-old-group` with `session_group_size` 1 and eight windows, and no `old-group` — discovery reported "2 sessions, 6 windows" where the round before had seen 3 and 14.
@@ -786,11 +814,12 @@ Covers:
 Needs: impl, utest
 
 ### Which task is this terminal showing
-`dsn~terminal-mirrored-task~1`
+`dsn~terminal-mirrored-task~2`
 
 All tasks of one base session share a single mirror client, so the mirror's current window is the only thing that says which task is on screen (`dsn~terminal-pane~14`).
 Every guard there is one-way — it refuses to *uncover* a window it could not confirm — and none of them lets the user ask the question the other way round: "the list says A, the terminal reads like B — which is it?"
-The context menu of the Terminal pane's toolbar (right-click its title or anywhere on the band, `dsn~shell-layout~3`) answers it with **Select the mirrored task**: one `tmux display-message -p -t cs-mirror-<session> '#{window_id}'` over the ssh side channel (`TmuxMirrorCommands.currentWindowCommand`, the select's confirming half on its own), and `Main.selectWindowTask` moves the list to the task owning that window — resolved by remote + window id over the repository entries, the same match `dsn~terminal-diff-window~2` uses.
+The context menu of the Terminal pane's toolbar (right-click its title or anywhere on the band, `dsn~shell-layout~3`) answers it with **Select the mirrored task**: one `tmux display-message -p -t cs-mirror-<session> '#{window_id}'` over the ssh side channel (`TmuxMirrorCommands.currentWindowCommand`, the select's confirming half on its own), and `Main.selectWindowTask` moves the list to the task owning that window — resolved by remote + window id over the repository entries, the same match `dsn~terminal-diff-window~2` and the transcript lookups (`dsn~conversation-pane~5`, `dsn~terminal-markdown-copy~1`) use (`Main.windowTask`).
+An active task wins over a suspended or done one naming the same window (`~1`→`~2`): a restarted tmux server hands out window ids anew, so a stale task file can name another task's window, and the conversation lane then read the stale task's transcript (field report 2026-12-11).
 Landing on the task that was already selected *is* the answer "the terminal is not lying"; landing on another row names the task whose session is really on screen and repairs the disagreement in the same click, since the selection re-targets the mirror.
 
 The window must come from the remote, never from what the pane was asked to show: that request is precisely the claim under suspicion, and repeating it would confirm the mismatch being checked.

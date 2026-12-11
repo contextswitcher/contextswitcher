@@ -3,7 +3,7 @@
 A category is a subdirectory of the tasks directory — a project group, shown as a collapsible section (pinnable from its header, renamable, deletable).
 It becomes a *configured* category by holding a `CONTEXTSWITCHER.md`: YAML frontmatter with the defaults every task in the directory inherits, the body free for project notes.
 The app writes the file for you as a fully commented skeleton — group header right-click → **Add CS config…** (**Edit CS config…** once it exists), or **Add category…** (the setup wizard) for a new one — and the editor's form edits it like a task file.
-**Add category…** (toolbar add menu, the setup wizard) does the whole setup from a repository URL on its last page: it names the category after the repository, writes the config with real values (remote, `workspacesRoot: <parent>/<name>-workspaces` next to your other roots, `mainCheckout`, `repo`, tag), asks how you work with that repository (fork and PR upstream, write access, your own, semantic fork), and starts a Claude session on the remote that creates the root, clones the repository and writes the root's `CLAUDE.md` from the matching shipped template — optionally continuing straight into a first message.
+**Add category…** (toolbar button, the setup wizard) does the whole setup from a repository URL on its last page: it names the category after the repository, writes the config with real values (remote, `workspacesRoot: <parent>/<name>-workspaces` next to your other roots, `mainCheckout`, `repo`, tag), asks how you work with that repository (fork and PR upstream, write access, your own, semantic fork), and starts a Claude session on the remote that creates the root, clones the repository and writes the root's `CLAUDE.md` from the matching shipped template — optionally continuing straight into a first message.
 
 Every key is optional:
 
@@ -16,6 +16,9 @@ workspacesRoot: /data/koppor/jabref-workspaces    # where a task's Claude sessio
 workdir: /data/koppor/jabref                      # fixed session directory instead
 mainCheckout: /data/koppor/jabref-workspaces/jabref   # permanent checkout, for "Show diff"
 repo: https://github.com/JabRef/jabref          # header's repository icon, bootstrap prompt
+matchUrls:                                      # more addresses whose pages belong here
+  - https://github.com/JabRef/jabref-koppor     #   another repository
+  - https://github.com/JabRef                   #   a whole organization
 baseBranch: upstream/develop                    # base of the refactoring diff
 agent: vibe                                     # claude (default), claude-api, vibe, codex, opencode or shell
 desktop: jabref                                 # virtual desktop this category lives on
@@ -55,6 +58,7 @@ A task's own frontmatter always wins over these defaults.
   For Vibe and Codex, resume continues their last session in the directory, and `claudeAuto` means `--auto-approve` or `--dangerously-bypass-approvals-and-sandbox`.
   Their model (and Codex's effort) is picked in *Add task* and applies at the start only — their `/model` opens a picker the app cannot drive; Vibe's thinking level is Vibe's own.
   OpenCode (`opencode`, `opencode --continue`, `--auto`) uses whatever provider the host has connected (`opencode auth login`, or for example `ANTHROPIC_API_KEY` in its shell) — a way to spend a plan's included API credits, which Claude Code itself does not accept; its model is picked inside OpenCode, and it cannot fork.
+  To keep it off the cloud, see [Local models](#local-models-no-prompts-to-a-cloud).
   The running dot works without hooks: OpenCode's is read from its *esc interrupt* footer; Vibe marks its pane title while it works; Codex's is read from its *esc to interrupt* line (untested).
   *Add task* also picks the agent for this one task, preset with the category's.
 * `desktop:` is the virtual desktop's name as shown in the Windows Task View; the header's play button switches to it, and the filter menu's **active desktop** entry narrows the list to it.
@@ -67,6 +71,70 @@ A task's own frontmatter always wins over these defaults.
 * `intellij:`, `browser:` and `directories:` are the **switch-action defaults**: written exactly as in a task file, they run for every task of the category that carries no such section itself.
   The fallback is per section: a task that overrides `browser:` still inherits the category's `intellij:` and `directories:`.
   Suspending a task closes only the task's *own* browser tabs — the category's URLs are shared by every task in it.
+
+## Tasks from a browser page
+
+On a page no task lists, the popup of the [browser extension](browser-extension.md) offers *Create task for this page*.
+The task goes into the category whose `repo:` or `matchUrls:` address the page is or lies below.
+The longest address wins, so a repository's category comes before the category of its organization.
+A page of a repository no category claims gets a category named after the repository's owner, if this machine has `ghq`: its directory is ghq's directory of that owner, such as `~/ghq/github.com/adr`, and it claims the owner's other repositories from then on.
+The button names the category and says when it is new.
+Any other page no category claims goes into the category `misc`, which is created when missing; its directory is `%LOCALAPPDATA%\ContextSwitcher\misc` on Windows and `~/.local/share/contextswitcher/misc` on Linux.
+
+The new task's session only waits for your input.
+A page of a repository that is not the category's own gets that repository cloned with `ghq get -p` first, on the category's `remote` or on this machine for a local category, and the session starts in the clone.
+Without `ghq` the session starts in the category's directory.
+
+A category's own address, such as its repository's front page, selects no task when you show it in the browser.
+
+## Local models: no prompts to a cloud
+
+With `agent: opencode` and [Ollama](https://ollama.com) on the task's host, prompts and code can stay on your own machine, but not by default: OpenCode finds a local Ollama by itself and *also* offers free cloud models, without any login (seen with 2.4.2).
+Put this into `~/.config/opencode/opencode.json` on that host:
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "ollama/qwen3-coder:latest",
+  "update": "disable",
+  "websearch": false,
+  "permissions": [
+    { "action": "webfetch", "resource": "*", "effect": "deny" }
+  ],
+  "policies": [
+    { "action": "provider.use", "resource": "*", "effect": "deny" },
+    { "action": "provider.use", "resource": "ollama", "effect": "allow" }
+  ]
+}
+```
+
+Then run `opencode reload`; `opencode models` must list `ollama/…` models only.
+The [policies](https://opencode.ai/docs/policies) block every other provider, and the denied `webfetch` stays denied under `claudeAuto` (`--auto`).
+Ollama has [cloud models](https://docs.ollama.com/faq) of its own: turn them off with `OLLAMA_NO_CLOUD=1` in the Ollama service's environment, and restart it.
+
+[vLLM](https://docs.vllm.ai) works too; OpenCode finds it on port 8000.
+In the configuration, set `model` to `vllm/<model>`, allow `vllm` instead of `ollama`, and turn the model's tools on, as OpenCode [leaves them off](https://opencode.ai/docs/providers/) for a vLLM model:
+
+```json
+"providers": {
+  "vllm": {
+    "models": {
+      "Qwen/Qwen3-Coder-30B-A3B-Instruct": {
+        "capabilities": { "tools": true, "input": ["text"], "output": ["text"] }
+      }
+    }
+  }
+}
+```
+
+Start vLLM with `--enable-auto-tool-choice` and the [`--tool-call-parser`](https://docs.vllm.ai/en/latest/features/tool_calling.html) of the model (`qwen3_xml` for this one), and with `VLLM_NO_USAGE_STATS=1`: it reports [usage statistics](https://docs.vllm.ai/en/latest/usage/usage_stats.html) about the hardware and the model otherwise.
+
+What the configuration doesn't cover:
+
+* **A repository's own `opencode.json`** can point `ollama` at another server.
+  For repositories you don't trust, put the file into `/etc/opencode/` with `"providers": {"ollama": {"settings": {"baseURL": "http://127.0.0.1:11434/v1"}}}` added: the system configuration wins.
+* **Shell commands** the agent runs reach the network as you do; only a firewall or a container stops them.
+* **ContextSwitcher's own sync** pushes the task files to the remote you gave it, and hands a conflict it can't merge to Claude ([Backup and sync](backup.md)).
 
 ## Auto categories: a review list that fills itself
 

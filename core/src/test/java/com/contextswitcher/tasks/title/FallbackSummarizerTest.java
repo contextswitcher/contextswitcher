@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 
-// [utest->dsn~task-create-local-title~3]
+// [utest->dsn~task-create-local-title~4]
 class FallbackSummarizerTest {
 
     private static final TaskTitleSummarizer NEVER = description -> {

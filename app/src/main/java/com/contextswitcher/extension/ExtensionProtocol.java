@@ -62,7 +62,8 @@ public final class ExtensionProtocol {
 
     /// A message a client sends to the app.
     public sealed interface Incoming
-            permits Hello, Result, Deeplink, TabActivated, RaiseWindow, DuplicateTab, OpenLink, AddWindowUrls {
+            permits Hello, Result, Deeplink, TabActivated, RaiseWindow, DuplicateTab, OpenLink, AddWindowUrls, CreateTask,
+            StreamDeckHello {
     }
 
     /// The extension closed a duplicate tab and activated the older one in
@@ -97,6 +98,14 @@ public final class ExtensionProtocol {
     public record Hello(String token, String client) implements Incoming {
     }
 
+    /// The Stream Deck plugin's only message: how to register with the Stream
+    /// Deck software, which listens on the loopback `port`. Not a `hello` —
+    /// that would make the plugin the browser the tab commands go to.
+    // [impl->dsn~stream-deck-task-key~3]
+    public record StreamDeckHello(String token, int port, String pluginUuid, String registerEvent)
+            implements Incoming {
+    }
+
     /// The user activated a browser tab; the app selects the task owning the
     /// URL. Unsolicited (no correlation id) and only honoured on the already
     /// authenticated extension connection.
@@ -114,6 +123,14 @@ public final class ExtensionProtocol {
     /// (so no token, and no close: the extension keeps its socket).
     // [impl->dsn~browser-tab-task-popup~2]
     public record OpenLink(String url) implements Incoming {
+    }
+
+    /// The popup's *Create task*: a task for the page at `url`, in the
+    /// category the app picks. Unsolicited, and only honoured on the
+    /// authenticated connection — no `contextswitcher://` link does this, so
+    /// no web page can start a session.
+    // [impl->dsn~browser-quick-task~2]
+    public record CreateTask(String url) implements Incoming {
     }
 
     /// The popup's *Move this window here*: the tab URLs of one browser window,
@@ -275,6 +292,39 @@ public final class ExtensionProtocol {
     /// into (`dsn~browser-window-to-task~1`); omitted when none is.
     // [impl->dsn~browser-window-to-task~1]
     public static String encodeTabCount(String url, List<TabTask> tasks, @Nullable TabTask selected) {
+        return encodeTabCount(url, tasks, selected, null);
+    }
+
+    /// What the popup's *Create task for this page* would do, so its button
+    /// can say so: the target `category`, whether it is `created` for the
+    /// task, and the repository ghq clones first (null: none).
+    // [impl->dsn~browser-quick-task~2]
+    public record Create(String category, boolean created, @Nullable String cloned) {
+    }
+
+    /// As above, with the [Create] of a page no task lists.
+    // [impl->dsn~browser-quick-task~2]
+    public static String encodeTabCount(String url, List<TabTask> tasks, @Nullable TabTask selected,
+            @Nullable Create create) {
+        String plain = encodeTabCountPlain(url, tasks, selected);
+        if (create == null) {
+            return plain;
+        }
+        try {
+            ObjectNode node = (ObjectNode) MAPPER.readTree(plain);
+            ObjectNode entry = node.putObject("create");
+            entry.put("category", create.category());
+            entry.put("created", create.created());
+            if (create.cloned() != null) {
+                entry.put("clone", create.cloned());
+            }
+            return node.toString();
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static String encodeTabCountPlain(String url, List<TabTask> tasks, @Nullable TabTask selected) {
         ObjectNode node = MAPPER.createObjectNode();
         node.put("type", "tab-count");
         node.put("url", url);
@@ -372,6 +422,11 @@ public final class ExtensionProtocol {
             case "deeplink" -> new Deeplink(
                     requiredText(node, "deeplink", "token"),
                     requiredText(node, "deeplink", "url"));
+            case "stream-deck" -> new StreamDeckHello(
+                    requiredText(node, "stream-deck", "token"),
+                    node.path("port").asInt(),
+                    requiredText(node, "stream-deck", "pluginUuid"),
+                    requiredText(node, "stream-deck", "registerEvent"));
             case "tab-activated" -> new TabActivated(requiredText(node, "tab-activated", "url"));
             case "raise-window" -> new RaiseWindow(requiredText(node, "raise-window", "title"));
             case "duplicate-tab" -> new DuplicateTab(
@@ -379,6 +434,7 @@ public final class ExtensionProtocol {
                     requiredText(node, "duplicate-tab", "url"),
                     node.path("windowTitle").asText(""));
             case "open-link" -> new OpenLink(requiredText(node, "open-link", "url"));
+            case "create-task" -> new CreateTask(requiredText(node, "create-task", "url"));
             case "add-window-urls" -> new AddWindowUrls(
                     requiredText(node, "add-window-urls", "id"),
                     requiredText(node, "add-window-urls", "taskId"),

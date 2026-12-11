@@ -152,7 +152,7 @@ public final class FrontmatterCatalog {
                     "Matrix room opened in the Element app — a matrix.to permalink."),
             new Field("note", "OneNote", "Switch actions", Type.STRING,
                     "Opened by \"Open note\" — the page's onenote:… link (any other link works too)."),
-            // [impl->dsn~local-terminal-focus~7]
+            // [impl->dsn~local-terminal-focus~8]
             new Field("terminal", "Open in Windows Terminal", "Switch actions", Type.BOOLEAN,
                     "Focuses a local Windows Terminal tab on every switch, e.g. a shell for gradlew."),
             new Field("terminal.tabTitle", "Windows Terminal tab", "Switch actions", Type.STRING,

@@ -10,7 +10,7 @@ set CONTEXTSWITCHER_NEWS_SHOWN=1
 :loop
 call git pull --no-rebase || exit /b 1
 call gradlew.bat :app:jpackageImage || exit /b 1
-call jbang changelog-news@koppor/changelog-news || exit /b 1
+call jbang changelog-news@koppor/changelog-news --icon extension/chrome/icon-128.png || exit /b 1
 app\build\jpackage\image\ContextSwitcher\ContextSwitcher.exe
 if %errorlevel% equ 55 goto loop
 exit /b %errorlevel%

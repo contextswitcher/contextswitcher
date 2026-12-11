@@ -1,9 +1,14 @@
 package com.contextswitcher.ui;
 
+import java.util.List;
+import java.util.Optional;
+
 import javafx.application.Platform;
+import javafx.scene.control.Label;
 import javafx.scene.control.MenuButton;
 import javafx.scene.layout.Background;
 import javafx.scene.layout.Region;
+import javafx.scene.paint.Color;
 import javafx.stage.Window;
 
 import io.gitlab.fxlabs.testfx.junit.jupiter.TestFxApplication;
@@ -12,10 +17,11 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import static com.contextswitcher.ui.UiTestSupport.awaitPresent;
+import static org.assertj.core.api.Assertions.assertThat;
 import static io.gitlab.fxlabs.testfx.util.FxRobotService.FX_ROBOT;
 
 /// A menu popup in the shell paints a background. Field report 2026-09-14: the
-/// add menu showed its items over the window behind, and on Windows clicks fell
+/// add menu of the time showed its items over the window behind, and on Windows clicks fell
 /// through it — ShellFX's `.window-box .context-menu` fill needs a colour only
 /// its per-theme sheet defines, which it did not add for the app's theme.
 // [utest->dsn~theme-select~9]
@@ -24,11 +30,12 @@ import static io.gitlab.fxlabs.testfx.util.FxRobotService.FX_ROBOT;
 class ContextMenuBackgroundUiTest {
 
     @Test
-    void addMenuPopupHasBackground() {
-        MenuButton add = awaitPresent(() -> FX_ROBOT.selectNodes(MenuButton.class).fromAll()
-                .filter(button -> "add-menu".equals(button.getId()))
-                .findFirst(), "the add menu button");
-        Platform.runLater(add::show);
+    void menuPopupHasBackground() {
+        MenuButton more = awaitPresent(() -> FX_ROBOT.selectNodes(MenuButton.class).fromAll()
+                .filter(button -> button.getTooltip() != null
+                        && "More list actions".equals(button.getTooltip().getText()))
+                .findFirst(), "the ⋮ menu button");
+        Platform.runLater(more::show);
 
         awaitPresent(() -> Window.getWindows().stream()
                 .filter(window -> window.getScene() != null)
@@ -39,6 +46,38 @@ class ContextMenuBackgroundUiTest {
                     return background != null && !background.getFills().isEmpty();
                 })
                 .findFirst(), "a context menu popup with a background fill");
-        Platform.runLater(add::hide);
+        Platform.runLater(more::hide);
+    }
+
+    /// Text is drawn in the theme's foreground, not in the softened Nord grey
+    /// ShellFX's per-theme sheet sets on the root since its build of 2026-12-11.
+    @Test
+    void textKeepsTheThemesForeground() {
+        Label label = awaitPresent(() -> FX_ROBOT.selectNodes(Label.class).fromAll()
+                .filter(candidate -> candidate.getStyleClass().equals(List.of("label"))
+                        && candidate.getScene() != null
+                        && candidate.getScene().getRoot().getStyleClass().contains("window"))
+                .findFirst(), "a plain label in the shell window");
+        assertThat(label.getTextFill()).isNotIn(Color.web("#3a404b"), Color.web("#e1e4e9"));
+    }
+
+    /// A live light/dark switch reaches ShellFX: its per-theme sheets are those
+    /// of the new lightness, and `main.css` still comes after them.
+    @Test
+    void shellFollowsALiveLightnessSwitch() {
+        Label label = awaitPresent(() -> FX_ROBOT.selectNodes(Label.class).fromAll()
+                .filter(candidate -> candidate.getScene() != null
+                        && candidate.getScene().getRoot().getStyleClass().contains("window"))
+                .findFirst(), "a label in the shell window");
+        boolean toDark = !Themes.isDark();
+        Platform.runLater(() -> Themes.apply(toDark ? "dark" : "light"));
+
+        String now = toDark ? "-nord-dark.css" : "-nord-light.css";
+        String before = toDark ? "-nord-light.css" : "-nord-dark.css";
+        awaitPresent(() -> Optional.of(List.copyOf(label.getScene().getStylesheets()))
+                .filter(sheets -> sheets.stream().anyMatch(sheet -> sheet.endsWith("material" + now))
+                        && sheets.stream().noneMatch(sheet -> sheet.endsWith(before))
+                        && sheets.getLast().endsWith("/main.css")),
+                "ShellFX's sheets of the new lightness, main.css last");
     }
 }

@@ -1,0 +1,23 @@
+# ContextSwitcher on the Stream Deck
+
+A plugin for the Elgato Stream Deck on Windows, with three keys:
+
+- *Current task* shows the task selected in ContextSwitcher; pressing it brings ContextSwitcher to the front with the keyboard in the queue's input box, or in the notes when you wrote there last.
+- *Switch to* switches to the task or category you pick in the key's settings (with a search field); its colour is that of the task's dot.
+  A free *Switch to* key also takes a task or category from ContextSwitcher: right-click it in the task list, then *Put on the Stream Deck*. It goes to the first free key on the page in view.
+- *Notes* brings ContextSwitcher to the front with the keyboard in the notes.
+
+It needs the Stream Deck software 7.1 or later.
+
+## Install
+
+In a PowerShell at the root of the repository:
+
+```powershell
+Copy-Item -Recurse -Force streamdeck\com.contextswitcher.streamdeck.sdPlugin "$env:APPDATA\Elgato\StreamDeck\Plugins\"
+```
+
+Then restart the Stream Deck software (*Quit* in its tray icon's menu) and drag the keys from *ContextSwitcher* onto the deck.
+The list of *Switch to* comes from the running ContextSwitcher.
+
+`~/.contextswitcher/logs/` tells whether it works: `Connected to the Stream Deck on port …`.

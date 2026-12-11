@@ -8,7 +8,7 @@ import org.jspecify.annotations.Nullable;
 /// remote `tmux` action) by its fixed tab title, via UI Automation; a tab
 /// that is gone (after a reboot) is reopened in `terminal.folder`, else in the
 /// task's first `folders` entry.
-// [impl->dsn~local-terminal-focus~7]
+// [impl->dsn~local-terminal-focus~8]
 public class LocalTerminalAction implements SwitchAction {
 
     private final WindowsTerminalFocus focus;

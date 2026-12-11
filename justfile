@@ -41,7 +41,7 @@ run: jpackage whats-new
 #
 # Pop up the CHANGELOG bullets new since the previous run, by others and by me.
 whats-new *ARGS:
-    jbang changelog-news@koppor/changelog-news {{ARGS}}
+    jbang changelog-news@koppor/changelog-news --icon extension/chrome/icon-128.png {{ARGS}}
 
 # Run the app in a loop: the "Restart to update" button (exit code 55) pulls,
 # rebuilds and starts it again; a normal quit ends the loop.

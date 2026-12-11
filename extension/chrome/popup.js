@@ -94,6 +94,23 @@ async function renderMove(answer) {
   };
 }
 
+// The button says what the click does: which category takes the task, whether
+// it is made for it, and what is cloned first. [impl->dsn~browser-quick-task~2]
+function describeCreate(create, plan) {
+  const detail = [];
+  if (plan && plan.created) {
+    detail.push("Creates this category.");
+  }
+  if (plan && plan.clone) {
+    detail.push(`Clones ${plan.clone.replace(/^https:\/\//, "")} with ghq and starts there.`);
+  }
+  detail.push("The session waits for your input.");
+  create.replaceChildren(
+    plan ? `Create task in \u201c${plan.category}\u201d` : "Create task for this page",
+    Object.assign(document.createElement("small"), { textContent: detail.join(" ") }));
+  create.title = detail.join(" ");
+}
+
 async function render() {
   const heading = document.getElementById("heading");
   const list = document.getElementById("tasks");
@@ -102,6 +119,8 @@ async function render() {
   const stateLine = document.getElementById("state");
   list.replaceChildren();
   note.textContent = "";
+  const create = document.getElementById("create");
+  create.hidden = true;
   stateLine.textContent = "";
 
   let answer;
@@ -129,6 +148,13 @@ async function render() {
   heading.textContent = tasks.length === 1 ? "This page is in 1 task" : `This page is in ${tasks.length} tasks`;
   if (tasks.length === 0) {
     note.textContent = "No task lists this address.";
+    // [impl->dsn~browser-quick-task~2]
+    create.hidden = !/^https?:/.test(answer.url || "");
+    describeCreate(create, answer.create);
+    create.onclick = () => {
+      browser.runtime.sendMessage({ type: "create-task", url: answer.url });
+      window.close();
+    };
     return;
   }
   list.append(...tasks.map(row));

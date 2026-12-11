@@ -1,16 +1,16 @@
 package com.contextswitcher.ui;
 
 import atlantafx.base.theme.Styles;
-import com.techsenger.shellfx.core.CloseCheckResult;
-import com.techsenger.shellfx.core.ClosePreparationResult;
-import com.techsenger.shellfx.core.ShellFxView;
-import com.techsenger.shellfx.core.tab.AbstractTabFxView;
-import com.techsenger.shellfx.core.tab.AbstractTabPresenter;
+import com.techsenger.shellfx.core.ShellView;
+import com.techsenger.shellfx.core.close.CloseCheckResult;
+import com.techsenger.shellfx.core.close.ClosePreparationResult;
+import com.techsenger.shellfx.core.tab.AbstractTabView;
+import com.techsenger.shellfx.core.tab.AbstractTabViewModel;
+import com.techsenger.shellfx.core.tab.TabComposer;
 import com.techsenger.shellfx.core.tab.TabParams;
-import com.techsenger.shellfx.core.tab.TabView;
-import com.techsenger.shellfx.layout.dockhost.DockHostFxView;
+import com.techsenger.shellfx.layout.dockhost.DockHostView;
 import com.techsenger.shellfx.layout.dockhost.ModelNodeBuilder;
-import com.techsenger.shellfx.layout.dockhost.TabDockFxView;
+import com.techsenger.shellfx.layout.dockhost.TabDockView;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -42,9 +42,9 @@ final class DockLanes {
         private final Node content;
         private final CheckMenuItem item;
         /// The tab showing the lane, null while the lane is hidden or popped out.
-        private @Nullable NodeTabFxView tab;
+        private @Nullable NodeTabView tab;
         /// The dock the lane last sat in — where showing it again puts it back.
-        private @Nullable TabDockFxView<?> lastDock;
+        private @Nullable TabDockView<?> lastDock;
         /// Moves the lane into a window of its own and back; null for a lane
         /// that does not pop out.
         private @Nullable PaneDetacher detacher;
@@ -79,14 +79,14 @@ final class DockLanes {
         }
     }
 
-    private final ShellFxView<?> shell;
-    private final DockHostFxView<?> dockHost;
+    private final ShellView<?> shell;
+    private final DockHostView<?> dockHost;
     private final List<Lane> all = new ArrayList<>();
     /// Set while the code itself checks or unchecks an entry, so that does
     /// not run as a user's show or hide.
     private boolean syncing;
 
-    DockLanes(ShellFxView<?> shell, DockHostFxView<?> dockHost) {
+    DockLanes(ShellView<?> shell, DockHostView<?> dockHost) {
         this.shell = shell;
         this.dockHost = dockHost;
     }
@@ -110,19 +110,21 @@ final class DockLanes {
         return button;
     }
 
-    void open(Lane lane, TabDockFxView<?> dock) {
-        var view = new NodeTabFxView(shell, lane.content);
-        new NodeTabPresenter(view, lane.title, () -> onTabClosed(lane, view)).initialize();
+    void open(Lane lane, TabDockView<?> dock) {
+        var viewModel = new NodeTabViewModel(lane.title);
+        var view = new NodeTabView(viewModel, shell, lane.content);
+        viewModel.onClosed = () -> onTabClosed(lane, view);
+        view.initialize();
         // Follows the lane across drags, so showing it again after a close
         // puts it where the user had moved it.
         view.getNode().tabPaneProperty().addListener((obs, old, tabPane) -> {
-            TabDockFxView<?> holder = tabPane == null ? null : dockHolding(tabPane);
+            TabDockView<?> holder = tabPane == null ? null : dockHolding(tabPane);
             if (holder != null) {
                 lane.lastDock = holder;
             }
         });
         dock.getComposer().addTab(view);
-        dock.getComposer().selectTab(view);
+        dock.getNode().getSelectionModel().select(view.getNode());
         // A header click may focus the tab pane before it selects the tab.
         view.getNode().selectedProperty().addListener((obs, was, selected) -> focusContent());
         lane.tab = view;
@@ -148,9 +150,9 @@ final class DockLanes {
     /// Selects `lane`'s tab in its dock; a hidden or popped-out lane is left
     /// as it is.
     void select(Lane lane) {
-        NodeTabFxView tab = lane.tab;
-        if (tab != null && tab.getComposer().getParent() instanceof TabDockFxView<?> dock) {
-            dock.getComposer().selectTab(tab);
+        NodeTabView tab = lane.tab;
+        if (tab != null && tab.getComposer().getParent() instanceof TabDockView<?> dock) {
+            dock.getNode().getSelectionModel().select(tab.getNode());
         }
     }
 
@@ -168,19 +170,19 @@ final class DockLanes {
     /// that lost its last tab closes), else beside another shown lane, else —
     /// every lane hidden, so no dock left — in a new dock of its own.
     void reopen(Lane lane) {
-        TabDockFxView<?> last = lane.lastDock;
-        TabDockFxView<?> dock = last != null && ShellFxHost.isAttached(last) ? last : dockOfAnyShownLane();
+        TabDockView<?> last = lane.lastDock;
+        TabDockView<?> dock = last != null && ShellFxHost.isAttached(last) ? last : dockOfAnyShownLane();
         if (dock != null) {
             open(lane, dock);
             return;
         }
-        TabDockFxView<?> created = ShellFxHost.tabDock(dockHost);
+        TabDockView<?> created = ShellFxHost.tabDock(dockHost);
         // The tab goes in before the dock enters the layout, so the dock is
         // never empty there.
         open(lane, created);
         // Not addTabDock: on a layout with no dock left (every lane hidden,
-        // e.g. by Close All) ShellFX 2.0.0-SNAPSHOT's Transformer.checkNewSide
-        // looks for a neighbour at index -1 and throws. A fresh model with the
+        // e.g. by Close All) ShellFX's Transformer.checkNewSide (2026-09-09)
+        // looked for a neighbour at index -1 and threw. A fresh model with the
         // one dock replaces the empty layout instead.
         dockHost.getComposer().applyModel(ModelNodeBuilder.root(Orientation.HORIZONTAL, s -> s
                 .area(created)));
@@ -189,13 +191,13 @@ final class DockLanes {
     /// Takes `lane`'s tab out of the layout — for a lane popping out, which
     /// stays shown.
     void closeTab(Lane lane) {
-        NodeTabFxView tab = lane.tab;
+        NodeTabView tab = lane.tab;
         if (tab != null) {
             tab.getComposer().close();
         }
     }
 
-    private void onTabClosed(Lane lane, NodeTabFxView view) {
+    private void onTabClosed(Lane lane, NodeTabView view) {
         if (lane.tab == view) {
             lane.tab = null;
         }
@@ -216,7 +218,7 @@ final class DockLanes {
             return;
         }
         PaneDetacher popOut = lane.detacher;
-        NodeTabFxView tab = lane.tab;
+        NodeTabView tab = lane.tab;
         if (popOut != null && popOut.isOpen()) {
             popOut.closeWithoutDocking();
         } else if (tab != null) {
@@ -228,7 +230,7 @@ final class DockLanes {
     /// showing it holds the focus and the lane asks for that.
     void focusContent() {
         for (Lane lane : all) {
-            NodeTabFxView view = lane.tab;
+            NodeTabView view = lane.tab;
             if (lane.focusesContent && view != null && view.getNode().isSelected()) {
                 TabPane tabPane = view.getNode().getTabPane();
                 if (tabPane != null && tabPane.isFocused()) {
@@ -247,19 +249,19 @@ final class DockLanes {
         }
     }
 
-    private @Nullable TabDockFxView<?> dockHolding(TabPane tabPane) {
+    private @Nullable TabDockView<?> dockHolding(TabPane tabPane) {
         for (Object child : dockHost.getComposer().getChildren()) {
-            if (child instanceof TabDockFxView<?> dock && dock.getNode() == tabPane) {
+            if (child instanceof TabDockView<?> dock && dock.getNode() == tabPane) {
                 return dock;
             }
         }
         return null;
     }
 
-    private @Nullable TabDockFxView<?> dockOfAnyShownLane() {
+    private @Nullable TabDockView<?> dockOfAnyShownLane() {
         for (Lane lane : all) {
-            NodeTabFxView tab = lane.tab;
-            if (tab != null && tab.getComposer().getParent() instanceof TabDockFxView<?> dock
+            NodeTabView tab = lane.tab;
+            if (tab != null && tab.getComposer().getParent() instanceof TabDockView<?> dock
                     && ShellFxHost.isAttached(dock)) {
                 return dock;
             }
@@ -268,12 +270,12 @@ final class DockLanes {
     }
 
     /// A ShellFX tab whose whole content is an existing node.
-    private static final class NodeTabFxView extends AbstractTabFxView<NodeTabPresenter> {
+    private static final class NodeTabView extends AbstractTabView<NodeTabViewModel> {
 
         private final Node content;
 
-        NodeTabFxView(ShellFxView<?> shell, Node content) {
-            super(shell);
+        NodeTabView(NodeTabViewModel viewModel, ShellView<?> shell, Node content) {
+            super(viewModel, shell);
             this.content = content;
         }
 
@@ -290,18 +292,21 @@ final class DockLanes {
         }
     }
 
-    private static final class NodeTabPresenter extends AbstractTabPresenter<TabView> {
+    /// Closable (ShellFX's default), so the tab context menu's close entries
+    /// work: a closed lane is only hidden, the toolbar's lanes menu brings it
+    /// back. The × closability draws is hidden by CSS instead (see
+    /// [ShellFxHost]'s `DOCK_STYLE`) — an unclosable tab would lose the menu's
+    /// entries along with it.
+    private static final class NodeTabViewModel extends AbstractTabViewModel<TabComposer> {
 
         private final String title;
-        private final Runnable onClosed;
+        /// Runs once the tab is torn down — the one hook every close path (the
+        /// tab context menu's Close/All/Other/Left/Right) goes through.
+        private Runnable onClosed = () -> { };
 
-        /// `onClosed` runs once the tab is torn down — the one hook every close
-        /// path (the tab context menu's Close/All/Other/Left/Right; the × is
-        /// hidden, see [ShellFxHost]'s `DOCK_STYLE`) goes through.
-        NodeTabPresenter(TabView view, String title, Runnable onClosed) {
-            super(view, new TabParams());
+        NodeTabViewModel(String title) {
+            super(new TabParams(null));
             this.title = title;
-            this.onClosed = onClosed;
         }
 
         @Override
@@ -318,11 +323,6 @@ final class DockLanes {
         protected void postInitialize() {
             super.postInitialize();
             setTitle(title);
-            // Closable, so the tab context menu's close entries work: a closed
-            // lane is only hidden, the toolbar's lanes menu brings it back. The
-            // × closability draws is hidden by CSS instead (see DOCK_STYLE) —
-            // Tab.setClosable(false) would take the menu's entries along.
-            setClosable(true);
         }
 
         @Override

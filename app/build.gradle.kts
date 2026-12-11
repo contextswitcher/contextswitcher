@@ -41,8 +41,10 @@ repositories {
 // picks the right classified jar. The incubator modules (RichTextArea) have no
 // support in org.openjfx.javafxplugin, hence this route.
 // javafx-swing: pulled in by shellfx-core.
-listOf("javafx-base", "javafx-controls", "javafx-graphics", "javafx-swing",
-        "jfx-incubator-input", "jfx-incubator-richtext").forEach { jfxModule ->
+val jfxVersion = "27.0.1"
+val jfxModules = listOf("javafx-base", "javafx-controls", "javafx-graphics", "javafx-swing",
+        "jfx-incubator-input", "jfx-incubator-richtext")
+jfxModules.forEach { jfxModule ->
     addJfxTarget(jfxModule, "", "none", "none") // matches the empty jars: to get better errors
     addJfxTarget(jfxModule, "linux", OperatingSystemFamily.LINUX, MachineArchitecture.X86_64)
     addJfxTarget(jfxModule, "linux-aarch64", OperatingSystemFamily.LINUX, MachineArchitecture.ARM64)
@@ -75,14 +77,22 @@ configurations.configureEach {
             attribute(OperatingSystemFamily.OPERATING_SYSTEM_ATTRIBUTE, objects.named(hostOs))
             attribute(MachineArchitecture.ARCHITECTURE_ATTRIBUTE, objects.named(hostArch))
         }
+        // The pinned ShellFX builds take their JavaFX version from a parent
+        // POM that is still a floating snapshot: without this, a build gets
+        // whatever version that names when Gradle's cache is empty.
+        resolutionStrategy.eachDependency {
+            if (requested.group == "org.openjfx" && requested.name in jfxModules) {
+                useVersion(jfxVersion)
+            }
+        }
     }
 }
 
 dependencies {
     implementation(project(":core"))
     implementation("io.github.java-diff-utils:java-diff-utils:4.18")
-    implementation("org.openjfx:javafx-controls:26.0.2")
-    implementation("org.openjfx:jfx-incubator-richtext:26.0.2")
+    implementation("org.openjfx:javafx-controls:$jfxVersion")
+    implementation("org.openjfx:jfx-incubator-richtext:$jfxVersion")
     // The Conversation lane's chat view (MADR 0040). Apache-2.0; pulls
     // commonmark (BSD-2-Clause). Pinned to one timestamped snapshot build —
     // for now a pull request's (tables, block gaps, wheel): back to a build of
@@ -104,20 +114,24 @@ dependencies {
     // the same day): floating, PatternFX moved its ports to another package on
     // 2026-09-18 and the pinned ShellFX stopped compiling against it.
     // Bump all of them together.
-    implementation("com.techsenger.shellfx:shellfx-core:2.0.0-20260909.144252-100")
-    implementation("com.techsenger.shellfx:shellfx-layout:2.0.0-20260909.144252-99")
-    implementation("com.techsenger.shellfx:shellfx-material:2.0.0-20260909.144252-99")
-    implementation("com.techsenger.shellfx:shellfx-icons:2.0.0-20260909.144252-99")
+    // Since the builds of 2026-12-11 (ShellFX on MVVM) it pulls ControlsFX
+    // (BSD-3-Clause), ph-css (Apache-2.0) and jakarta.xml.bind-api (BSD-3-Clause).
+    implementation("com.techsenger.shellfx:shellfx-core:2.0.0-20261211.001740-211")
+    implementation("com.techsenger.shellfx:shellfx-layout:2.0.0-20261211.001740-210")
+    implementation("com.techsenger.shellfx:shellfx-material:2.0.0-20261211.001740-210")
+    implementation("com.techsenger.shellfx:shellfx-icons:2.0.0-20261211.001740-208")
     constraints {
         listOf(
-            "com.techsenger.shellfx:shellfx-shared:2.0.0-20260909.144252-100",
-            "com.techsenger.patternfx:patternfx-core:2.0.0-20260909.092200-71",
-            "com.techsenger.patternfx:patternfx-mvp:2.0.0-20260909.092200-43",
-            "com.techsenger.patternfx:patternfx-mvvm:2.0.0-20260909.092200-51",
+            "com.techsenger.shellfx:shellfx-shared:2.0.0-20261211.001740-211",
+            "com.techsenger.shellfx:shellfx-base:2.0.0-20261211.001740-35",
+            "com.techsenger.patternfx:patternfx-core:2.0.0-20261209.224424-83",
+            "com.techsenger.patternfx:patternfx-mvvm:2.0.0-20261209.224424-63",
             "com.techsenger.annotations:annotations:1.0.0-20260317.165229-5",
-            "com.techsenger.tabpanepro:tabpanepro-core:2.0.0-20260829.195212-3",
-            "com.techsenger.toolkit:toolkit-core:1.2.0-20260731.193956-22",
-            "com.techsenger.toolkit:toolkit-fx:1.2.0-20260731.193956-22",
+            "com.techsenger.tabpanepro:tabpanepro-core:2.0.0-20261108.172759-5",
+            "com.techsenger.toolkit:toolkit-core:1.2.0-20261209.211143-27",
+            "com.techsenger.toolkit:toolkit-fx:1.2.0-20261209.211143-27",
+            "com.techsenger.fontjars:fontjars-mdi:1.0.0-20261101.165336-2",
+            "com.techsenger.fontjars:fontjars-techsenger-icons:1.0.0-20261101.165336-2",
         ).forEach { pinned ->
             implementation(pinned) { version { strictly(pinned.substringAfterLast(':')) } }
         }

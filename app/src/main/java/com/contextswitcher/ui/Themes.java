@@ -5,11 +5,13 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.WeakHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -19,6 +21,7 @@ import atlantafx.base.theme.Theme;
 import javafx.application.Application;
 import javafx.collections.ListChangeListener;
 import javafx.scene.Group;
+import javafx.scene.Parent;
 import javafx.scene.layout.Background;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
@@ -61,6 +64,8 @@ public final class Themes {
     /// [#apply]. Picks the terminal's palette (`dsn~terminal-theme~2`).
     private static boolean everforest;
 
+    private static Runnable onApplied = () -> { };
+
     private Themes() {
     }
 
@@ -94,6 +99,7 @@ public final class Themes {
             default -> systemPrefersDark();
         };
         everforest = name.startsWith(EVERFOREST);
+        LIGHTNESS_MARKED.forEach(Themes::setLightnessClass);
         Theme base = dark ? new NordDark() : new NordLight();
         // [impl->dsn~tuxedo-themes~1]
         String stylesheet = switch (name) {
@@ -117,6 +123,15 @@ public final class Themes {
         // [impl->dsn~everforest-theme~2]
         requested = stylesheet;
         applied(stylesheet, "set");
+        onApplied.run();
+    }
+
+    /// Runs `listener` after every [#apply] — the ShellFX shell's cue to
+    /// follow a live switch. One listener: the main window's shell, replaced
+    /// when another one is built (as UI tests do).
+    // [impl->dsn~theme-select~9]
+    static void setOnApplied(Runnable listener) {
+        onApplied = listener;
     }
 
     /// Where the generated stylesheet lives: beside the app's other state, not
@@ -406,6 +421,26 @@ public final class Themes {
     private static String messageOf(Exception e) {
         @Nullable String message = e.getMessage();
         return message == null ? e.getClass().getSimpleName() : message;
+    }
+
+    /// The scene roots [#markLightness] keeps marked; weak, so a closed window's
+    /// root goes with it. FX thread only.
+    private static final Set<Parent> LIGHTNESS_MARKED = Collections.newSetFromMap(new WeakHashMap<>());
+
+    /// Marks `root` with `theme-light` or `theme-dark`, now and on every theme
+    /// switch. For the scenes that carry ShellFX's stylesheets: its per-theme
+    /// sheet sets `-color-fg-default` to a softened Nord colour of its own (since
+    /// the build of 2026-12-11), over the theme's — `main.css` takes it back
+    /// under these classes, to the palette entry the theme draws text with.
+    // [impl->dsn~theme-select~9]
+    static void markLightness(Parent root) {
+        LIGHTNESS_MARKED.add(root);
+        setLightnessClass(root);
+    }
+
+    private static void setLightnessClass(Parent root) {
+        root.getStyleClass().removeAll("theme-light", "theme-dark");
+        root.getStyleClass().add(dark ? "theme-dark" : "theme-light");
     }
 
     /// The window property marking a window whose scene is already watched.

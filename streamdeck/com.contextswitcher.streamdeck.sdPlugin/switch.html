@@ -1,0 +1,23 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  body { margin: 0; padding: 8px 12px; background: #2d2d2d; color: #d8d8d8; font: 9pt "Segoe UI", sans-serif; }
+  label { display: block; margin-bottom: 4px; }
+  input, select { box-sizing: border-box; width: 100%; border: 0; background: #3d3d3d; color: #d8d8d8; font: inherit; }
+  input { margin-bottom: 4px; padding: 4px; }
+  select { padding: 2px; }
+  optgroup { color: #969696; font-style: normal; }
+  option { color: #d8d8d8; padding: 1px 2px; }
+  p { color: #969696; }
+</style>
+</head>
+<body>
+<label for="filter">Task or category</label>
+<input id="filter" type="search" placeholder="Search …" autocomplete="off">
+<select id="target" size="12"><option value="" disabled>Waiting for ContextSwitcher …</option></select>
+<p id="hint">A press switches to it. A free key also takes a task or category from ContextSwitcher: right-click it there, then <i>Put on the Stream Deck</i>.</p>
+<script src="switch.js"></script>
+</body>
+</html>

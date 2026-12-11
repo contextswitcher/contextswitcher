@@ -88,6 +88,7 @@ import com.contextswitcher.switching.PrState;
 import com.contextswitcher.switching.PrTitleLookup;
 import com.contextswitcher.switching.TmuxWindowOwnership;
 import com.contextswitcher.tasks.OneNoteLink;
+import com.contextswitcher.tasks.QuickTask;
 import com.contextswitcher.tasks.TaskFileParser;
 import com.contextswitcher.tasks.TaskFileReadWrite;
 import com.contextswitcher.tasks.TaskOrder;
@@ -325,6 +326,10 @@ public class MainWindow {
     /// (`System.nanoTime`); [#queueFieldFocused] only counts typing this recent.
     // [impl->dsn~desktop-last-task-selection~6]
     private long lastQueueKeystrokeNanos;
+    /// Whether the notes editor, not the queue, was the last of the two to
+    /// have the keyboard ([#focusForTyping]).
+    // [impl->dsn~stream-deck-task-key~3]
+    private boolean notesFocusedLast;
     /// How long after the last keystroke in the queue pane a desktop switch
     /// still counts as arriving mid-sentence.
     // [impl->dsn~desktop-last-task-selection~6]
@@ -1013,6 +1018,70 @@ public class MainWindow {
         this.hostWorkspaces = lookup;
     }
 
+    /// Hosts whose Claude sessions report no status, for [#hooksBar].
+    // [impl->dsn~missing-hooks-bar~1]
+    private final javafx.collections.ObservableList<String> hooksMissing =
+            javafx.collections.FXCollections.observableArrayList();
+    private Consumer<String> onSetUpHooks = host -> { };
+
+    /// Installs the handler that opens the setup wizard for a host.
+    // [impl->dsn~missing-hooks-bar~1]
+    public void setOnSetUpHooks(Consumer<String> handler) {
+        this.onSetUpHooks = handler;
+    }
+
+    /// Shows or hides the bar for `host`. Must run on the FX thread.
+    // [impl->dsn~missing-hooks-bar~1]
+    public void setHooksMissing(String host, boolean missing) {
+        hooksMissing.remove(host);
+        if (missing) {
+            hooksMissing.add(host);
+        }
+    }
+
+    /// The hosts the bar is up for.
+    // [impl->dsn~missing-hooks-bar~1]
+    public List<String> hostsMissingHooks() {
+        return List.copyOf(hooksMissing);
+    }
+
+    /// The bar above the task list naming a host whose sessions report no
+    /// status, one host at a time.
+    // [impl->dsn~missing-hooks-bar~1]
+    private Node hooksBar() {
+        Label text = new Label();
+        text.setWrapText(true);
+        text.setMinHeight(Region.USE_PREF_SIZE);
+        text.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(text, Priority.ALWAYS);
+        Button setUp = new Button("Set up…");
+        setUp.getStyleClass().add(Styles.SMALL);
+        setUp.setMinWidth(Region.USE_PREF_SIZE);
+        setUp.setTooltip(new Tooltip(
+                "Open the setup wizard, whose tools page installs the status reporting hooks"));
+        setUp.setOnAction(event -> onSetUpHooks.accept(hooksMissing.getFirst()));
+        Button hide = iconButton(MDIInterface.CLOSE, "Hide until the next start");
+        hide.setMinWidth(Region.USE_PREF_SIZE);
+        hide.setOnAction(event -> hooksMissing.removeFirst());
+        HBox bar = new HBox(8, text, setUp, hide);
+        bar.setId("hooks-bar");
+        bar.getStyleClass().add("hooks-bar");
+        bar.setAlignment(Pos.CENTER_LEFT);
+        Runnable update = () -> {
+            boolean shown = !hooksMissing.isEmpty();
+            bar.setVisible(shown);
+            bar.setManaged(shown);
+            if (shown) {
+                String host = hooksMissing.getFirst();
+                text.setText("Claude reports no status on "
+                        + (TmuxHost.isLocal(host) ? "this machine" : host) + ".");
+            }
+        };
+        hooksMissing.addListener((javafx.beans.InvalidationListener) change -> update.run());
+        update.run();
+        return bar;
+    }
+
     /// Installs the setup-wizard handler (see [#onSetupWizard]).
     // [impl->dsn~setup-wizard~13]
     public void setOnSetupWizard(Runnable handler) {
@@ -1449,7 +1518,8 @@ public class MainWindow {
                 this::groupAutoQuery, this::openAutoSearch,
                 group -> openCategoryJump(false), this::scopeToCategory, this::groupPath, this::isCurrentGroup, this::syncGroupsMenu,
                 this::sessionStopped, this::syncLocalSessions, task -> todoLines.apply(task.id()),
-                task -> switchTargets.apply(freshTask(task)), (task, only) -> onSwitchOnly.accept(task, only)));
+                task -> switchTargets.apply(freshTask(task)), (task, only) -> onSwitchOnly.accept(task, only),
+                this::streamDeckItem));
         // A session started or ended flips its row's pause/play toggle.
         // [impl->dsn~task-row-hover-actions~7]
         // A started or exited owned session changes its row's dot, and the
@@ -1525,7 +1595,7 @@ public class MainWindow {
         Node findBarNode = findBar();
         StackPane listStack = installStickyHeader(list);
         ListToolbar listToolbar = toolBar();
-        VBox leftPane = new VBox(listToolbar.bar(), findBarNode, listStack);
+        VBox leftPane = new VBox(hooksBar(), listToolbar.bar(), findBarNode, listStack);
         VBox.setVgrow(listStack, Priority.ALWAYS);
 
         // The notes editor; the task's message queue docks below it by default.
@@ -1642,6 +1712,14 @@ public class MainWindow {
                 listToolbar.appControls(), contextsOnly));
         shell = hosted;
         Scene scene = hosted.scene();
+        // [impl->dsn~stream-deck-task-key~3]
+        scene.focusOwnerProperty().addListener((obs, old, owner) -> {
+            if (within(owner, notesEditor)) {
+                notesFocusedLast = true;
+            } else if (within(owner, queueNode)) {
+                notesFocusedLast = false;
+            }
+        });
         showCategoryInTitle("");
         // Before the find filter below, so that with the bash chords on
         // (`readlineKeys`) Ctrl+F inside a text input moves the caret — filters
@@ -1662,8 +1740,8 @@ public class MainWindow {
         // [impl->dsn~task-history-navigation~3]
         KeyCombination back = new KeyCodeCombination(KeyCode.LEFT, KeyCombination.ALT_DOWN);
         KeyCombination forward = new KeyCodeCombination(KeyCode.RIGHT, KeyCombination.ALT_DOWN);
-        // Ctrl+T opens "Add task" for the selected category, like the add
-        // menu's item. Capture-phase for the terminal's sake again (it loses
+        // Ctrl+T opens "Add task" for the selected category, like the
+        // toolbar's plus. Capture-phase for the terminal's sake again (it loses
         // transpose-chars, ^T). Deferred: the dialog's nested event loop must
         // not run inside this filter.
         // [impl->dsn~task-create-ui~15]
@@ -1716,14 +1794,14 @@ public class MainWindow {
         // [impl->dsn~theme-select~9]
         URL css = MainWindow.class.getResource("main.css");
         if (css != null) {
-            String sheet = css.toExternalForm();
-            scene.getStylesheets().add(sheet);
-            Themes.addToEveryWindow(sheet);
+            // The shell's scene has it already (ShellFxHost registers it with
+            // ShellFX's own sheets); addToEveryWindow adds it where it is missing.
+            Themes.addToEveryWindow(css.toExternalForm());
         }
         stage.setScene(scene);
         // [impl->dsn~app-icon~6]
         AppIcon.applyTo(stage);
-        stage.show();
+        hosted.show().run();
         // The shell's scene is on screen now, and JavaFX will not restyle it
         // for a stylesheet it already holds: force the restyle a theme switch
         // in the settings dialog did (field report 2026-09-13).
@@ -3044,6 +3122,7 @@ public class MainWindow {
         }
         runningStatusByKey.clear();
         runningStatusByKey.putAll(fresh);
+        publishTargets();
         // The title carries the same counts as the rows. [impl->dsn~window-title-category~3]
         updateWindowTitle();
         // With the "Awaits input only" filter on, a status change alters which rows
@@ -3180,6 +3259,7 @@ public class MainWindow {
     // [impl->dsn~task-folder-grouping-ui~8]
     // [impl->dsn~done-section~1]
     private void rebuildRows() {
+        publishTargets();
         groupConfigCache.clear();   // [impl->dsn~group-config-cache~1]
         selectableTagsCache = null;
         // The find bar (Ctrl+F) and the tag filter both narrow the list; while
@@ -4173,7 +4253,7 @@ public class MainWindow {
 
         TextArea field = new TextArea();
         // Id so a TestFX test can focus this field after opening the dialog from
-        // the toolbar add menu (dsn~task-list-toolbar~3).
+        // the toolbar's plus button (dsn~task-list-toolbar~3).
         field.setId("add-task-description");
         field.setWrapText(true);
         field.setPrefRowCount(3);
@@ -4467,21 +4547,21 @@ public class MainWindow {
                         + "\" (configured remote; add a group CS config to override).";
             }
             remoteHint.setText(agent == Agent.CLAUDE_API ? hint + " " + Agent.API_KEY_HINT : hint);
-            // ponytail: local sessions start `claude` (or, on Windows, a shell) only; teach LocalClaudeLauncher the agent's start line when wanted.
-            boolean local = agent.isClaude() || agent == Agent.SHELL && localShells;
+            // Off Windows a local plain shell has no use: the user has a terminal.
+            boolean local = agent != Agent.SHELL || localShells;
             localHint.setText(agent == Agent.SHELL && localShells
                     ? (claudeFolder.isEmpty() ? "Add local shell needs a directory — type one into Claude directory or Directories."
                             : "Local shell opens the picked Windows Terminal profile in \"" + claudeFolder
                                     + "\", hosted by this app's terminal pane.")
                     : !local
-                    ? "Add local " + name + " is not supported yet — local sessions run Claude."
+                    ? "Add local " + name + " is for Windows only."
                     : !claudeFolder.isEmpty()
                     ? (com.contextswitcher.terminal.LocalClaudeLauncher.onWindows()
-                            ? "Local Claude opens a session in \"" + claudeFolder
+                            ? "Local " + name + " opens a session in \"" + claudeFolder
                                     + "\", hosted by this app's terminal pane."
-                            : "Local Claude opens a tmux window in \"" + claudeFolder
+                            : "Local " + name + " opens a tmux window in \"" + claudeFolder
                                     + "\"; attach with tmux attach -t 0.")
-                    : "Add local Claude needs a Claude directory — type one, or one into Directories, or set"
+                    : "Add local " + name + " needs a Claude directory — type one, or one into Directories, or set"
                             + " workspacesRoot/workdir (and no remote) in the category's CS config.");
             remoteButton.setDisable(remote == null);
             localButton.setDisable(claudeFolder.isEmpty() || !local);
@@ -5839,6 +5919,136 @@ public class MainWindow {
         }
     }
 
+    /// Every category's addresses — its `repo:` and its `matchUrls:` — by
+    /// category name: what a browser page is matched against.
+    // ponytail: reads each CONTEXTSWITCHER.md per call (once per tab
+    // activation); cache beside groupConfigCache if a profile ever shows it.
+    // [impl->dsn~browser-quick-task~2]
+    public Map<String, List<String>> categoryUrls() {
+        Map<String, List<String>> urls = new TreeMap<>();
+        for (String folder : folders) {
+            String configFile = groupConfigFileName(folder);
+            if (!files.exists(configFile)) {
+                continue;
+            }
+            List<String> own = new ArrayList<>(
+                    TaskFileParser.frontmatterStrings(files.load(configFile), QuickTask.KEY));
+            String repo = groupDefaults(folder).repo();
+            if (repo != null) {
+                own.add(repo);
+            }
+            if (!own.isEmpty()) {
+                urls.put(folder, own);
+            }
+        }
+        return urls;
+    }
+
+    /// Starts a new task from a queued message of `staleSource`: same
+    /// category, same session host, same agent, and the directory the source
+    /// works in — its `@cs_workspace`, else its session's cwd, else its first
+    /// directory — with `message` as the description, as if typed into *Add
+    /// task*. No worktree bootstrap: the directory is the point. A source
+    /// without any directory falls back to the category's, bootstrap included.
+    // [impl->dsn~message-queue-spawn~1]
+    public void spawnTask(Task staleSource, String message) {
+        Task source = freshTask(staleSource);
+        String group = groupOf(source.id());
+        GroupConfig defaults = groupDefaults(group);
+        Task.ClaudeConfig claude = source.claude();
+        String own = claude != null && claude.workspace() != null && !claude.workspace().isBlank()
+                ? claude.workspace()
+                : claude != null && !claude.cwd().isBlank() ? claude.cwd()
+                : source.folders().isEmpty() ? null : source.folders().getFirst();
+        String dir = own != null ? own : defaults.resolveWorkdir();
+        String remote = source.remote() != null ? source.remote() : defaults.remote();
+        Agent agent = source.agent(defaults);
+        ClaudeMode last = lastMode();
+        ClaudeMode mode = new ClaudeMode(last.model(), last.effort(),
+                agent == defaults.agentOrDefault() ? null : agent);
+        if (remote != null) {
+            onCreateLiveTask.create(message, remote, dir, own != null ? null : defaults.repo(),
+                    own == null && defaults.bootstrapWorktree(), group, mode, null, false,
+                    UnaryOperator.identity());
+        } else if (dir != null) {
+            String taskId = createTitleTask(message, group, null, false, UnaryOperator.identity(), dir);
+            if (taskId != null) {
+                onStartLocalClaude.start(taskId, dir, message, mode);
+            }
+        } else {
+            String taskId = createTitleTask(message, group);
+            if (taskId != null) {
+                unsentDescriptions.put(taskId, message);
+            }
+        }
+    }
+
+    /// What *Create task* does for the page `url` ([QuickTask#plan]); `ghq`:
+    /// whether this machine has it.
+    // [impl->dsn~browser-quick-task~2]
+    public QuickTask.Plan quickTaskPlan(String url, boolean ghq) {
+        return QuickTask.plan(url, categoryUrls(), folders, ghq);
+    }
+
+    /// The session host of `category`'s tasks; null for a local category
+    /// and for one that does not exist (yet).
+    // [impl->dsn~browser-quick-task~2]
+    public @Nullable String categoryRemote(String category) {
+        return groupDefaults(category).remote();
+    }
+
+    /// Creates the task the browser popup asked for: one for the page `url`
+    /// in `category`, its agent told to wait for input. `directory` — the
+    /// page's repository, cloned for this — replaces the category's own
+    /// directory and its worktree bootstrap. A missing
+    /// [QuickTask#MISC] is created first, as a local category.
+    // [impl->dsn~browser-quick-task~2]
+    public void createQuickTask(String url, QuickTask.Plan plan, @Nullable String directory,
+            @Nullable String ghqRoot) {
+        String category = plan.category();
+        String misc = QuickTask.miscDirectory(System.getenv(), System.getProperty("user.home")).toString();
+        if (!folders.contains(category)) {
+            // A repository owner's category lives where ghq keeps that
+            // owner's clones, and claims the owner's pages from now on.
+            // [impl->dsn~browser-quick-task~2]
+            String ownerUrl = ghqRoot == null ? null : plan.ownerUrl();
+            String root = ownerUrl != null ? plan.ownerDirectory(ghqRoot).toString() : misc;
+            if (!createConfiguredCategory(category, null, null, root, null)) {
+                return;
+            }
+            if (ownerUrl != null) {
+                String configFile = groupConfigFileName(category);
+                files.save(configFile, TaskFileParser.withBlockList(files.load(configFile), QuickTask.KEY,
+                        List.of(ownerUrl)));
+                groupConfigCache.remove(category);
+            }
+        }
+        GroupConfig defaults = groupDefaults(category);
+        String remote = defaults.remote();
+        String dir = directory != null ? directory
+                : defaults.resolveWorkdir() != null ? defaults.resolveWorkdir()
+                : category.equals(QuickTask.MISC) ? misc : null;
+        String description = "Wait for input on " + url;
+        ClaudeMode mode = lastMode();
+        if (remote != null) {
+            onCreateLiveTask.create(description, remote, dir, directory != null ? null : defaults.repo(),
+                    directory == null && defaults.bootstrapWorktree(), category, mode, null, false,
+                    UnaryOperator.identity());
+        } else if (dir != null) {
+            try {
+                Files.createDirectories(Path.of(dir));
+            } catch (IOException | RuntimeException e) {
+                Logger.warn("Cannot create {}: {}", dir, e.toString());
+            }
+            String taskId = createTitleTask(description, category, null, false, UnaryOperator.identity(), dir);
+            if (taskId != null) {
+                onStartLocalClaude.start(taskId, dir, description, mode);
+            }
+        } else {
+            createTitleTask(description, category);
+        }
+    }
+
     /// Where new workspaces roots on `host` go: the host table's workspaces
     /// directory, else the parent of that host's existing roots
     /// ([#categoriesWorkspacesParent]), else null — the setup wizard then
@@ -6487,7 +6697,7 @@ public class MainWindow {
     ///    recreate the window but could not `claude --resume` the conversation,
     ///    so the session context would be lost (the id is published a few
     ///    seconds after the session starts and the post-create backfill records
-    ///    it, `dsn~tmux-sync~7`; suspending before then is the risky case worth
+    ///    it, `dsn~tmux-sync~8`; suspending before then is the risky case worth
     ///    a warning).
     /// `action` ("Suspend"/"Complete") titles the dialog and its confirm button
     /// ("Suspend nevertheless" / "Return").
@@ -6972,6 +7182,12 @@ public class MainWindow {
                 }
                 int rows = last.getIndex() - first.getIndex();
                 flow.scrollToTop(Math.max(0, index - rows / 3));
+                // Near the list's end the flow takes a position beyond it,
+                // and its next layout corrects that by estimated row heights
+                // — which can stop a row short of the last one.
+                if (flow.getPosition() > 1) {
+                    flow.setPosition(1);
+                }
                 return;
             }
         }
@@ -7416,7 +7632,7 @@ public class MainWindow {
 
     /// Reloads the editor lane if it currently shows `fileName` and has **no**
     /// unsaved edits — for a **background** write to the open file (the sync's
-    /// session-id backfill / status reconcile, `dsn~tmux-sync~7`): a stale clean
+    /// session-id backfill / status reconcile, `dsn~tmux-sync~8`): a stale clean
     /// editor would otherwise both hide the written value and overwrite it on
     /// its next auto-save. Nulling `editedFileName` first keeps [#openInEditor]'s
     /// `saveEditorIfDirty` from re-flushing the (identical) content before the
@@ -7424,7 +7640,7 @@ public class MainWindow {
     /// in-progress edits must not be discarded; the on-disk write stands and a
     /// later sync re-applies it if the editor's save meanwhile dropped it. FX
     /// thread only; a no-op when another file is open.
-    // [impl->dsn~tmux-sync~7]
+    // [impl->dsn~tmux-sync~8]
     public void reloadEditorIfShowing(String fileName) {
         if (fileName.equals(editedFileName) && editorText().equals(editorLoadedContent)) {
             editedFileName = null;
@@ -8027,7 +8243,7 @@ public class MainWindow {
 
     /// The task list's icon toolbar, sitting above the find field at the top of
     /// the left pane: the back/forward history arrows lead the bar, followed by
-    /// an add menu (task / category), a filter menu (the three narrowing
+    /// the add-task and add-category buttons, a filter menu (the three narrowing
     /// filters plus the tag filter as a submenu), a sort menu, a
     /// group-by-labels toggle, and single-shot icon buttons for
     /// open-tasks-directory, restart-running, and sync-tmux. Every control is
@@ -8074,7 +8290,7 @@ public class MainWindow {
             onRestartTmux.accept(() -> restartTmux.setDisable(false));
         });
 
-        // [impl->dsn~tmux-sync~7]
+        // [impl->dsn~tmux-sync~8]
         MenuItem syncTmux = tooltipMenuItem("Sync tmux windows…",
                 "Mark tasks running or suspended as their tmux windows exist, and import windows without a task.");
         syncTmux.setOnAction(event -> {
@@ -8101,7 +8317,8 @@ public class MainWindow {
         // [impl->dsn~restart-to-update~13]
         Button update = updateNews.button();
 
-        MenuButton add = addButton();
+        Button addTask = addTaskButton();
+        Button addCategory = addCategoryButton();
 
         Button browser = iconButton(MDITechnology.WEB, "");
         browser.setOnAction(event -> browserSwitch());
@@ -8124,7 +8341,8 @@ public class MainWindow {
         // controls in constant use. [impl->dsn~task-list-toolbar~3]
         Region moreSpacer = new Region();
         HBox.setHgrow(moreSpacer, Priority.ALWAYS);
-        ToolBar bar = new ToolBar(back, forward, jump, add, filter, sort, groupBy, moreSpacer, more);
+        ToolBar bar = new ToolBar(back, forward, jump, addTask, addCategory, filter, sort, groupBy,
+                moreSpacer, more);
         // Shares one fixed height (main.css) with every pane toolbar, so the
         // bands line up across the panes.
         bar.getStyleClass().add("list-toolbar");
@@ -8420,7 +8638,34 @@ public class MainWindow {
         return button;
     }
 
+    /// Told the id and title of the task in view, both empty for none, at
+    /// least whenever it changes.
+    // [impl->dsn~stream-deck-task-key~3]
+    private java.util.function.BiConsumer<String, String> onTaskShown = (id, title) -> { };
+
+    // [impl->dsn~stream-deck-task-key~3]
+    public void setOnTaskShown(java.util.function.BiConsumer<String, String> handler) {
+        onTaskShown = handler;
+        refreshDock();
+    }
+
+    /// Whether a Stream Deck target ([com.contextswitcher.extension.StreamDeckTarget#key])
+    /// is already what the window shows: the task in view, or the category
+    /// whose header is selected.
+    // [impl->dsn~stream-deck-switch-key~2]
+    public boolean inView(String target) {
+        Task shown = previewedTask;
+        if (target.startsWith(com.contextswitcher.extension.StreamDeckTarget.TASK_PREFIX)) {
+            return shown != null && shown.id().equals(
+                    target.substring(com.contextswitcher.extension.StreamDeckTarget.TASK_PREFIX.length()));
+        }
+        return shown == null && target.equals(
+                com.contextswitcher.extension.StreamDeckTarget.CATEGORY_PREFIX + currentGroup);
+    }
+
     private void refreshDock() {
+        Task shown = previewedTask;
+        onTaskShown.accept(shown == null ? "" : shown.id(), shown == null ? "" : shown.title());
         DockWindow window = dock;
         if (window != null) {
             window.refresh();
@@ -8534,6 +8779,8 @@ public class MainWindow {
                 };
                 if (group.title().equals("Browser URLs")) {
                     openInBrowser(ConfigForm.urlEntry(thing.line()), category);
+                } else if (group.title().equals(DockThings.OTHER_WINDOWS)) {
+                    focusWindow(thing.line());
                 } else if (group.title().equals("Virtual desktop") && thing.field().key().equals("desktop")) {
                     onFocusDesktop.accept(thing.line(), () -> { });
                 } else if (action != null) {
@@ -8587,6 +8834,17 @@ public class MainWindow {
             @Override
             public void focusTab(String url) {
                 openInBrowser(new Task.UrlEntry(url, null, null), category());
+            }
+
+            // [impl->dsn~docked-window~1]
+            @Override
+            public void focusWindow(String titlePart) {
+                CompletableFuture.supplyAsync(() -> new OpenWindows(new LocalCommandRunner()).raise(titlePart))
+                        .thenAccept(raised -> {
+                            if (!raised) {
+                                Platform.runLater(() -> statusBar.message("No open window titled \"" + titlePart + "\"."));
+                            }
+                        });
             }
 
             // [impl->dsn~docked-window-pin~1]
@@ -9089,26 +9347,31 @@ public class MainWindow {
         return menu;
     }
 
-    /// The toolbar "add" menu (plus icon): create a task in the category in view
-    /// (`selectedGroup`) or a new category. Given an id so a UI test can target
-    /// it among the toolbar's several menu buttons.
+    /// The toolbar's plus button: creates a task in the category in view
+    /// (`selectedGroup`), not always the root — a task is usually added to the
+    /// context in view.
     // [impl->dsn~task-create-ui~15]
-    // [impl->dsn~category-create-ui~3]
     // [impl->dsn~task-list-toolbar~3]
-    private MenuButton addButton() {
-        MenuButton button = iconMenuButton(MDIInterface.PLUS, "Add…");
-        button.setId("add-menu");
-        // Target the category the user is looking at (the selection's group
-        // while on screen, else the topmost visible one), not always the root —
-        // a task is usually added to the context in view. (dsn~task-create-ui~15)
-        MenuItem addTask = new MenuItem("Add task…");
-        addTask.setOnAction(event -> addTask(selectedGroup()));
-        button.getItems().addAll(addTask, addCategoryItem());
+    private Button addTaskButton() {
+        Button button = iconButton(MDIInterface.PLUS, "Add task… (Ctrl+T)");
+        button.setId("add-task");
+        button.setOnAction(event -> addTask(selectedGroup()));
         return button;
     }
 
-    /// `Add category…` is the setup wizard's re-entry, in the add menu and
-    /// the list's context menu: its last page creates the category, the
+    /// The toolbar's `Add category…` button; a category is a directory, hence
+    /// the folder glyph.
+    // [impl->dsn~category-create-ui~3]
+    // [impl->dsn~task-list-toolbar~3]
+    private Button addCategoryButton() {
+        Button button = iconButton(MDITechnology.FOLDER_PLUS, "Add category…");
+        button.setId("add-category");
+        button.setOnAction(event -> onSetupWizard.run());
+        return button;
+    }
+
+    /// `Add category…` is the setup wizard's re-entry, as a toolbar button
+    /// and in the list's context menu: its last page creates the category, the
     /// pages before it set up a second remote or the tools on a new host.
     // [impl->dsn~setup-wizard~13]
     // [impl->dsn~category-create-ui~3]
@@ -9352,7 +9615,7 @@ public class MainWindow {
     }
 
     /// A flat icon-only `MenuButton` for the toolbar — the [#iconButton] shape
-    /// for a drop-down control (filter, sort, tags, add). The `.small`
+    /// for a drop-down control (filter, sort, group). The `.small`
     /// menu-button sizing AtlantaFX lacks is patched in `main.css`.
     // [impl->dsn~task-list-toolbar~3]
     private static MenuButton iconMenuButton(SVG icon, String tooltip) {
@@ -9426,6 +9689,125 @@ public class MainWindow {
     /// report 2026-11-20).
     // [impl->dsn~task-from-pr~6]
     // [impl->dsn~desktop-last-task-selection~6]
+    private static boolean within(@Nullable Node node, Node ancestor) {
+        for (Node n = node; n != null; n = n.getParent()) {
+            if (n == ancestor) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// Puts the keyboard where the user writes: the notes editor when it had
+    /// the keyboard after the queue did, else the queue's add box
+    /// (`focusAddBox`); that pane's tab comes to the front.
+    // [impl->dsn~stream-deck-task-key~3]
+    public void focusForTyping(Runnable focusAddBox) {
+        if (notesFocusedLast) {
+            focusNotes();
+            return;
+        }
+        ShellFxHost.Hosted hosted = shell;
+        if (hosted != null) {
+            hosted.showQueue().run();
+        }
+        // After the tab switch, which moves the focus into the tab itself.
+        Platform.runLater(focusAddBox);
+    }
+
+    /// Brings the Notes tab to the front with the caret in the editor.
+    // [impl->dsn~stream-deck-notes-key~1]
+    public void focusNotes() {
+        ShellFxHost.Hosted hosted = shell;
+        if (hosted != null) {
+            hosted.showNotes().run();
+        }
+        Platform.runLater(notesEditor::requestFocus);
+    }
+
+    /// The Stream Deck's *Switch to* keys as the task list's menus place
+    /// targets on them ([com.contextswitcher.extension.ExtensionServer]).
+    // [impl->dsn~stream-deck-slots~1]
+    public interface StreamDeckKeys {
+        boolean connected();
+
+        boolean shows(String target);
+
+        String put(String target, String label);
+
+        String takeOff(String target, String label);
+    }
+
+    private @Nullable StreamDeckKeys streamDeckKeys;
+
+    // [impl->dsn~stream-deck-slots~1]
+    public void setStreamDeckKeys(StreamDeckKeys keys) {
+        streamDeckKeys = keys;
+    }
+
+    /// *Put on the Stream Deck* or, when a key already goes there, *Take off
+    /// the Stream Deck*; null while no Stream Deck is connected.
+    // [impl->dsn~stream-deck-slots~1]
+    private @Nullable MenuItem streamDeckItem(String target) {
+        StreamDeckKeys keys = streamDeckKeys;
+        if (keys == null || !keys.connected()) {
+            return null;
+        }
+        String label = target.startsWith(com.contextswitcher.extension.StreamDeckTarget.TASK_PREFIX)
+                ? targetLabel(target) : target.substring(target.indexOf(':') + 1);
+        boolean on = keys.shows(target);
+        MenuItem item = new MenuItem(on ? "Take off the Stream Deck" : "Put on the Stream Deck");
+        item.setOnAction(event -> statusBar.message(on ? keys.takeOff(target, label) : keys.put(target, label)));
+        return item;
+    }
+
+    private String targetLabel(String target) {
+        String id = target.substring(com.contextswitcher.extension.StreamDeckTarget.TASK_PREFIX.length());
+        return entries.stream().filter(TaskEntry.Loaded.class::isInstance)
+                .map(entry -> ((TaskEntry.Loaded) entry).task())
+                .filter(task -> task.id().equals(id))
+                .map(task -> keyLabel(task.title()))
+                .findFirst().orElse(id);
+    }
+
+    /// A task title as a key shows it: without the `[image: <path>]`
+    /// markers a title taken from a first prompt starts with.
+    // [impl->dsn~stream-deck-switch-key~2]
+    static String keyLabel(String title) {
+        String text = title.replaceAll("\\[image: [^\\]]*\\]", " ").strip().replaceAll("\\s+", " ");
+        return text.isEmpty() ? title : text;
+    }
+
+    /// Told what a Stream Deck *Switch to* key can go to whenever the list
+    /// or a status may have changed.
+    // [impl->dsn~stream-deck-switch-key~2]
+    private Consumer<List<com.contextswitcher.extension.StreamDeckTarget>> onTargets = targets -> { };
+
+    // [impl->dsn~stream-deck-switch-key~2]
+    public void setOnTargets(Consumer<List<com.contextswitcher.extension.StreamDeckTarget>> handler) {
+        onTargets = handler;
+        publishTargets();
+    }
+
+    /// The categories, then every task not done, by category and title, each
+    /// with the status its dot shows (FX thread).
+    // [impl->dsn~stream-deck-switch-key~2]
+    private void publishTargets() {
+        List<com.contextswitcher.extension.StreamDeckTarget> targets = new ArrayList<>();
+        new TreeSet<>(folders).stream().filter(folder -> !folder.isEmpty())
+                .forEach(folder -> targets.add(com.contextswitcher.extension.StreamDeckTarget.category(folder)));
+        entries.stream()
+                .filter(TaskEntry.Loaded.class::isInstance)
+                .map(entry -> ((TaskEntry.Loaded) entry).task())
+                .filter(task -> task.status() != TaskStatus.DONE)
+                .sorted(Comparator.comparing((Task task) -> groupOf(task.id()))
+                        .thenComparing(task -> task.title().toLowerCase(Locale.ROOT)))
+                .forEach(task -> targets.add(com.contextswitcher.extension.StreamDeckTarget.task(task.id(),
+                        keyLabel(task.title()), groupOf(task.id()).isEmpty() ? "Tasks" : groupOf(task.id()),
+                        task.status() == TaskStatus.SUSPENDED ? "suspended" : dotStatusFor(task))));
+        onTargets.accept(targets);
+    }
+
     private boolean queueFieldFocused() {
         if (System.nanoTime() - lastQueueKeystrokeNanos >= QUEUE_TYPING_PAUSE_NANOS) {
             return false;

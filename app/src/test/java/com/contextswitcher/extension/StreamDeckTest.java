@@ -1,0 +1,249 @@
+package com.contextswitcher.extension;
+
+import java.net.InetSocketAddress;
+import java.net.URI;
+import java.util.List;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+
+import org.java_websocket.WebSocket;
+import org.java_websocket.client.WebSocketClient;
+import org.java_websocket.handshake.ClientHandshake;
+import org.java_websocket.handshake.ServerHandshake;
+import org.java_websocket.server.WebSocketServer;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/// The Stream Deck plugin's hand-over, against a stand-in for the Stream Deck
+/// software.
+// [utest->dsn~stream-deck-task-key~3]
+// [utest->dsn~stream-deck-switch-key~2]
+// [utest->dsn~stream-deck-notes-key~1]
+// [utest->dsn~stream-deck-slots~1]
+class StreamDeckTest {
+
+    private final BlockingQueue<String> links = new LinkedBlockingQueue<>();
+    private ExtensionServer app;
+    private Deck deck;
+
+    private static final class Deck extends WebSocketServer {
+        final CountDownLatch started = new CountDownLatch(1);
+        final BlockingQueue<String> received = new LinkedBlockingQueue<>();
+
+        Deck() {
+            super(new InetSocketAddress("127.0.0.1", 0));
+        }
+
+        @Override
+        public void onOpen(WebSocket conn, ClientHandshake handshake) {
+        }
+
+        @Override
+        public void onClose(WebSocket conn, int code, String reason, boolean remote) {
+        }
+
+        @Override
+        public void onMessage(WebSocket conn, String message) {
+            received.add(message);
+        }
+
+        @Override
+        public void onError(WebSocket conn, Exception e) {
+        }
+
+        @Override
+        public void onStart() {
+            started.countDown();
+        }
+
+        void send(String event, String action, String context, String payload) {
+            broadcast("{\"event\":\"" + event + "\",\"action\":\"com.contextswitcher.streamdeck." + action
+                    + "\",\"context\":\"" + context + "\",\"payload\":" + payload + "}");
+        }
+
+        void key(String event) {
+            broadcast("{\"event\":\"" + event
+                    + "\",\"action\":\"com.contextswitcher.streamdeck.task\",\"context\":\"k1\"}");
+        }
+    }
+
+    /// Stands in for `plugin.js`.
+    private final class Plugin extends WebSocketClient {
+        final CountDownLatch closed = new CountDownLatch(1);
+        volatile int closeCode;
+
+        Plugin() {
+            super(URI.create("ws://127.0.0.1:" + app.getPort()));
+        }
+
+        @Override
+        public void onOpen(ServerHandshake handshake) {
+        }
+
+        @Override
+        public void onMessage(String message) {
+        }
+
+        @Override
+        public void onClose(int code, String reason, boolean remote) {
+            closeCode = code;
+            closed.countDown();
+        }
+
+        @Override
+        public void onError(Exception e) {
+        }
+
+        void handOver(String token) throws InterruptedException {
+            connectBlocking();
+            send("{\"type\":\"stream-deck\",\"token\":\"" + token + "\",\"port\":" + deck.getPort()
+                    + ",\"pluginUuid\":\"u1\",\"registerEvent\":\"registerPlugin\"}");
+        }
+    }
+
+    @BeforeEach
+    void start() throws Exception {
+        CountDownLatch started = new CountDownLatch(1);
+        app = new ExtensionServer(0, "secret") {
+            @Override
+            public void onStart() {
+                started.countDown();
+            }
+        };
+        app.setDeepLinkHandler(links::add);
+        app.start();
+        deck = new Deck();
+        deck.start();
+        assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
+        assertThat(deck.started.await(5, TimeUnit.SECONDS)).isTrue();
+    }
+
+    @AfterEach
+    void stop() throws Exception {
+        app.stop(1000);
+        deck.stop(1000);
+    }
+
+    private String next() throws InterruptedException {
+        return deck.received.poll(5, TimeUnit.SECONDS);
+    }
+
+    @Test
+    void theKeyShowsTheTaskAndAPressRaisesTheApp() throws Exception {
+        app.showTask("t1", "Fix it");
+        new Plugin().handOver("secret");
+
+        assertThat(next()).isEqualTo("{\"event\":\"registerPlugin\",\"uuid\":\"u1\"}");
+        deck.key("willAppear");
+        assertThat(next()).contains("setTitle", "k1", "Fix it");
+        assertThat(next()).contains("setImage", "k1", "%230077BB");
+        app.showTask("t2", "Next one");
+        assertThat(next()).contains("setTitle", "Next one");
+        assertThat(next()).contains("setImage");
+        deck.key("keyDown");
+        assertThat(links.poll(5, TimeUnit.SECONDS)).isEqualTo(DeepLink.SHOW_URL);
+        assertThat(app.hasClient()).as("not the browser").isFalse();
+    }
+
+    @Test
+    void aLostStreamDeckClosesThePluginSoThatItTriesAgain() throws Exception {
+        Plugin plugin = new Plugin();
+        plugin.handOver("secret");
+        next();
+        deck.stop(1000);
+        assertThat(plugin.closed.await(5, TimeUnit.SECONDS)).isTrue();
+    }
+
+    @Test
+    void aWrongTokenIsRejected() throws Exception {
+        Plugin plugin = new Plugin();
+        plugin.handOver("wrong");
+        assertThat(plugin.closed.await(5, TimeUnit.SECONDS)).isTrue();
+        assertThat(plugin.closeCode).isEqualTo(4001);
+        assertThat(deck.received).isEmpty();
+    }
+
+    @Test
+    void aSwitchKeyShowsItsTargetInTheColourOfItsStatusAndSwitchesToIt() throws Exception {
+        BlockingQueue<String> presses = new LinkedBlockingQueue<>();
+        app.setStreamDeckPressHandler(presses::add);
+        app.showTargets(List.of(StreamDeckTarget.category("lecture"),
+                StreamDeckTarget.task("lecture/prog1", "Prepare slides", "lecture", "working")));
+        new Plugin().handOver("secret");
+        next();
+
+        deck.send("willAppear", "switch", "s1", "{\"settings\":{\"target\":\"task:lecture/prog1\"}}");
+        assertThat(next()).contains("setTitle", "s1", "Prepare\\nslides");
+        assertThat(next()).contains("setImage", "s1", "%23CCBB44");
+        app.showTargets(List.of(StreamDeckTarget.task("lecture/prog1", "Prepare slides", "lecture", "waiting")));
+        assertThat(next()).contains("setTitle", "s1");
+        assertThat(next()).contains("setImage", "%23228833");
+
+        deck.send("keyDown", "switch", "s1", "{}");
+        assertThat(presses.poll(5, TimeUnit.SECONDS)).isEqualTo("task:lecture/prog1");
+        deck.send("keyDown", "notes", "n1", "{}");
+        assertThat(presses.poll(5, TimeUnit.SECONDS)).isEqualTo("notes");
+    }
+
+    @Test
+    void theKeysPickerGetsTheTargetsAndAPickIsTakenOver() throws Exception {
+        BlockingQueue<String> presses = new LinkedBlockingQueue<>();
+        app.setStreamDeckPressHandler(presses::add);
+        app.showTargets(List.of(StreamDeckTarget.category("lecture")));
+        new Plugin().handOver("secret");
+        next();
+
+        deck.send("willAppear", "switch", "s1", "{\"settings\":{}}");
+        assertThat(next()).contains("setTitle", "Free");
+        next();
+        deck.send("keyDown", "switch", "s1", "{}");
+        assertThat(next()).contains("showAlert", "s1");
+
+        deck.send("sendToPlugin", "switch", "s1", "{\"request\":\"targets\"}");
+        assertThat(next()).contains("sendToPropertyInspector", "s1",
+                "\"key\":\"category:lecture\"", "\"group\":\"Categories\"");
+        deck.send("didReceiveSettings", "switch", "s1", "{\"settings\":{\"target\":\"category:lecture\"}}");
+        assertThat(next()).contains("setTitle", "lecture");
+        next();
+        deck.send("keyDown", "switch", "s1", "{}");
+        assertThat(presses.poll(5, TimeUnit.SECONDS)).isEqualTo("category:lecture");
+    }
+
+    @Test
+    void aTargetGoesOnTheFirstFreeKeyInReadingOrderAndComesOffAgain() throws Exception {
+        app.showTargets(List.of(StreamDeckTarget.category("lecture")));
+        new Plugin().handOver("secret");
+        next();
+        deck.send("willAppear", "switch", "late", "{\"settings\":{},\"coordinates\":{\"row\":1,\"column\":0}}");
+        next();
+        next();
+        deck.send("willAppear", "switch", "early", "{\"settings\":{},\"coordinates\":{\"row\":0,\"column\":3}}");
+        next();
+        next();
+        assertThat(app.streamDeckConnected()).isTrue();
+        assertThat(app.onStreamDeck("category:lecture")).isFalse();
+
+        assertThat(app.putOnStreamDeck("category:lecture", "lecture")).contains("is on the Stream Deck");
+        assertThat(next()).contains("setSettings", "early", "category:lecture");
+        assertThat(next()).contains("setTitle", "early", "lecture");
+        next();
+        assertThat(app.onStreamDeck("category:lecture")).isTrue();
+
+        assertThat(app.takeOffStreamDeck("category:lecture", "lecture")).contains("is off");
+        assertThat(next()).contains("setSettings", "early", "\"target\":\"\"");
+        assertThat(next()).contains("setTitle", "early", "Free");
+        next();
+        assertThat(app.onStreamDeck("category:lecture")).isFalse();
+    }
+
+    @Test
+    void aTitleIsBrokenIntoLines() {
+        assertThat(StreamDeck.wrapped("Stream Deck Plugin Ideas")).isEqualTo("Stream Deck\nPlugin\nIdeas");
+        assertThat(StreamDeck.wrapped("")).isEmpty();
+    }
+}

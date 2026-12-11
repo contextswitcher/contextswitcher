@@ -151,6 +151,24 @@ Covers:
 
 Needs: dsn
 
+### A task from the page in view
+`req~browser-quick-task~2`
+
+A page no task lists is often the start of one: the popup that says so offers to create the task, without a detour through the application's dialog.
+The page decides where the task goes: into the category of its repository, else into the category of its organization, else into a category `misc`, which is created when missing.
+A repository page no category claims gets a category of its own for the repository's owner where the machine's clone tool says that owner's clones live.
+The popup says beforehand which category that is, whether it is new, and what is cloned.
+A category names its repositories and organizations itself, and may name several.
+The new task's session waits for input; when the page belongs to a repository that is not the category's own, the session starts in a clone of it.
+A category's own address belongs to all of its tasks alike, so showing it in the browser selects none of them.
+
+Tags: windows, linux
+
+Covers:
+- feat~browser-context~1
+
+Needs: dsn
+
 ### Arranging a task's URLs
 `req~browser-url-order~1`
 
@@ -715,6 +733,32 @@ Tags: windows, linux
 
 Covers:
 - req~browser-window-to-task~1
+
+Needs: impl, utest
+
+### Quick task
+`dsn~browser-quick-task~2`
+
+With an answered `tab-count` of no tasks for an `http`/`https` page, the popup shows *Create task for this page*; a click sends `{"type":"create-task","url":…}`.
+`ExtensionServer` honours it only on the authenticated client socket.
+There is deliberately no `contextswitcher://` link for it: such a link is reachable from any web page, and this message starts a session.
+`Main.quickTask` creates nothing when a task lists the page meanwhile.
+Otherwise `QuickTask.match` picks the category: each category's addresses are its `repo:` and its `matchUrls:` list (`MainWindow.categoryUrls`), an address claims the page it is and every page below it, compared without scheme, `www.`, query, fragment, trailing slash, `.git` and letter case, and the longest address wins.
+An organization is therefore just a shorter address (`https://github.com/<org>`), and a repository's category beats it without a setting saying which is which.
+`QuickTask.plan` turns the match into what the click does — category, whether it is created, repository to clone — and `Main.selectTaskForTab` sends that with every `tab-count` of no tasks as `"create":{category,created,clone}`, so the button reads *Create task in "<category>"* and its second line and tooltip name a new category and the clone.
+A repository page no category claims gets a category named after the repository's owner when this machine has ghq (`ghq root`, asked once at startup, rather than ghq's configuration read by hand): a local category whose `workspacesRoot` is ghq's directory of that owner (`<ghq root>/<host>/<owner>`) and whose `matchUrls:` is the owner's address, so the owner's other repositories land there too.
+An existing category of that name is used as it is.
+Everything else means the category `misc`; `MainWindow.createQuickTask` creates it when missing, as a local category whose `workspacesRoot` is `QuickTask.miscDirectory`: `%LOCALAPPDATA%\ContextSwitcher\misc` on Windows, `$XDG_DATA_HOME/contextswitcher/misc` (default `~/.local/share`) elsewhere.
+The task is created like one of the *Add task* dialog with the description `Wait for input on <url>`, which also puts the page into the task's browser URLs: a live task on the category's `remote`, else a local session in the category's directory, else a plain task.
+`QuickTask.repository` names the page's repository on github.com, gitlab.com, codeberg.org and bitbucket.org (`https://host/owner/name`).
+When there is one and it is not the address that matched, `Main.ghqClone` runs `ghq get -p <repository>` on the category's session host (this machine for a local category), reads the clone's directory from `ghq list -p -e <host/owner/name>`, and the task starts there, without the category's worktree bootstrap.
+A missing or failing `ghq` leaves the category's directory and says so in the status bar.
+`Main.selectTaskForTab` still answers a category's own address (`QuickTask.isCategoryUrl`, the address itself, not a page below it) with its `tab-count`, but selects and resumes no task.
+
+Tags: windows, linux
+
+Covers:
+- req~browser-quick-task~2
 
 Needs: impl, utest
 

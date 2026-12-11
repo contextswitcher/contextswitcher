@@ -501,7 +501,7 @@ public record Task(
     /// a bare shell such as a plain `bash` window imported from tmux and then
     /// closed. `title`, `remote`, `tmux`, `status`, and `folder` do not count
     /// as content (an imported shell always has them). Such a task is deleted
-    /// rather than suspended when its window disappears (`dsn~tmux-sync~7`).
+    /// rather than suspended when its window disappears (`dsn~tmux-sync~8`).
     public boolean isDisposableShell() {
         return claude == null && intellij == null && terminal == null
                 && (browser == null || browser.urls().isEmpty())

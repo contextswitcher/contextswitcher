@@ -6,8 +6,11 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
 import javafx.application.Platform;
+import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.stage.Stage;
+import javafx.scene.control.Button;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 
@@ -94,6 +97,26 @@ class SettingsFormRoundTripUiTest {
         });
         assertThat(titles.get(10, TimeUnit.SECONDS)).containsExactly("General", "Claude", "Interface",
                 "Browser", "Hosts", "Tags", "selected 2");
+    }
+
+    @Test
+    void pathFieldsHaveABrowseButton() throws Exception {
+        SettingsDialog dialog = new SettingsDialog(() -> RAW, content -> null, () -> null,
+                (title, text) -> { }, () -> { }, () -> { }, (remotes, onDone) -> { });
+        CompletableFuture<List<Boolean>> found = new CompletableFuture<>();
+        Platform.runLater(() -> {
+            try {
+                TabPane tabs = new TabPane();
+                dialog.renderForm(tabs, dialog.buildControls(AppSettings.parse(RAW)));
+                Node page = ((ScrollPane) tabs.getTabs().getFirst().getContent()).getContent();
+                found.complete(List.of(page.lookup("#tasksDir-browse") instanceof Button,
+                        page.lookup("#todoTxt-browse") instanceof Button,
+                        page.lookup("#mergedCleanupDays-browse") instanceof Button));
+            } catch (Throwable e) {
+                found.completeExceptionally(e);
+            }
+        });
+        assertThat(found.get(10, TimeUnit.SECONDS)).containsExactly(true, true, false);
     }
 
     @Test

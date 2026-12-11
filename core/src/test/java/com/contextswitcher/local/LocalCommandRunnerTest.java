@@ -8,7 +8,7 @@ import org.junit.jupiter.api.condition.OS;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-// [utest->dsn~local-terminal-focus~7]
+// [utest->dsn~local-terminal-focus~8]
 class LocalCommandRunnerTest {
 
     @Test

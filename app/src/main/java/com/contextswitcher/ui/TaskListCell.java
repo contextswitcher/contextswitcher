@@ -28,7 +28,9 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.geometry.Side;
 import javafx.scene.Cursor;
+import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonBase;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
@@ -453,6 +455,10 @@ public class TaskListCell extends ListCell<Object> {
     // [impl->dsn~switch-submenu~1]
     private final Function<Task, SwitchMenu.Targets> switchTargets;
     private final BiConsumer<Task, java.util.Set<String>> onSwitchOnly;
+    /// *Put on / Take off the Stream Deck* for a [com.contextswitcher.extension.StreamDeckTarget]
+    /// key; null while no Stream Deck is connected.
+    // [impl->dsn~stream-deck-slots~1]
+    private final Function<String, @Nullable MenuItem> streamDeckItem;
 
     public TaskListCell(Consumer<Task> onSwitch, Consumer<Task> onOpenInIntellij,
             Consumer<Task> onRename, Consumer<Task> onDelete,
@@ -495,7 +501,9 @@ public class TaskListCell extends ListCell<Object> {
             BiConsumer<String, Runnable> onSyncLocalSessions,
             Function<Task, List<TodoTxt.Line>> todoLines,
             Function<Task, SwitchMenu.Targets> switchTargets,
-            BiConsumer<Task, java.util.Set<String>> onSwitchOnly) {
+            BiConsumer<Task, java.util.Set<String>> onSwitchOnly,
+            Function<String, @Nullable MenuItem> streamDeckItem) {
+        this.streamDeckItem = streamDeckItem;
         this.todoLines = todoLines;
         this.switchTargets = switchTargets;
         this.onSwitchOnly = onSwitchOnly;
@@ -820,6 +828,11 @@ public class TaskListCell extends ListCell<Object> {
             Clipboard.getSystemClipboard().setContent(content);
         });
         menu.getItems().add(copyLink);
+        // [impl->dsn~stream-deck-slots~1]
+        MenuItem deck = streamDeckItem.apply(com.contextswitcher.extension.StreamDeckTarget.TASK_PREFIX + task.id());
+        if (deck != null) {
+            menu.getItems().add(deck);
+        }
 
         MenuItem rename = new MenuItem("Rename task… (F2)");
         rename.setOnAction(event -> onRename.accept(task));
@@ -964,6 +977,11 @@ public class TaskListCell extends ListCell<Object> {
             Clipboard.getSystemClipboard().setContent(content);
         });
         menu.getItems().add(copyLink);
+        // [impl->dsn~stream-deck-slots~1]
+        MenuItem deck = streamDeckItem.apply(com.contextswitcher.extension.StreamDeckTarget.CATEGORY_PREFIX + group);
+        if (deck != null) {
+            menu.getItems().add(deck);
+        }
         MenuItem config = new MenuItem(
                 hasGroupConfig.test(group) ? "Edit CS config…" : "Add CS config…");
         config.setOnAction(event -> onOpenGroupConfig.accept(group));
@@ -1159,8 +1177,16 @@ public class TaskListCell extends ListCell<Object> {
         // hovering never reflows or re-truncates the name. Play stays out of
         // it, always visible at the far right: the category's main action
         // must not wait for a hover, as a task row's play/pause doesn't.
+        // The fade at its left end lets clicks through: in a narrow list the
+        // icons after the name lie under it.
         // [impl->dsn~category-header-hover-actions~1]
-        HBox gutter = new HBox(2);
+        HBox gutter = new HBox(2) {
+            @Override
+            public boolean contains(double localX, double localY) {
+                return localX >= snappedLeftInset() && super.contains(localX, localY);
+            }
+        };
+        gutter.setPickOnBounds(false);
         gutter.setAlignment(Pos.CENTER);
         gutter.getStyleClass().add("task-action-gutter");
         gutter.setManaged(false);
@@ -1269,6 +1295,21 @@ public class TaskListCell extends ListCell<Object> {
         // Background is on the cell (HEADER_CELL), so the row itself is
         // transparent; the drag-over highlight restores that.
         installDropTarget(row, header.name());
+        // A press on one of the row's buttons stays with the button: reaching
+        // the cell it would select the header and open its config, both of
+        // which can rebuild the row before the release — and the button's
+        // click with it.
+        // [impl->dsn~collapse-on-press~1]
+        row.setOnMousePressed(event -> {
+            if (event.getButton() == MouseButton.PRIMARY && event.getTarget() instanceof Node target) {
+                for (Node node = target; node != null && node != row; node = node.getParent()) {
+                    if (node instanceof ButtonBase) {
+                        event.consume();
+                        return;
+                    }
+                }
+            }
+        });
         return row;
     }
 
@@ -1675,6 +1716,14 @@ public class TaskListCell extends ListCell<Object> {
         Button toggle = iconButton(active ? MDIInterface.PAUSE : MDIInterface.PLAY,
                 active ? "Suspend…" : task.status() == TaskStatus.ACTIVE
                         ? "No session running — switch and start it" : "Resume and switch");
+        if (!active) {
+            // Lists what the switch will do, read when shown: the task file
+            // (or its category's defaults) may have changed since the row
+            // was built. [impl->dsn~play-tooltip-actions~1]
+            Tooltip tip = toggle.getTooltip();
+            String head = tip.getText();
+            tip.setOnShowing(event -> tip.setText(head + ":" + SwitchMenu.summary(switchTargets.apply(task))));
+        }
         toggle.setId("task-toggle-button");
         toggle.getGraphic().getStyleClass().add("task-toggle-glyph");
         toggle.setOnAction(event -> {
@@ -1759,7 +1808,7 @@ public class TaskListCell extends ListCell<Object> {
         button.setMinWidth(Button.USE_PREF_SIZE);
         button.setFocusTraversable(false);
         button.setOnMouseClicked(javafx.event.Event::consume);
-        Tooltip.install(button, new Tooltip(tooltip));
+        button.setTooltip(new Tooltip(tooltip));
         return button;
     }
 

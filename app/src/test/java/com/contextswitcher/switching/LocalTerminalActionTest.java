@@ -12,7 +12,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /// A gone tab is reopened in `terminal.folder`, else in the first `folders`
 /// entry.
-// [utest->dsn~local-terminal-focus~7]
+// [utest->dsn~local-terminal-focus~8]
 class LocalTerminalActionTest {
 
     private final List<List<String>> ran = new ArrayList<>();

@@ -251,7 +251,7 @@ async function handleCommand(message) {
   }
   if (message.type === "tab-count") {
     // Unsolicited answer to a tab report: no correlation id, no reply.
-    showTabCount(message.url, message.tasks, message.selected);
+    showTabCount(message.url, message.tasks, message.selected, message.create);
     return null;
   }
   if (message.type === "add-window-urls-result") {
@@ -660,12 +660,13 @@ browser.tabs.onActivated.addListener(({ tabId }) => reportTab(tabId));
 // so the icon says whether the page in view belongs to a task and to how
 // many; the popup lists the tasks themselves.
 // [impl->dsn~browser-tab-context-count~2]
-const answered = { url: null, tasks: [], selected: null };
+const answered = { url: null, tasks: [], selected: null, create: null };
 
-async function showTabCount(url, tasks, selected) {
+async function showTabCount(url, tasks, selected, create) {
   answered.url = url;
   answered.tasks = tasks || [];
   answered.selected = selected || null;
+  answered.create = create || null;
   const count = answered.tasks.length;
   const tabs = await browser.tabs.query({});
   // Applied by URL, not by tab id: the report carries no id, and two tabs on
@@ -756,6 +757,8 @@ browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
         tasks: tasksForUrl(tab && tab.url),
         selected: isConnected() ? selectedForUrl(tab && tab.url) : null,
         windowId: tab && tab.windowId,
+        url: tab && tab.url,
+        create: createForUrl(tab && tab.url),
       });
     });
     return true; // answered asynchronously
@@ -769,6 +772,9 @@ browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === "open-link") {
     openLink(message.url);
   }
+  if (message.type === "create-task") {
+    createTask(message.url);
+  }
   return false;
 });
 
@@ -776,6 +782,22 @@ browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
 // case) rejects the promise — that is not an error worth reporting.
 function notifyPopup() {
   browser.runtime.sendMessage({ type: "tab-count-updated" }).catch(() => {});
+}
+
+// What "Create task" would do for `url`, as the app's answer told: the
+// category, whether it is new, the repository cloned first; or null.
+// [impl->dsn~browser-quick-task~2]
+function createForUrl(url) {
+  return url && url === answered.url ? answered.create : null;
+}
+
+// The popup's "Create task": the app picks the category and starts the
+// session. A message of its own rather than a `contextswitcher://` link, so
+// that no web page can ask for it. [impl->dsn~browser-quick-task~2]
+function createTask(url) {
+  if (isConnected()) {
+    socket.send(JSON.stringify({ type: "create-task", url }));
+  }
 }
 
 // Runs a `contextswitcher://` link in the app — the popup's task rows.

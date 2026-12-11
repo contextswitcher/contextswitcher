@@ -6,6 +6,7 @@ Nothing here is required — every part left out simply leaves its display empty
 
 The setup wizard does the hooks part for you: the *Status reporting hooks* row on its tools page adds the hooks below, plus a `PostToolUse` hook publishing `@cs_workspace` after every Bash call, to the host's `~/.claude/settings.json`, keeping what is already there ([`dsn~claude-report-hooks~1`](requirements/ui.md)).
 It needs `jq` on the host.
+When Claude runs on a host without status hooks, a bar above the task list says so; its *Set up…* opens the wizard for that host.
 The rest of this section is for setting it up by hand, and for the optional parts the wizard leaves alone (PR, commit, model and effort).
 
 **Status — use Claude Code hooks (deterministic).** Do not rely on Claude *remembering* to reset the status; drive it from hooks so it can never get stuck on "working". In the remote's `~/.claude/settings.json`:

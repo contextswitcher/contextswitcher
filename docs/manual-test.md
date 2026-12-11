@@ -471,7 +471,7 @@ Load per [extension/firefox/README.md](https://github.com/contextswitcher/contex
       **Add plain task** is the default — even when `settings.yaml` configures a
       fallback remote (the remote button stays clickable).
 
-### A local Claude task gets a short title (`dsn~task-create-local-title~3`)
+### A local Claude task gets a short title (`dsn~task-create-local-title~4`)
 
 - [ ] **Windows**, local category: add a local Claude task with a two-sentence description.
       Within about ten seconds the row shows a 3–6 word title, the task file's `# Notes` ends with the description, the file name is unchanged, and the session keeps running in the pane.
@@ -622,7 +622,7 @@ Code-complete + unit-tested + trace-green; **not yet run against devbox.**
       appears on hover.
       Clicking the header's ▸/▾ arrow only collapses/expands the group.
 - [ ] `Add category…` opens the setup wizard (titled "Add category"); the
-      add menu has no separator and no *Setup wizard…* item any more.
+      toolbar's plus opens *Add task* directly, without a menu.
 - [ ] Its last page's *Virtual desktop* field holds the current desktop; the
       created `CONTEXTSWITCHER.md` names it. Emptied → no `desktop:` line.
 - [ ] A new task in a group inherits `remote` and `claude.cwd` =
@@ -783,7 +783,7 @@ Setup (one-time, in `%USERPROFILE%\.contextswitcher\tasks`):
       (or what is missing) within a second of opening; with `claude` off the
       PATH, *Next* with "On this machine" stays on the page.
 - [ ] With tasks already present (dir non-empty) → no wizard on start.
-- [ ] **Wizard re-run:** add menu → *Add category…* → the host field holds
+- [ ] **Wizard re-run:** toolbar → *Add category…* → the host field holds
       the first configured remote, the tools page finds RefactoringMiner at
       the configured directory, a project root is proposed next to the
       existing ones; no clone page; a new
@@ -1126,7 +1126,7 @@ Precondition: a live remote-Claude task with `claude.sessionId` and a published 
 - [ ] Collapse/expand an unrelated group while a task is selected → highlight stays.
 - [ ] Let the **selected** live task adopt a published title (file rename) → the row stays selected under its new name; the editor lane follows to the renamed file.
 
-## Session-id backfill during sync (dsn~tmux-sync~7)
+## Session-id backfill during sync (dsn~tmux-sync~8)
 
 - [ ] Pick a task whose file has a `claude:` section with `cwd:` but no `sessionId:` and whose tmux window runs a Claude session that published `@cs_session_id` (check with `tmux show -w -t <window> @cs_session_id`; live-created tasks from before the hook ran qualify).
 - [ ] Click **Sync tmux windows…** → the summary alert reports `session ids backfilled 1` and the task file gained `sessionId: <the published id>` under `claude:` (comments in the section untouched).
@@ -1161,7 +1161,7 @@ Needs an imported plain-shell task — a tmux window that carried no Claude when
 - [ ] **Host unreachable**: pull the network (or point the task at a dead host) and press Pause → the status bar reports it cannot check the window, and the dialog still appears (the suspend is delayed, never swallowed).
 - [ ] **No round-trip in the normal case**: press Pause on a task whose `claude:` section already carries a `sessionId` → the dialog decision is instant, no "Checking …" message.
 
-## Dead window: auto-suspend / auto-delete (dsn~tmux-sync~7)
+## Dead window: auto-suspend / auto-delete (dsn~tmux-sync~8)
 
 - [ ] **Disposable shell auto-deleted**: in a category with `autoDelete: true`, import a plain `bash` window (no Claude, empty Notes), then close it on the remote (`Ctrl+D` / `tmux kill-window`) → within ~60 s (no button press) the task row disappears on its own; its file and queue file are gone from `~/.contextswitcher/tasks/`. Log line `Tmux sync (auto): … deleted 1`.
 - [ ] **Task with content is suspended, not deleted**: same, but the task carries a `claude:` section (or user notes) → the window closing flips it to **suspended** (kept, resurrectable), not deleted; Switch resumes it.
@@ -1658,6 +1658,8 @@ Needs a real desktop: window placement, drags from other applications and the li
 - [ ] Drag a tab's address from Firefox onto *Browser URLs* → the task lists it; drag a directory from Explorer onto *Local directories* and onto *IntelliJ*, a PDF onto the space beside the groups → each lands in its group.
 - [ ] Drag an entry of *Browser URLs* onto another one → it moves in front of it; drag it into a text editor → its address arrives.
 - [ ] Windows: the lower half lists the open windows by application, without ContextSwitcher's own and without taskbar or desktop; drag one onto the upper half → its title is under *Other windows* and the row is gone.
+- [ ] Windows: put a window on another virtual desktop and its title under *Other windows* → a click on the entry switches to that desktop with the window in front; the same for its row in the lower half before it is filed.
+- [ ] Type into the filter below *In no task* → only the matching tabs and windows stay, without the captions of browser windows and applications left empty; text nothing matches leaves only a hint; Escape shows everything again.
 - [ ] With the extension connected, tabs no task lists show under their browser window; a click brings the tab up, a drag onto the upper half adds it with its title.
 
 ## Results log

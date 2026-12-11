@@ -12,7 +12,7 @@ import java.util.stream.Collectors;
 /// when the model-backed summarizer cannot answer. Attachment markers are
 /// dropped first: a description that opens with a pasted screenshot would
 /// otherwise be titled after the screenshot's path.
-// [impl->dsn~task-create-local-title~3]
+// [impl->dsn~task-create-local-title~4]
 public final class FirstWordsSummarizer implements TaskTitleSummarizer {
 
     /// A sentence ends at `.`, `!` or `?` followed by whitespace or the end,

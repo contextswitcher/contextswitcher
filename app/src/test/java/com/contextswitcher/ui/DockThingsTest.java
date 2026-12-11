@@ -163,4 +163,15 @@ class DockThingsTest {
         assertThat(DockThings.unassignedWindows(windows, List.of("thesis weekly SYNC", " ")))
                 .containsExactly(new OpenWindows.Entry("explorer", "Downloads"));
     }
+
+    // [utest->dsn~docked-window-unassigned~1]
+    @Test
+    void theFilterKeepsARowWhenEveryWordIsInOneOfItsTexts() {
+        assertThat(DockThings.matches("", "Downloads", "explorer")).isTrue();
+        assertThat(DockThings.matches("  ", "Downloads", "explorer")).isTrue();
+        assertThat(DockThings.matches("down", "Downloads", "explorer")).isTrue();
+        assertThat(DockThings.matches("EXPLORER down", "Downloads", "explorer")).isTrue();
+        assertThat(DockThings.matches("wish", "Downloads", "explorer")).isFalse();
+        assertThat(DockThings.matches("down wish", "Downloads", "explorer")).isFalse();
+    }
 }

@@ -72,6 +72,7 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
 
     /// Receives the URL of a tab activated in the browser (unsolicited).
     private volatile @Nullable Consumer<String> tabActivatedHandler;
+    private volatile @Nullable Consumer<String> createTaskHandler;
 
     /// Receives the caption-forming title of a browser window to raise where
     /// it is, and the browser that asked (null when its `hello` named none we
@@ -99,6 +100,17 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
     /// indicator. Called on the WebSocket thread.
     // [impl->dsn~extension-connection-indicator~2]
     private volatile @Nullable Consumer<@Nullable Browser> connectionHandler;
+
+    /// The Stream Deck connections, by the plugin socket each was asked for on.
+    // [impl->dsn~stream-deck-task-key~3]
+    private final Map<WebSocket, StreamDeck> streamDecks = new ConcurrentHashMap<>();
+    private volatile @Nullable Consumer<String> streamDeckPressHandler;
+    /// What *Switch to* keys can go to, for the Stream Deck.
+    private volatile List<StreamDeckTarget> streamDeckTargets = List.of();
+
+    /// The title of the task in view, for the Stream Deck; empty for none.
+    private volatile String taskTitle = "";
+    private volatile String taskId = "";
 
     public ExtensionServer(int port, String expectedToken) {
         super(new InetSocketAddress(InetAddress.getLoopbackAddress(), port));
@@ -159,6 +171,89 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
                 });
     }
 
+    /// Shows the task `id` titled `title` (both empty for no task) on the
+    /// Stream Deck.
+    // [impl->dsn~stream-deck-task-key~3]
+    public void showTask(String id, String title) {
+        if (!id.equals(taskId) || !title.equals(taskTitle)) {
+            taskId = id;
+            taskTitle = title;
+            streamDecks.values().forEach(deck -> deck.showTask(id, title));
+        }
+    }
+
+    /// Connects to the Stream Deck `hello` names; the plugin's socket `conn`
+    /// and that connection end together, and the plugin then tries again.
+    // [impl->dsn~stream-deck-task-key~3]
+    private void connectStreamDeck(WebSocket conn, ExtensionProtocol.StreamDeckHello hello) {
+        StreamDeck deck = new StreamDeck(hello, taskId, taskTitle, streamDeckTargets, what -> {
+            Consumer<String> press = streamDeckPressHandler;
+            Consumer<String> handler = deepLinkHandler;
+            if (press != null) {
+                press.accept(what);
+            } else if (handler != null && what.isEmpty()) {
+                handler.accept(DeepLink.SHOW_URL);
+            }
+        }, () -> conn.close(1000, "Stream Deck connection ended"));
+        StreamDeck previous = streamDecks.put(conn, deck);
+        if (previous != null) {
+            previous.close();
+        }
+        deck.connect();
+    }
+
+    /// Shows on *Switch to* keys what they can go to, each in the colour of
+    /// its status.
+    // [impl->dsn~stream-deck-switch-key~2]
+    public void showTargets(List<StreamDeckTarget> targets) {
+        if (!targets.equals(streamDeckTargets)) {
+            streamDeckTargets = List.copyOf(targets);
+            streamDecks.values().forEach(deck -> deck.showTargets(streamDeckTargets));
+        }
+    }
+
+    /// Whether a Stream Deck is connected.
+    // [impl->dsn~stream-deck-slots~1]
+    public boolean streamDeckConnected() {
+        return !streamDecks.isEmpty();
+    }
+
+    /// Whether a *Switch to* key on view goes to `target`.
+    // [impl->dsn~stream-deck-slots~1]
+    public boolean onStreamDeck(String target) {
+        return streamDecks.values().stream().anyMatch(deck -> deck.shows(target));
+    }
+
+    /// Puts `target` on the first free *Switch to* key; a line for the status bar.
+    // [impl->dsn~stream-deck-slots~1]
+    public String putOnStreamDeck(String target, String label) {
+        for (StreamDeck deck : streamDecks.values()) {
+            if (deck.putOnFreeKey(target)) {
+                return "\"" + label + "\" is on the Stream Deck";
+            }
+        }
+        return "No free Switch to key on the Stream Deck's page in view: drag one there from the ContextSwitcher actions";
+    }
+
+    /// Frees the *Switch to* keys going to `target`; a line for the status bar.
+    // [impl->dsn~stream-deck-slots~1]
+    public String takeOffStreamDeck(String target, String label) {
+        int freed = streamDecks.values().stream().mapToInt(deck -> deck.takeOff(target)).sum();
+        return freed == 0 ? "\"" + label + "\" is not on the Stream Deck's page in view"
+                : "\"" + label + "\" is off the Stream Deck";
+    }
+
+    /// Runs on a press of a Stream Deck key, with what was pressed: empty for
+    /// *Current task*, `notes` for *Notes*, else the [StreamDeckTarget#key]
+    /// of a *Switch to* key. Without one, *Current task* is a `show` deep
+    /// link and the others do nothing.
+    // [impl->dsn~stream-deck-task-key~3]
+    // [impl->dsn~stream-deck-switch-key~2]
+    // [impl->dsn~stream-deck-notes-key~1]
+    public void setStreamDeckPressHandler(Consumer<String> handler) {
+        this.streamDeckPressHandler = handler;
+    }
+
     public void setDeepLinkHandler(Consumer<String> handler) {
         this.deepLinkHandler = handler;
     }
@@ -166,6 +261,12 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
     /// Receives the URL of a tab the user activated in the browser; set by the
     /// app once its window exists.
     // [impl->dsn~browser-tab-selects-task~8]
+    /// Who creates the task the popup asks for (`create-task`).
+    // [impl->dsn~browser-quick-task~2]
+    public void setCreateTaskHandler(Consumer<String> handler) {
+        this.createTaskHandler = handler;
+    }
+
     public void setTabActivatedHandler(Consumer<String> handler) {
         this.tabActivatedHandler = handler;
     }
@@ -329,12 +430,19 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
     // [impl->dsn~browser-window-to-task~1]
     public void sendTabCount(String url, List<ExtensionProtocol.TabTask> tasks,
             ExtensionProtocol.@Nullable TabTask selected) {
+        sendTabCount(url, tasks, selected, null);
+    }
+
+    /// As above, also telling what *Create task for this page* would do.
+    // [impl->dsn~browser-quick-task~2]
+    public void sendTabCount(String url, List<ExtensionProtocol.TabTask> tasks,
+            ExtensionProtocol.@Nullable TabTask selected, ExtensionProtocol.@Nullable Create create) {
         WebSocket target = client;
         if (target == null || !target.isOpen()) {
             return;
         }
         try {
-            target.send(ExtensionProtocol.encodeTabCount(url, tasks, selected));
+            target.send(ExtensionProtocol.encodeTabCount(url, tasks, selected, create));
         } catch (RuntimeException e) {
             Logger.debug("Could not send tab count for {}: {}", url, e.toString());
         }
@@ -430,6 +538,14 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
                 handler.accept(deeplink.url());
                 conn.close(1000, "deep link accepted");
             }
+            case ExtensionProtocol.StreamDeckHello hello -> {
+                if (!tokenAccepted(hello.token())) {
+                    Logger.warn("Rejecting Stream Deck plugin: token mismatch");
+                    conn.close(4001, "token mismatch");
+                    return;
+                }
+                connectStreamDeck(conn, hello);
+            }
             case ExtensionProtocol.TabActivated activated -> {
                 // Unauthenticated connections never get here: only the socket
                 // that passed `hello` is the client, and a report from any
@@ -485,6 +601,17 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
                 Logger.info("Extension asks to open {}", open.url());
                 handler.accept(open.url());
             }
+            case ExtensionProtocol.CreateTask create -> {
+                // Starts a session, so only the authenticated client may ask.
+                // [impl->dsn~browser-quick-task~2]
+                Consumer<String> handler = createTaskHandler;
+                if (conn != client || handler == null) {
+                    Logger.debug("Dropping create-task for {}", create.url());
+                    return;
+                }
+                Logger.info("Extension asks for a task for {}", create.url());
+                handler.accept(create.url());
+            }
             case ExtensionProtocol.AddWindowUrls add -> {
                 // Writes into a task file, so only the authenticated client
                 // may ask; anything else is answered with a refusal rather
@@ -535,6 +662,10 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
     @Override
     public void onClose(WebSocket conn, int code, String reason, boolean remote) {
         clients.remove(conn);
+        StreamDeck deck = streamDecks.remove(conn);
+        if (deck != null) {
+            deck.close();
+        }
         if (conn != client) {
             return;
         }

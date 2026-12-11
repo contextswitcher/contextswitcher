@@ -107,7 +107,7 @@ final class ConfigForm {
         if (!categoryFolders.isEmpty() && controls.get("directories") instanceof ListFieldEditor folders) {
             folders.setPrompt(String.join(", ", categoryFolders) + "  (from the category)");
         }
-        // [impl->dsn~local-terminal-focus~7]
+        // [impl->dsn~local-terminal-focus~8]
         if (controls.get("terminal.directory") instanceof TextField terminalFolder) {
             List<String> own = controls.get("directories") instanceof ListFieldEditor folders ? folders.values().stream().filter(v -> !v.isBlank()).toList() : List.of();
             String first = !own.isEmpty() ? own.getFirst() + "  (first local directory)"
@@ -479,7 +479,7 @@ final class ConfigForm {
             // The bare `intellij:` key already enables the action — its mere
             // presence is the checkbox, the path below it is optional.
             case "intellij" -> data.containsKey("intellij");
-            // [impl->dsn~local-terminal-focus~7]
+            // [impl->dsn~local-terminal-focus~8]
             case "terminal" -> data.containsKey("terminal");
             case "completeControl" -> data.get("desktop") instanceof Map<?, ?> nested
                     && Boolean.parseBoolean(String.valueOf(nested.get("completeControl")));

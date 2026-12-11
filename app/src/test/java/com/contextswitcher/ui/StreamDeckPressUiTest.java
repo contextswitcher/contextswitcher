@@ -1,0 +1,145 @@
+package com.contextswitcher.ui;
+
+import java.io.IOException;
+import java.net.ServerSocket;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.concurrent.Callable;
+import java.util.concurrent.FutureTask;
+
+import com.contextswitcher.Main;
+
+import javafx.application.Platform;
+import javafx.scene.Node;
+import javafx.scene.control.TextArea;
+import javafx.scene.control.Label;
+import javafx.stage.Stage;
+
+import io.gitlab.fxlabs.testfx.junit.jupiter.TestFxApplication;
+import jfx.incubator.scene.control.richtext.RichTextArea;
+import jfx.incubator.scene.control.richtext.model.CodeTextModel;
+
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+
+import static com.contextswitcher.ui.UiTestSupport.awaitPresent;
+import static com.contextswitcher.ui.UiTestSupport.sleep;
+import static io.gitlab.fxlabs.testfx.util.FxPredicates.hasText;
+import static io.gitlab.fxlabs.testfx.util.FxRobotService.FX_ROBOT;
+
+/// A press of the Stream Deck key puts the keyboard where the user writes:
+/// the queue's add box, or the notes editor when that had it last.
+///
+/// Needs a display: `gradlew :app:uiTest` on a desktop, `just uitest` headless.
+// [utest->dsn~stream-deck-task-key~3]
+@Tag("ui")
+@TestFxApplication(StreamDeckPressUiTest.TestApp.class)
+class StreamDeckPressUiTest {
+
+    private static volatile TestApp app;
+
+    public static class TestApp extends Main {
+
+        @Override
+        public void start(Stage stage) throws Exception {
+            app = this;
+            Path configDir = Files.createTempDirectory("cs-uitest");
+            Path tasksDir = configDir.resolve("tasks");
+            Path category = tasksDir.resolve("cat");
+            Files.createDirectories(category);
+            Files.writeString(category.resolve("a.md"), """
+                    ---
+                    title: Deck task A
+                    status: active
+                    ---
+
+                    # Notes A
+                    """);
+            Files.writeString(configDir.resolve("settings.yaml"), """
+                    tasksDir: %s
+                    wsPort: %d
+                    wsToken: uitest
+                    remotes: []
+                    """.formatted(tasksDir, freePort()));
+            System.setProperty("contextswitcher.configDir", configDir.toString());
+            super.start(stage);
+        }
+
+        void press() {
+            Platform.runLater(() -> streamDeckPressed(""));
+        }
+    }
+
+    @Test
+    void aPressGoesToTheQueueUnlessTheNotesHadTheKeyboardLast() {
+        RichTextArea notes = open("A");
+        app.press();
+        awaitFocus(node -> node instanceof TextArea area
+                && String.valueOf(area.getPromptText()).startsWith("Queue a message"), "the queue's add box");
+
+        onFx(() -> {
+            notes.requestFocus();
+            return null;
+        });
+        awaitFocus(node -> node == notes, "the notes editor, by hand");
+        onFx(() -> {
+            notes.getScene().getRoot().requestFocus();
+            return null;
+        });
+        app.press();
+        awaitFocus(node -> node == notes, "the notes editor");
+    }
+
+    private static void awaitFocus(java.util.function.Predicate<Node> wanted, String what) {
+        long deadline = System.currentTimeMillis() + 10_000;
+        while (System.currentTimeMillis() < deadline) {
+            if (onFx(() -> {
+                Node owner = FX_ROBOT.selectNodes(RichTextArea.class).fromAll().findFirst()
+                        .map(node -> node.getScene().getFocusOwner()).orElse(null);
+                return owner != null && wanted.test(owner);
+            })) {
+                return;
+            }
+            sleep();
+        }
+        throw new AssertionError("The keyboard never went to " + what);
+    }
+
+    /// Clicks the task row until the notes editor holds its body — the list
+    /// rebuilds during startup and may detach the label aimed at.
+    private static RichTextArea open(String name) {
+        RichTextArea editor = awaitPresent(() -> FX_ROBOT.selectNodes(RichTextArea.class).fromAll()
+                .filter(area -> "notes-editor".equals(area.getId())).findFirst(), "notes editor");
+        long deadline = System.currentTimeMillis() + 30_000;
+        while (System.currentTimeMillis() < deadline) {
+            FX_ROBOT.selectNodes(Label.class).fromAll().filter(hasText("Deck task " + name))
+                    .filter(label -> onFx(() -> label.getScene() != null
+                            && label.localToScreen(label.getBoundsInLocal()) != null))
+                    .findFirst()
+                    .ifPresent(row -> FX_ROBOT.mouse().moveTo(row).click());
+            for (int attempt = 0; attempt < 10; attempt++) {
+                if (onFx(() -> ((CodeTextModel) editor.getModel()).getPlainText(0)).contains("Notes " + name)) {
+                    return editor;
+                }
+                sleep();
+            }
+        }
+        throw new AssertionError("Task " + name + " never appeared in the editor");
+    }
+
+    private static <T> T onFx(Callable<T> action) {
+        FutureTask<T> task = new FutureTask<>(action);
+        Platform.runLater(task);
+        try {
+            return task.get();
+        } catch (Exception e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    private static int freePort() throws IOException {
+        try (ServerSocket socket = new ServerSocket(0)) {
+            return socket.getLocalPort();
+        }
+    }
+}

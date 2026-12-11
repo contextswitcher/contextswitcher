@@ -2,6 +2,7 @@ package com.contextswitcher.ui;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Optional;
 
 import com.contextswitcher.tasks.TaskEntry;
@@ -17,6 +18,7 @@ import javafx.scene.control.MenuButton;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 
@@ -86,6 +88,18 @@ class DockWindowInMainUiTest {
         awaitPresent(() -> "alpha".equals(category.getText()) && "one".equals(task.getText())
                 ? Optional.of(true) : Optional.empty(), "the dock to show alpha / one");
         assertThat(UiTestSupport.truncatedTexts(category.getScene().getRoot())).isEmpty();
+        // The window paints the theme's ground: its root is a split pane, which
+        // the theme leaves transparent — a dark theme's light text then stood
+        // on the scene's white (Oliver's screenshot, 2026-12-11).
+        Region dockRoot = (Region) category.getScene().getRoot();
+        // Compact like the main window: ShellFX's density class and its sheets.
+        assertThat(dockRoot.getStyleClass()).contains("density-s");
+        assertThat(onFxThread(() -> List.copyOf(category.getScene().getStylesheets())))
+                .isEqualTo(onFxThread(() -> List.copyOf(list.getScene().getStylesheets())))
+                .anyMatch(sheet -> sheet.endsWith("/material.css"));
+        assertThat(onFxThread(() -> dockRoot.getBackground() != null
+                && dockRoot.getBackground().getFills().stream().anyMatch(fill -> fill.getFill().isOpaque())))
+                .as("the docked window's root has an opaque background").isTrue();
 
         // The trash can of the folder's row writes the task file.
         HBox folder = dockNode(".dock-thing-field-directories");

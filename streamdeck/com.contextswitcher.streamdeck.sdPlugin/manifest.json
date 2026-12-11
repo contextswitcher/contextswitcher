@@ -1,0 +1,44 @@
+{
+  "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+  "UUID": "com.contextswitcher.streamdeck",
+  "Name": "ContextSwitcher",
+  "Version": "0.1.0.0",
+  "Author": "ContextSwitcher",
+  "Description": "ContextSwitcher on keys: the current task, switching to a task or category, the notes",
+  "URL": "https://github.com/contextswitcher/contextswitcher",
+  "Category": "ContextSwitcher",
+  "CategoryIcon": "action",
+  "Icon": "plugin",
+  "SDKVersion": 3,
+  "Software": { "MinimumVersion": "7.1" },
+  "OS": [{ "Platform": "windows", "MinimumVersion": "10" }],
+  "Nodejs": { "Version": "24" },
+  "CodePath": "plugin.js",
+  "Actions": [
+    {
+      "UUID": "com.contextswitcher.streamdeck.task",
+      "Name": "Current task",
+      "Icon": "action",
+      "Tooltip": "Shows the task selected in ContextSwitcher; a press raises its window",
+      "Controllers": ["Keypad"],
+      "States": [{ "Image": "key", "TitleAlignment": "middle", "FontSize": 10 }]
+    },
+    {
+      "UUID": "com.contextswitcher.streamdeck.switch",
+      "Name": "Switch to",
+      "Icon": "switch",
+      "Tooltip": "Switches to the task or category picked in the key's settings",
+      "Controllers": ["Keypad"],
+      "PropertyInspectorPath": "switch.html",
+      "States": [{ "Image": "key", "TitleAlignment": "middle", "FontSize": 10 }]
+    },
+    {
+      "UUID": "com.contextswitcher.streamdeck.notes",
+      "Name": "Notes",
+      "Icon": "notes",
+      "Tooltip": "Brings ContextSwitcher up, ready to type into the task's notes",
+      "Controllers": ["Keypad"],
+      "States": [{ "Image": "notes-key", "Title": "Notes", "TitleAlignment": "bottom", "FontSize": 12 }]
+    }
+  ]
+}

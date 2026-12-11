@@ -1,6 +1,8 @@
 package com.contextswitcher.terminal;
 
 import com.contextswitcher.local.RequiredTools;
+import com.contextswitcher.queue.ClaudeMode;
+import com.contextswitcher.tasks.Agent;
 
 import org.junit.jupiter.api.Test;
 
@@ -75,5 +77,17 @@ class LocalClaudeLauncherTest {
         assertThat(LocalClaudeLauncher.tmuxCommand("/data/ws", "First; then\n\"second\"", null)
                 .getLast())
                 .isEqualTo("First; then\n\"second\"");
+    }
+
+    // [utest->dsn~task-agent~1]
+    @Test
+    void ownedSessionStartsTheTasksAgentInsteadOfClaude() {
+        assertThat(LocalClaudeLauncher.ownedAgentCommand(Agent.OPENCODE, ClaudeMode.DEFAULT, false))
+                .containsExactly("cmd", "/k", "opencode");
+        assertThat(LocalClaudeLauncher.ownedAgentCommand(Agent.OPENCODE, ClaudeMode.DEFAULT, true))
+                .containsExactly("cmd", "/k", "opencode", "--continue", "||", "opencode");
+        assertThat(LocalClaudeLauncher.ownedAgentCommand(Agent.VIBE,
+                new ClaudeMode("mistral-medium-latest", null), false))
+                .containsExactly("cmd", "/k", "vibe", "--trust");
     }
 }

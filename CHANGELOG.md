@@ -6,6 +6,43 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions are release dates ([CalVer](https://calver.org/), `YYYY-MM-DD`), tagged `v<date>` on GitHub.
 Changes collect under *Unreleased* until the next morning's automatic release turns them into that day's version.
 
+## [2026-12-11] - 2026-12-11
+
+### Added
+
+- The docked window has a filter field below *In no task*: typing narrows the open tabs and windows to those that match, hiding the applications and browser windows left empty.
+- A first plugin for the Elgato Stream Deck (Windows): a key shows the selected task in the colour of its status dot, and pressing it brings ContextSwitcher to the front, ready to type into the queue, or into the notes if you were writing there last.
+  Further keys switch to a task or category picked in the key's settings, coloured like the task's dot, or bring up the notes; a switch key of the task already in view only brings up the queue.
+  *Put on the Stream Deck* in the menu of a task or category puts it on the first free switch key.
+- In the settings, *Tasks directory* and *todo.txt file* have a browse button.
+- A bar above the task list tells when Claude reports no status on a host because the status hooks are missing there; its *Set up…* opens the setup wizard for that host.
+- The browser extension's popup creates a task for a page no task lists: in the category of the page's repository or organization (`repo:` and the new `matchUrls:` of a category), else in a new category for the repository's owner, placed in ghq's directory of that owner, else in a category `misc`. The button names the category. A repository outside its own category is cloned with `ghq`. Update the browser extension to 0.9.7 for it.
+- A queued message has a button that starts a new task with it, in the working directory of the task it was queued for.
+- Hovering a task's play button lists what the switch will do, such as *3 Browser URLs* or *tmux window*.
+- The *Conversation* lane has *Jump to previous* and *Jump to next* buttons, which go from one message of yours to the other; ↑ and ↓ beside your bubbles do the same.
+
+### Changed
+
+- *Add local* works with every agent, not only Claude: a local task starts the agent picked or the category's, and the description of a task for another agent is no longer sent to Claude for a title.
+- Showing a category's own address in the browser, such as its repository's front page, no longer selects one of the category's tasks.
+- The `+` above the task list opens *Add task* right away instead of a menu; *Add category* has its own button next to it.
+- The *What's new* window of `just run`, `just run-debug` and `just loop` shows the ContextSwitcher icon instead of the generic Java one.
+- The docked window is as compact as the main window.
+
+### Fixed
+
+- Switching to a task with a Windows Terminal tab reuses a tab in the task's directory whose shell renamed it (such as MSYS2's `UCRT64:/c/…`), instead of opening one more tab at every switch.
+- In the *Conversation* lane, a folded command shows at most 50 characters of its first line, so a long command chain no longer fills the bubble anyway.
+- A new task no longer shows twice in the list: a suspended task whose file still names the tmux window id of the new window is not woken up and no longer takes over the new task's title and Claude session.
+- The *Conversation* lane no longer jumps to the end when Claude writes while you read further up; it follows only at the end of the chat.
+- The *Conversation* lane shows the chat of the task in the terminal instead of *No messages in the transcript yet* when a suspended task's file still names the same tmux window, as happens after a restart of the tmux server; copying replies, the diff window and *Select the mirrored task* are no longer misled either.
+- Tables show again in the *Conversation* lane.
+- The terminal icon of a category header reacts to a click also when the task list is narrow, or the header is at the list's top or bottom edge.
+- Switching to a desktop whose last task is at the end of the list scrolls all the way to it.
+- A task file that another program replaces while saving no longer drops its task from the list for a moment.
+- Windows: a click on an entry under *Other windows* in the docked window, or on a window in its lower list, switches to that window's virtual desktop and brings the window to the front; before, the click did nothing.
+- The docked window has the theme's background instead of white, on which a dark theme's light text was hard to read.
+
 ## [2026-12-10] - 2026-12-10
 
 ### Added
@@ -724,6 +761,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 - *Restart to update* in the "What's new" window works while "Checking remote …" is still running.
 - "Review comments sync" no longer queues qodo findings with a stack of repeated "The issue below was found during a code review…" lines: the preamble is stripped again now that qodo writes its headings without `##`.
 
+[2026-12-11]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-10...v2026-12-11
 [2026-12-10]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-09...v2026-12-10
 [2026-12-09]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-07...v2026-12-09
 [2026-12-07]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-05...v2026-12-07

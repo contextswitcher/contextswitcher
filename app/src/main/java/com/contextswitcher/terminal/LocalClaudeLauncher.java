@@ -12,6 +12,8 @@ import org.tinylog.Logger;
 
 import com.contextswitcher.local.LocalCommandRunner;
 import com.contextswitcher.local.RequiredTools;
+import com.contextswitcher.queue.ClaudeMode;
+import com.contextswitcher.tasks.Agent;
 import com.contextswitcher.tasks.Task;
 
 /// Starts a local Claude session in a directory — the local counterpart of
@@ -112,6 +114,22 @@ public class LocalClaudeLauncher {
         command.add(session);
         addClaudeArguments(command,
                 description.replace("\r", " ").replace("\n", " ").replace('"', '\''), model);
+        return List.copyOf(command);
+    }
+
+    /// As [#ownedCommand], for a CLI other than Claude: no session id to pin,
+    /// no status hooks, and no prompt — `opencode --prompt` (2.4.2) picks its
+    /// model before it knows the configured one and may take a cloud one, so
+    /// the caller pastes the prompt once the CLI is up. `resume` continues the
+    /// last session in the directory; `cmd` runs that line's `||` itself.
+    // ponytail: Vibe's model pick is dropped, `cmd` has no `NAME=value cli`.
+    // [impl->dsn~task-agent~1]
+    // [impl->dsn~terminal-owned-session~6]
+    public static List<String> ownedAgentCommand(Agent agent, ClaudeMode mode, boolean resume) {
+        String line = resume ? agent.resumeLine(null, false)
+                : agent.startLine(false, agent == Agent.VIBE ? ClaudeMode.DEFAULT : mode);
+        List<String> command = new ArrayList<>(List.of("cmd", "/k"));
+        command.addAll(List.of(line.split(" ")));
         return List.copyOf(command);
     }
 

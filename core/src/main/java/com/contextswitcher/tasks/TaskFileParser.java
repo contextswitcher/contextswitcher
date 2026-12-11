@@ -190,7 +190,7 @@ public class TaskFileParser {
     /// Appends `text` as the body's last paragraph, under a `# Notes` heading
     /// added when the body has none — for text that must outlive its place in
     /// the frontmatter, such as a description replaced by a short title.
-    // [impl->dsn~task-create-local-title~3]
+    // [impl->dsn~task-create-local-title~4]
     public static String withNotesAppended(String content, String text) {
         String paragraph = text.strip();
         if (paragraph.isEmpty()) {
@@ -406,6 +406,7 @@ public class TaskFileParser {
                     # profile: lecture
                     # tags: [needs-review]
                     # windowTitle: [%1$s weekly]
+                    # matchUrls: [https://github.com/owner]
                     # auto: {query: "repo:owner/%1$s review-requested:@me", maxSloc: 50, deleteHours: 24}
                     # intellij: {projectPath: /data/koppor/%1$s}
                     # browser: {urls: [https://github.com/owner/%1$s]}
@@ -457,6 +458,10 @@ public class TaskFileParser {
                 #   default Win+Shift+F) switches into this category while a window
                 #   whose title contains one of these is in front, matched
                 #   case-insensitively — unless a task's own windowTitle matches.
+                # matchUrls: [https://github.com/owner/other-repo, https://github.com/owner]
+                #   Further addresses, besides repo:, whose pages belong to this
+                #   category — more repositories, or a whole organization. The
+                #   browser popup's "Create task for this page" puts the task here.
                 # autoDelete: true
                 #   Lets the automatisms delete this category's tasks unattended: a
                 #   task whose PRs are all merged, an auto category's expired task,
@@ -1459,7 +1464,7 @@ public class TaskFileParser {
     /// round-trip); a no-op without a `claude:` section (a `sessionId` without
     /// `cwd` would not parse) or without a frontmatter fence. Mirrors
     /// [#withIntellijProjectPath].
-    // [impl->dsn~tmux-sync~7]
+    // [impl->dsn~tmux-sync~8]
     public static String withClaudeSessionId(String content, String sessionId) {
         return withClaudeChild(content, "sessionId", sessionId);
     }
@@ -2035,7 +2040,7 @@ public class TaskFileParser {
         return new Task.TmuxConfig(session, window);
     }
 
-    // [impl->dsn~local-terminal-focus~7]
+    // [impl->dsn~local-terminal-focus~8]
     private Task.@Nullable TerminalConfig parseTerminal(@Nullable Map<String, Object> terminal) throws TaskParseException {
         if (terminal == null) {
             return null;

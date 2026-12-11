@@ -1,4 +1,4 @@
-# ContextSwitcher — Related Work: Agent Orchestration
+# Agent Orchestration Related Work
 
 Tools that run several coding agents (Claude Code, Codex, ...) side by side.
 The general related work — window managers, browser workspaces, Mylyn, research papers — is in [related-work.md](related-work.md).

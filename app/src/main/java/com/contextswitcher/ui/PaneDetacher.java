@@ -4,7 +4,6 @@ import atlantafx.base.theme.Styles;
 import com.contextswitcher.ui.DockLanes.Lane;
 import com.techsenger.shellfx.core.style.CoreIcons;
 import com.techsenger.shellfx.material.icon.FontIconView;
-import com.techsenger.shellfx.material.style.Density;
 import com.techsenger.shellfx.material.style.StyleClasses;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -118,7 +117,7 @@ final class PaneDetacher {
         // JavaFX's own header buttons ignore the app theme (neither CSS nor the
         // scene's colour scheme gave them matching colours): hidden, and drawn
         // as ShellFX draws the buttons of its own windows instead.
-        HeaderBar.setPrefButtonHeight(stage, 0);
+        HeaderBar.setSystemButtonHeight(stage, 0);
         Function<FontIconView, Button> windowButton = icon -> {
             Button button = new Button(null, icon);
             button.getStyleClass().addAll(Styles.FLAT, StyleClasses.SQUARE, StyleClasses.SIZE_S);
@@ -158,7 +157,7 @@ final class PaneDetacher {
 
         VBox.setVgrow(content, Priority.ALWAYS);
         VBox root = new VBox(headerPane, content);
-        root.getStyleClass().addAll("window-box", Density.S.getStyleClass());
+        root.getStyleClass().add("window-box");
         PseudoClass maximizedState = PseudoClass.getPseudoClass("maximized");
         PseudoClass inactiveState = PseudoClass.getPseudoClass("inactive");
         stage.maximizedProperty().addListener((obs, was, maximized) -> {
@@ -168,10 +167,7 @@ final class PaneDetacher {
         stage.focusedProperty().addListener(
                 (obs, was, focused) -> root.pseudoClassStateChanged(inactiveState, !focused));
         Scene scene = new Scene(root, WIDTH, HEIGHT);
-        // ShellFX attaches its CSS per window (core, the theme's variant,
-        // material, icon fonts) and MainWindow adds main.css: take the main
-        // window's resolved set instead of re-deriving it.
-        scene.getStylesheets().setAll(owner.getScene().getStylesheets());
+        ShellFxHost.styleLikeShell(scene, owner);
 
         // Owned: stays above the main window and goes away with it.
         stage.initOwner(owner);

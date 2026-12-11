@@ -86,6 +86,7 @@ import com.contextswitcher.local.WindowsHotkey;
 import com.contextswitcher.config.WindowHotkey;
 import com.contextswitcher.tasks.WindowTitleMatch;
 import com.contextswitcher.local.WindowsWindowMove;
+import com.contextswitcher.extension.StreamDeckTarget;
 import com.contextswitcher.local.ClaudeCliSummarizer;
 import com.contextswitcher.local.LocalCommandRunner;
 import com.contextswitcher.local.RequiredTools;
@@ -150,6 +151,7 @@ import com.contextswitcher.tasks.IdleRemoval;
 import com.contextswitcher.tasks.MergedCleanup;
 import com.contextswitcher.tasks.TaskEntry;
 import com.contextswitcher.tasks.FrontmatterCatalog;
+import com.contextswitcher.tasks.QuickTask;
 import com.contextswitcher.tasks.TaskFileParser;
 import com.contextswitcher.tasks.TaskGitBackup;
 import com.contextswitcher.tasks.TaskSync;
@@ -159,6 +161,7 @@ import com.contextswitcher.ui.Alerts;
 import com.contextswitcher.ui.AnsiTextWindow;
 import com.contextswitcher.ui.CloseConfirmation;
 import com.contextswitcher.ui.MainWindow;
+import com.contextswitcher.ui.RecommendedTools;
 import com.contextswitcher.ui.SetupWizard;
 import com.contextswitcher.ui.WhatsNew;
 import com.contextswitcher.ui.QueuePane;
@@ -246,13 +249,23 @@ public class Main extends Application {
     });
     private @Nullable ExecutorService actionExecutor;
     /// Shortens a local Claude task's description-as-title once it is created.
-    // [impl->dsn~task-create-local-title~3]
+    // [impl->dsn~task-create-local-title~4]
     private @Nullable InitialTitleAdopter initialTitles;
-    /// Fires the one-shot post-create sync (`dsn~tmux-sync~7`) — a daemon so a
+    /// For a task of another agent: its description never goes to Claude.
+    // [impl->dsn~task-create-local-title~4]
+    private @Nullable InitialTitleAdopter initialTitlesOffline;
+    /// Fires the one-shot post-create sync (`dsn~tmux-sync~8`) — a daemon so a
     /// pending 30 s wait cannot hold the JVM open after the window closes.
     private @Nullable ScheduledExecutorService scheduler;
     private @Nullable Thread fxWatchdog;
     private @Nullable MainWindow window;
+    private @Nullable Consumer<String> streamDeckPress;
+    /// Runs once the next switch's actions are done, if that is before
+    /// [#afterSwitchDeadline]: a Stream Deck switch hands the keyboard back.
+    // [impl->dsn~stream-deck-switch-key~2]
+    private @Nullable Runnable afterSwitch;
+    private long afterSwitchDeadline;
+    private static final long AFTER_SWITCH_NANOS = 30_000_000_000L;
     /// Number of async task creations (live, PR) currently running, so the
     /// status bar can report the parallel ones instead of the last one
     /// silently overwriting the others. FX thread only.
@@ -672,15 +685,18 @@ public class Main extends Application {
             }
         }, TASK_BACKUP_MINUTES, TASK_BACKUP_MINUTES, TimeUnit.MINUTES);
         MainWindow.TaskFileAccess files = taskFileAccess(settings.tasksDir(), queueDir);
-        // [impl->dsn~task-create-local-title~3]
+        // [impl->dsn~task-create-local-title~4]
+        Consumer<String> titleAdopted = fileName -> {
+            MainWindow shown = this.window;
+            if (shown != null) {
+                shown.reloadEditorIfShowing(fileName);
+            }
+        };
         initialTitles = new InitialTitleAdopter(
                 new FallbackSummarizer(new ClaudeCliSummarizer(), new FirstWordsSummarizer()),
-                files, actionExecutor, Platform::runLater, fileName -> {
-                    MainWindow shown = this.window;
-                    if (shown != null) {
-                        shown.reloadEditorIfShowing(fileName);
-                    }
-                });
+                files, actionExecutor, Platform::runLater, titleAdopted);
+        initialTitlesOffline = new InitialTitleAdopter(new FirstWordsSummarizer(),
+                files, actionExecutor, Platform::runLater, titleAdopted);
         // Held on its own too: the category header's folder button opens the
         // same folders the switch action does, without a task in between.
         // [impl->dsn~category-folders-button~1]
@@ -790,7 +806,7 @@ public class Main extends Application {
                 showDiffWindow(repository, files, ssh, terminalPane, remote, tmux));
         // [impl->dsn~terminal-owned-session~6]
         terminalPane.setOwnedDiffOpener(taskId -> showOwnedDiff(repository, taskId));
-        // [impl->dsn~terminal-mirrored-task~1]
+        // [impl->dsn~terminal-mirrored-task~2]
         terminalPane.setMirroredTaskSelector((remote, window) ->
                 selectWindowTask(repository, remote, window));
         // [impl->dsn~terminal-markdown-copy~1]
@@ -798,7 +814,7 @@ public class Main extends Application {
         // [impl->dsn~todo-txt-line~1]
         todoTxt.setPath(settings.todoTxt());
         terminalPane.setClaudeResolver((remote, tmux) -> {
-            Task task = tmux.window() == null ? null : windowTask(repository, remote, tmux.window());
+            Task task = tmux.window() == null ? null : windowTask(repository.entries(), remote, tmux.window());
             return task == null ? null : task.claude();
         }, text -> {
             MainWindow shown = this.window;
@@ -967,7 +983,7 @@ public class Main extends Application {
                 (source, instruction, mode) ->
                         forkTask(repository, files, ssh, messageSender, settings, source, instruction, mode),
                 (taskId, workdir, description, mode) ->
-                        startLocalClaude(files, taskId, workdir, description, mode),
+                        startLocalClaude(files, ssh, messageSender, taskId, workdir, description, mode),
                 (task, withClaude, mode) -> startRemoteWindow(orchestrator, repository, files, ssh,
                         messageSender, settings, task, withClaude, mode),
                 (remote, cwd, onSettled) -> startScratchWindow(repository, ssh, terminalPane, remote, cwd, onSettled),
@@ -1080,7 +1096,9 @@ public class Main extends Application {
         window.setOnTaskRenamed(queuePane::taskRenamed);
         // [impl->dsn~start-claude-button~2]
         // [impl->dsn~setup-wizard~13]
-        window.setOnSetupWizard(this::rerunSetupWizard);
+        window.setOnSetupWizard(() -> rerunSetupWizard(null));
+        // [impl->dsn~missing-hooks-bar~1]
+        window.setOnSetUpHooks(this::rerunSetupWizard);
         // [impl->dsn~todo-txt-line~1]
         window.setTodoLines(todoTxt::linesFor);
         // [impl->dsn~task-field-form~9]
@@ -1155,6 +1173,9 @@ public class Main extends Application {
         // [impl->dsn~koppter-sync~1]
         window.installProjectContextFilter(selection -> actionExecutor.execute(() -> sendToKoppter(selection)));
         this.window = window;
+        // A queued message becomes a new task in the same working directory.
+        // [impl->dsn~message-queue-spawn~1]
+        queuePane.setOnSpawn(window::spawnTask);
         this.stage = stage;
         this.windowPositions = new WindowPositions(configDir());
         this.trackWindowPosition = positionTrackingEnabled(settings);
@@ -1212,6 +1233,60 @@ public class Main extends Application {
         // [impl->dsn~deep-link-url~1]
         extensionServer.setDeepLinkHandler(url -> Platform.runLater(
                 () -> handleDeepLink(orchestrator, repository, files, stage, url)));
+        // [impl->dsn~stream-deck-task-key~3]
+        // [impl->dsn~stream-deck-switch-key~2]
+        window.setOnTargets(extensionServer::showTargets);
+        // [impl->dsn~stream-deck-slots~1]
+        window.setStreamDeckKeys(new MainWindow.StreamDeckKeys() {
+            @Override
+            public boolean connected() {
+                return extensionServer.streamDeckConnected();
+            }
+
+            @Override
+            public boolean shows(String target) {
+                return extensionServer.onStreamDeck(target);
+            }
+
+            @Override
+            public String put(String target, String label) {
+                return extensionServer.putOnStreamDeck(target, label);
+            }
+
+            @Override
+            public String takeOff(String target, String label) {
+                return extensionServer.takeOffStreamDeck(target, label);
+            }
+        });
+        // [impl->dsn~stream-deck-switch-key~2]
+        Runnable typing = () -> {
+            window.focusForTyping(queuePane::focusAddBox);
+            keyboardToThisApp(stage);
+        };
+        // [impl->dsn~stream-deck-switch-key~2]
+        // [impl->dsn~stream-deck-notes-key~1]
+        streamDeckPress = what -> {
+            boolean target = what.startsWith(StreamDeckTarget.TASK_PREFIX)
+                    || what.startsWith(StreamDeckTarget.CATEGORY_PREFIX);
+            if (target && !window.inView(what)) {
+                // As a click on a switch link in a note; the keyboard comes
+                // back once the switch's actions are done.
+                afterSwitch = typing;
+                afterSwitchDeadline = System.nanoTime() + AFTER_SWITCH_NANOS;
+                handleDeepLink(orchestrator, repository, files, stage, switchUrl(what));
+                return;
+            }
+            raise(stage);
+            if (what.equals("notes")) {
+                window.focusNotes();
+                keyboardToThisApp(stage);
+            } else {
+                typing.run();
+            }
+        };
+        extensionServer.setStreamDeckPressHandler(what -> Platform.runLater(() -> streamDeckPressed(what)));
+        // [impl->dsn~stream-deck-task-key~3]
+        window.setOnTaskShown(extensionServer::showTask);
         // Clicking a task's tab in the browser selects that task: the
         // extension reports the activated tab, the app follows.
         // [impl->dsn~browser-tab-selects-task~8]
@@ -1225,6 +1300,17 @@ public class Main extends Application {
             }
             selectTaskForTab(repository, url, true);
         }));
+        // The popup's "Create task" for a page no task lists.
+        // [impl->dsn~browser-quick-task~2]
+        extensionServer.setCreateTaskHandler(url -> Platform.runLater(() -> quickTask(repository, stage, url)));
+        // ghq's own answer rather than its configuration read by hand: the
+        // root may come from `ghq.root`, `GHQ_ROOT` or the default.
+        actionExecutor.execute(() -> {
+            LocalCommandRunner.LocalResult root = new LocalCommandRunner().run(List.of("ghq", "root"));
+            ghqRoot = root.exitCode() != 0 ? null
+                    : root.stdout().lines().map(String::strip).filter(line -> !line.isEmpty()).findFirst().orElse(null);
+            Logger.info("ghq root: {}", ghqRoot == null ? "no ghq on this machine" : ghqRoot);
+        });
         // A duplicate tab was closed in favour of one in another browser
         // window: that window comes to the front where it is, so a window on
         // another desktop takes the user there — they asked for the page.
@@ -1335,7 +1421,15 @@ public class Main extends Application {
                     Platform.runLater(() -> window.updateSessionIds(owned));
                 },
                 // [impl->dsn~start-claude-button~2]
-                commands -> Platform.runLater(() -> window.updateWindowCommands(commands)),
+                commands -> {
+                    // [impl->dsn~missing-hooks-bar~1]
+                    for (String host : TmuxStatusPoller.silentClaudeHosts(commands, liveStatuses)) {
+                        if (hooksProbed.add(host)) {
+                            probeStatusHooks(ssh, host, window);
+                        }
+                    }
+                    Platform.runLater(() -> window.updateWindowCommands(commands));
+                },
                 // Last consumer of the tick, so the statuses it judges by are
                 // already in the window. [impl->dsn~auto-suspend-idle~2]
                 idle -> Platform.runLater(() -> {
@@ -1766,7 +1860,7 @@ public class Main extends Application {
     /// the first ask, so a launch never competes with a `fetch`.
     private static final int UPDATE_CHECK_MINUTES = 5;
 
-    /// Schedules the recurring silent reconcile (`dsn~tmux-sync~7`). Unlike the
+    /// Schedules the recurring silent reconcile (`dsn~tmux-sync~8`). Unlike the
     /// manual sync it does **not** import new windows — it only reconciles
     /// statuses (suspend a gone window, reactivate a returned one, delete a
     /// disposable shell) and backfills session ids, so it never auto-spawns a
@@ -1778,7 +1872,7 @@ public class Main extends Application {
     /// wake — each reconcile costing an ssh round-trip plus one pane capture
     /// per window, which held the six ssh slots for minutes
     /// (`dsn~poll-no-wake-backlog~1`).
-    // [impl->dsn~tmux-sync~7]
+    // [impl->dsn~tmux-sync~8]
     // [impl->dsn~poll-no-wake-backlog~1]
     private void schedulePeriodicReconcile(TaskRepository repository, AppSettings settings,
             MainWindow.TaskFileAccess files) {
@@ -1818,7 +1912,7 @@ public class Main extends Application {
             }
             Task task = loaded.task();
             // A suspended task's window id may already name a stranger's
-            // window on a restarted server (dsn~tmux-sync~7); the poller keys
+            // window on a restarted server (dsn~tmux-sync~8); the poller keys
             // by id alone, so never adopt for a suspended task.
             String host = TmuxHost.of(task);
             if (host == null || task.tmux().window() == null
@@ -1879,7 +1973,7 @@ public class Main extends Application {
             }
             Task task = loaded.task();
             // A suspended task's window id may already name a stranger's
-            // window on a restarted server (dsn~tmux-sync~7); the poller keys
+            // window on a restarted server (dsn~tmux-sync~8); the poller keys
             // by id alone, so never adopt for a suspended task.
             String host = TmuxHost.of(task);
             if (host == null || task.tmux().window() == null
@@ -2990,11 +3084,131 @@ public class Main extends Application {
         }
     }
 
+    /// A press of a Stream Deck key ([ExtensionServer#setStreamDeckPressHandler]):
+    /// *Current task* and *Notes* bring the window up with the keyboard where
+    /// the user writes, *Switch to* switches (FX thread).
+    // [impl->dsn~stream-deck-task-key~3]
+    protected void streamDeckPressed(String what) {
+        Consumer<String> press = streamDeckPress;
+        if (press != null) {
+            press.accept(what);
+        }
+    }
+
+    // [impl->dsn~stream-deck-switch-key~2]
+    private void runAfterSwitch() {
+        Runnable after = afterSwitch;
+        afterSwitch = null;
+        if (after != null && System.nanoTime() < afterSwitchDeadline) {
+            after.run();
+        }
+    }
+
+    /// The `switch` deep link to a *Switch to* key's target.
+    // [impl->dsn~stream-deck-switch-key~2]
+    static String switchUrl(String target) {
+        if (target.startsWith(StreamDeckTarget.TASK_PREFIX)) {
+            return DeepLink.taskUrl(target.substring(StreamDeckTarget.TASK_PREFIX.length()))
+                    .replaceFirst("^contextswitcher://task/", "contextswitcher://switch/");
+        }
+        return DeepLink.categoryUrl(target.substring(StreamDeckTarget.CATEGORY_PREFIX.length()))
+                .replaceFirst("^contextswitcher://category/", "contextswitcher://switch-category/");
+    }
+
+    /// A Stream Deck key is no input to this process, so Windows shows the
+    /// window but leaves the keyboard where it was; [WindowsWindowMove#frontSelf]
+    /// gets past that. Once in front, the process may pick the main window
+    /// over a popped-out pane.
+    // [impl->dsn~stream-deck-task-key~3]
+    private static void keyboardToThisApp(Stage stage) {
+        if (!System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("windows")) {
+            return;
+        }
+        Thread.startVirtualThread(() -> {
+            if (new WindowsWindowMove(new LocalCommandRunner()).frontSelf()) {
+                Platform.runLater(() -> {
+                    stage.toFront();
+                    stage.requestFocus();
+                });
+            }
+        });
+    }
+
     /// De-iconifies and raises the main window, as a deep link does.
     private static void raise(Stage stage) {
         stage.setIconified(false);
         stage.toFront();
         stage.requestFocus();
+    }
+
+    /// This machine's `ghq root`, asked once at startup; null without ghq.
+    // [impl->dsn~browser-quick-task~2]
+    private volatile @Nullable String ghqRoot;
+
+    /// Creates a task for a browser page (FX thread): in the category whose
+    /// repository or organization the page belongs to, else in
+    /// [QuickTask#MISC]. A repository page outside its own category gets the
+    /// repository cloned with `ghq get -p` on the category's session host
+    /// first, and the clone as the task's directory; a failed clone leaves
+    /// the category's directory. A page some task lists already creates
+    /// nothing.
+    // [impl->dsn~browser-quick-task~2]
+    private void quickTask(TaskRepository repository, Stage stage, String url) {
+        MainWindow window = this.window;
+        ExecutorService executor = this.actionExecutor;
+        if (window == null || executor == null || !url.matches("https?://\\S+")) {
+            return;
+        }
+        raise(stage);
+        if (listedByTask(repository, url)) {
+            window.statusBar().message("A task lists " + url + " already.");
+            return;
+        }
+        String root = ghqRoot;
+        QuickTask.Plan plan = window.quickTaskPlan(url, root != null);
+        String repo = plan.cloned();
+        if (repo == null) {
+            window.createQuickTask(url, plan, null, root);
+            return;
+        }
+        String remote = window.categoryRemote(plan.category());
+        window.statusBar().message("Cloning " + repo + " with ghq …");
+        executor.execute(() -> {
+            String clone = ghqClone(remote, repo);
+            Platform.runLater(() -> {
+                window.createQuickTask(url, plan, clone, root);
+                if (clone == null) {
+                    window.statusBar().message("ghq could not clone " + repo
+                            + " — task created in the category's directory.");
+                }
+            });
+        });
+    }
+
+    /// Clones `repo` with `ghq get -p` (a no-op for an existing clone) on
+    /// `remote` — null: this machine — and returns the clone's directory, or
+    /// null when ghq is missing or fails.
+    // [impl->dsn~browser-quick-task~2]
+    private static @Nullable String ghqClone(@Nullable String remote, String repo) {
+        // Clones take longer than the runners' default allows.
+        java.time.Duration timeout = java.time.Duration.ofMinutes(10);
+        List<String> get = List.of("ghq", "get", "-p", repo);
+        List<String> list = List.of("ghq", "list", "-p", "-e", QuickTask.ghqName(repo));
+        String out;
+        if (remote == null) {
+            LocalCommandRunner local = new LocalCommandRunner(timeout);
+            LocalCommandRunner.LocalResult got = local.run(get);
+            Logger.info("ghq get {} -> {} {}", repo, got.exitCode(), got.stderr().strip());
+            out = local.run(list).stdout();
+        } else {
+            SshCommandRunner ssh = new HostCommandRunner(new ProcessSshRunner(timeout));
+            SshCommandRunner.SshResult got = ssh.run(remote,
+                    List.of("ghq", "get", "-p", SshCommandRunner.quote(repo)));
+            Logger.info("ghq get {} on {} -> {} {}", repo, remote, got.exitCode(), got.stderr().strip());
+            out = ssh.run(remote, List.of("ghq", "list", "-p", "-e",
+                    SshCommandRunner.quote(QuickTask.ghqName(repo)))).stdout();
+        }
+        return out.lines().map(String::strip).filter(line -> !line.isEmpty()).findFirst().orElse(null);
     }
 
     /// Whether any loaded task lists `url` among its browser URLs — the pages
@@ -3041,13 +3255,27 @@ public class Main extends Application {
             // the popup offers to move the window into.
             // [impl->dsn~browser-window-to-task~1]
             Task selected = match.orElseGet(() -> loadedTask(repository, window.selectedTaskId()));
+            // What the popup's "Create task" would do, for a page no task lists.
+            // [impl->dsn~browser-quick-task~2]
+            ExtensionProtocol.Create create = null;
+            if (ranked.isEmpty() && url.matches("https?://\\S+")) {
+                QuickTask.Plan plan = window.quickTaskPlan(url, ghqRoot != null);
+                create = new ExtensionProtocol.Create(plan.category(), plan.created(), plan.cloned());
+            }
             server.sendTabCount(url, ranked.stream().map(Main::tabTask).toList(),
-                    selected == null ? null : tabTask(selected));
+                    selected == null ? null : tabTask(selected), create);
         }
         // The one log line of this path: without it "why did my tab not select
         // the task" is undiagnosable — nothing else on it logs at all.
         Logger.debug("Tab activated {} -> {} ({} task(s) list it)",
                 url, match.map(Task::id).orElse("no task"), matches.size());
+        // A category's own address — its repository's front page — belongs to
+        // all of its tasks alike: the list stays where it is.
+        // [impl->dsn~browser-quick-task~2]
+        if (match.isPresent() && QuickTask.isCategoryUrl(url, window.categoryUrls())) {
+            Logger.debug("Tab {} is a category's address, no task selected", url);
+            return;
+        }
         match.ifPresent(task -> {
             // A task's tabs share one tab group, so moving between them
             // reports each tab and they all match the same task. Re-selecting
@@ -3252,10 +3480,10 @@ public class Main extends Application {
     /// still-selected task shows its new `sessionId` at once instead of the
     /// stale content overwriting it on the editor's next auto-save.
     /// `announce` shows the summary alert (manual sync); the silent post-create
-    /// sync (`dsn~tmux-sync~7`) passes false and only logs.
+    /// sync (`dsn~tmux-sync~8`) passes false and only logs.
     /// `done` runs on the FX thread once the sync ended (any outcome) — the
     /// toolbar button stays disabled with an hourglass until then.
-    // [impl->dsn~tmux-sync~7]
+    // [impl->dsn~tmux-sync~8]
     // [impl->dsn~tmux-task-import~12]
     private void syncTmuxSessions(TaskRepository repository, AppSettings settings,
             MainWindow.TaskFileAccess files, Runnable done, boolean announce, boolean importNew) {
@@ -3329,7 +3557,7 @@ public class Main extends Application {
                                 case TmuxSync.Reconciliation.Delete ignored -> {
                                     // A disposable shell (closed plain window,
                                     // nothing recorded): remove it instead of
-                                    // leaving a suspended husk (dsn~tmux-sync~7).
+                                    // leaving a suspended husk (dsn~tmux-sync~8).
                                     // Not added to changedFiles — reloading a
                                     // just-deleted file would show error text.
                                     String error = files.delete(fileName);
@@ -3356,7 +3584,7 @@ public class Main extends Application {
                                         suspended++;
                                         // Name the task and why: a taken-over
                                         // window looks exactly like a dead one
-                                        // from the outside (dsn~tmux-sync~7).
+                                        // from the outside (dsn~tmux-sync~8).
                                         String note = "Suspended %s — %s. Press play to resume."
                                                 .formatted(change.taskId(), set.reason());
                                         MainWindow shown = this.window;
@@ -3427,7 +3655,7 @@ public class Main extends Application {
                         // Import (create tasks for not-yet-covered windows) only
                         // on the manual sync. The periodic/auto passes reconcile
                         // and backfill but must not auto-spawn a task for every
-                        // tmux window (dsn~tmux-sync~7).
+                        // tmux window (dsn~tmux-sync~8).
                         if (importNew) {
                             var result = TmuxTaskImporter.write(remote, sessions,
                                     TmuxSync.coverageKeys(tasks, remote), knownSessionIds,
@@ -3498,7 +3726,7 @@ public class Main extends Application {
             String outcome;
             try {
                 // The plain discovery listing, not the enrichment: only the id
-                // the session published itself may be written (dsn~tmux-sync~7).
+                // the session published itself may be written (dsn~tmux-sync~8).
                 var found = new TmuxDiscovery(ssh).listSessions(remote).stream()
                         .flatMap(session -> session.windows().stream())
                         .filter(live -> live.id().equals(windowId))
@@ -3572,13 +3800,13 @@ public class Main extends Application {
 
     /// How many times the post-create backfill retries before giving up. Retries
     /// (not one-shot) so the id still lands when Claude booted slowly **or** when
-    /// the user's editor save dropped a just-written id back out (`dsn~tmux-sync~7`).
+    /// the user's editor save dropped a just-written id back out (`dsn~tmux-sync~8`).
     private static final int POST_CREATE_SYNC_ATTEMPTS = 5;
 
     /// Starts the retrying post-create backfill for a freshly created live task,
     /// so the session id Claude publishes on startup is recorded without the
     /// user pressing "Sync tmux windows…".
-    // [impl->dsn~tmux-sync~7]
+    // [impl->dsn~tmux-sync~8]
     private void schedulePostCreateSync(TaskRepository repository, AppSettings settings,
             MainWindow.TaskFileAccess files, String taskId) {
         scheduleSessionIdBackfill(repository, settings, files, taskId, POST_CREATE_SYNC_ATTEMPTS);
@@ -3586,12 +3814,12 @@ public class Main extends Application {
 
     /// Schedules one silent [#syncTmuxSessions] `POST_CREATE_SYNC_SECONDS` out,
     /// then chains the next attempt — stopping as soon as `taskId` carries a
-    /// `claude.sessionId` (`dsn~tmux-sync~7`). Each tick first checks the
+    /// `claude.sessionId` (`dsn~tmux-sync~8`). Each tick first checks the
     /// repository (updated by the file watcher within ~1 s of the previous
     /// sync's write), so a captured id ends the chain and a dropped one (an
     /// editor save between attempts) is written again. Daemon-scheduled off the
     /// FX thread; the sync is re-entered on the FX thread.
-    // [impl->dsn~tmux-sync~7]
+    // [impl->dsn~tmux-sync~8]
     private void scheduleSessionIdBackfill(TaskRepository repository, AppSettings settings,
             MainWindow.TaskFileAccess files, String taskId, int attemptsLeft) {
         ScheduledExecutorService scheduler = this.scheduler;
@@ -3738,8 +3966,9 @@ public class Main extends Application {
     /// remotes are read fresh by every consumer, so a new one works at once;
     /// the refactoring badge's poller starts at startup only, so a newly
     /// installed RefactoringMiner is announced as needing a restart.
+    /// `sessionHost` is the host it starts from, null for the default one.
     // [impl->dsn~setup-wizard~13]
-    private void rerunSetupWizard() {
+    private void rerunSetupWizard(@Nullable String sessionHost) {
         MainWindow window = this.window;
         if (window == null) {
             return;
@@ -3753,12 +3982,19 @@ public class Main extends Application {
             String first = before.hosts().stream().filter(HostSettings::active)
                     .map(HostSettings::destination).findFirst()
                     .orElse(before.remotes().isEmpty() ? null : before.remotes().getFirst());
+            if (sessionHost != null) {
+                first = TmuxHost.isLocal(sessionHost) ? null : sessionHost;
+            }
             SetupWizard.Prefill prefill = new SetupWizard.Prefill(first,
                     window::configuredWorkspacesParent,
                     before.refactoringMinerHome(first),
                     window.hasCategories(), before.remotes(), window.activeDesktop(),
                     window.knownDesktops());
             SetupWizard.Result result = showSetupWizard(false, prefill, before).orElse(null);
+            // Its tools page may have installed the hooks, cancelled or not.
+            // [impl->dsn~missing-hooks-bar~1]
+            SshCommandRunner ssh = new HostCommandRunner(new ProcessSshRunner());
+            window.hostsMissingHooks().forEach(host -> probeStatusHooks(ssh, host, window));
             if (result == null) {
                 return;
             }
@@ -3773,6 +4009,24 @@ public class Main extends Application {
             Logger.warn("Setup wizard: cannot read settings.yaml: {}", e.getMessage());
             Alerts.plain(dialogOwner(), Alert.AlertType.ERROR, "Cannot read settings.yaml: " + e.getMessage()).show();
         }
+    }
+
+    /// The hosts already probed for the status hooks in this run.
+    // [impl->dsn~missing-hooks-bar~1]
+    private final Set<String> hooksProbed = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /// Looks whether `host` has the status hooks and shows or hides its bar;
+    /// a host that does not answer is asked again on a later tick.
+    // [impl->dsn~missing-hooks-bar~1]
+    private void probeStatusHooks(SshCommandRunner ssh, String host, MainWindow window) {
+        Thread.ofVirtual().start(() -> {
+            int exit = ssh.run(host, RecommendedTools.statusHookProbe()).exitCode();
+            if (exit >= 0 && exit <= 2) {
+                Platform.runLater(() -> window.setHooksMissing(host, exit != 0));
+            } else {
+                hooksProbed.remove(host);
+            }
+        });
     }
 
     /// The category the wizard's last page asked for, if any: from a
@@ -4386,7 +4640,7 @@ public class Main extends Application {
                 finishCreation(window, taskId, windowId, remote, windowFailure(remote, launcher.failure()));
                 if (windowId != null) {
                     // Record the session id Claude publishes on startup without
-                    // the user pressing "Sync tmux windows…" (dsn~tmux-sync~7).
+                    // the user pressing "Sync tmux windows…" (dsn~tmux-sync~8).
                     schedulePostCreateSync(repository, settings, files, taskId);
                 }
             });
@@ -4733,32 +4987,50 @@ public class Main extends Application {
     /// Off the FX thread with the status-bar "Opening …"/outcome shape the
     /// other single-shot buttons use.
     // [impl->dsn~task-create-local~5]
-    private void startLocalClaude(MainWindow.TaskFileAccess files, String taskId, String workdir,
-            String description, ClaudeMode mode) {
+    private void startLocalClaude(MainWindow.TaskFileAccess files, SshCommandRunner ssh,
+            MessageSender sender, String taskId, String workdir, String description, ClaudeMode mode) {
         ExecutorService executor = this.actionExecutor;
         if (executor == null) {
             return;
         }
+        // The dialog's pick wins over the category's, as for a remote task.
+        // [impl->dsn~task-agent~1]
+        int slash = taskId.lastIndexOf('/');
+        Agent agent = mode.agent() != null ? mode.agent()
+                : groupConfig(files, slash < 0 ? "" : taskId.substring(0, slash)).agentOrDefault();
+        // Recorded before the launch: a failed start must not be retried as
+        // Claude. Not claude-api, which runs as plain `claude` here.
+        if (mode.agent() != null && mode.agent() != Agent.CLAUDE_API) {
+            writeLocalWindowBack(files, taskId, null, workdir, null, mode.agent());
+        }
         // Independent of the launch: the title is the task file's, and a
         // failed start leaves a task that still deserves a readable row.
-        // [impl->dsn~task-create-local-title~3]
-        InitialTitleAdopter titles = this.initialTitles;
+        // [impl->dsn~task-create-local-title~4]
+        InitialTitleAdopter titles = agent.isClaude() ? this.initialTitles : this.initialTitlesOffline;
         if (titles != null) {
             titles.adopt(taskId);
         }
         MainWindow currentWindow = this.window;
         if (currentWindow != null) {
-            currentWindow.statusBar().message("Starting Claude in " + workdir + " …");
+            currentWindow.statusBar().message("Starting " + agent.displayName() + " in " + workdir + " …");
         }
         TerminalPane terminal = this.terminalPane;
         // No agent: the task's picked Windows Terminal profile, in the pane.
         // [impl->dsn~local-shell~1]
-        if (mode.agent() == Agent.SHELL && LocalClaudeLauncher.onWindows() && terminal != null) {
+        if (agent == Agent.SHELL && LocalClaudeLauncher.onWindows() && terminal != null) {
             terminal.startOwned(taskId, ShellProfiles.commandFor(taskId), workdir);
             if (currentWindow != null) {
                 currentWindow.statusBar().message("Shell started in " + workdir + ".");
             }
-            writeLocalWindowBack(files, taskId, null, workdir, null, Agent.SHELL);
+            writeLocalWindowBack(files, taskId, null, workdir, null);
+            return;
+        }
+        if (!agent.isClaude() && LocalClaudeLauncher.onWindows() && terminal != null) {
+            startOwnedAgent(terminal, taskId, agent, mode, sender.localText(description), false, workdir);
+            if (currentWindow != null) {
+                currentWindow.statusBar().message(agent.displayName() + " started in " + workdir + ".");
+            }
+            writeLocalWindowBack(files, taskId, null, workdir, null);
             return;
         }
         if (LocalClaudeLauncher.onWindows() && terminal != null) {
@@ -4781,20 +5053,64 @@ public class Main extends Application {
             writeLocalWindowBack(files, taskId, null, workdir, sessionId);
             return;
         }
+        // The remote flow, its "remote" being this machine's tmux: it pastes
+        // the prompt once the CLI is up.
+        // [impl->dsn~task-agent~1]
+        if (!agent.isClaude()) {
+            executor.execute(() -> {
+                String unmade = makeDirectory(ssh, TmuxHost.LOCAL, workdir);
+                ClaudeWindowLauncher launcher = new ClaudeWindowLauncher(ssh, sender, false, agent);
+                String windowId = unmade != null ? null
+                        : launcher.launch(TmuxHost.LOCAL, LocalClaudeLauncher.SESSION,
+                                String.valueOf(Path.of(workdir).getFileName()), description, workdir, mode,
+                                step -> { },
+                                fresh -> Platform.runLater(() ->
+                                        writeLocalWindowBack(files, taskId, fresh, workdir, null)));
+                Platform.runLater(() -> {
+                    if (currentWindow != null) {
+                        currentWindow.statusBar().message(windowId != null
+                                ? agent.displayName() + " started in " + workdir + " (tmux attach -t 0)."
+                                : "Cannot start " + agent.displayName() + " in " + workdir + ": "
+                                        + (unmade != null ? unmade : launcher.failure()));
+                    }
+                });
+            });
+            return;
+        }
         executor.execute(() -> {
             LocalClaudeLauncher.Launch launch = new LocalClaudeLauncher(new LocalCommandRunner())
                     .launch(workdir, description, mode.model());
             Platform.runLater(() -> {
                 if (currentWindow != null) {
                     currentWindow.statusBar().message(launch.error() == null
-                            ? "Claude started in " + workdir + " (tmux attach -t 0)."
-                            : "Cannot start Claude in " + workdir + ": " + launch.error());
+                            ? agent.displayName() + " started in " + workdir + " (tmux attach -t 0)."
+                            : "Cannot start " + agent.displayName() + " in " + workdir + ": " + launch.error());
                 }
                 if (launch.window() != null) {
                     writeLocalWindowBack(files, taskId, launch.window(), workdir, null);
                 }
             });
         });
+    }
+
+    /// Starts `agent` (not Claude) in the app's own terminal and types
+    /// `prompt` once its TUI is up — the pause the remote flow makes too.
+    // [impl->dsn~task-agent~1]
+    // [impl->dsn~terminal-owned-session~6]
+    private void startOwnedAgent(TerminalPane terminal, String taskId, Agent agent, ClaudeMode mode,
+            String prompt, boolean resume, String cwd) {
+        terminal.startOwned(taskId, LocalClaudeLauncher.ownedAgentCommand(agent, mode, resume), cwd);
+        ExecutorService executor = this.actionExecutor;
+        if (prompt.isBlank() || executor == null) {
+            return;
+        }
+        java.util.concurrent.CompletableFuture.delayedExecutor(5, TimeUnit.SECONDS, executor)
+                .execute(() -> {
+                    SendResult sent = terminal.sendToOwned(taskId, prompt);
+                    if (sent instanceof SendResult.Failed failed) {
+                        Logger.warn("Cannot send the prompt of {}: {}", taskId, failed);
+                    }
+                });
     }
 
     /// Records the local tmux window a just-started local Claude session runs
@@ -4955,19 +5271,22 @@ public class Main extends Application {
         });
     }
 
-    /// The Claude task running in `window` on `remote` (a pseudo-host for a
-    /// local session, [TmuxHost#of]), or null.
-    private static @Nullable Task windowTask(TaskRepository repository, String remote, String window) {
-        for (TaskEntry entry : repository.entries()) {
-            if (entry instanceof TaskEntry.Loaded loaded
-                    && remote.equals(TmuxHost.of(loaded.task()))
-                    && loaded.task().tmux() != null
-                    && window.equals(loaded.task().tmux().window())
-                    && loaded.task().claude() != null) {
-                return loaded.task();
-            }
-        }
-        return null;
+    /// The task `window` on `remote` (a pseudo-host for a local session,
+    /// [TmuxHost#of]) belongs to, or null. An active task wins: a restarted
+    /// tmux server hands out window ids anew, so a suspended or done task's
+    /// file may still name an id that is an active task's window by now. Among
+    /// several active ones, a task with a Claude session wins.
+    // [impl->dsn~terminal-mirrored-task~2]
+    static @Nullable Task windowTask(List<TaskEntry> entries, String remote, String window) {
+        return entries.stream()
+                .filter(TaskEntry.Loaded.class::isInstance)
+                .map(entry -> ((TaskEntry.Loaded) entry).task())
+                .filter(task -> task.tmux() != null
+                        && window.equals(task.tmux().window())
+                        && remote.equals(TmuxHost.of(task)))
+                .min(Comparator.comparing((Task task) -> task.status() != TaskStatus.ACTIVE)
+                        .thenComparing(task -> task.claude() == null))
+                .orElse(null);
     }
 
     /// The terminal pane's "Show diff" button: resolves the mirrored window
@@ -4989,9 +5308,9 @@ public class Main extends Application {
         String cwd = null;
         String commit = null;
         String checkout = null;
-        Task task = windowTask(repository, remote, window);
-        if (task != null) {
-            Task.ClaudeConfig claude = task.claude();
+        Task task = windowTask(repository.entries(), remote, window);
+        Task.ClaudeConfig claude = task == null ? null : task.claude();
+        if (task != null && claude != null) {
             cwd = claude.workspace() != null ? claude.workspace() : claude.cwd();
             commit = claude.commit();
             checkout = groupMainCheckout(files, taskGroup(task));
@@ -5584,7 +5903,9 @@ public class Main extends Application {
         // conversation lane, wherever its Claude runs.
         // [impl->dsn~conversation-pane~5]
         Task.ClaudeConfig claude = task.claude();
-        boolean here = task.remote() == null && taskRemote(files, task) == null;
+        // Not for another agent: the directory's Claude chat is not its own.
+        boolean here = task.remote() == null && taskRemote(files, task) == null
+                && task.agent(groupConfig(files, task)).isClaude();
         terminal.setTaskSource(here && claude != null ? claude.cwd() : null,
                 here && claude != null ? claude.sessionId() : null);
         // On Windows a task with no host runs in the app's own ConPTY, so the
@@ -5688,9 +6009,26 @@ public class Main extends Application {
             return false;
         }
         // [impl->dsn~local-shell~1]
-        if (task.agent(groupConfig(files, task)) == Agent.SHELL) {
+        Agent agent = task.agent(groupConfig(files, task));
+        if (agent == Agent.SHELL) {
             terminal.showActionMessage(task.id(), "No shell running — open one in " + cwd + ".", "open",
                     () -> terminal.startOwned(task.id(), ShellProfiles.commandFor(task.id()), cwd));
+            return true;
+        }
+        // [impl->dsn~task-agent~1]
+        if (!agent.isClaude()) {
+            terminal.showActionMessage(task.id(),
+                    "No session running — start " + agent.displayName() + " in " + cwd + ".", "start", () -> {
+                        MainWindow main = this.window;
+                        String description = main == null ? null : main.takeUnsentDescription(task.id());
+                        // A `claude:` section means it was started before.
+                        boolean resume = description == null && task.claude() != null;
+                        startOwnedAgent(terminal, task.id(), agent, ClaudeMode.DEFAULT,
+                                description == null ? "" : description, resume, cwd);
+                        if (task.claude() == null) {
+                            writeLocalWindowBack(files, task.id(), null, cwd, null);
+                        }
+                    });
             return true;
         }
         String recorded = task.claude() == null ? null : task.claude().sessionId();
@@ -5766,24 +6104,20 @@ public class Main extends Application {
 
     /// Moves the list to the task owning the window the **mirror says it is
     /// showing** — the terminal's "Select the mirrored task"
-    /// (`dsn~terminal-mirrored-task~1`). Landing on the task that is already
+    /// (`dsn~terminal-mirrored-task~2`). Landing on the task that is already
     /// selected is the answer "the terminal is not lying"; landing elsewhere
     /// names the task whose session is really on screen.
-    // [impl->dsn~terminal-mirrored-task~1]
+    // [impl->dsn~terminal-mirrored-task~2]
     private void selectWindowTask(TaskRepository repository, String remote, String window) {
         MainWindow main = this.window;
         if (main == null) {
             return;
         }
-        for (TaskEntry entry : repository.entries()) {
-            if (entry instanceof TaskEntry.Loaded loaded
-                    && loaded.task().tmux() != null
-                    && remote.equals(TmuxHost.of(loaded.task()))
-                    && window.equals(loaded.task().tmux().window())) {
-                main.statusBar().message("The terminal shows " + loaded.task().title() + ".");
-                main.selectTask(loaded.task().id());
-                return;
-            }
+        Task task = windowTask(repository.entries(), remote, window);
+        if (task != null) {
+            main.statusBar().message("The terminal shows " + task.title() + ".");
+            main.selectTask(task.id());
+            return;
         }
         main.statusBar().message("Window %s on %s belongs to no task — \"Sync tmux windows…\" "
                 .formatted(window, remote) + "imports it.");
@@ -5978,11 +6312,14 @@ public class Main extends Application {
             window.statusBar().update("nothing configured", ActionStatus.FAILED,
                     only == null ? "Task has no tmux/intellij/browser configuration"
                             : "Task has no " + String.join("/", only) + " configuration");
+            runAfterSwitch();
             return;
         }
         // [impl->dsn~terminal-pane~14]
-        orchestrator.switchTo(effective, only, window.statusBar()::update,
-                () -> window.refreshPreview(effective.id()));
+        orchestrator.switchTo(effective, only, window.statusBar()::update, () -> {
+            window.refreshPreview(effective.id());
+            runAfterSwitch();
+        });
         // The category's project goes to koppter; one without `project:`
         // leaves koppter's project alone. [impl->dsn~koppter-sync~1]
         String project = groupLink(files, taskGroup(task), TaskFileParser::groupProject);

@@ -2,6 +2,7 @@
 
 `~/.contextswitcher/settings.yaml` is created with defaults (including a random WebSocket token) on first run, and the gear opens it as a form with one field per key.
 Everything applies on Save.
+The button beside a directory or file field opens the system chooser.
 
 ```yaml
 tasksDir: C:\Users\you\.contextswitcher\tasks   # where the task .md files live

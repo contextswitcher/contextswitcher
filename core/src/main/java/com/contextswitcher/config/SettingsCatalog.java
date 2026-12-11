@@ -12,8 +12,12 @@ public final class SettingsCatalog {
 
     /// How an option's value is rendered as a form control and read back.
     public enum Type {
-        /// A single-line text field (paths, hosts, the WebSocket token).
+        /// A single-line text field (hosts, the WebSocket token).
         STRING,
+        /// A text field with a browse button choosing a directory.
+        DIRECTORY,
+        /// A text field with a browse button choosing a file.
+        FILE,
         /// A whole-number field (validated by the field — bad text keeps the
         /// last valid value on persist).
         INTEGER,
@@ -44,7 +48,7 @@ public final class SettingsCatalog {
 
     /// Every option, in display order; `group` collects them into the form's tabs.
     public static final List<Option> OPTIONS = List.of(
-            new Option("tasksDir", "Tasks directory", "General", Type.STRING,
+            new Option("tasksDir", "Tasks directory", "General", Type.DIRECTORY,
                     "Directory holding the task .md files (watched)."),
             new Option("hints", "Onboarding hints in generated task files", "General", Type.BOOLEAN,
                     "Off writes compact task files carrying only the real keys."),
@@ -57,7 +61,7 @@ public final class SettingsCatalog {
                             + "human waits until the task has been paused this long. 0 turns this "
                             + "off."),
             // [impl->dsn~todo-txt-line~1]
-            new Option("todoTxt", "todo.txt file", "General", Type.STRING,
+            new Option("todoTxt", "todo.txt file", "General", Type.FILE,
                     "A todo.txt file, such as koppter's: each open line tagged cs:<task id> "
                             + "shows on that task's row. Empty turns this off."),
             // [impl->dsn~contexts-only~1]

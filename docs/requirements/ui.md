@@ -231,7 +231,7 @@ Needs: dsn
 `req~task-list-toolbar~2`
 
 The task list carries a compact icon toolbar at the top of its pane, above the find field, gathering the actions that operate on the list as a whole.
-It offers, left to right: an add menu (add task, add category), a filter menu (the narrowing filters — awaits input, active desktop, running tasks — plus the tag filter as a submenu), a sort menu, a group menu (folder, labels, PR status), and a "more" menu gathering the occasional actions (open tasks directory, sync tmux windows, restart running tasks, refresh now).
+It offers, left to right: an add-task button, an add-category button, a filter menu (the narrowing filters — awaits input, active desktop, running tasks — plus the tag filter as a submenu), a sort menu, a group menu (folder, labels, PR status), and a "more" menu gathering the occasional actions (open tasks directory, sync tmux windows, restart running tasks, refresh now).
 Whatever is used only now and then goes into the "more" menu rather than a button of its own, so the bar does not grow with every new action.
 Every control is icon-only so the whole bar stays no larger than its glyph; the filter button shows a small count badge while any narrowing (including a tag selection) is active, and hovering any control names it.
 Settings is not part of this toolbar: it is the window's own gear pinned at the top-right corner.
@@ -252,6 +252,18 @@ Each of those things can be opened alone, removed and moved; whatever is dropped
 Below that it lists the browser tabs and open windows that belong to no task, so they can be filed under the task in view.
 
 Tags: windows, linux
+
+Covers:
+- feat~task-context-switching~1
+
+Needs: dsn
+
+### Stream Deck
+`req~stream-deck~2`
+
+An Elgato Stream Deck shows the task in view and brings the application to the front, ready to type into the queue or the notes, and switches to a task or category with one key each.
+
+Tags: windows, linux_no
 
 Covers:
 - feat~task-context-switching~1
@@ -983,7 +995,7 @@ Needs: impl
 ### Category creation UI
 `dsn~category-create-ui~3`
 
-`Add category…` — in the toolbar add menu (`dsn~task-list-toolbar~3`) and the `ListView`'s own context menu, which JavaFX shows where a cell sets none, i.e. the empty area — runs the setup wizard (`dsn~setup-wizard~13`), whose last page creates the category with the required info: from a repository (`dsn~category-from-url~5`) or for a plain folder (`dsn~category-from-folder~3`).
+`Add category…` — as a toolbar button (`dsn~task-list-toolbar~3`) and in the `ListView`'s own context menu, which JavaFX shows where a cell sets none, i.e. the empty area — runs the setup wizard (`dsn~setup-wizard~13`), whose last page creates the category with the required info: from a repository (`dsn~category-from-url~5`) or for a plain folder (`dsn~category-from-folder~3`).
 The separate name-only dialog and the separate *Setup wizard…* item are gone (`~2`→`~3`): the wizard asks for everything that dialog left to the config editor afterwards.
 `MainWindow.createConfiguredCategory` creates the folder via `TaskFileAccess.createFolder` (`Files.createDirectories`, idempotent) and writes its `CONTEXTSWITCHER.md` with the `desktop:` the wizard's last page asked for — pre-filled with the current virtual desktop, so the category does not vanish under the active-desktop filter (`dsn~active-desktop-filter~6`) the moment it appears; emptied, the config names none and the fallback desktop applies.
 The repository's folder watcher picks the directory up and shows it as a group with its "Add task…" row.
@@ -1093,7 +1105,7 @@ The task is `<category>/<slugged title>.md` (`-2`, … when taken), `status: sus
 It runs at three points:
 - `createConfiguredCategory`, for a category created without a remote (`dsn~category-from-folder~3`, `dsn~category-from-url~5`), reporting the count on the status bar when there was any;
 - the sync icon button (MDI `sync`, id `group-sync-sessions-button`) right of the name of every local category's header that has a directory — where a remote category carries its terminal icon — disabled for the round-trip, with "Looking for Claude sessions in …" → "Added N Claude sessions in … as tasks." / "No new Claude sessions in …." on the status bar;
-- *Sync tmux windows…* (`dsn~tmux-sync~7`), for every local category at once.
+- *Sync tmux windows…* (`dsn~tmux-sync~8`), for every local category at once.
 
 The imported tasks are suspended, so the standing filters (*Show running tasks only*, `dsn~running-tasks-filter~2`) hide them — and a category whose every task is filtered out drops from the list, which left the list empty right after adding a category.
 A category created in this window (`MainWindow.createdCategories`) therefore keeps its header under the standing filters for the rest of the session; a typed query or a tag filter still hides it, those look for tasks.
@@ -1171,7 +1183,7 @@ Model and effort are the last remembered pick (`dsn~claude-mode-select~3`); the 
 Next to *Finish*, the last page offers *Finish and check up* — enabled once a first project is named — which additionally has that setup session go on to ask Claude `SetupWizard.CHECKUP_PROMPT` ("If I gave you a task, can you work on it?", the `firstMessage` of `createCategoryFromRepo`), so a missing permission, tool or login surfaces before the first real task.
 It and *Start right away* (both `ButtonData.OTHER`) sit right after *Next*/*Finish* on every platform (`SetupWizard.followForward`): Windows and macOS put OTHER at the far left, away from the button they are an alternative to.
 
-The wizard is also re-run from the app — *Add category…* in the toolbar add menu and the list's context menu (titled *Add category* then, `dsn~category-create-ui~3`), and a link in the no-tasks placeholder, where a newcomer who cancelled it is looking — through `Main.rerunSetupWizard`: the same pages with the clone one skipped (`offerClone` false; a clone into the existing directory would refuse anyway), the settings patched by the same `applyWizardSettings`, and the first project created right away, the window being up.
+The wizard is also re-run from the app — *Add category…* in the toolbar and the list's context menu (titled *Add category* then, `dsn~category-create-ui~3`), and a link in the no-tasks placeholder, where a newcomer who cancelled it is looking — through `Main.rerunSetupWizard`: the same pages with the clone one skipped (`offerClone` false; a clone into the existing directory would refuse anyway), the settings patched by the same `applyWizardSettings`, and the first project created right away, the window being up.
 A newly configured remote works at once (every consumer reads the remotes fresh); the refactoring badge's poller starts at startup only, so a RefactoringMiner installed on a re-run is announced on the status bar as needing a restart.
 A re-run starts from the configuration (`SetupWizard.Prefill`; per host since `~10` — the first category's parent regardless of its host proposed another machine's `/data/kopp` on one without `/data`, field report 2026-10-11): the host field holds the first configured remote and the matching choice is selected — the WSL one when that remote is a `wsl:` host, the remote one otherwise, or, with no remote configured at all, the local choice; the workspaces root is proposed under the parent of the roots of the categories on the **chosen session host** (`MainWindow.configuredWorkspacesParent(host)`, the toolbar dialog's derivation; the `user@` part and case ignored) rather than the checked home, which stays the fallback for a host without categories; and the tools page probes the configured `refactoringMinerHome`, so an install under a custom path shows as found and keeps its setting — the installer itself always targets the default directory.
 The first start passes `Prefill.EMPTY`, and the connection check still runs on Next either way.
@@ -1385,6 +1397,24 @@ An owned session not started since the app came up shows no dot: the app ends it
 While an owned session runs, its dot follows the status file its hooks write (`OwnedStatus`): `Main` hands the status map with those entries merged in to `MainWindow.updateRunningStatuses`, and `runningStatusFor` looks an owned task up by `OwnedStatus.key` — so local tasks on Windows get the same dots, counts and awaits-input filter as tmux ones.
 `~10`→`~11` (field report 2026-11-29): a Claude that never came up showed the green "done" the `SessionStart` hook had left, and local tasks on Windows showed no dot at all ("claude did not start at all — contextswitcher flags that as red, I hope?").
 A **suspended** task never shows a dot: its window was killed, so a window on the host matching a lingering id is some other context's (tmux window ids restart per server). `Main` recomputes the polled host set on the FX thread whenever the task list changes and reads it (volatile) from the poller thread; suspended tasks do not contribute their host, so a host whose tmux tasks are all suspended is not polled at all. Status is state Claude sets for itself with `tmux set -w @cs_status …`, best driven by Claude Code `UserPromptSubmit`/`Stop` hooks.
+
+Tags: windows, linux
+
+Covers:
+- req~task-running-indicator~2
+
+Needs: impl, utest
+
+### Bar for a host without the status hooks
+`dsn~missing-hooks-bar~1`
+
+A host without the reporting hooks (`dsn~claude-report-hooks~1`) fails silently: its rows just show no dot.
+So when a poll finds a window that runs `claude` but publishes no status (`TmuxStatusPoller.silentClaudeHosts`), `Main` probes that host once per run for `cs_status` in `~/.claude/settings.json` (`RecommendedTools.statusHookProbe`).
+The probe settles what the silent window alone does not: a session started before the hooks were installed, or one whose `SessionStart` has not run yet, is silent on a host that is set up.
+It is laxer than the wizard's probe, so hooks copied by hand in part do not count as missing; a host that does not answer is probed again on a later tick.
+A host without them gets a bar above the task list (`MainWindow.hooksBar`), one host at a time: *Claude reports no status on devbox.*
+*Set up…* opens the setup wizard (`dsn~setup-wizard~13`) starting from that host; whenever the wizard closes, the hosts the bar is up for are probed again, and the bar goes once the hooks are there.
+The *×* hides it until the next start.
 
 Tags: windows, linux
 
@@ -1718,11 +1748,25 @@ Covers:
 
 Needs: impl, utest
 
+### Play tooltip lists the switch's actions
+`dsn~play-tooltip-actions~1`
+
+The play button's tooltip names, below its "Resume and switch" (or "No session running — switch and start it") line, every action the switch will run, one per line in the row menu's `Switch` order (`dsn~switch-submenu~1`) and with the same labels, counted where an action opens several things: "3 Browser URLs" (configured URLs plus stored tabs), "2 Directories".
+It reads the task with its category's defaults when the tooltip shows, so an edit since the row was built is reflected; a task with nothing configured says so.
+
+Tags: windows, linux
+
+Covers:
+- req~task-list-window~1
+
+Needs: impl, utest
+
 ### Hover header actions
 `dsn~category-header-hover-actions~1`
 
 A category header's trailing icons — "Jump to desktop" (`dsn~category-desktop-focus~4`), note (`dsn~group-note-open~5`), repository (`dsn~group-repo-open~2`) and the plus (`dsn~task-create-ui~15`), in that order — sit in an action gutter shown only while the mouse is on the header, the task row's gutter of `dsn~task-row-hover-actions~7` (Carl, 2026-11-28).
 It is laid over the header the same way: an unmanaged `HBox` the header row's `layoutChildren` places at full height, with the `task-action-gutter` fade into `-cs-row-bg` (the header cell's own colour, set on `group-header-cell`), so hovering never reflows or re-truncates the name.
+The fade lets clicks through, so in a narrow list the icons after the name (`dsn~category-scratch-window~2`) stay clickable under it.
 Play ("Switch to category", `dsn~category-switch~1`) stays out of the gutter, always visible at the header's right edge, with the gutter just left of it: it is the category's main action, the counterpart of a task row's play/pause.
 The root category has no play button, so its gutter ends flush with the right edge; a header with no gutter icons gets no gutter at all, since an empty one would still fade the name out.
 What the header states about the category stays always visible next to the name — the terminal, sync and folders icons, the `⚠` — as do its tags and a collapsed category's running count.
@@ -1783,7 +1827,7 @@ Needs: impl, utest
 ### Add task via unified title/PR dialog
 `dsn~task-create-ui~15`
 
-The toolbar add menu's `Add task…` item (`dsn~task-list-toolbar~3`) — and a category's `Add task…` row, passing its group — open `MainWindow.addTask(group)`: one dialog with a single field whose content decides the mode, the label under it live-reflecting it (`Title` vs `from PR/MR URL`, `PrTitleLookup.isPrOrMrUrl`).
+The toolbar's `Add task…` button (`dsn~task-list-toolbar~3`) — and a category's `Add task…` row, passing its group — open `MainWindow.addTask(group)`: one dialog with a single field whose content decides the mode, the label under it live-reflecting it (`Title` vs `from PR/MR URL`, `PrTitleLookup.isPrOrMrUrl`).
 The field is a small multi-line area, not a single-line `TextField`: a live task's input is a free-form multi-sentence description (`dsn~task-create-live~8`), and with a single-line field every plain Enter fired the dialog's default button — submitting a half-typed description mid-sentence.
 Enter therefore inserts a newline (the area consumes it before the default button sees it); three plain Enters in a row — or three Ctrl+Enters, which fired the button on the first press until `~11` — trigger the default button, and Shift+Enter inserts a newline too:
 the queue boxes' compose chords, installed by the shared `QueuePane.installComposeKeys` (`dsn~message-queue-ui~31`) so the dialog and the queue advance in sync per `req~compose-key-conventions~5`; a muted hint under the field names the keys.
@@ -1792,7 +1836,7 @@ The field also takes the queue boxes' attachment affordances (`QueuePane.install
 `Ctrl+T` opens the same dialog from anywhere in the main window (a capture-phase scene filter like `Ctrl+F`'s, `dsn~task-find~9`, so the terminal pane does not swallow it as ^T).
 A **Category** combo box at the top of the dialog picks the group the task lands in, pre-selected with the group it was opened for; choosing another re-evaluates the hints, the enabled buttons and the default button below for that group.
 Its entries are grouped by desktop and narrowed by host (`dsn~task-create-category-pick~1`).
-The add-menu item and `Ctrl+T` target the category in view (`MainWindow.selectedGroup`): the group of the current selection while it is on screen — a selected group header's own name, a selected task's folder — else the group of the topmost visible row, else the root — so adding a task while a category is in view files it into that category (with that group's workdir defaults) rather than always the root.
+The toolbar button and `Ctrl+T` target the category in view (`MainWindow.selectedGroup`): the group of the current selection while it is on screen — a selected group header's own name, a selected task's folder — else the group of the topmost visible row, else the root — so adding a task while a category is in view files it into that category (with that group's workdir defaults) rather than always the root.
 A list scrolled away from the selection, or with none, pre-selects the category shown at its top, not the one that sorts first (`~15`, 2026-09-18).
 The per-group affordances still pass their own group explicitly.
 The field is pre-filled from the clipboard when it holds text, so a copied PR link or title is one chord away.
@@ -1885,7 +1929,7 @@ Needs: impl, utest
 `dsn~task-create-claude-folder~5`
 
 The Folders field (`dsn~task-create-context-fields~2`) looked like the place to say where a local session runs, but it is only the task's context; the session started in the category's directory, and without one `Add local Claude` stayed disabled however many folders were typed (Oliver, 2026-11-28).
-The dialog therefore has its own **Claude directory** field (`add-task-claude-folder`) under the context fields: `Add local Claude` (`dsn~task-create-local~5`) is enabled exactly while it holds a folder (and the agent is Claude), starts the session there and writes it as the new task's `folder:`.
+The dialog therefore has its own **Claude directory** field (`add-task-claude-folder`) under the context fields: `Add local Claude` (`dsn~task-create-local~5`) is enabled exactly while it holds a folder, starts the session there and writes it as the new task's `folder:`.
 `Files.createDirectories` makes a folder that does not exist yet, as before.
 
 The field suggests a folder from the category (`TaskContextFields.claudeFolder`) until it is typed into: a fixed `workdir`, else the `workspacesRoot`, as is; nothing for a category with a `remote:`, whose directories are on the remote.
@@ -2024,7 +2068,7 @@ The task file is the **plain** one (`MainWindow.createTitleTask`, `dsn~task-crea
 Off Windows the tmux window the session runs in is then written back into it (`Main.writeLocalWindowBack`: `tmux:` with session `0` and the window id, plus `claude.cwd`) — without a `remote:`, which is exactly what marks the session as local and lets the pane mirror it (`dsn~terminal-local-mirror~2`).
 On Windows the same call writes `claude.cwd` alone: there is no tmux window, and the cwd is what finds the transcript again for a later resume (`dsn~terminal-owned-session~6`).
 Nothing else is: a local session is not polled, so there is no `@cs_title` to sync and none of the live flow's id bookkeeping.
-The description-as-title is shortened by the app itself instead (`dsn~task-create-local-title~3`).
+The description-as-title is shortened by the app itself instead (`dsn~task-create-local-title~4`).
 
 `Main.startLocalClaude` then runs `LocalClaudeLauncher` off the FX thread, with the status bar's "Starting …"/outcome shape.
 A failure names its **reason** in the status bar (the launcher returns the attempt's stderr, else its exit code) rather than pointing at the log: a packaged app has no console to look at while it is running.
@@ -2047,7 +2091,7 @@ Covers:
 Needs: impl, utest
 
 ### A local Claude task gets a short title
-`dsn~task-create-local-title~3`
+`dsn~task-create-local-title~4`
 
 A local Claude task (`dsn~task-create-local~5`) starts with the typed description as its `title:`, and a description is routinely a paragraph — far more than a row shows before it ellipsizes.
 Unlike a remote task, nothing replaces it later: the local prompt asks for no `@cs_title`, and the local tmux window is named after its directory, so the title is shortened by the app and no tmux is involved.
@@ -2058,6 +2102,7 @@ When the title reads as a description — more than one line, more than 60 chara
 A description with pasted screenshots (`[image: <path>]` markers) gives the model the `Read` tool — the only one, pre-approved with `--allowedTools Read` — and the screenshots' directories with `--add-dir` (`TaskTitles.imageDirectories`), and the instruction tells it to look at them; without that, `[image: …] what is this?` has nothing to name, and haiku answered "I can't see the image".
 `FirstWordsSummarizer` drops attachment markers (`TaskTitles.withoutAttachments`) before taking the first words, so a screenshot's path never becomes the title.
 `~2`→`~3` (field report 2026-11-29): such a description was titled `[image`.
+A task of another agent skips `claude`: `FirstWordsSummarizer` alone titles it, so its description goes to no provider the user did not pick (`~3`→`~4`; Oliver, 2026-12-11: OpenCode on a local Ollama must not leak).
 Every answer is cleaned by `TaskTitles.sanitize`: the first non-blank line, without enclosing quotes or emphasis and trailing punctuation, cut at a word boundary to 60 characters.
 A description is often itself a prompt ("Set up the folder … Write a CLAUDE.md …"), and a model told only to title it may start carrying it out instead: field report 2026-10-31, where haiku — given no tools — answered `<invoke_tool>` and that became the task's name.
 The instruction therefore says the text on stdin is to be named, not carried out, and `TaskTitles.fromModelAnswer` refuses an answer whose first line holds a markup tag or has more than 8 words (a sentence, not a title); `ClaudeCliSummarizer` then has no title and `FirstWordsSummarizer` answers.
@@ -2078,7 +2123,7 @@ The terminal bar's "Fork…" button (`TerminalPane.jumpToBottomBar`, id `fork-ta
 
 The click opens `MainWindow.openForkDialog`: title "Fork &lt;source title&gt;", a `TextArea` ("What should the fork do?"), the model/effort `ComboBox`es built exactly as the Add-task dialog's (`QueuePane.modeBox`, pre-filled from `MainWindow.lastMode`), and **Back** (cancel, creates nothing) / **Fork** (default, disabled while the field is blank). The field holds a message for a Claude chat, so it gets the Add-task dialog's compose chords (`QueuePane.installComposeKeys`) — a shared behavior needing a UI test at each call site (`dsn~message-queue-ui~31`'s rationale). The dialog closes the instant Fork is clicked or the chord fires; creation runs in the background through `MainWindow.TaskForker` (implemented by `Main.forkTask`, next to `createLiveTask`), and the picked mode is remembered like the Add-task dialog's.
 
-`Main.forkTask` resolves the same category as the source task (its id's group folder) and that group's `repo`/`bootstrapWorktree` from its `CONTEXTSWITCHER.md`, like `startRemoteWindow`. It uses the source's own `remote`, `claude.cwd` as the new window's working directory (Claude stores sessions per directory, so `--resume <id>` must run where the source session ran) and the remote's usual tmux session (`usualSession`). The task file is written first, like `createLiveTask`: title/slug from the instruction, `remote`, `claude.cwd`, the instruction under `# Notes` plus a "Forked from &lt;source title&gt; (`&lt;source task id&gt;`)" line; the launcher's row progress steps (`dsn~task-create-progress~6`), the prompt recorded via `QueueFile.saveSent` and the post-create session-id sync (`dsn~tmux-sync~7`) all run as they do there. Unlike `createLiveTask`, the new row is **not** selected — the user stays on the source task, since a fork is meant to run unattended alongside it — and start/outcome are reported through the status bar ("Forking &lt;instruction's first line&gt; …" → "Forked …"/"Forking … failed.") instead of the terminal lane.
+`Main.forkTask` resolves the same category as the source task (its id's group folder) and that group's `repo`/`bootstrapWorktree` from its `CONTEXTSWITCHER.md`, like `startRemoteWindow`. It uses the source's own `remote`, `claude.cwd` as the new window's working directory (Claude stores sessions per directory, so `--resume <id>` must run where the source session ran) and the remote's usual tmux session (`usualSession`). The task file is written first, like `createLiveTask`: title/slug from the instruction, `remote`, `claude.cwd`, the instruction under `# Notes` plus a "Forked from &lt;source title&gt; (`&lt;source task id&gt;`)" line; the launcher's row progress steps (`dsn~task-create-progress~6`), the prompt recorded via `QueueFile.saveSent` and the post-create session-id sync (`dsn~tmux-sync~8`) all run as they do there. Unlike `createLiveTask`, the new row is **not** selected — the user stays on the source task, since a fork is meant to run unattended alongside it — and start/outcome are reported through the status bar ("Forking &lt;instruction's first line&gt; …" → "Forked …"/"Forking … failed.") instead of the terminal lane.
 
 `ClaudeWindowLauncher` gained a `forkFrom` parameter (`launch(…, @Nullable String forkFrom)`, `startClaudeCommand(windowId, auto, @Nullable forkFrom)`): non-null, it starts `claude --resume <forkFrom> --fork-session` (plus `--dangerously-skip-permissions` when `claudeAuto`) instead of a plain `claude`, so the fresh session continues the source conversation as a fork — the source session itself is untouched. `Main.forkPrompt` (next to `liveTaskPrompt`, sharing its `@cs_title` clause and worktree-bootstrap clause) tells Claude it is a fork of the source task's conversation and to first check the recorded `claude.workspace()` — or, when none was recorded, `claude.cwd()` — since the workspace may have moved on since the remembered conversation, then do the instruction, which travels verbatim between `-----` fence lines like a live task's description.
 
@@ -2163,7 +2208,7 @@ Needs: impl, utest
 `dsn~shell-agent~1`
 
 The agent pickers offer `(none)` (`shell` in `agent:`/`claude.agent:`): the app creates the task's tmux window as for any agent but types nothing into it — no start line, no prompt paste, nothing on resurrect or restart — and never offers *Start Claude* there, whatever the pane runs.
-*Add local* runs a shell only on Windows (`dsn~local-shell~1`); elsewhere it stays disabled, as for the other non-Claude agents.
+*Add local* runs a shell only on Windows (`dsn~local-shell~1`); elsewhere it stays disabled.
 
 Tags: windows, linux
 
@@ -2209,7 +2254,9 @@ Needs: impl, utest
 Each lists that agent's models and efforts (`Agent.models()`/`efforts()`): Claude Code's aliases, Vibe's catalog ids with no effort box (Vibe's thinking level cannot be set from outside), Codex's guessed ids with `minimal` … `xhigh`, and neither box for OpenCode (its model depends on the host's providers and is picked inside it).
 Claude Code gets the picks as `/model`/`/effort` after the start (`dsn~claude-mode-select~3`); Vibe and Codex only take them on the start line — `VIBE_ACTIVE_MODEL=<id>`, `-m <id> -c model_reasoning_effort=<e>` — since their `/model` only opens a picker; a value not in the agent's list is dropped.
 An agent other than the category's is carried in `ClaudeMode.agent` and, for a live task with a working directory, written as `claude.agent` into the new file; a PR task has no `claude:` section yet, so there the pick holds for the first start only.
-The *Add remote*/*Add local* buttons and their hints name the picked agent (`Agent.displayName()`); local sessions start Claude only, so *Add local* is disabled for any other agent.
+The *Add remote*/*Add local* buttons and their hints name the picked agent (`Agent.displayName()`).
+A local session runs the picked agent too, else the category's (`LocalClaudeLauncher`), through the remote flow's launcher on this machine's tmux (Windows: the app's own terminal); the description is pasted once the CLI is up, as `opencode --prompt` (2.4.2) picks its model before it knows the configured one and may take a cloud one. A pick is written as `claude.agent` before the launch, so a failed start is not retried as Claude.
+On Windows such a session is resumed with the agent's own continue line; `claude-api` runs as plain `claude` locally.
 
 Tags: windows, linux
 
@@ -2253,12 +2300,12 @@ Needs: impl, utest
 ### Settings editor popup
 `dsn~settings-editor~5`
 
-A **cog icon button** at the right end of the list toolbar (`MainWindow.settingsButton`, a Material Design `COG` glyph via `SvgNode`, MADR 0010 — icon-only, `Styles.SMALL`/`BUTTON_ICON`/`FLAT`, tooltip "Settings"; the last item of the toolbar `dsn~task-list-toolbar~3`, after the add menu) opens a resizable dialog (`setResizable(true)` — JavaFX dialogs are fixed-size by default).
+A **cog icon button** at the right end of the list toolbar (`MainWindow.settingsButton`, a Material Design `COG` glyph via `SvgNode`, MADR 0010 — icon-only, `Styles.SMALL`/`BUTTON_ICON`/`FLAT`, tooltip "Settings"; the last item of the toolbar `dsn~task-list-toolbar~3`) opens a resizable dialog (`setResizable(true)` — JavaFX dialogs are fixed-size by default).
 The form is a `TabPane` with one non-closable tab per option group — General, Claude, Interface, Browser, Hosts (with the refactoring view port), Tags — each tab's rows in their own `ScrollPane`; the dialog takes the height of its tallest tab, and rebuilding the form (back from raw view) keeps the selected tab (`~4`→`~5`: all groups stacked in one scrolling column of 75 % of the screen height, which Oliver found far too long).
 The form is 750 px wide — the host table's columns side by side, the *Active* header uncut — so the dialog pane carries `uncapped` (AtlantaFX caps dialogs at 600 px); its UI test asserts nothing in the Hosts tab is truncated.
 A lone gear in the status bar had been easy to miss and read as a twin of the sync-tmux button, which used a cog glyph (`COG_SYNC`); `COG` is now the one plain cog in the app, and sync-tmux uses `SYNC`.
 The dialog is parented to the main window (`Dialog.initOwner`, `MainWindow.dialogOwner`): an ownerless JavaFX `Dialog` is application-modal — it grays the whole UI — but is its own top-level window, so with the main window pinned to every virtual desktop (`showOnAllDesktops`) the orphan opened on the primary desktop while the user was on another, leaving the app apparently frozen with no dialog in sight. The raw-fallback editor (`editSettingsRaw`) is parented the same way.
-The form is **generated from `SettingsCatalog`** (MADR 0015) — one control per known `settings.yaml` option (label, help, type), a tab per option group — by an own small renderer, not a third-party form framework (FormsFX was tried and dropped, MADR 0015): a `TextField` for the tasks directory, WebSocket port, and WebSocket token; `CheckBox`es for `hints`, `claudeAuto`, and `showOnAllDesktops`; a `ComboBox` for an `ENUM` option's fixed `choices` (the `theme`, `dsn~theme-select~9`); the `HostTable` for `hosts` (an editable ExtendedTable, `dsn~host-table~1`, MADR 0038 — the former `remotes`/switched-off-hosts text lists and the global RefactoringMiner field); and a purpose-built `TagListEditor` for the tag palette — a row per tag pairing a name `TextField` with a `ColorPicker`, plus "Add tag" and a per-row remove (a tag is always a name + color). Each row places the label on its own line above a full-width control (a checkbox sits at the right edge instead of stretching) and highlights on hover; the option's help is the row tooltip. The **raw `settings.yaml` text is the data source of truth**: the dialog reads it via `Main.readSettingsFile`, and the form never re-dumps the whole file. On Save (and when toggling to raw), only the keys whose values changed are patched back into the raw text by `YamlPatch.set` (which replaces a single top-level key's block in place, leaving comments, key order, and keys the app does not know about untouched); a cleared tasks directory or a non-numeric port blocks with an alert.
+The form is **generated from `SettingsCatalog`** (MADR 0015) — one control per known `settings.yaml` option (label, help, type), a tab per option group — by an own small renderer, not a third-party form framework (FormsFX was tried and dropped, MADR 0015): a `TextField` for the tasks directory, WebSocket port, and WebSocket token (a `DIRECTORY` or `FILE` option — the tasks directory, the todo.txt file — has a browse button beside it that opens the system chooser where the field points); `CheckBox`es for `hints`, `claudeAuto`, and `showOnAllDesktops`; a `ComboBox` for an `ENUM` option's fixed `choices` (the `theme`, `dsn~theme-select~9`); the `HostTable` for `hosts` (an editable ExtendedTable, `dsn~host-table~1`, MADR 0038 — the former `remotes`/switched-off-hosts text lists and the global RefactoringMiner field); and a purpose-built `TagListEditor` for the tag palette — a row per tag pairing a name `TextField` with a `ColorPicker`, plus "Add tag" and a per-row remove (a tag is always a name + color). Each row places the label on its own line above a full-width control (a checkbox sits at the right edge instead of stretching) and highlights on hover; the option's help is the row tooltip. The **raw `settings.yaml` text is the data source of truth**: the dialog reads it via `Main.readSettingsFile`, and the form never re-dumps the whole file. On Save (and when toggling to raw), only the keys whose values changed are patched back into the raw text by `YamlPatch.set` (which replaces a single top-level key's block in place, leaving comments, key order, and keys the app does not know about untouched); a cleared tasks directory or a non-numeric port blocks with an alert.
 A **View raw** button (a `LEFT` dialog button) shows that same canonical text in a monospace `TextArea` and back (**Form view**); switching to raw patches the changed keys in first, and switching back reparses the text (`AppSettings.parse` — malformed text keeps raw view with an alert) and rebuilds the form.
 Save writes the canonical text via `Main.writeSettingsFile` (error surfaced as an alert without dismissing the dialog); the tag palette refreshes live (`refreshTagPalette`), other settings need a restart, which the header notes.
 When the file on disk is too malformed to parse (`AppSettings.parse` throws) the dialog opens straight in a raw-only fallback editor on the offending text.
@@ -2717,7 +2764,7 @@ A tab can be dragged into another pane's tabs or split beside it; a dock that lo
 Closing a tab — from its context menu — hides its pane, and the panes menu in the title bar shows it again, in its last dock if that still exists.
 The dock tabs show no ×: one stray click beside a tab title closed a pane, so `main.css` hides the close button under the style class every dock carries (`ShellFxHost.DOCK_STYLE`, added to the docks ShellFX creates on a drop by `tidyDocks`) — hidden rather than `Tab.setClosable(false)`, which the context menu's close entries depend on.
 Every pane's own toolbar — the task list's, the Notes and Configuration headers, the Terminal pane's band, the Queue's top bar — has the task toolbar's height and background: `.list-toolbar` and `.panel-header` share one fixed height and one two-layer paint in `main.css`.
-The Terminal pane has no title line of its own: `TerminalPane` builds its band around the mirrored pane's title (right-click anywhere on the band for *Select the mirrored task*, `dsn~terminal-mirrored-task~1`), and `MainWindow` adds the Claude and IntelliJ buttons at its right end (`addToolbarControls`) and the PR rows below it (`setSubHeader`) (`~1`→`~2`).
+The Terminal pane has no title line of its own: `TerminalPane` builds its band around the mirrored pane's title (right-click anywhere on the band for *Select the mirrored task*, `dsn~terminal-mirrored-task~2`), and `MainWindow` adds the Claude and IntelliJ buttons at its right end (`addToolbarControls`) and the PR rows below it (`setSubHeader`) (`~1`→`~2`).
 The window's title bar holds the app-wide controls (energy saver, browser status, sync groups, update, settings) and the panes menu, right-aligned before the window buttons, and the window title at its left; the task list toolbar keeps what acts on the list, and the status bar sits below the docks.
 The title bar is ShellFX's own — a JavaFX `HeaderBar` on an `EXTENDED` stage, with ShellFX's minimize, maximize and close buttons instead of the OS frame's — so the six icons no longer cost a toolbar row of their own (`~2`→`~3`: the window had the OS frame and a main toolbar below it).
 Its close button sends a close request like the OS frame's did, so the confirmation of `dsn~owned-session-close-confirm~1` still comes first.
@@ -2754,6 +2801,7 @@ Every stage the app opens — the main window, the "What's new" window, the sync
 A `Stage` does not inherit its owner's icons, so each one sets them itself; a stage without them showed the toolkit's default Duke in the taskbar (2026-10-25).
 The main window is an `EXTENDED` stage whose title bar the app draws itself (`dsn~shell-layout~3`), so the OS draws no icon there: the title bar shows the mark at 16 px left of the title.
 `AppIcon` loads the extension's `icon-128.png`, which `processResources` copies into the app jar — one raster for the whole product, and no second drawing to keep in sync.
+The `just` recipes' "What's new" gate is a program of its own ([changelog-news](https://github.com/koppor/changelog-news)) and gets the same file through `--icon`.
 Loading rather than drawing is what makes the window icon appear at all: `WindowStage.findBestImage` accepts only byte-based pixels (`BYTE_RGB`, `BYTE_BGRA_PRE`, `BYTE_GRAY`) and silently ignores the rest, so the `INT_ARGB_PRE` image a canvas snapshot produces was dropped and the window kept the toolkit's default icon — twice (2026-09-09, 2026-09-12).
 One mark for the app and its extension is what makes it recognizable as the same tool as the browser toolbar button.
 
@@ -2806,6 +2854,7 @@ Every place that has to reveal a task row — the pane-click re-selection (`dsn~
 It reads the list's `VirtualFlow` and does nothing when the row lies strictly between the first and the last visible cell: those two are the ones the viewport may clip, and the topmost one also sits under the pinned section header (`dsn~sticky-group-header~1`), so only the rows in between are genuinely on screen.
 Clicking into an editor or queue input therefore leaves the list exactly where it was, rather than jerking the already-visible row to an edge.
 A row that does have to be revealed is scrolled so it lands about a third of a viewport down (`scrollToTop(index - visibleRows / 3)`) — clear of the pinned header, and with rows above and below it, so the user can scroll in both directions from where they landed instead of being parked against an edge.
+Near the list's end that position can lie beyond the end, which is cut to the end: left to the flow's next layout, the correction by estimated row heights stopped a row short of the last one.
 Before the first layout there is no flow (or no cells) to measure, and the plain `ListView.scrollTo` is used.
 Right after a rebuild (a desktop switch replaces every row, `dsn~desktop-last-task-selection~6`) the flow still holds the previous rows' cells, whose indices say nothing about the new rows: the list is laid out first, and a flow still out of step with the items falls back to `ListView.scrollTo` too.
 
@@ -2896,14 +2945,14 @@ Needs: impl
 `dsn~task-list-toolbar~3`
 
 `MainWindow.toolBar` builds a `ToolBar` placed at the top of the left `VBox`, above the find bar and the list (it was previously the whole window's top bar) — so every list-wide action sits over the list it acts on.
-The controls, left to right: the back/forward history `Button`s (`ARROW_LEFT`/`ARROW_RIGHT`, `dsn~task-history-navigation~3`); an add `MenuButton` (`PLUS`) whose items open `Add task…`/`Add category…` (the setup wizard, `dsn~category-create-ui~3`); the filter `MenuButton` (`FILTER_VARIANT`) holding the three narrowing filters as `CheckMenuItem`s (`dsn~awaits-input-filter~1`, `dsn~active-desktop-filter~6`, `dsn~running-tasks-filter~2`) plus, after a separator, the tag filter as a `Tags` submenu (`Menu`, `dsn~task-tag-filter~2`) and the `Hosts` submenu that switches hosts on and off (`dsn~host-on-off~2`); the sort `MenuButton` (`SORT_VARIANT`, `dsn~task-sort-modes~2`); the group `MenuButton` (`FORMAT_LIST_GROUP`, one `CheckMenuItem` per grouping, `dsn~task-label-grouping~3`, `dsn~pr-status-grouping~1`, `dsn~activity-grouping~1`, `dsn~nested-grouping~2`); the energy-saver `ToggleButton` (`LEAF`, `dsn~energy-saver~1`); the restart-to-update `Button` (`UPDATE`, always shown, blue once an update exists, with a badge counting the pending changes, its tooltip listing the pending news of `dsn~whats-new-upstream~8`, `dsn~restart-to-update~13`); a "more" `MenuButton` (`DOTS_VERTICAL`) whose items — each a `CustomMenuItem` label carrying a tooltip that explains the action, since a plain `MenuItem` takes none — are open-tasks-directory, sync-tmux-windows (`dsn~tmux-sync~7`), restart-running-tasks (`dsn~tmux-restart-running~1`), and refresh-now (`dsn~energy-saver~1`); and the settings gear (`COG`, `settingsButton`, `dsn~settings-editor~5`) at the right end.
+The controls, left to right: the back/forward history `Button`s (`ARROW_LEFT`/`ARROW_RIGHT`, `dsn~task-history-navigation~3`); the `Add task…` `Button` (`PLUS`, `dsn~task-create-ui~15`) and the `Add category…` `Button` (`FOLDER_PLUS`, the setup wizard, `dsn~category-create-ui~3`), two buttons rather than one menu so adding a task takes a single click; the filter `MenuButton` (`FILTER_VARIANT`) holding the three narrowing filters as `CheckMenuItem`s (`dsn~awaits-input-filter~1`, `dsn~active-desktop-filter~6`, `dsn~running-tasks-filter~2`) plus, after a separator, the tag filter as a `Tags` submenu (`Menu`, `dsn~task-tag-filter~2`) and the `Hosts` submenu that switches hosts on and off (`dsn~host-on-off~2`); the sort `MenuButton` (`SORT_VARIANT`, `dsn~task-sort-modes~2`); the group `MenuButton` (`FORMAT_LIST_GROUP`, one `CheckMenuItem` per grouping, `dsn~task-label-grouping~3`, `dsn~pr-status-grouping~1`, `dsn~activity-grouping~1`, `dsn~nested-grouping~2`); the energy-saver `ToggleButton` (`LEAF`, `dsn~energy-saver~1`); the restart-to-update `Button` (`UPDATE`, always shown, blue once an update exists, with a badge counting the pending changes, its tooltip listing the pending news of `dsn~whats-new-upstream~8`, `dsn~restart-to-update~13`); a "more" `MenuButton` (`DOTS_VERTICAL`) whose items — each a `CustomMenuItem` label carrying a tooltip that explains the action, since a plain `MenuItem` takes none — are open-tasks-directory, sync-tmux-windows (`dsn~tmux-sync~8`), restart-running-tasks (`dsn~tmux-restart-running~1`), and refresh-now (`dsn~energy-saver~1`); and the settings gear (`COG`, `settingsButton`, `dsn~settings-editor~5`) at the right end.
 The four occasional actions used to be icon buttons of their own; with a fifteenth control on the way the bar outgrew the narrow list pane, so they share one menu (a ribbon library was considered and dropped: unmaintained since 2018, and a tabbed band costs more list height than it saves width).
 Every control is icon-only via the shared `iconButton`/`iconMenuButton`/`iconToggle` helpers (`SvgNode`, MADR 0010 — `Styles.SMALL`/`BUTTON_ICON`/`FLAT`, muted fill, a tooltip naming it), so the whole bar stays narrow over a list that can be squeezed to `minWidth`.
 The filter button's text badges the count of active narrowing dimensions — each of the three toggles plus a non-empty tag selection — blank when none, since an icon alone cannot show that a filter is on.
 The single-shot items (restart, sync) disable themselves for their ssh round-trip and re-enable on completion per the async single-shot convention; the icon carries no progress text, so the disable is the only in-flight cue.
 The toolbar (`.list-toolbar`) shares one font-relative fixed height with every pane toolbar (`.panel-header`) in `main.css`, so all of them line up in height and paint alike (`dsn~shell-layout~3`); the ⋮ menu sits at its right end, pushed there by a growing spacer (`~2`→`~3`). All three control types share one `main.css` block (font-relative `em` padding, flat/transparent background with a subtle hover) so a `Button`, `ToggleButton`, and `MenuButton` in the bar look and size identically — AtlantaFX otherwise pads them differently in a toolbar and, lacking a `.toggle-button.flat` rule, gives the toggle a filled background with an accent hover border. Each icon `MenuButton`'s child `.label` padding is zeroed and its drop-down arrow region collapsed so it is no wider than the plain icon buttons (the menu still opens on a click of the glyph).
 `main.css` also reserves the check-mark column of every `CheckMenuItem`/`RadioMenuItem` unconditionally (a fixed `.check`/`.radio` size, invisible while unticked): AtlantaFX sizes the mark only under `:checked`, so ticking an item widened just that row's left column while JavaFX kept the label offset it had computed when the popup was laid out — the ticked (or just-unticked) item's label then sat indented against its neighbours until the menu was rebuilt.
-UI wiring, not separately unit-tested (house convention); the add menu carries id `add-menu` so the TestFX add-task tests can reach its item, and `FilterMenuAlignmentUiTest` pins the label column against a check toggle.
+UI wiring, not separately unit-tested (house convention); the plus button carries id `add-task` so the TestFX add-task tests can reach it, and `FilterMenuAlignmentUiTest` pins the label column against a check toggle.
 
 Tags: windows, linux
 
@@ -3147,7 +3196,7 @@ A visit replaced within `TRANSIENT_VISIT_NANOS` (1 s) of being appended is no vi
 A desktop switch re-selects that desktop's last task (`dsn~desktop-last-task-selection~6`) and the browser window it activates reports its tab a moment later (`dsn~browser-tab-selects-task~8`); Back then landed on the task that had only flashed, not on the one worked on before (field report 2026-09-13).
 Only an append stamps the time and `navigateHistory` clears it, so the replaced entry is always the newest one and a step taken with the arrows is never overwritten.
 
-The two icon buttons (`ARROW_LEFT`, `ARROW_RIGHT`) sit at the **left** end of the list toolbar (`dsn~task-list-toolbar~3`), before the add menu, where a browser puts them.
+The two icon buttons (`ARROW_LEFT`, `ARROW_RIGHT`) sit at the **left** end of the list toolbar (`dsn~task-list-toolbar~3`), before the add buttons, where a browser puts them.
 `Alt+Left` / `Alt+Right` are registered as a capture-phase scene filter next to the `Ctrl+F` one, for the same reason (`dsn~task-find~9`): as accelerators the terminal pane's key forwarding (`dsn~terminal-pane~14`) would send them on as an escape sequence first.
 Neither chord is claimed by tmux, bash/readline or a Linux desktop by default, so the app taking them window-wide costs nothing elsewhere.
 
@@ -3555,6 +3604,23 @@ Covers:
 
 Needs: impl, utest
 
+### A queued message becomes a task of its own
+`dsn~message-queue-spawn~1`
+
+Every queued message carries a third button in its right-hand column, **below the read tick** and, like 🗑, shown while the card is hovered: *Start a new task with this message, in this task's working directory*.
+It is for the follow-up that turns out to be a side quest: it needs the files, not the conversation, and should not wait for the running turn.
+A click takes the message out of the queue (`QueuePane.spawnButton`) and hands it to `MainWindow.spawnTask`, which creates a task as *Add task* would with that description: same category, same session host (the source's `remote`, else the category's), same agent, and the directory the source works in — its `claude.workspace`, else its `claude.cwd`, else its first directory.
+A remote source yields a live task there, a local one a local session; neither gets the category's worktree bootstrap, since the directory is what was asked for.
+A source without any directory falls back to the category's, bootstrap included, and one without a directory anywhere yields a plain task.
+Unlike a fork (`dsn~task-fork~1`), the new session starts empty.
+
+Tags: windows, linux
+
+Covers:
+- req~message-queue~2
+
+Needs: impl, utest
+
 ### Marking a queued message read
 `dsn~message-queue-read-mark~1`
 
@@ -3672,7 +3738,7 @@ Needs: impl, utest
 ### Energy saver
 `dsn~energy-saver~1`
 
-`EnergySaver` is a process-wide gate (a static flag — the app has one window and one set of pollers; threading a flag through six poller constructors buys nothing) that every poller consults before its periodic tick: `TmuxStatusPoller`, `TmuxPrPoller`, `TmuxTitlePoller`, `PrStatePoller`, `QodoReviewPoller` and `RefactoringMinerPoller` each schedule a `tick()` that calls their `poll()` only while the gate is open, and `Main`'s periodic reconcile (`dsn~tmux-sync~7`) and active-desktop read (`dsn~active-desktop-filter~6`) skip their tick the same way.
+`EnergySaver` is a process-wide gate (a static flag — the app has one window and one set of pollers; threading a flag through six poller constructors buys nothing) that every poller consults before its periodic tick: `TmuxStatusPoller`, `TmuxPrPoller`, `TmuxTitlePoller`, `PrStatePoller`, `QodoReviewPoller` and `RefactoringMinerPoller` each schedule a `tick()` that calls their `poll()` only while the gate is open, and `Main`'s periodic reconcile (`dsn~tmux-sync~8`) and active-desktop read (`dsn~active-desktop-filter~6`) skip their tick the same way.
 The gate stops the *scheduled* work only: every poller keeps a `pollNow()` that runs one poll on its own thread past the gate, so an explicitly requested refresh always works.
 The embedded terminal is untouched — it is a live pty stream, not a poll, and the whole point is to keep working in the selected task's session.
 `Main` installs two refresh actions on the gate: the cheap one (the status poll alone) for a task change, and one that calls `pollNow()` on every poller for the manual refresh.
@@ -3709,7 +3775,7 @@ Needs: impl, utest
 
 Every periodic job in the app is scheduled with `scheduleWithFixedDelay`, never `scheduleAtFixedRate`.
 A fixed rate keeps a schedule: a run that could not happen is still owed, so `ScheduledThreadPoolExecutor` runs the whole backlog back to back as fast as the pool allows once the machine wakes.
-That is not a theoretical difference here — a laptop asleep from 03:35 to 08:36 (field report 2026-09-12) left the periodic reconcile (`dsn~tmux-sync~7`) owing 300 ticks, and each reconcile costs one `list-windows` plus one `capture-pane` per window over the six global ssh slots of `dsn~ssh-command-runner~8`.
+That is not a theoretical difference here — a laptop asleep from 03:35 to 08:36 (field report 2026-09-12) left the periodic reconcile (`dsn~tmux-sync~8`) owing 300 ticks, and each reconcile costs one `list-windows` plus one `capture-pane` per window over the six global ssh slots of `dsn~ssh-command-runner~8`.
 The app spent the next eleven minutes after wake running ~9 `ssh` processes a second, draining a backlog of work whose answers were all superseded by the next item in the same backlog.
 Everything else needing ssh queued behind it: the terminal mirror's attach for the task the user selected waited seventeen seconds for a slot and read "Connecting to koppor@devbox old-group …" the whole time, which is indistinguishable from a hung remote.
 A fixed delay measures from the *end* of the previous run, so a machine that was away simply resumes: one tick, then the interval.
@@ -3739,6 +3805,7 @@ A toggle is press-shaped anyway — it has no drag-off-to-cancel semantics to pr
 The same exposure applies to every control built into a row graphic, and to the cell itself: `ListView.refresh()` recreates the cells on the next pulse, not just their graphics.
 Pressing the header of *another* category selects it, `MainWindow.markCurrentGroup` refreshes the list, and the cell under the press is discarded before the release; the click then goes to the list, the release to the discarded cell, and the config never opened (field report 2026-11-15: "I am clicking through 1, 2, 3 but the right side does not update").
 So the header opens its config on press as well (`TaskListCell`'s cell-level `onMousePressed`, which runs after the list's own press handling, while the cell still holds the header); `CategoryHeaderClickUiTest` reproduces it by selecting the row between a held press and its release, since the headless platform's popup-trigger presses do not select.
+A press on one of the header's buttons is consumed by the header row, so it neither selects the header nor opens the config: both can rebuild the row before the release, and the button's click would be lost with it.
 
 Not reproducible from a UI test on a developer machine that has ContextSwitcher itself running: the app pins its window on all desktops (`dsn~window-desktop-pin~2`), the robot's clicks land on whichever window is in front, and every robot-driven UI test fails for that environmental reason rather than for a defect.
 The mechanism is read off the code and the poll cadence instead, and `MainWindow.toggleGroup` logs each toggle so a recurrence can be checked against the user's own log: a first click that reaches the handler and does nothing is a different bug from one that never arrives.
@@ -4052,7 +4119,7 @@ From the top:
 - one **group per application**, in the order and under the names of the *Switch actions* pane (`dsn~switch-action-sections~1`), then *Other windows* for the `windowTitle:` entries (`dsn~switch-by-window-title~1`): `DockThings.groups` of the task's file, or of the category's `CONTEXTSWITCHER.md` while a header is selected. A group the file does not use shows its muted name only and still takes drops.
 
 A **thing** is one list entry, one filled text field or one ticked flag (*Open in IntelliJ*); its row shows a URL's title, else the address without the scheme, and of a path the last segment, with the whole entry as tooltip.
-A click opens it alone: a browser URL through `openInBrowser` (`dsn~browser-url-links~1`), a virtual desktop by focusing it, anything else by running its one switch action, a folder narrowed to itself, as the row menu's *Switch* submenu does (`dsn~switch-submenu~1`).
+A click opens it alone: a browser URL through `openInBrowser` (`dsn~browser-url-links~1`), a virtual desktop by focusing it, an *Other windows* entry by bringing up the open window whose title contains it (`OpenWindows.raise`: the filter of `OpenWindows.list`, the topmost match, `CsMv.Front` on the window where it is, so that Windows switches to its virtual desktop; none open is named in the status bar), anything else by running its one switch action, a folder narrowed to itself, as the row menu's *Switch* submenu does (`dsn~switch-submenu~1`).
 The trash can a row shows while hovered removes the entry, empties the field or unticks the flag (`DockThings.remove`).
 Dragged onto another line of its list a line lands in front of it, dropped on the group itself at the end (`DockThings.move`); dragged out of the app it carries its address, path or text.
 
@@ -4066,6 +4133,73 @@ Tags: windows, linux
 
 Covers:
 - req~docked-window~1
+
+Needs: impl, utest
+
+### Stream Deck key of the current task
+`dsn~stream-deck-task-key~3`
+
+The Stream Deck software starts `plugin.js` of `streamdeck/com.contextswitcher.streamdeck.sdPlugin` with the port and the identifiers to register with.
+The script sends them to the extension server in one `stream-deck` message, with the `wsToken` it reads from `~/.contextswitcher/settings.yaml`; it is no `hello`, which would make the plugin the browser that tab commands go to.
+A message with a wrong token is answered by closing the connection.
+`StreamDeck` then registers with the Stream Deck software on the loopback port as that plugin, so the logic is in the application and the plugin has none.
+The plugin's connection and the one to the Stream Deck end together; the script starts over after three seconds, so either program may start first.
+
+The key *Current task* shows the title of the task in view, broken into lines, on a face in the colour of its dot as *Switch to* draws it (`dsn~stream-deck-switch-key~2`), and nothing on the plain face when none is.
+A press raises the main window with the keyboard where the user writes: in the notes editor when that had it after the queue did, else in the queue's add box — which resumes a suspended task, as a click there does (Oliver, 2026-12-11).
+The press is no input to ContextSwitcher, so Windows' foreground lock would show the window and leave the keyboard with the window in front before: `WindowsWindowMove.frontSelf` gets past it (`CsMv.FrontProcess`), for a window on the desktop in view only.
+
+Tags: windows
+
+Covers:
+- req~stream-deck~2
+
+Needs: impl, utest
+
+### Stream Deck key switching to a task or category
+`dsn~stream-deck-switch-key~2`
+
+The action *Switch to* keeps its target in the key's settings, `task:<id>` or `category:<name>` (`StreamDeckTarget`).
+Its settings page (`switch.html`, the Stream Deck's property inspector) asks the plugin for the list with `sendToPlugin`; `StreamDeck` answers with `sendToPropertyInspector`: the categories, then every task not done, under its category.
+The page shows them in a list box of twelve rows under a search field that keeps the entries holding every typed word, in the title or the category: a drop-down's list opens across the whole screen in the Stream Deck software (Oliver, 2026-12-11: "hard to find something").
+A task's title on the key and in the list leaves out the `[image: <path>]` markers of a title taken from a first prompt (`MainWindow.keyLabel`).
+`MainWindow` hands that list over at every rebuild of the rows and every change of the running statuses; the extension server passes it on only when it changed.
+The key shows the target's title, broken into lines, on a face in the colour of the task's dot (the `-cs-*` colours of `main.css`), grey for a suspended task, dark blue for a category; *Free* without a target and *Gone* for one that no longer exists, whose press only shows the Stream Deck's alert.
+A press runs the target's switch deep link (`contextswitcher://switch/<id>`, `contextswitcher://switch-category/<name>`), as a click on that link in a note does; once the switch's actions are done (within 30 s), the keyboard goes where *Current task* puts it.
+A press on the task already in view, or on the category whose header is selected, switches nothing again and is a press of *Current task* (Oliver, 2026-12-11: a second press opened a second Windows Terminal tab).
+
+Tags: windows
+
+Covers:
+- req~stream-deck~2
+
+Needs: impl, utest
+
+### Putting a task or category on the Stream Deck
+`dsn~stream-deck-slots~1`
+
+The Stream Deck's interface lets a plugin change the keys it has, not lay out new ones; so a free *Switch to* key is a slot, and the task list fills it.
+The context menu of a task row and of a category header has *Put on the Stream Deck* while a Stream Deck is connected, and *Take off the Stream Deck* instead while a *Switch to* key on view goes there.
+*Put* gives the target to the first free *Switch to* key on view, in reading order (device, row, column of the key's `coordinates`), and stores it in that key's settings (`setSettings`), as a pick on the key's page would; with none free, the status bar says to drag one there.
+*Take off* frees every such key.
+Keys on a page not in view are not known to the plugin and are left alone.
+
+Tags: windows
+
+Covers:
+- req~stream-deck~2
+
+Needs: impl, utest
+
+### Stream Deck key for the notes
+`dsn~stream-deck-notes-key~1`
+
+The action *Notes* raises the main window as *Current task* does (`dsn~stream-deck-task-key~3`), but always with the Notes tab in front and the keyboard in the notes editor.
+
+Tags: windows
+
+Covers:
+- req~stream-deck~2
 
 Needs: impl, utest
 
@@ -4093,10 +4227,13 @@ Needs: impl, utest
 
 Below a divider the docked window lists, scrollable, what is open and belongs to no task.
 Browser tabs come from the extension's tab list (`BrowserTabs.list`), under *Browser* and the title of their browser window: `DockThings.unassignedTabs` keeps the `http(s)` and `file` pages no task matches by `Task.tabUrlMatch`, the rule a loaded page selects its task by (`dsn~browser-tab-selects-task~8`).
-A click on a tab's row brings that tab up.
+A click on a tab's row brings that tab up, one on a window's row that window, as a click on an *Other windows* entry does.
 The other windows come from `OpenWindows.list`, one `powershell` round with `EnumWindows` and the window filter of `dsn~environment-profile-gather-windows~4` — visible, titled top-level windows, minimized ones and those on other virtual desktops included, without tool windows, owned dialogs, the shell's and the app's own — grouped under their process name.
 `DockThings.unassignedWindows` drops those whose title contains a `windowTitle:` entry of any task or category, compared as the switch-by-window hotkey does (`dsn~switch-by-window-title~1`); while the extension answers, the browsers' own windows are left out, their tabs standing for them.
 Off Windows the list holds tabs only.
+
+A filter field (`dock-loose-filter`) right below the list's title narrows it as one types: a row stays when every word of the text, case ignored, is part of its title, its address, or the name of its browser window or application (`DockThings.matches`); a caption left without a row goes too, and Escape empties the field.
+The filter applies to each new read of the list as well.
 
 A row dragged onto the upper half files it under the task in view: a tab as a `url — title` entry of *Browser URLs*, a window as its title in *Other windows* — after which it leaves the list.
 The list is read when the window opens, by its refresh button (disabled for the round-trip), after a drop, and when the mouse enters the window more than ten seconds after the last read.
