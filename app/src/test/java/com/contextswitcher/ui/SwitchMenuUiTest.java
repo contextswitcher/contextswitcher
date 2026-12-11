@@ -47,6 +47,16 @@ class SwitchMenuUiTest {
         assertEquals(Set.of("directory"), only.getFirst());
     }
 
+    // [utest->dsn~play-tooltip-actions~1]
+    @Test
+    void summaryCountsBrowserUrlsAndDirectories() {
+        Task task = new Task("t", "T", TaskStatus.ACTIVE, null, null, null, null, null, null, null,
+                List.of("C:\\a", "C:\\b"), List.of(), List.of("https://stored"), null, null, "", false);
+        assertEquals("\n• tmux window\n• 2 Directories\n• 1 Browser URLs",
+                SwitchMenu.summary(new SwitchMenu.Targets(task, List.of("browser", "directory", "tmux"))));
+        assertEquals("\n(nothing configured)", SwitchMenu.summary(new SwitchMenu.Targets(task, List.of())));
+    }
+
     private static MenuItem item(Menu menu, String text) {
         return menu.getItems().stream().filter(i -> text.equals(i.getText())).findFirst().orElseThrow();
     }

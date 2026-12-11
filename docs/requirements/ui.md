@@ -1748,6 +1748,19 @@ Covers:
 
 Needs: impl, utest
 
+### Play tooltip lists the switch's actions
+`dsn~play-tooltip-actions~1`
+
+The play button's tooltip names, below its "Resume and switch" (or "No session running — switch and start it") line, every action the switch will run, one per line in the row menu's `Switch` order (`dsn~switch-submenu~1`) and with the same labels, counted where an action opens several things: "3 Browser URLs" (configured URLs plus stored tabs), "2 Directories".
+It reads the task with its category's defaults when the tooltip shows, so an edit since the row was built is reflected; a task with nothing configured says so.
+
+Tags: windows, linux
+
+Covers:
+- req~task-list-window~1
+
+Needs: impl, utest
+
 ### Hover header actions
 `dsn~category-header-hover-actions~1`
 

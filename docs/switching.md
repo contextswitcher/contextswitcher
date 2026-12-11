@@ -1,5 +1,6 @@
 # Switching
 
+Hovering the play icon lists the actions a switch runs, with counts such as *3 Browser URLs*.
 Switching (play icon on row hover, double-click, or `contextswitcher://switch/<id>`) runs every configured action at once and shows one status chip per action, failure detail included ([`docs/requirements/switching.md`](requirements/switching.md)):
 
 * **tmux** — focuses the task's window on its remote; if the window is gone (the host rebooted), it is recreated in the recorded working directory and `claude --resume <sessionId>` is issued.

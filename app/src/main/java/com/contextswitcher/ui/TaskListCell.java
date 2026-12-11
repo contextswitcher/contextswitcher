@@ -1700,6 +1700,14 @@ public class TaskListCell extends ListCell<Object> {
         Button toggle = iconButton(active ? MDIInterface.PAUSE : MDIInterface.PLAY,
                 active ? "Suspend…" : task.status() == TaskStatus.ACTIVE
                         ? "No session running — switch and start it" : "Resume and switch");
+        if (!active) {
+            // Lists what the switch will do, read when shown: the task file
+            // (or its category's defaults) may have changed since the row
+            // was built. [impl->dsn~play-tooltip-actions~1]
+            Tooltip tip = toggle.getTooltip();
+            String head = tip.getText();
+            tip.setOnShowing(event -> tip.setText(head + ":" + SwitchMenu.summary(switchTargets.apply(task))));
+        }
         toggle.setId("task-toggle-button");
         toggle.getGraphic().getStyleClass().add("task-toggle-glyph");
         toggle.setOnAction(event -> {
@@ -1784,7 +1792,7 @@ public class TaskListCell extends ListCell<Object> {
         button.setMinWidth(Button.USE_PREF_SIZE);
         button.setFocusTraversable(false);
         button.setOnMouseClicked(javafx.event.Event::consume);
-        Tooltip.install(button, new Tooltip(tooltip));
+        button.setTooltip(new Tooltip(tooltip));
         return button;
     }
 

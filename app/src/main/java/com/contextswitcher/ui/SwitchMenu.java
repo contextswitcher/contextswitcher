@@ -40,6 +40,27 @@ public final class SwitchMenu {
     private SwitchMenu() {
     }
 
+    /// One line per action a switch would run, in menu order, counted where it
+    /// opens several things ("3 Browser URLs") — the play button's tooltip.
+    // [impl->dsn~play-tooltip-actions~1]
+    static String summary(Targets targets) {
+        Task task = targets.task();
+        StringBuilder lines = new StringBuilder();
+        LABELS.forEach((action, label) -> {
+            if (!targets.configured().contains(action)) {
+                return;
+            }
+            int count = switch (action) {
+                case "directory" -> task.folders().size();
+                case "browser" -> (task.browser() == null ? 0 : task.browser().entries().size())
+                        + task.storedTabs().size();
+                default -> 0;
+            };
+            lines.append("\n• ").append(count > 0 ? count + " " : "").append(label);
+        });
+        return lines.isEmpty() ? "\n(nothing configured)" : lines.toString();
+    }
+
     /// Replaces `menu`'s items: `All actions` runs `all`; every other item
     /// hands a (possibly narrowed) task and the one action name to `run`.
     static void fill(Menu menu, Targets targets, Runnable all, BiConsumer<Task, Set<String>> run) {

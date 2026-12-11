@@ -16,6 +16,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 - A bar above the task list tells when Claude reports no status on a host because the status hooks are missing there; its *Set up…* opens the setup wizard for that host.
 - The browser extension's popup creates a task for a page no task lists: in the category of the page's repository or organization (`repo:` and the new `matchUrls:` of a category), else in a new category for the repository's owner, placed in ghq's directory of that owner, else in a category `misc`. The button names the category. A repository outside its own category is cloned with `ghq`. Update the browser extension to 0.9.7 for it.
 - A queued message has a button that starts a new task with it, in the working directory of the task it was queued for.
+- Hovering a task's play button lists what the switch will do, such as *3 Browser URLs* or *tmux window*.
 - The *Conversation* lane has *Jump to previous* and *Jump to next* buttons, which go from one message of yours to the other; ↑ and ↓ beside your bubbles do the same.
 
 ### Changed
