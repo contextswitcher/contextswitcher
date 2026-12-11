@@ -432,6 +432,15 @@ final class ConversationPane {
         flow.scrollToTop(index);
         flow.layout();
         flow.scrollPixels(-y);
+        // JavaFX 27 lays the cells out a few pixels off what was scrolled: measure and correct.
+        for (int i = 0; i < 4; i++) {
+            flow.layout();
+            IndexedCell<?> cell = flow.getFirstVisibleCell();
+            if (cell == null || cell.getIndex() != index || Math.abs(cell.getLayoutY() - y) < 1) {
+                break;
+            }
+            flow.scrollPixels(cell.getLayoutY() - y);
+        }
     }
 
     /// Whether the end of the last message is in view.

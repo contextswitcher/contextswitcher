@@ -1,3 +1,6 @@
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.gradle.nativeplatform.MachineArchitecture
 import org.gradle.nativeplatform.OperatingSystemFamily
@@ -41,7 +44,7 @@ repositories {
 // picks the right classified jar. The incubator modules (RichTextArea) have no
 // support in org.openjfx.javafxplugin, hence this route.
 // javafx-swing: pulled in by shellfx-core.
-val jfxVersion = "26.0.2"
+val jfxVersion = "27.0.1"
 val jfxModules = listOf("javafx-base", "javafx-controls", "javafx-graphics", "javafx-swing",
         "jfx-incubator-input", "jfx-incubator-richtext")
 jfxModules.forEach { jfxModule ->
@@ -78,14 +81,71 @@ configurations.configureEach {
             attribute(MachineArchitecture.ARCHITECTURE_ATTRIBUTE, objects.named(hostArch))
         }
         // The pinned ShellFX builds take their JavaFX version from a parent
-        // POM that is still a floating snapshot: it moved to 27, which no
-        // longer compiles, and only Gradle's cache hid that.
+        // POM that is still a floating snapshot: without this, a build gets
+        // whatever version that names when Gradle's cache is empty.
         resolutionStrategy.eachDependency {
             if (requested.group == "org.openjfx" && requested.name in jfxModules) {
                 useVersion(jfxVersion)
             }
         }
     }
+}
+
+// The pinned ShellFX is built against JavaFX 26, whose preview method
+// HeaderBar.setPrefButtonHeight JavaFX 27 renamed to setSystemButtonHeight: its
+// window would fail with a NoSuchMethodError. That rename is all ShellFX itself
+// changed for JavaFX 27, but in builds after its move to MVVM, which
+// ShellFxHost and DockLanes are not written for. So the name is changed in the
+// jar's one class calling it. Drop this with the next ShellFX bump.
+@CacheableTransform
+abstract class ShellFxForJavaFx27 : TransformAction<TransformParameters.None> {
+
+    @get:InputArtifact
+    @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val input: Provider<FileSystemLocation>
+
+    override fun transform(outputs: TransformOutputs) {
+        val jar = input.get().asFile
+        if (!jar.name.startsWith("shellfx-core-")) {
+            outputs.file(input)
+            return
+        }
+        var patched = 0
+        ZipFile(jar).use { zip ->
+            ZipOutputStream(outputs.file(jar.name).outputStream()).use { out ->
+                for (entry in zip.entries()) {
+                    var bytes = zip.getInputStream(entry).readBytes()
+                    if (entry.name == "com/techsenger/shellfx/core/window/AbstractWindowFxView.class") {
+                        // ISO 8859-1 maps bytes to chars one to one; a name in
+                        // the constant pool is a 1, its length in two bytes, its text.
+                        val text = String(bytes, Charsets.ISO_8859_1)
+                        bytes = text.replace(utf8("setPrefButtonHeight"), utf8("setSystemButtonHeight"))
+                            .toByteArray(Charsets.ISO_8859_1)
+                        patched += text.split(utf8("setPrefButtonHeight")).size - 1
+                    }
+                    out.putNextEntry(ZipEntry(entry.name))
+                    out.write(bytes)
+                    out.closeEntry()
+                }
+            }
+        }
+        check(patched == 1) { "${jar.name}: setPrefButtonHeight found $patched times, not once; is this transform still needed?" }
+    }
+
+    private fun utf8(name: String) = "\u0001\u0000" + name.length.toChar() + name
+}
+
+val forJavaFx27 = Attribute.of("com.contextswitcher.shellfx-for-javafx-27", Boolean::class.javaObjectType)
+dependencies {
+    attributesSchema { attribute(forJavaFx27) }
+    artifactTypes.named("jar") { attributes.attribute(forJavaFx27, false) }
+    registerTransform(ShellFxForJavaFx27::class) {
+        from.attribute(forJavaFx27, false).attribute(ArtifactTypeDefinition.ARTIFACT_TYPE_ATTRIBUTE, "jar")
+        to.attribute(forJavaFx27, true).attribute(ArtifactTypeDefinition.ARTIFACT_TYPE_ATTRIBUTE, "jar")
+    }
+}
+listOf("compileClasspath", "runtimeClasspath", "testCompileClasspath", "testRuntimeClasspath").forEach {
+    configurations.named(it) { attributes.attribute(forJavaFx27, true) }
 }
 
 dependencies {

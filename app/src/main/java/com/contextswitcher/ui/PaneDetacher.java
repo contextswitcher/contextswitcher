@@ -118,7 +118,7 @@ final class PaneDetacher {
         // JavaFX's own header buttons ignore the app theme (neither CSS nor the
         // scene's colour scheme gave them matching colours): hidden, and drawn
         // as ShellFX draws the buttons of its own windows instead.
-        HeaderBar.setPrefButtonHeight(stage, 0);
+        HeaderBar.setSystemButtonHeight(stage, 0);
         Function<FontIconView, Button> windowButton = icon -> {
             Button button = new Button(null, icon);
             button.getStyleClass().addAll(Styles.FLAT, StyleClasses.SQUARE, StyleClasses.SIZE_S);
