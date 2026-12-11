@@ -4124,7 +4124,7 @@ Covers:
 Needs: impl, utest
 
 ### Stream Deck key of the current task
-`dsn~stream-deck-task-key~2`
+`dsn~stream-deck-task-key~3`
 
 The Stream Deck software starts `plugin.js` of `streamdeck/com.contextswitcher.streamdeck.sdPlugin` with the port and the identifiers to register with.
 The script sends them to the extension server in one `stream-deck` message, with the `wsToken` it reads from `~/.contextswitcher/settings.yaml`; it is no `hello`, which would make the plugin the browser that tab commands go to.
@@ -4132,7 +4132,7 @@ A message with a wrong token is answered by closing the connection.
 `StreamDeck` then registers with the Stream Deck software on the loopback port as that plugin, so the logic is in the application and the plugin has none.
 The plugin's connection and the one to the Stream Deck end together; the script starts over after three seconds, so either program may start first.
 
-The key *Current task* shows the title of the task in view, broken into lines, and nothing when none is.
+The key *Current task* shows the title of the task in view, broken into lines, on a face in the colour of its dot as *Switch to* draws it (`dsn~stream-deck-switch-key~2`), and nothing on the plain face when none is.
 A press raises the main window with the keyboard where the user writes: in the notes editor when that had it after the queue did, else in the queue's add box — which resumes a suspended task, as a click there does (Oliver, 2026-12-11).
 The press is no input to ContextSwitcher, so Windows' foreground lock would show the window and leave the keyboard with the window in front before: `WindowsWindowMove.frontSelf` gets past it (`CsMv.FrontProcess`), for a window on the desktop in view only.
 
@@ -4144,13 +4144,14 @@ Covers:
 Needs: impl, utest
 
 ### Stream Deck key switching to a task or category
-`dsn~stream-deck-switch-key~1`
+`dsn~stream-deck-switch-key~2`
 
 The action *Switch to* keeps its target in the key's settings, `task:<id>` or `category:<name>` (`StreamDeckTarget`).
 Its settings page (`switch.html`, the Stream Deck's property inspector) asks the plugin for the list with `sendToPlugin`; `StreamDeck` answers with `sendToPropertyInspector`: the categories, then every task not done, under its category.
 `MainWindow` hands that list over at every rebuild of the rows and every change of the running statuses; the extension server passes it on only when it changed.
 The key shows the target's title, broken into lines, on a face in the colour of the task's dot (the `-cs-*` colours of `main.css`), grey for a suspended task, dark blue for a category; *Pick in settings* without a target and *Gone* for one that no longer exists, whose press only shows the Stream Deck's alert.
-A press runs the target's switch deep link (`contextswitcher://switch/<id>`, `contextswitcher://switch-category/<name>`), as a click on that link in a note does.
+A press runs the target's switch deep link (`contextswitcher://switch/<id>`, `contextswitcher://switch-category/<name>`), as a click on that link in a note does; once the switch's actions are done (within 30 s), the keyboard goes where *Current task* puts it.
+A press on the task already in view, or on the category whose header is selected, switches nothing again and is a press of *Current task* (Oliver, 2026-12-11: a second press opened a second Windows Terminal tab).
 
 Tags: windows
 
@@ -4162,7 +4163,7 @@ Needs: impl, utest
 ### Stream Deck key for the notes
 `dsn~stream-deck-notes-key~1`
 
-The action *Notes* raises the main window as *Current task* does (`dsn~stream-deck-task-key~2`), but always with the Notes tab in front and the keyboard in the notes editor.
+The action *Notes* raises the main window as *Current task* does (`dsn~stream-deck-task-key~3`), but always with the Notes tab in front and the keyboard in the notes editor.
 
 Tags: windows
 

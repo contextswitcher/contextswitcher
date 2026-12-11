@@ -24,8 +24,8 @@ import org.tinylog.Logger;
 /// shows the task in view, *Switch to* a task or category picked in the key's
 /// settings, *Notes* has no face of its own. A press runs `onPress` with
 /// [#PRESS_CURRENT], [#PRESS_NOTES] or the picked target's key.
-// [impl->dsn~stream-deck-task-key~2]
-// [impl->dsn~stream-deck-switch-key~1]
+// [impl->dsn~stream-deck-task-key~3]
+// [impl->dsn~stream-deck-switch-key~2]
 // [impl->dsn~stream-deck-notes-key~1]
 final class StreamDeck extends WebSocketClient {
 
@@ -64,24 +64,27 @@ final class StreamDeck extends WebSocketClient {
 
     /// The keys on view, by the context Stream Deck names them with.
     private final Map<String, Key> keys = new ConcurrentHashMap<>();
+    private volatile String taskId;
     private volatile String title;
     private volatile List<StreamDeckTarget> targets;
 
-    StreamDeck(ExtensionProtocol.StreamDeckHello hello, String title, List<StreamDeckTarget> targets,
-            Consumer<String> onPress, Runnable onClosed) {
+    StreamDeck(ExtensionProtocol.StreamDeckHello hello, String taskId, String title,
+            List<StreamDeckTarget> targets, Consumer<String> onPress, Runnable onClosed) {
         super(URI.create("ws://127.0.0.1:" + hello.port()));
         this.hello = hello;
+        this.taskId = taskId;
         this.title = title;
         this.targets = targets;
         this.onPress = onPress;
         this.onClosed = onClosed;
     }
 
-    void showTitle(String text) {
+    void showTask(String id, String text) {
+        taskId = id;
         title = text;
         keys.forEach((context, key) -> {
             if (key.action().equals(TASK_ACTION)) {
-                sendTitle(context, wrapped(text));
+                render(context, key);
             }
         });
     }
@@ -89,7 +92,7 @@ final class StreamDeck extends WebSocketClient {
     void showTargets(List<StreamDeckTarget> fresh) {
         targets = fresh;
         keys.forEach((context, key) -> {
-            if (key.action().equals(SWITCH_ACTION)) {
+            if (!key.action().equals(NOTES_ACTION)) {
                 render(context, key);
             }
         });
@@ -155,7 +158,13 @@ final class StreamDeck extends WebSocketClient {
 
     private void render(String context, Key key) {
         switch (key.action()) {
-            case TASK_ACTION -> sendTitle(context, wrapped(title));
+            case TASK_ACTION -> {
+                sendTitle(context, wrapped(title));
+                StreamDeckTarget shown = find(StreamDeckTarget.TASK_PREFIX + taskId);
+                ObjectNode message = event("setImage", context);
+                message.putObject("payload").put("image", shown == null ? plainFace() : face(shown));
+                sendQuietly(message);
+            }
             case SWITCH_ACTION -> {
                 StreamDeckTarget target = find(key.target());
                 sendTitle(context, target == null
@@ -187,12 +196,20 @@ final class StreamDeck extends WebSocketClient {
         sendQuietly(message);
     }
 
+    /// The face of *Current task* without a task.
+    static String plainFace() {
+        return faceOf(FACE_PLAIN);
+    }
+
     /// An SVG key face in the colour of `target`'s status, as a data URL.
     static String face(@Nullable StreamDeckTarget target) {
-        String colour = target == null ? FACE_SUSPENDED
+        return faceOf(target == null ? FACE_SUSPENDED
                 : target.key().startsWith(StreamDeckTarget.CATEGORY_PREFIX) ? FACE_CATEGORY
                 : "suspended".equals(target.status()) ? FACE_SUSPENDED
-                : FACE_BY_STATUS.getOrDefault(String.valueOf(target.status()), FACE_PLAIN);
+                : FACE_BY_STATUS.getOrDefault(String.valueOf(target.status()), FACE_PLAIN));
+    }
+
+    private static String faceOf(String colour) {
         String svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"144\" height=\"144\">"
                 + "<rect width=\"144\" height=\"144\" fill=\"" + colour + "\"/></svg>";
         return "data:image/svg+xml;charset=utf8,"

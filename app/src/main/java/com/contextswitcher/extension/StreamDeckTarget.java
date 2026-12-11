@@ -10,7 +10,7 @@ import org.jspecify.annotations.Nullable;
 ///     task's category
 /// @param status the colour of the task's dot (`working`, `attention`,
 ///     `limit`, …, as `TaskListCell.dotClass` reads it), `suspended`, or null
-// [impl->dsn~stream-deck-switch-key~1]
+// [impl->dsn~stream-deck-switch-key~2]
 public record StreamDeckTarget(String key, String label, String group, @Nullable String status) {
 
     public static final String CATEGORY_PREFIX = "category:";

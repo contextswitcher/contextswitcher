@@ -21,8 +21,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /// The Stream Deck plugin's hand-over, against a stand-in for the Stream Deck
 /// software.
-// [utest->dsn~stream-deck-task-key~2]
-// [utest->dsn~stream-deck-switch-key~1]
+// [utest->dsn~stream-deck-task-key~3]
+// [utest->dsn~stream-deck-switch-key~2]
 // [utest->dsn~stream-deck-notes-key~1]
 class StreamDeckTest {
 
@@ -134,14 +134,16 @@ class StreamDeckTest {
 
     @Test
     void theKeyShowsTheTaskAndAPressRaisesTheApp() throws Exception {
-        app.showTask("Fix it");
+        app.showTask("t1", "Fix it");
         new Plugin().handOver("secret");
 
         assertThat(next()).isEqualTo("{\"event\":\"registerPlugin\",\"uuid\":\"u1\"}");
         deck.key("willAppear");
         assertThat(next()).contains("setTitle", "k1", "Fix it");
-        app.showTask("Next one");
+        assertThat(next()).contains("setImage", "k1", "%230077BB");
+        app.showTask("t2", "Next one");
         assertThat(next()).contains("setTitle", "Next one");
+        assertThat(next()).contains("setImage");
         deck.key("keyDown");
         assertThat(links.poll(5, TimeUnit.SECONDS)).isEqualTo(DeepLink.SHOW_URL);
         assertThat(app.hasClient()).as("not the browser").isFalse();

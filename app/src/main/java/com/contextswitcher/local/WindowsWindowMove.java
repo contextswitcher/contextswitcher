@@ -330,7 +330,7 @@ public class WindowsWindowMove {
     /// alone then shows the window, but the keys keep going to the window in
     /// front before. False when it did not work, as with no window on this
     /// desktop; a window elsewhere is never raised.
-    // [impl->dsn~stream-deck-task-key~2]
+    // [impl->dsn~stream-deck-task-key~3]
     public boolean frontSelf() {
         LocalCommandRunner.LocalResult result =
                 runner.run(PowerShellCommand.of(selfScript(ProcessHandle.current().pid())));

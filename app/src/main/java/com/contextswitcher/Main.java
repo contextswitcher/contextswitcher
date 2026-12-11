@@ -260,6 +260,12 @@ public class Main extends Application {
     private @Nullable Thread fxWatchdog;
     private @Nullable MainWindow window;
     private @Nullable Consumer<String> streamDeckPress;
+    /// Runs once the next switch's actions are done, if that is before
+    /// [#afterSwitchDeadline]: a Stream Deck switch hands the keyboard back.
+    // [impl->dsn~stream-deck-switch-key~2]
+    private @Nullable Runnable afterSwitch;
+    private long afterSwitchDeadline;
+    private static final long AFTER_SWITCH_NANOS = 30_000_000_000L;
     /// Number of async task creations (live, PR) currently running, so the
     /// status bar can report the parallel ones instead of the last one
     /// silently overwriting the others. FX thread only.
@@ -1227,27 +1233,37 @@ public class Main extends Application {
         // [impl->dsn~deep-link-url~1]
         extensionServer.setDeepLinkHandler(url -> Platform.runLater(
                 () -> handleDeepLink(orchestrator, repository, files, stage, url)));
-        // [impl->dsn~stream-deck-task-key~2]
-        // [impl->dsn~stream-deck-switch-key~1]
+        // [impl->dsn~stream-deck-task-key~3]
+        // [impl->dsn~stream-deck-switch-key~2]
         window.setOnTargets(extensionServer::showTargets);
-        // [impl->dsn~stream-deck-switch-key~1]
+        // [impl->dsn~stream-deck-switch-key~2]
+        Runnable typing = () -> {
+            window.focusForTyping(queuePane::focusAddBox);
+            keyboardToThisApp(stage);
+        };
+        // [impl->dsn~stream-deck-switch-key~2]
         // [impl->dsn~stream-deck-notes-key~1]
         streamDeckPress = what -> {
-            if (what.startsWith(StreamDeckTarget.TASK_PREFIX) || what.startsWith(StreamDeckTarget.CATEGORY_PREFIX)) {
-                // As a click on a switch link in a note.
+            boolean target = what.startsWith(StreamDeckTarget.TASK_PREFIX)
+                    || what.startsWith(StreamDeckTarget.CATEGORY_PREFIX);
+            if (target && !window.inView(what)) {
+                // As a click on a switch link in a note; the keyboard comes
+                // back once the switch's actions are done.
+                afterSwitch = typing;
+                afterSwitchDeadline = System.nanoTime() + AFTER_SWITCH_NANOS;
                 handleDeepLink(orchestrator, repository, files, stage, switchUrl(what));
                 return;
             }
             raise(stage);
             if (what.equals("notes")) {
                 window.focusNotes();
+                keyboardToThisApp(stage);
             } else {
-                window.focusForTyping(queuePane::focusAddBox);
+                typing.run();
             }
-            keyboardToThisApp(stage);
         };
         extensionServer.setStreamDeckPressHandler(what -> Platform.runLater(() -> streamDeckPressed(what)));
-        // [impl->dsn~stream-deck-task-key~2]
+        // [impl->dsn~stream-deck-task-key~3]
         window.setOnTaskShown(extensionServer::showTask);
         // Clicking a task's tab in the browser selects that task: the
         // extension reports the activated tab, the app follows.
@@ -3049,7 +3065,7 @@ public class Main extends Application {
     /// A press of a Stream Deck key ([ExtensionServer#setStreamDeckPressHandler]):
     /// *Current task* and *Notes* bring the window up with the keyboard where
     /// the user writes, *Switch to* switches (FX thread).
-    // [impl->dsn~stream-deck-task-key~2]
+    // [impl->dsn~stream-deck-task-key~3]
     protected void streamDeckPressed(String what) {
         Consumer<String> press = streamDeckPress;
         if (press != null) {
@@ -3057,8 +3073,17 @@ public class Main extends Application {
         }
     }
 
+    // [impl->dsn~stream-deck-switch-key~2]
+    private void runAfterSwitch() {
+        Runnable after = afterSwitch;
+        afterSwitch = null;
+        if (after != null && System.nanoTime() < afterSwitchDeadline) {
+            after.run();
+        }
+    }
+
     /// The `switch` deep link to a *Switch to* key's target.
-    // [impl->dsn~stream-deck-switch-key~1]
+    // [impl->dsn~stream-deck-switch-key~2]
     static String switchUrl(String target) {
         if (target.startsWith(StreamDeckTarget.TASK_PREFIX)) {
             return DeepLink.taskUrl(target.substring(StreamDeckTarget.TASK_PREFIX.length()))
@@ -3072,7 +3097,7 @@ public class Main extends Application {
     /// window but leaves the keyboard where it was; [WindowsWindowMove#frontSelf]
     /// gets past that. Once in front, the process may pick the main window
     /// over a popped-out pane.
-    // [impl->dsn~stream-deck-task-key~2]
+    // [impl->dsn~stream-deck-task-key~3]
     private static void keyboardToThisApp(Stage stage) {
         if (!System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("windows")) {
             return;
@@ -6265,11 +6290,14 @@ public class Main extends Application {
             window.statusBar().update("nothing configured", ActionStatus.FAILED,
                     only == null ? "Task has no tmux/intellij/browser configuration"
                             : "Task has no " + String.join("/", only) + " configuration");
+            runAfterSwitch();
             return;
         }
         // [impl->dsn~terminal-pane~14]
-        orchestrator.switchTo(effective, only, window.statusBar()::update,
-                () -> window.refreshPreview(effective.id()));
+        orchestrator.switchTo(effective, only, window.statusBar()::update, () -> {
+            window.refreshPreview(effective.id());
+            runAfterSwitch();
+        });
         // The category's project goes to koppter; one without `project:`
         // leaves koppter's project alone. [impl->dsn~koppter-sync~1]
         String project = groupLink(files, taskGroup(task), TaskFileParser::groupProject);

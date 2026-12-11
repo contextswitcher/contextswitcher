@@ -328,7 +328,7 @@ public class MainWindow {
     private long lastQueueKeystrokeNanos;
     /// Whether the notes editor, not the queue, was the last of the two to
     /// have the keyboard ([#focusForTyping]).
-    // [impl->dsn~stream-deck-task-key~2]
+    // [impl->dsn~stream-deck-task-key~3]
     private boolean notesFocusedLast;
     /// How long after the last keystroke in the queue pane a desktop switch
     /// still counts as arriving mid-sentence.
@@ -1711,7 +1711,7 @@ public class MainWindow {
                 listToolbar.appControls(), contextsOnly));
         shell = hosted;
         Scene scene = hosted.scene();
-        // [impl->dsn~stream-deck-task-key~2]
+        // [impl->dsn~stream-deck-task-key~3]
         scene.focusOwnerProperty().addListener((obs, old, owner) -> {
             if (within(owner, notesEditor)) {
                 notesFocusedLast = true;
@@ -8637,20 +8637,34 @@ public class MainWindow {
         return button;
     }
 
-    /// Told the title of the task in view, empty for none, at least whenever
-    /// it changes.
-    // [impl->dsn~stream-deck-task-key~2]
-    private Consumer<String> onTaskShown = title -> { };
+    /// Told the id and title of the task in view, both empty for none, at
+    /// least whenever it changes.
+    // [impl->dsn~stream-deck-task-key~3]
+    private java.util.function.BiConsumer<String, String> onTaskShown = (id, title) -> { };
 
-    // [impl->dsn~stream-deck-task-key~2]
-    public void setOnTaskShown(Consumer<String> handler) {
+    // [impl->dsn~stream-deck-task-key~3]
+    public void setOnTaskShown(java.util.function.BiConsumer<String, String> handler) {
         onTaskShown = handler;
         refreshDock();
     }
 
+    /// Whether a Stream Deck target ([com.contextswitcher.extension.StreamDeckTarget#key])
+    /// is already what the window shows: the task in view, or the category
+    /// whose header is selected.
+    // [impl->dsn~stream-deck-switch-key~2]
+    public boolean inView(String target) {
+        Task shown = previewedTask;
+        if (target.startsWith(com.contextswitcher.extension.StreamDeckTarget.TASK_PREFIX)) {
+            return shown != null && shown.id().equals(
+                    target.substring(com.contextswitcher.extension.StreamDeckTarget.TASK_PREFIX.length()));
+        }
+        return shown == null && target.equals(
+                com.contextswitcher.extension.StreamDeckTarget.CATEGORY_PREFIX + currentGroup);
+    }
+
     private void refreshDock() {
         Task shown = previewedTask;
-        onTaskShown.accept(shown == null ? "" : shown.title());
+        onTaskShown.accept(shown == null ? "" : shown.id(), shown == null ? "" : shown.title());
         DockWindow window = dock;
         if (window != null) {
             window.refresh();
@@ -9673,7 +9687,7 @@ public class MainWindow {
     /// Puts the keyboard where the user writes: the notes editor when it had
     /// the keyboard after the queue did, else the queue's add box
     /// (`focusAddBox`); that pane's tab comes to the front.
-    // [impl->dsn~stream-deck-task-key~2]
+    // [impl->dsn~stream-deck-task-key~3]
     public void focusForTyping(Runnable focusAddBox) {
         if (notesFocusedLast) {
             focusNotes();
@@ -9699,10 +9713,10 @@ public class MainWindow {
 
     /// Told what a Stream Deck *Switch to* key can go to whenever the list
     /// or a status may have changed.
-    // [impl->dsn~stream-deck-switch-key~1]
+    // [impl->dsn~stream-deck-switch-key~2]
     private Consumer<List<com.contextswitcher.extension.StreamDeckTarget>> onTargets = targets -> { };
 
-    // [impl->dsn~stream-deck-switch-key~1]
+    // [impl->dsn~stream-deck-switch-key~2]
     public void setOnTargets(Consumer<List<com.contextswitcher.extension.StreamDeckTarget>> handler) {
         onTargets = handler;
         publishTargets();
@@ -9710,7 +9724,7 @@ public class MainWindow {
 
     /// The categories, then every task not done, by category and title, each
     /// with the status its dot shows (FX thread).
-    // [impl->dsn~stream-deck-switch-key~1]
+    // [impl->dsn~stream-deck-switch-key~2]
     private void publishTargets() {
         List<com.contextswitcher.extension.StreamDeckTarget> targets = new ArrayList<>();
         new TreeSet<>(folders).stream().filter(folder -> !folder.isEmpty())
