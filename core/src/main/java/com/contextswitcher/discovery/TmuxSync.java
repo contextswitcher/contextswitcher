@@ -17,7 +17,7 @@ import org.jspecify.annotations.Nullable;
 /// task whose window is back is reactivated. Pure status reconciliation — no
 /// kill or resurrect side effects (the window is already gone, resp. already
 /// there). `done` and window-less (session-level) tasks are left alone.
-// [impl->dsn~tmux-sync~7]
+// [impl->dsn~tmux-sync~8]
 public final class TmuxSync {
 
     private TmuxSync() {
@@ -56,9 +56,20 @@ public final class TmuxSync {
     /// publishes, and without the belt here the sync suspended a task the
     /// switch had just reactivated, once per poll (field report 2026-09-18:
     /// `@747`, whose session had changed its id inside the very same window).
+    ///
+    /// A **suspended** task needs proof instead of a mere lack of
+    /// counter-evidence: the same Claude session id on both sides, or the
+    /// window name. A window opened seconds ago publishes no session id yet
+    /// (Claude is still booting), and "nothing published" used to count as
+    /// "the task's own" — so a task created by the app woke the stale task
+    /// whose id its new window happened to reuse, and the backfill then wrote
+    /// the new session's id, workspace, commit and title into the stale file
+    /// (field report 2026-12-11: `@577`, recorded by a task of 2026-09-10).
+    /// An active task keeps the lenient match: its window was seen alive under
+    /// that id, and the id is not reused while the server lives.
     /// `sessions` must be the **raw** discovery output — the enrichment's
     /// guessed id must never make a task's own window look like a stranger's.
-    // [impl->dsn~tmux-sync~7]
+    // [impl->dsn~tmux-sync~8]
     // [impl->dsn~tmux-window-ownership~4]
     static TmuxDiscovery.@Nullable TmuxWindow liveWindow(Task task,
             List<TmuxDiscovery.TmuxSession> sessions) {
@@ -66,8 +77,15 @@ public final class TmuxSync {
         if (window == null) {
             return null;
         }
-        return TmuxWindowOwnership.hijacked(recordedSessionId(task), window.sessionId())
-                && !ownWindowName(task, window) ? null : window;
+        if (ownWindowName(task, window)) {
+            return window;
+        }
+        String recorded = recordedSessionId(task);
+        if (task.status() == TaskStatus.SUSPENDED) {
+            return recorded != null && window.sessionId() != null
+                    && recorded.strip().equals(window.sessionId().strip()) ? window : null;
+        }
+        return TmuxWindowOwnership.hijacked(recorded, window.sessionId()) ? null : window;
     }
 
     /// True when the window still carries the task's title as its tmux name.
