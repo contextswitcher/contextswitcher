@@ -262,7 +262,7 @@ public class Main extends Application {
     private @Nullable Consumer<String> streamDeckPress;
     /// Runs once the next switch's actions are done, if that is before
     /// [#afterSwitchDeadline]: a Stream Deck switch hands the keyboard back.
-    // [impl->dsn~stream-deck-switch-key~2]
+    // [impl->dsn~stream-deck-switch-key~3]
     private @Nullable Runnable afterSwitch;
     private long afterSwitchDeadline;
     private static final long AFTER_SWITCH_NANOS = 30_000_000_000L;
@@ -1234,7 +1234,7 @@ public class Main extends Application {
         extensionServer.setDeepLinkHandler(url -> Platform.runLater(
                 () -> handleDeepLink(orchestrator, repository, files, stage, url)));
         // [impl->dsn~stream-deck-task-key~3]
-        // [impl->dsn~stream-deck-switch-key~2]
+        // [impl->dsn~stream-deck-switch-key~3]
         window.setOnTargets(extensionServer::showTargets);
         // [impl->dsn~stream-deck-previous-keys~3]
         window.setOnPrevious(extensionServer::showPrevious);
@@ -1260,12 +1260,12 @@ public class Main extends Application {
                 return extensionServer.takeOffStreamDeck(target, label);
             }
         });
-        // [impl->dsn~stream-deck-switch-key~2]
+        // [impl->dsn~stream-deck-switch-key~3]
         Runnable typing = () -> {
             window.focusForTyping(queuePane::focusAddBox);
             keyboardToThisApp(stage);
         };
-        // [impl->dsn~stream-deck-switch-key~2]
+        // [impl->dsn~stream-deck-switch-key~3]
         // [impl->dsn~stream-deck-notes-key~1]
         streamDeckPress = what -> {
             boolean target = what.startsWith(StreamDeckTarget.TASK_PREFIX)
@@ -1275,7 +1275,14 @@ public class Main extends Application {
                 // back once the switch's actions are done.
                 afterSwitch = typing;
                 afterSwitchDeadline = System.nanoTime() + AFTER_SWITCH_NANOS;
-                handleDeepLink(orchestrator, repository, files, stage, switchUrl(what));
+                Runnable go = () -> handleDeepLink(orchestrator, repository, files, stage, switchUrl(what));
+                if (what.startsWith(StreamDeckTarget.TASK_PREFIX)) {
+                    // To the category's desktop first, as a category switch
+                    // goes. [impl->dsn~stream-deck-switch-key~3]
+                    window.toTaskDesktop(what.substring(StreamDeckTarget.TASK_PREFIX.length()), go);
+                } else {
+                    go.run();
+                }
                 return;
             }
             raise(stage);
@@ -3097,7 +3104,7 @@ public class Main extends Application {
         }
     }
 
-    // [impl->dsn~stream-deck-switch-key~2]
+    // [impl->dsn~stream-deck-switch-key~3]
     private void runAfterSwitch() {
         Runnable after = afterSwitch;
         afterSwitch = null;
@@ -3107,7 +3114,7 @@ public class Main extends Application {
     }
 
     /// The `switch` deep link to a *Switch to* key's target.
-    // [impl->dsn~stream-deck-switch-key~2]
+    // [impl->dsn~stream-deck-switch-key~3]
     static String switchUrl(String target) {
         if (target.startsWith(StreamDeckTarget.TASK_PREFIX)) {
             return DeepLink.taskUrl(target.substring(StreamDeckTarget.TASK_PREFIX.length()))

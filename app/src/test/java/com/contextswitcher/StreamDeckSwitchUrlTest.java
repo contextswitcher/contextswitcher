@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /// A *Switch to* key's target becomes the switch link a note would carry.
-// [utest->dsn~stream-deck-switch-key~2]
+// [utest->dsn~stream-deck-switch-key~3]
 class StreamDeckSwitchUrlTest {
 
     @Test

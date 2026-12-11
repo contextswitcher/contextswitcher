@@ -206,7 +206,7 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
 
     /// Shows on *Switch to* keys what they can go to, each in the colour of
     /// its status.
-    // [impl->dsn~stream-deck-switch-key~2]
+    // [impl->dsn~stream-deck-switch-key~3]
     public void showTargets(List<StreamDeckTarget> targets) {
         if (!targets.equals(streamDeckTargets)) {
             streamDeckTargets = List.copyOf(targets);
@@ -265,7 +265,7 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
     /// of a *Switch to* key. Without one, *Current task* is a `show` deep
     /// link and the others do nothing.
     // [impl->dsn~stream-deck-task-key~3]
-    // [impl->dsn~stream-deck-switch-key~2]
+    // [impl->dsn~stream-deck-switch-key~3]
     // [impl->dsn~stream-deck-notes-key~1]
     public void setStreamDeckPressHandler(Consumer<String> handler) {
         this.streamDeckPressHandler = handler;

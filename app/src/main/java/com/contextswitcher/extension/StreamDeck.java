@@ -25,7 +25,7 @@ import org.tinylog.Logger;
 /// settings, *Notes* has no face of its own. A press runs `onPress` with
 /// [#PRESS_CURRENT], [#PRESS_NOTES] or the picked target's key.
 // [impl->dsn~stream-deck-task-key~3]
-// [impl->dsn~stream-deck-switch-key~2]
+// [impl->dsn~stream-deck-switch-key~3]
 // [impl->dsn~stream-deck-notes-key~1]
 final class StreamDeck extends WebSocketClient {
 
