@@ -8778,6 +8778,8 @@ public class MainWindow {
                 };
                 if (group.title().equals("Browser URLs")) {
                     openInBrowser(ConfigForm.urlEntry(thing.line()), category);
+                } else if (group.title().equals(DockThings.OTHER_WINDOWS)) {
+                    focusWindow(thing.line());
                 } else if (group.title().equals("Virtual desktop") && thing.field().key().equals("desktop")) {
                     onFocusDesktop.accept(thing.line(), () -> { });
                 } else if (action != null) {
@@ -8831,6 +8833,17 @@ public class MainWindow {
             @Override
             public void focusTab(String url) {
                 openInBrowser(new Task.UrlEntry(url, null, null), category());
+            }
+
+            // [impl->dsn~docked-window~1]
+            @Override
+            public void focusWindow(String titlePart) {
+                CompletableFuture.supplyAsync(() -> new OpenWindows(new LocalCommandRunner()).raise(titlePart))
+                        .thenAccept(raised -> {
+                            if (!raised) {
+                                Platform.runLater(() -> statusBar.message("No open window titled \"" + titlePart + "\"."));
+                            }
+                        });
             }
 
             // [impl->dsn~docked-window-pin~1]

@@ -4106,7 +4106,7 @@ From the top:
 - one **group per application**, in the order and under the names of the *Switch actions* pane (`dsn~switch-action-sections~1`), then *Other windows* for the `windowTitle:` entries (`dsn~switch-by-window-title~1`): `DockThings.groups` of the task's file, or of the category's `CONTEXTSWITCHER.md` while a header is selected. A group the file does not use shows its muted name only and still takes drops.
 
 A **thing** is one list entry, one filled text field or one ticked flag (*Open in IntelliJ*); its row shows a URL's title, else the address without the scheme, and of a path the last segment, with the whole entry as tooltip.
-A click opens it alone: a browser URL through `openInBrowser` (`dsn~browser-url-links~1`), a virtual desktop by focusing it, anything else by running its one switch action, a folder narrowed to itself, as the row menu's *Switch* submenu does (`dsn~switch-submenu~1`).
+A click opens it alone: a browser URL through `openInBrowser` (`dsn~browser-url-links~1`), a virtual desktop by focusing it, an *Other windows* entry by bringing up the open window whose title contains it (`OpenWindows.raise`: the filter of `OpenWindows.list`, the topmost match, `CsMv.Front` on the window where it is, so that Windows switches to its virtual desktop; none open is named in the status bar), anything else by running its one switch action, a folder narrowed to itself, as the row menu's *Switch* submenu does (`dsn~switch-submenu~1`).
 The trash can a row shows while hovered removes the entry, empties the field or unticks the flag (`DockThings.remove`).
 Dragged onto another line of its list a line lands in front of it, dropped on the group itself at the end (`DockThings.move`); dragged out of the app it carries its address, path or text.
 
@@ -4196,7 +4196,7 @@ Needs: impl, utest
 
 Below a divider the docked window lists, scrollable, what is open and belongs to no task.
 Browser tabs come from the extension's tab list (`BrowserTabs.list`), under *Browser* and the title of their browser window: `DockThings.unassignedTabs` keeps the `http(s)` and `file` pages no task matches by `Task.tabUrlMatch`, the rule a loaded page selects its task by (`dsn~browser-tab-selects-task~8`).
-A click on a tab's row brings that tab up.
+A click on a tab's row brings that tab up, one on a window's row that window, as a click on an *Other windows* entry does.
 The other windows come from `OpenWindows.list`, one `powershell` round with `EnumWindows` and the window filter of `dsn~environment-profile-gather-windows~4` — visible, titled top-level windows, minimized ones and those on other virtual desktops included, without tool windows, owned dialogs, the shell's and the app's own — grouped under their process name.
 `DockThings.unassignedWindows` drops those whose title contains a `windowTitle:` entry of any task or category, compared as the switch-by-window hotkey does (`dsn~switch-by-window-title~1`); while the extension answers, the browsers' own windows are left out, their tabs standing for them.
 Off Windows the list holds tabs only.

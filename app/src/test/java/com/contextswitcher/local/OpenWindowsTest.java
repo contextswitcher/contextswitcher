@@ -21,4 +21,14 @@ class OpenWindowsTest {
     void anAnswerWithoutTheHeaderListsNothing() {
         assertThat(OpenWindows.parse("explorer\tDownloads\n")).isEmpty();
     }
+
+    // [utest->dsn~docked-window~1]
+    @Test
+    void theRaiseScriptLooksForTheTitleAsAQuotedLiteral() {
+        String script = OpenWindows.raiseScript(" Bob's Sandbox ");
+
+        assertThat(script).contains("[CsOpenWindows]::Find(").contains("'Bob''s Sandbox'")
+                .contains("[CsMv]::Front($found)").contains("public static class CsMv")
+                .doesNotContain("__").doesNotContain("Write-Output 'windows:'");
+    }
 }

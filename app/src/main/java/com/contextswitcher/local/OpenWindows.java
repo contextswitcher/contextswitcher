@@ -46,29 +46,54 @@ public final class OpenWindows {
                 "Shell_TrayWnd", "Shell_SecondaryTrayWnd", "Progman", "WorkerW",
                 "Windows.UI.Core.CoreWindow", "XamlExplorerHostIslandWindow", "TopLevelWindowForOverflowXamlIsland" };
 
+              // The process name of a window the list shows, null for one it skips.
+              static string Listed(IntPtr h, uint self, out string caption) {
+                caption = null;
+                if (!IsWindowVisible(h)) { return null; }
+                var title = new StringBuilder(1024); GetWindowText(h, title, title.Capacity);
+                if (title.Length == 0) { return null; }
+                int ex = GetWindowLong(h, -20);
+                bool app = (ex & 0x40000) != 0;            // WS_EX_APPWINDOW
+                if ((ex & 0x80) != 0 && !app) { return null; }  // WS_EX_TOOLWINDOW
+                if (GetWindow(h, 4) != IntPtr.Zero && !app) { return null; }  // GW_OWNER
+                int cloaked;
+                // 2 = DWM_CLOAKED_SHELL: on another virtual desktop, listed too
+                if (DwmGetWindowAttribute(h, 14, out cloaked, 4) == 0 && cloaked != 0 && cloaked != 2) { return null; }
+                var cls = new StringBuilder(256); GetClassName(h, cls, cls.Capacity);
+                if (Shell.Contains(cls.ToString())) { return null; }
+                uint pid; GetWindowThreadProcessId(h, out pid);
+                if (pid == self) { return null; }
+                caption = title.ToString();
+                try { return Process.GetProcessById((int) pid).ProcessName; } catch { return "pid " + pid; }
+              }
+
               public static List<string> All(uint self) {
                 var lines = new List<string>();
                 EnumWindows((h, l) => {
-                  if (!IsWindowVisible(h)) { return true; }
-                  var title = new StringBuilder(1024); GetWindowText(h, title, title.Capacity);
-                  if (title.Length == 0) { return true; }
-                  int ex = GetWindowLong(h, -20);
-                  bool app = (ex & 0x40000) != 0;            // WS_EX_APPWINDOW
-                  if ((ex & 0x80) != 0 && !app) { return true; }  // WS_EX_TOOLWINDOW
-                  if (GetWindow(h, 4) != IntPtr.Zero && !app) { return true; }  // GW_OWNER
-                  int cloaked;
-                  // 2 = DWM_CLOAKED_SHELL: on another virtual desktop, listed too
-                  if (DwmGetWindowAttribute(h, 14, out cloaked, 4) == 0 && cloaked != 0 && cloaked != 2) { return true; }
-                  var cls = new StringBuilder(256); GetClassName(h, cls, cls.Capacity);
-                  if (Shell.Contains(cls.ToString())) { return true; }
-                  uint pid; GetWindowThreadProcessId(h, out pid);
-                  if (pid == self) { return true; }
-                  string name;
-                  try { name = Process.GetProcessById((int) pid).ProcessName; } catch { name = "pid " + pid; }
-                  lines.Add(name + "\\t" + title.ToString().Replace('\\t', ' ').Replace('\\r', ' ').Replace('\\n', ' '));
+                  string caption;
+                  string name = Listed(h, self, out caption);
+                  if (name != null) {
+                    lines.Add(name + "\\t" + caption.Replace('\\t', ' ').Replace('\\r', ' ').Replace('\\n', ' '));
+                  }
                   return true;
                 }, IntPtr.Zero);
                 return lines;
+              }
+
+              // The topmost listed window whose caption contains the needle,
+              // case ignored; zero for none.
+              public static IntPtr Find(uint self, string needle) {
+                IntPtr found = IntPtr.Zero;
+                EnumWindows((h, l) => {
+                  string caption;
+                  if (Listed(h, self, out caption) != null
+                      && caption.IndexOf(needle, StringComparison.OrdinalIgnoreCase) >= 0) {
+                    found = h;
+                    return false;
+                  }
+                  return true;
+                }, IntPtr.Zero);
+                return found;
               }
             }
             "@
@@ -76,6 +101,21 @@ public final class OpenWindows {
             [CsOpenWindows]::All(__PID__) | ForEach-Object { Write-Output $_ }
             exit 0
             """.formatted(HEADER);
+
+    /// Raises the window [#SCRIPT] lists whose title contains the needle: the
+    /// same filter, then `CsMv.Front` ([WindowsWindowMove]) on the window
+    /// where it is, so Windows switches to its virtual desktop. Exit 2 when
+    /// no window matches.
+    private static final String RAISE_SCRIPT = "$ErrorActionPreference = 'Stop'\n" + SCRIPT.substring(0, SCRIPT.indexOf("Write-Output '" + HEADER + "'"))
+            + """
+            Add-Type -TypeDefinition @"
+            __MOVE_TYPES__
+            "@
+            $found = [CsOpenWindows]::Find(__PID__, '__NEEDLE__')
+            if ($found -eq [IntPtr]::Zero) { exit 2 }
+            [CsMv]::Front($found)
+            exit 0
+            """;
 
     private final LocalCommandRunner runner;
 
@@ -95,6 +135,29 @@ public final class OpenWindows {
             return List.of();
         }
         return parse(result.stdout());
+    }
+
+    /// Brings up the window whose title contains `titlePart` (case ignored),
+    /// the topmost of several, on its own virtual desktop: Windows switches
+    /// there. False when no window matches or the mechanism is unavailable.
+    /// Blocks for the round-trip — call it off the FX thread.
+    // [impl->dsn~docked-window~1]
+    public boolean raise(String titlePart) {
+        if (!LocalCommandRunner.onWindows() || titlePart.isBlank()) {
+            return false;
+        }
+        LocalResult result = runner.run(PowerShellCommand.of(raiseScript(titlePart)));
+        if (result.exitCode() != 0 && result.exitCode() != 2) {
+            Logger.warn("Cannot raise the window \"{}\": {}", titlePart, result.stderr().strip());
+        }
+        return result.ok();
+    }
+
+    /// The script raising the window whose title contains `titlePart`.
+    static String raiseScript(String titlePart) {
+        return RAISE_SCRIPT.replace("__MOVE_TYPES__", WindowsWindowMove.TYPES.strip())
+                .replace("__PID__", Long.toString(ProcessHandle.current().pid()))
+                .replace("__NEEDLE__", titlePart.strip().replace("'", "''"));
     }
 
     /// The script's output: after the header line, one `process<TAB>title`

@@ -36,6 +36,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 - The terminal icon of a category header reacts to a click also when the task list is narrow, or the header is at the list's top or bottom edge.
 - Switching to a desktop whose last task is at the end of the list scrolls all the way to it.
 - A task file that another program replaces while saving no longer drops its task from the list for a moment.
+- Windows: a click on an entry under *Other windows* in the docked window, or on a window in its lower list, switches to that window's virtual desktop and brings the window to the front; before, the click did nothing.
 - The docked window has the theme's background instead of white, on which a dark theme's light text was hard to read.
 
 ## [2026-12-10] - 2026-12-10

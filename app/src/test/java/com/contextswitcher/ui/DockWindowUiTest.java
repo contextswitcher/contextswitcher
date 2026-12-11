@@ -20,6 +20,8 @@ import javafx.scene.control.Label;
 import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.ToggleButton;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
@@ -135,6 +137,11 @@ class DockWindowUiTest {
                 }
 
                 @Override
+                public void focusWindow(String titlePart) {
+                    FOCUSED.add("window: " + titlePart);
+                }
+
+                @Override
                 public void message(String text) {
                 }
 
@@ -238,5 +245,18 @@ class DockWindowUiTest {
         List<String> captions = onFxThread(() -> this.<VBox>node("#dock-loose").getChildren().stream()
                 .filter(Label.class::isInstance).map(label -> ((Label) label).getText()).toList());
         assertThat(captions).containsExactly("Browser", "Reading", "explorer");
+
+        // A click on a row brings the tab or window up.
+        onFxThread(() -> {
+            FOCUSED.clear();
+            dockStage().getScene().getRoot().lookupAll(".dock-loose-row").forEach(DockWindowUiTest::click);
+            return null;
+        });
+        assertThat(FOCUSED).containsExactly("https://news.example/", "window: Downloads");
+    }
+
+    private static void click(Node row) {
+        row.fireEvent(new MouseEvent(MouseEvent.MOUSE_CLICKED, 0, 0, 0, 0, MouseButton.PRIMARY, 1,
+                false, false, false, false, true, false, false, true, false, true, null));
     }
 }

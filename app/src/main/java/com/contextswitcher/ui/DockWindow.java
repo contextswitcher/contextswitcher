@@ -123,6 +123,10 @@ final class DockWindow {
         /// Brings up the browser tab showing `url`.
         void focusTab(String url);
 
+        /// Brings up the open window whose title contains `titlePart`, on its
+        /// own virtual desktop.
+        void focusWindow(String titlePart);
+
         void message(String text);
 
         /// Reserves the window's strip of the screen, so that other windows
@@ -506,8 +510,16 @@ final class DockWindow {
                 byApp.computeIfAbsent(window.app(), app -> new java.util.ArrayList<>()).add(window));
         byApp.forEach((app, windows) -> {
             loose.getChildren().add(caption(app, Styles.TEXT_BOLD));
-            windows.forEach(window ->
-                    loose.getChildren().add(looseRow(window.title(), window.title(), new Loose(window.title(), true))));
+            windows.forEach(window -> {
+                Node row = looseRow(window.title(), window.title(), new Loose(window.title(), true));
+                row.setCursor(Cursor.HAND);
+                row.setOnMouseClicked(event -> {
+                    if (event.isStillSincePress()) {
+                        host.focusWindow(window.title());
+                    }
+                });
+                loose.getChildren().add(row);
+            });
         });
         if (loose.getChildren().isEmpty()) {
             loose.getChildren().add(hint("Every open tab and window belongs to a task."));

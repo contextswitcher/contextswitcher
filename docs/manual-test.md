@@ -1658,6 +1658,7 @@ Needs a real desktop: window placement, drags from other applications and the li
 - [ ] Drag a tab's address from Firefox onto *Browser URLs* → the task lists it; drag a directory from Explorer onto *Local directories* and onto *IntelliJ*, a PDF onto the space beside the groups → each lands in its group.
 - [ ] Drag an entry of *Browser URLs* onto another one → it moves in front of it; drag it into a text editor → its address arrives.
 - [ ] Windows: the lower half lists the open windows by application, without ContextSwitcher's own and without taskbar or desktop; drag one onto the upper half → its title is under *Other windows* and the row is gone.
+- [ ] Windows: put a window on another virtual desktop and its title under *Other windows* → a click on the entry switches to that desktop with the window in front; the same for its row in the lower half before it is filed.
 - [ ] With the extension connected, tabs no task lists show under their browser window; a click brings the tab up, a drag onto the upper half adds it with its title.
 
 ## Results log
