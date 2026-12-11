@@ -229,7 +229,10 @@ final class DockWindow {
         stage.setTitle(TITLE);
         stage.getIcons().setAll(owner.getIcons());
         stage.setAlwaysOnTop(true);
-        stage.setScene(new Scene(split));
+        Scene scene = new Scene(split);
+        // The main window's compact density, not AtlantaFX's roomier default.
+        ShellFxHost.styleLikeShell(scene, owner);
+        stage.setScene(scene);
         // ponytail: always the right edge of the main window's screen; a
         // remembered edge once somebody wants the left one.
         Rectangle2D area = Screen.getScreensForRectangle(owner.getX(), owner.getY(), owner.getWidth(),

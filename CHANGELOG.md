@@ -24,6 +24,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 - Showing a category's own address in the browser, such as its repository's front page, no longer selects one of the category's tasks.
 - The `+` above the task list opens *Add task* right away instead of a menu; *Add category* has its own button next to it.
 - The *What's new* window of `just run`, `just run-debug` and `just loop` shows the ContextSwitcher icon instead of the generic Java one.
+- The docked window is as compact as the main window.
 
 ### Fixed
 

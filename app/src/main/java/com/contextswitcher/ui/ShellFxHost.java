@@ -42,6 +42,7 @@ import java.util.Map;
 import java.util.function.BiConsumer;
 import javafx.application.Application;
 import javafx.application.Platform;
+import javafx.beans.binding.Bindings;
 import javafx.geometry.Insets;
 import javafx.geometry.Orientation;
 import javafx.scene.Node;
@@ -379,6 +380,22 @@ public final class ShellFxHost {
                     frontPerFile.put(from, lanes.front());
                     lanes.select(frontPerFile.getOrDefault(to, startFront));
                 });
+    }
+
+    /// Makes `scene`, a window of its own beside the shell on `owner`, look
+    /// like the shell: ShellFX's stylesheets (core, the theme's variant,
+    /// material, icon fonts, and `main.css` after them) as the shell's scene
+    /// holds them — bound, so a light/dark switch swaps them here too —, its
+    /// compact density, and the lightness mark that gives the text the theme's
+    /// colour back ([Themes#markLightness]).
+    // [impl->dsn~theme-select~9]
+    static void styleLikeShell(Scene scene, Stage owner) {
+        @Nullable Scene shell = owner.getScene();
+        if (shell != null) {
+            Bindings.bindContent(scene.getStylesheets(), shell.getStylesheets());
+        }
+        scene.getRoot().getStyleClass().add(Density.S.getStyleClass());
+        Themes.markLightness(scene.getRoot());
     }
 
     /// Lets `pane` pop out of `lane`'s tab into a window of its own and back.

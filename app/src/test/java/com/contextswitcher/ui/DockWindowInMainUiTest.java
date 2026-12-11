@@ -2,6 +2,7 @@ package com.contextswitcher.ui;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Optional;
 
 import com.contextswitcher.tasks.TaskEntry;
@@ -91,6 +92,11 @@ class DockWindowInMainUiTest {
         // the theme leaves transparent — a dark theme's light text then stood
         // on the scene's white (Oliver's screenshot, 2026-12-11).
         Region dockRoot = (Region) category.getScene().getRoot();
+        // Compact like the main window: ShellFX's density class and its sheets.
+        assertThat(dockRoot.getStyleClass()).contains("density-s");
+        assertThat(onFxThread(() -> List.copyOf(category.getScene().getStylesheets())))
+                .isEqualTo(onFxThread(() -> List.copyOf(list.getScene().getStylesheets())))
+                .anyMatch(sheet -> sheet.endsWith("/material.css"));
         assertThat(onFxThread(() -> dockRoot.getBackground() != null
                 && dockRoot.getBackground().getFills().stream().anyMatch(fill -> fill.getFill().isOpaque())))
                 .as("the docked window's root has an opaque background").isTrue();
