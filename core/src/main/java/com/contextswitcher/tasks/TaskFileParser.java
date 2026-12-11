@@ -2040,7 +2040,7 @@ public class TaskFileParser {
         return new Task.TmuxConfig(session, window);
     }
 
-    // [impl->dsn~local-terminal-focus~7]
+    // [impl->dsn~local-terminal-focus~8]
     private Task.@Nullable TerminalConfig parseTerminal(@Nullable Map<String, Object> terminal) throws TaskParseException {
         if (terminal == null) {
             return null;

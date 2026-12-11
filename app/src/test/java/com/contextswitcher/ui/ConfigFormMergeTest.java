@@ -121,7 +121,7 @@ class ConfigFormMergeTest {
 
     /// The *Open in Windows Terminal* checkbox works the same way: alone it
     /// writes a bare section, which the parser reads as a tab named after the task.
-    // [utest->dsn~local-terminal-focus~7]
+    // [utest->dsn~local-terminal-focus~8]
     @Test
     void theTerminalCheckboxAddsAndRemovesTheBareSection() throws Exception {
         String enabled = merge(FrontmatterCatalog.TASK, TASK, Map.of("terminal", true));

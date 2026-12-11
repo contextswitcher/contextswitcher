@@ -494,13 +494,16 @@ Covers:
 Needs: impl, utest
 
 ### Local Windows Terminal focus action
-`dsn~local-terminal-focus~7`
+`dsn~local-terminal-focus~8`
 
 `LocalTerminalAction` focuses the task's `terminal.tabTitle`, or a tab titled like the task when the section names none.
 The form's *Open in Windows Terminal* checkbox is the section's presence: ticked alone it writes `terminal: {}`, and the tab title and folder fields show only while it is ticked. `WindowsTerminalFocus` builds a PowerShell UI Automation script (find the `CASCADIA_HOSTING_WINDOW_CLASS` window whose `TabItem` name equals the title, `SelectionItemPattern.Select` it, restore + Alt-tap + `SetForegroundWindow`/`BringWindowToTop`) and runs it as a base64 `-EncodedCommand` via `LocalCommandRunner` (a local child-process runner mirroring the ssh runner). The title is embedded as a single-quoted PowerShell literal with `'` doubled; exit code 0 = focused, 2 = no such tab.
 The raise goes through `CsMv.Focus` (`dsn~window-move-here~2`): a window is raised only when it is on the virtual desktop in view, after a move there when needed; one that stays elsewhere is left alone, since raising it switches the user to its desktop.
 Windows parked on another virtual desktop are **cloaked** (`DWM_CLOAKED_SHELL`): absent from the UIA root, `Process.MainWindowHandle` skips them, and UIA cannot descend into their subtree — but `EnumWindows` does list them.
-When the desktop-local sweep finds no tab, the script enumerates `CASCADIA_HOSTING_WINDOW_CLASS` windows whose **window title equals the tab title** — the title shows the active tab, so a match needs no tab selection — and brings that window here (`CsMv.Focus`). When it cannot be moved, the script exits 3, the action fails with `tab "<title>" is on another desktop`, and no tab is reopened: the user is never switched to another desktop (field report 2026-11-15; the earlier `SwitchToThisWindow` jump is gone).
+A shell may write its directory into the tab title over the pinned one, `--suppressApplicationTitle` notwithstanding (field report 2026-12-11: MSYS2's UCRT64 titles every tab `UCRT64:/c/…`, so no tab ever matched and every switch opened another).
+So when no tab has the title, a tab whose title ends in the task's directory counts too (`WindowsTerminalFocus.pathSpellings`: lower case, no trailing separator, as `c:\x`, `c:/x`, `/c/x` and `/mnt/c/x`); the first found, in the windows' order, is selected and raised the same way.
+The directory is the one a missing tab would be reopened in (below), so a tab the action opened is found again, and a tab the user opened there themselves is reused rather than joined by another.
+When the desktop-local sweep finds no tab, the script enumerates `CASCADIA_HOSTING_WINDOW_CLASS` windows whose **window title equals the tab title** (or ends in the directory) — the title shows the active tab, so a match needs no tab selection — and brings that window here (`CsMv.Focus`). When it cannot be moved, the script exits 3, the action fails with `tab "<title>" is on another desktop`, and no tab is reopened: the user is never switched to another desktop (field report 2026-11-15; the earlier `SwitchToThisWindow` jump is gone).
 Accepted limitation: a non-active tab inside a window on another desktop stays unreachable — cloaked windows expose no tab list.
 When no tab has the title (exit 2) — typically after a reboot — and the task lists `folders`, the tab is reopened in the first of them: `wt -w 0 new-tab --title <title> --suppressApplicationTitle -d <folder>` (most recent window, a new one when none is open; `;`, wt's command separator, escaped), so the next switch finds it again.
 See MADR 0008.

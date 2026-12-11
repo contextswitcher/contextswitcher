@@ -27,6 +27,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 ### Fixed
 
+- Switching to a task with a Windows Terminal tab reuses a tab in the task's directory whose shell renamed it (such as MSYS2's `UCRT64:/c/…`), instead of opening one more tab at every switch.
 - In the *Conversation* lane, a folded command shows at most 50 characters of its first line, so a long command chain no longer fills the bubble anyway.
 - A new task no longer shows twice in the list: a suspended task whose file still names the tmux window id of the new window is not woken up and no longer takes over the new task's title and Claude session.
 - The *Conversation* lane no longer jumps to the end when Claude writes while you read further up; it follows only at the end of the chat.

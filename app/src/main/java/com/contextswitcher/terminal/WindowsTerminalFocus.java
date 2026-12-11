@@ -19,7 +19,7 @@ import com.contextswitcher.local.WindowsWindowMove;
 /// The whole script is passed as a base64 `-EncodedCommand`, so there is no
 /// shell quoting to get wrong, no temp file, and no execution-policy prompt;
 /// the only escaping is doubling `'` for the single-quoted title literal.
-// [impl->dsn~local-terminal-focus~7]
+// [impl->dsn~local-terminal-focus~8]
 public class WindowsTerminalFocus {
 
     /// Outcome of a focus attempt.
@@ -45,6 +45,15 @@ public class WindowsTerminalFocus {
             __MOVE_TYPES__
             "@
             $title = '__TITLE__'
+            $paths = @(__PATHS__)
+            # A shell may write its directory into the tab title over the
+            # pinned one (MSYS2's UCRT64: "UCRT64:/c/…"): a tab whose title
+            # ends in the task's directory, in any spelling of it, counts too.
+            function Test-PathTitle([string] $name) {
+              $n = $name.ToLowerInvariant().TrimEnd('/', '\\')
+              foreach ($p in $paths) { if ($n.EndsWith($p)) { return $true } }
+              return $false
+            }
             $au = [System.Windows.Automation.AutomationElement]
             $typeCond = New-Object System.Windows.Automation.PropertyCondition($au::ControlTypeProperty, [System.Windows.Automation.ControlType]::TabItem)
             $nameCond = New-Object System.Windows.Automation.PropertyCondition($au::NameProperty, $title)
@@ -66,6 +75,16 @@ public class WindowsTerminalFocus {
                 exit 0
               }
             }
+            foreach ($w in $wins) {
+              foreach ($tab in $w.FindAll([System.Windows.Automation.TreeScope]::Descendants, $typeCond)) {
+                if (Test-PathTitle $tab.Current.Name) {
+                  $tab.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+                  [CsMv]::Focus([IntPtr]$w.Current.NativeWindowHandle) | Out-Null
+                  Write-Output ("by directory: " + $tab.Current.Name)
+                  exit 0
+                }
+              }
+            }
             # Cross-desktop fallback: windows parked on another virtual
             # desktop are cloaked - absent from the UIA root, and UIA cannot
             # descend into them either. EnumWindows does list them, and a
@@ -80,7 +99,7 @@ public class WindowsTerminalFocus {
               if ($cls.ToString() -eq 'CASCADIA_HOSTING_WINDOW_CLASS') {
                 $txt = New-Object System.Text.StringBuilder 512
                 [CsFg]::GetWindowText($h, $txt, 512) | Out-Null
-                if ($txt.ToString() -eq $title) { $hwnds.Add($h) | Out-Null }
+                if ($txt.ToString() -eq $title -or (Test-PathTitle $txt.ToString())) { $hwnds.Add($h) | Out-Null }
               }
               $true }, [IntPtr]::Zero) | Out-Null
             foreach ($h in $hwnds) {
@@ -106,13 +125,43 @@ public class WindowsTerminalFocus {
 
     /// The PowerShell script that focuses the tab with the given title.
     static String script(String tabTitle) {
+        return script(tabTitle, null);
+    }
+
+    /// The PowerShell script that focuses the tab with the given title, else
+    /// a tab whose title ends in `directory` ([#pathSpellings]).
+    // [impl->dsn~local-terminal-focus~8]
+    static String script(String tabTitle, @Nullable String directory) {
+        String paths = directory == null ? ""
+                : String.join(", ", pathSpellings(directory).stream().map(p -> "'" + escape(p) + "'").toList());
         return SCRIPT_TEMPLATE.replace("__MOVE_TYPES__", WindowsWindowMove.TYPES.strip())
-                .replace("__TITLE__", escape(tabTitle));
+                .replace("__TITLE__", escape(tabTitle))
+                .replace("__PATHS__", paths);
+    }
+
+    /// `directory` as shells write it into a tab title, lower case and without
+    /// a trailing separator: `c:\x\y` (cmd, PowerShell), `c:/x/y`, `/c/x/y`
+    /// (MSYS2, Git Bash) and `/mnt/c/x/y` (WSL). Only the first for a path
+    /// without a drive letter.
+    // [impl->dsn~local-terminal-focus~8]
+    static List<String> pathSpellings(String directory) {
+        String windows = directory.strip().toLowerCase(java.util.Locale.ROOT).replaceAll("[\\\\/]+$", "");
+        if (!windows.matches("[a-z]:([\\\\/].*)?")) {
+            return List.of(windows);
+        }
+        String slashed = windows.replace('\\', '/');
+        String rest = slashed.substring(2);
+        return List.of(windows.replace('/', '\\'), slashed, "/" + windows.charAt(0) + rest,
+                "/mnt/" + windows.charAt(0) + rest);
     }
 
     /// The local argv: the script as a base64 `-EncodedCommand` (UTF-16LE).
     static List<String> command(String tabTitle) {
-        return PowerShellCommand.of(script(tabTitle));
+        return command(tabTitle, null);
+    }
+
+    static List<String> command(String tabTitle, @Nullable String directory) {
+        return PowerShellCommand.of(script(tabTitle, directory));
     }
 
     public FocusResult focus(String tabTitle) {
@@ -123,7 +172,7 @@ public class WindowsTerminalFocus {
     /// Windows Terminal window (a new window when none is open). The title is
     /// pinned (`--suppressApplicationTitle`), so the next switch finds the tab
     /// again; `;` is wt's command separator and is escaped.
-    // [impl->dsn~local-terminal-focus~7]
+    // [impl->dsn~local-terminal-focus~8]
     static List<String> openCommand(String tabTitle, String folder) {
         return List.of("wt", "-w", "0", "new-tab", "--title", tabTitle.replace(";", "\\;"),
                 "--suppressApplicationTitle", "-d", folder.replace(";", "\\;"));
@@ -131,11 +180,14 @@ public class WindowsTerminalFocus {
 
     /// As [#focus(String)], but a tab that does not exist — after a reboot —
     /// is opened in `folder` when one is given.
-    // [impl->dsn~local-terminal-focus~7]
+    // [impl->dsn~local-terminal-focus~8]
     public FocusResult focus(String tabTitle, @Nullable String folder) {
-        LocalCommandRunner.LocalResult result = runner.run(command(tabTitle));
+        LocalCommandRunner.LocalResult result = runner.run(command(tabTitle, folder));
         if (result.exitCode() == 0) {
-            return new FocusResult(true, "focused tab \"%s\"".formatted(tabTitle));
+            String out = result.stdout().strip();
+            return new FocusResult(true, out.startsWith("by directory: ")
+                    ? "focused the tab in %s".formatted(folder)
+                    : "focused tab \"%s\"".formatted(tabTitle));
         }
         if (result.exitCode() == 2 && folder != null) {
             LocalCommandRunner.LocalResult opened = runner.run(openCommand(tabTitle, folder));

@@ -131,7 +131,7 @@ class TaskFileParserTest {
         assertThat(task.intellijRemote()).isEqualTo("devbox");
     }
 
-    // [utest->dsn~local-terminal-focus~7]
+    // [utest->dsn~local-terminal-focus~8]
     @Test
     void terminalSectionParsesTabTitle() throws Exception {
         String content = """
@@ -147,7 +147,7 @@ class TaskFileParserTest {
         assertThat(task.tmux()).isNull();
     }
 
-    // [utest->dsn~local-terminal-focus~7]
+    // [utest->dsn~local-terminal-focus~8]
     @Test
     void terminalSectionParsesReopenFolder() throws Exception {
         String content = """
@@ -163,7 +163,7 @@ class TaskFileParserTest {
         assertThat(task.terminal()).isEqualTo(new Task.TerminalConfig("kopp-todos", "C:\\git\\kopp-todos"));
     }
 
-    // [utest->dsn~local-terminal-focus~7]
+    // [utest->dsn~local-terminal-focus~8]
     @Test
     void terminalSectionWithoutTabTitleUsesTheTaskTitle() throws Exception {
         String content = """

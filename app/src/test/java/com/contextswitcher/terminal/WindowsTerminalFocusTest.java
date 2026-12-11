@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-// [utest->dsn~local-terminal-focus~7]
+// [utest->dsn~local-terminal-focus~8]
 class WindowsTerminalFocusTest {
 
     @Test
@@ -37,7 +37,7 @@ class WindowsTerminalFocusTest {
         assertThat(decoded).contains("$title = 'mytab'");
     }
 
-    // [utest->dsn~local-terminal-focus~7]
+    // [utest->dsn~local-terminal-focus~8]
     @Test
     void openCommandPinsTheTitleAndEscapesSemicolons() {
         assertThat(WindowsTerminalFocus.openCommand("a;b", "C:\\p"))
@@ -47,7 +47,7 @@ class WindowsTerminalFocusTest {
 
     /// A tab whose window sits on another desktop and cannot be moved here
     /// is left alone (exit 3): no desktop jump, and no second tab opened.
-    // [utest->dsn~local-terminal-focus~7]
+    // [utest->dsn~local-terminal-focus~8]
     @Test
     void aTabLeftOnAnotherDesktopIsReportedNotJumpedToOrReopened() {
         String script = WindowsTerminalFocus.script("t");
@@ -68,5 +68,23 @@ class WindowsTerminalFocusTest {
         assertThat(result.ok()).isFalse();
         assertThat(result.detail()).isEqualTo("tab \"t\" is on another desktop");
         assertThat(ran).hasSize(1);
+    }
+
+    // [utest->dsn~local-terminal-focus~8]
+    @Test
+    void aDirectoryIsSpelledAsTheShellsWriteItIntoATabTitle() {
+        assertThat(WindowsTerminalFocus.pathSpellings("C:\\git\\Repo\\"))
+                .containsExactly("c:\\git\\repo", "c:/git/repo", "/c/git/repo", "/mnt/c/git/repo");
+        assertThat(WindowsTerminalFocus.pathSpellings("D:/x")).contains("/d/x", "d:\\x");
+        assertThat(WindowsTerminalFocus.pathSpellings("\\\\server\\share")).containsExactly("\\\\server\\share");
+    }
+
+    // [utest->dsn~local-terminal-focus~8]
+    @Test
+    void theScriptFallsBackToATabTitledByTheDirectoryOnlyWhenItKnowsOne() {
+        String script = WindowsTerminalFocus.script("t", "C:\\it's");
+        assertThat(script).contains("$paths = @('c:\\it''s', 'c:/it''s', '/c/it''s', '/mnt/c/it''s')");
+        assertThat(script.indexOf("focused: ")).isLessThan(script.indexOf("by directory: "));
+        assertThat(WindowsTerminalFocus.script("t")).contains("$paths = @()");
     }
 }
