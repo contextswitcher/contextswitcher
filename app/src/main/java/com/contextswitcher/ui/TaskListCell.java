@@ -28,7 +28,9 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.geometry.Side;
 import javafx.scene.Cursor;
+import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonBase;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
@@ -1159,8 +1161,16 @@ public class TaskListCell extends ListCell<Object> {
         // hovering never reflows or re-truncates the name. Play stays out of
         // it, always visible at the far right: the category's main action
         // must not wait for a hover, as a task row's play/pause doesn't.
+        // The fade at its left end lets clicks through: in a narrow list the
+        // icons after the name lie under it.
         // [impl->dsn~category-header-hover-actions~1]
-        HBox gutter = new HBox(2);
+        HBox gutter = new HBox(2) {
+            @Override
+            public boolean contains(double localX, double localY) {
+                return localX >= snappedLeftInset() && super.contains(localX, localY);
+            }
+        };
+        gutter.setPickOnBounds(false);
         gutter.setAlignment(Pos.CENTER);
         gutter.getStyleClass().add("task-action-gutter");
         gutter.setManaged(false);
@@ -1269,6 +1279,21 @@ public class TaskListCell extends ListCell<Object> {
         // Background is on the cell (HEADER_CELL), so the row itself is
         // transparent; the drag-over highlight restores that.
         installDropTarget(row, header.name());
+        // A press on one of the row's buttons stays with the button: reaching
+        // the cell it would select the header and open its config, both of
+        // which can rebuild the row before the release — and the button's
+        // click with it.
+        // [impl->dsn~collapse-on-press~1]
+        row.setOnMousePressed(event -> {
+            if (event.getButton() == MouseButton.PRIMARY && event.getTarget() instanceof Node target) {
+                for (Node node = target; node != null && node != row; node = node.getParent()) {
+                    if (node instanceof ButtonBase) {
+                        event.consume();
+                        return;
+                    }
+                }
+            }
+        });
         return row;
     }
 

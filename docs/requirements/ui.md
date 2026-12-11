@@ -1735,6 +1735,7 @@ Needs: impl, utest
 
 A category header's trailing icons — "Jump to desktop" (`dsn~category-desktop-focus~4`), note (`dsn~group-note-open~5`), repository (`dsn~group-repo-open~2`) and the plus (`dsn~task-create-ui~15`), in that order — sit in an action gutter shown only while the mouse is on the header, the task row's gutter of `dsn~task-row-hover-actions~7` (Carl, 2026-11-28).
 It is laid over the header the same way: an unmanaged `HBox` the header row's `layoutChildren` places at full height, with the `task-action-gutter` fade into `-cs-row-bg` (the header cell's own colour, set on `group-header-cell`), so hovering never reflows or re-truncates the name.
+The fade lets clicks through, so in a narrow list the icons after the name (`dsn~category-scratch-window~2`) stay clickable under it.
 Play ("Switch to category", `dsn~category-switch~1`) stays out of the gutter, always visible at the header's right edge, with the gutter just left of it: it is the category's main action, the counterpart of a task row's play/pause.
 The root category has no play button, so its gutter ends flush with the right edge; a header with no gutter icons gets no gutter at all, since an empty one would still fade the name out.
 What the header states about the category stays always visible next to the name — the terminal, sync and folders icons, the `⚠` — as do its tags and a collapsed category's running count.
@@ -2819,6 +2820,7 @@ Every place that has to reveal a task row — the pane-click re-selection (`dsn~
 It reads the list's `VirtualFlow` and does nothing when the row lies strictly between the first and the last visible cell: those two are the ones the viewport may clip, and the topmost one also sits under the pinned section header (`dsn~sticky-group-header~1`), so only the rows in between are genuinely on screen.
 Clicking into an editor or queue input therefore leaves the list exactly where it was, rather than jerking the already-visible row to an edge.
 A row that does have to be revealed is scrolled so it lands about a third of a viewport down (`scrollToTop(index - visibleRows / 3)`) — clear of the pinned header, and with rows above and below it, so the user can scroll in both directions from where they landed instead of being parked against an edge.
+Near the list's end that position can lie beyond the end, which is cut to the end: left to the flow's next layout, the correction by estimated row heights stopped a row short of the last one.
 Before the first layout there is no flow (or no cells) to measure, and the plain `ListView.scrollTo` is used.
 Right after a rebuild (a desktop switch replaces every row, `dsn~desktop-last-task-selection~6`) the flow still holds the previous rows' cells, whose indices say nothing about the new rows: the list is laid out first, and a flow still out of step with the items falls back to `ListView.scrollTo` too.
 
@@ -3752,6 +3754,7 @@ A toggle is press-shaped anyway — it has no drag-off-to-cancel semantics to pr
 The same exposure applies to every control built into a row graphic, and to the cell itself: `ListView.refresh()` recreates the cells on the next pulse, not just their graphics.
 Pressing the header of *another* category selects it, `MainWindow.markCurrentGroup` refreshes the list, and the cell under the press is discarded before the release; the click then goes to the list, the release to the discarded cell, and the config never opened (field report 2026-11-15: "I am clicking through 1, 2, 3 but the right side does not update").
 So the header opens its config on press as well (`TaskListCell`'s cell-level `onMousePressed`, which runs after the list's own press handling, while the cell still holds the header); `CategoryHeaderClickUiTest` reproduces it by selecting the row between a held press and its release, since the headless platform's popup-trigger presses do not select.
+A press on one of the header's buttons is consumed by the header row, so it neither selects the header nor opens the config: both can rebuild the row before the release, and the button's click would be lost with it.
 
 Not reproducible from a UI test on a developer machine that has ContextSwitcher itself running: the app pins its window on all desktops (`dsn~window-desktop-pin~2`), the robot's clicks land on whichever window is in front, and every robot-driven UI test fails for that environmental reason rather than for a defect.
 The mechanism is read off the code and the poll cadence instead, and `MainWindow.toggleGroup` logs each toggle so a recurrence can be checked against the user's own log: a first click that reaches the handler and does nothing is a different bug from one that never arrives.

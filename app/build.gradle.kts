@@ -41,8 +41,10 @@ repositories {
 // picks the right classified jar. The incubator modules (RichTextArea) have no
 // support in org.openjfx.javafxplugin, hence this route.
 // javafx-swing: pulled in by shellfx-core.
-listOf("javafx-base", "javafx-controls", "javafx-graphics", "javafx-swing",
-        "jfx-incubator-input", "jfx-incubator-richtext").forEach { jfxModule ->
+val jfxVersion = "26.0.2"
+val jfxModules = listOf("javafx-base", "javafx-controls", "javafx-graphics", "javafx-swing",
+        "jfx-incubator-input", "jfx-incubator-richtext")
+jfxModules.forEach { jfxModule ->
     addJfxTarget(jfxModule, "", "none", "none") // matches the empty jars: to get better errors
     addJfxTarget(jfxModule, "linux", OperatingSystemFamily.LINUX, MachineArchitecture.X86_64)
     addJfxTarget(jfxModule, "linux-aarch64", OperatingSystemFamily.LINUX, MachineArchitecture.ARM64)
@@ -75,14 +77,22 @@ configurations.configureEach {
             attribute(OperatingSystemFamily.OPERATING_SYSTEM_ATTRIBUTE, objects.named(hostOs))
             attribute(MachineArchitecture.ARCHITECTURE_ATTRIBUTE, objects.named(hostArch))
         }
+        // The pinned ShellFX builds take their JavaFX version from a parent
+        // POM that is still a floating snapshot: it moved to 27, which no
+        // longer compiles, and only Gradle's cache hid that.
+        resolutionStrategy.eachDependency {
+            if (requested.group == "org.openjfx" && requested.name in jfxModules) {
+                useVersion(jfxVersion)
+            }
+        }
     }
 }
 
 dependencies {
     implementation(project(":core"))
     implementation("io.github.java-diff-utils:java-diff-utils:4.18")
-    implementation("org.openjfx:javafx-controls:26.0.2")
-    implementation("org.openjfx:jfx-incubator-richtext:26.0.2")
+    implementation("org.openjfx:javafx-controls:$jfxVersion")
+    implementation("org.openjfx:jfx-incubator-richtext:$jfxVersion")
     // The Conversation lane's chat view (MADR 0040). Apache-2.0; pulls
     // commonmark (BSD-2-Clause). Pinned to one timestamped snapshot build —
     // for now a pull request's (tables, block gaps, wheel): back to a build of

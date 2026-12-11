@@ -12,6 +12,7 @@ import java.nio.file.WatchEvent;
 import java.nio.file.WatchKey;
 import java.nio.file.WatchService;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -252,11 +253,16 @@ public class TaskRepository implements AutoCloseable {
             while (true) {
                 WatchKey key = service.take();
                 List<Runnable> batch = new ArrayList<>();
+                Set<Path> missing = new LinkedHashSet<>();
                 boolean watching = true;
                 do {
-                    watching &= drain(service, key, batch);
+                    watching &= drain(service, key, batch, missing);
                     key = service.poll(SETTLE_MILLIS, TimeUnit.MILLISECONDS);
                 } while (key != null);
+                // Only now, the events having settled: a file an atomic save
+                // replaces is missing for a moment, and its DELETE may be
+                // read in that moment.
+                missing.forEach(file -> upsert(file, batch));
                 if (!batch.isEmpty()) {
                     uiExecutor.execute(() -> applyAll(batch));
                 }
@@ -290,12 +296,12 @@ public class TaskRepository implements AutoCloseable {
     /// Collects one key's pending events into `batch`. Returns false when the
     /// task directory itself became unwatchable — the loop ends after
     /// flushing what it has.
-    private boolean drain(WatchService service, WatchKey key, List<Runnable> batch) {
+    private boolean drain(WatchService service, WatchKey key, List<Runnable> batch, Set<Path> missing) {
         Path dir = watchedDirs.get(key);
         if (dir != null) {
             for (WatchEvent<?> event : key.pollEvents()) {
                 if (event.context() instanceof Path relative) {
-                    handleEvent(service, dir, event.kind(), dir.resolve(relative), batch);
+                    handleEvent(service, dir, event.kind(), dir.resolve(relative), batch, missing);
                 }
             }
         }
@@ -314,7 +320,7 @@ public class TaskRepository implements AutoCloseable {
     /// further recursion into it). Every entry-list mutation goes into
     /// `batch`, which the caller applies in one go.
     private void handleEvent(WatchService service, Path dir, WatchEvent.Kind<?> kind, Path file,
-            List<Runnable> batch) {
+            List<Runnable> batch, Set<Path> missing) {
         if (tasksDir.equals(dir) && kind == StandardWatchEventKinds.ENTRY_CREATE && isProjectGroup(file)) {
             try {
                 registerDirectory(service, file);
@@ -355,12 +361,17 @@ public class TaskRepository implements AutoCloseable {
         // A DELETE whose file is back by now is an atomic save (Windows
         // reports the rename over the task file as DELETE plus CREATE):
         // [#upsert] republishes it in place, removing only a file that is
-        // really gone. Applied as removal and re-add, the task left the list
+        // really gone — once the events have settled, see [#watchLoop].
+        // Applied as removal and re-add, the task left the list
         // for a moment and JavaFX kept the selected *index*, so the row below
         // took over the selection and the panes (field report 2026-12-02,
         // after a queued message was sent).
         // [impl->dsn~task-repository-watching~7]
-        upsert(file, batch);
+        if (Files.exists(file)) {
+            upsert(file, batch);
+        } else {
+            missing.add(file);
+        }
     }
 
     /// Reads and parses the file on the **calling** thread (the startup scan's

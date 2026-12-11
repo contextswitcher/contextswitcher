@@ -6972,6 +6972,12 @@ public class MainWindow {
                 }
                 int rows = last.getIndex() - first.getIndex();
                 flow.scrollToTop(Math.max(0, index - rows / 3));
+                // Near the list's end the flow takes a position beyond it,
+                // and its next layout corrects that by estimated row heights
+                // — which can stop a row short of the last one.
+                if (flow.getPosition() > 1) {
+                    flow.setPosition(1);
+                }
                 return;
             }
         }

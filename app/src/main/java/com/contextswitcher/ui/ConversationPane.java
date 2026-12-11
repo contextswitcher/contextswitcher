@@ -378,10 +378,14 @@ final class ConversationPane {
     /// `markdown` links only `[text](url)` and `<url>`; this also links bare URLs and DOIs.
     // [impl->dsn~conversation-bare-links~1]
     static MessageRenderer linking(MessageRenderer markdown) {
-        return text -> markdown.render(text).stream()
-                .map(line -> new TextLine(line.kind(), line.level(), line.startsBlock(),
-                        line.spans().stream().flatMap(span -> linked(span).stream()).toList()))
-                .toList();
+        return text -> markdown.render(text).stream().map(ConversationPane::linked).toList();
+    }
+
+    /// The line with its links; a table's cells are lines of their own.
+    private static TextLine linked(TextLine line) {
+        return new TextLine(line.kind(), line.level(), line.startsBlock(),
+                line.spans().stream().flatMap(span -> linked(span).stream()).toList(),
+                line.rows().stream().map(row -> row.stream().map(ConversationPane::linked).toList()).toList());
     }
 
     private static List<TextSpan> linked(TextSpan span) {

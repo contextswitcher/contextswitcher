@@ -20,6 +20,10 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 ### Fixed
 
 - The *Conversation* lane shows the chat of the task in the terminal instead of *No messages in the transcript yet* when a suspended task's file still names the same tmux window, as happens after a restart of the tmux server; copying replies, the diff window and *Select the mirrored task* are no longer misled either.
+- Tables show again in the *Conversation* lane.
+- The terminal icon of a category header reacts to a click also when the task list is narrow, or the header is at the list's top or bottom edge.
+- Switching to a desktop whose last task is at the end of the list scrolls all the way to it.
+- A task file that another program replaces while saving no longer drops its task from the list for a moment.
 
 ## [2026-12-10] - 2026-12-10
 
