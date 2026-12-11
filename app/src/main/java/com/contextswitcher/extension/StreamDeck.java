@@ -117,7 +117,7 @@ final class StreamDeck extends WebSocketClient {
         });
     }
 
-    // [impl->dsn~stream-deck-previous-keys~1]
+    // [impl->dsn~stream-deck-previous-keys~2]
     void showPrevious(List<String> fresh) {
         previous = fresh;
         renderPrevious();
@@ -179,6 +179,10 @@ final class StreamDeck extends WebSocketClient {
                     renderPrevious();
                 } else {
                     render(context, key);
+                    if (action.equals(SWITCH_ACTION)) {
+                        // A task on a Switch to key leaves the Previous task row.
+                        renderPrevious();
+                    }
                 }
             }
             case "willDisappear" -> {
@@ -267,6 +271,7 @@ final class StreamDeck extends WebSocketClient {
         keys.put(context, key);
         sendSettings(context, key.target());
         render(context, key);
+        renderPrevious();
     }
 
     private void press(String context, String action) {
@@ -329,7 +334,7 @@ final class StreamDeck extends WebSocketClient {
 
     /// The *Previous task* keys in reading order each show the next task
     /// back: the first the one before the task in view.
-    // [impl->dsn~stream-deck-previous-keys~1]
+    // [impl->dsn~stream-deck-previous-keys~2]
     private void renderPrevious() {
         keys.forEach((context, key) -> {
             if (key.action().equals(PREVIOUS_ACTION)) {
@@ -340,12 +345,17 @@ final class StreamDeck extends WebSocketClient {
 
     /// The target the *Previous task* key `context` goes to: by its place
     /// among those keys, the task that many steps back that still exists.
-    // [impl->dsn~stream-deck-previous-keys~1]
+    // [impl->dsn~stream-deck-previous-keys~2]
     private @Nullable String previousFor(String context) {
         List<String> row = keys.entrySet().stream()
                 .filter(entry -> entry.getValue().action().equals(PREVIOUS_ACTION))
                 .sorted(READING_ORDER).map(Map.Entry::getKey).toList();
-        List<String> back = previous.stream().filter(key -> find(key) != null).toList();
+        // A task a Switch to key already goes to, on view or on a page seen
+        // before, has its own key. [impl->dsn~stream-deck-previous-keys~2]
+        List<String> back = previous.stream()
+                .filter(key -> find(key) != null && holding(keys, key).findAny().isEmpty()
+                        && snapshot().stream().noneMatch(entry -> entry.getValue().target().equals(key)))
+                .toList();
         int place = row.indexOf(context);
         return place < 0 || place >= back.size() ? null : back.get(place);
     }
