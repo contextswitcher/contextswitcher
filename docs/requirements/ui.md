@@ -1405,6 +1405,24 @@ Covers:
 
 Needs: impl, utest
 
+### Bar for a host without the status hooks
+`dsn~missing-hooks-bar~1`
+
+A host without the reporting hooks (`dsn~claude-report-hooks~1`) fails silently: its rows just show no dot.
+So when a poll finds a window that runs `claude` but publishes no status (`TmuxStatusPoller.silentClaudeHosts`), `Main` probes that host once per run for `cs_status` in `~/.claude/settings.json` (`RecommendedTools.statusHookProbe`).
+The probe settles what the silent window alone does not: a session started before the hooks were installed, or one whose `SessionStart` has not run yet, is silent on a host that is set up.
+It is laxer than the wizard's probe, so hooks copied by hand in part do not count as missing; a host that does not answer is probed again on a later tick.
+A host without them gets a bar above the task list (`MainWindow.hooksBar`), one host at a time: *Claude reports no status on devbox.*
+*Set up…* opens the setup wizard (`dsn~setup-wizard~13`) starting from that host; whenever the wizard closes, the hosts the bar is up for are probed again, and the bar goes once the hooks are there.
+The *×* hides it until the next start.
+
+Tags: windows, linux
+
+Covers:
+- req~task-running-indicator~2
+
+Needs: impl, utest
+
 ### Running-task accent and header count
 `dsn~running-task-accent~1`
 

@@ -511,4 +511,14 @@ class TmuxStatusPollerTest {
 
         assertThat(out).containsOnly(entry("h @3", "abc"));
     }
+
+    /// Only a window that runs Claude and reports nothing makes its host
+    /// suspect — not a plain shell, not a reporting session.
+    // [utest->dsn~missing-hooks-bar~1]
+    @Test
+    void aClaudeWithoutAStatusMakesItsHostSilent() {
+        assertThat(TmuxStatusPoller.silentClaudeHosts(
+                Map.of("devbox @1", "claude", "other @1", "bash", "(local) @1", "claude"),
+                Map.of("(local) @1", "waiting"))).containsExactly("devbox");
+    }
 }

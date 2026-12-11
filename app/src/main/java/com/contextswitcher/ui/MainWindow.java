@@ -1013,6 +1013,70 @@ public class MainWindow {
         this.hostWorkspaces = lookup;
     }
 
+    /// Hosts whose Claude sessions report no status, for [#hooksBar].
+    // [impl->dsn~missing-hooks-bar~1]
+    private final javafx.collections.ObservableList<String> hooksMissing =
+            javafx.collections.FXCollections.observableArrayList();
+    private Consumer<String> onSetUpHooks = host -> { };
+
+    /// Installs the handler that opens the setup wizard for a host.
+    // [impl->dsn~missing-hooks-bar~1]
+    public void setOnSetUpHooks(Consumer<String> handler) {
+        this.onSetUpHooks = handler;
+    }
+
+    /// Shows or hides the bar for `host`. Must run on the FX thread.
+    // [impl->dsn~missing-hooks-bar~1]
+    public void setHooksMissing(String host, boolean missing) {
+        hooksMissing.remove(host);
+        if (missing) {
+            hooksMissing.add(host);
+        }
+    }
+
+    /// The hosts the bar is up for.
+    // [impl->dsn~missing-hooks-bar~1]
+    public List<String> hostsMissingHooks() {
+        return List.copyOf(hooksMissing);
+    }
+
+    /// The bar above the task list naming a host whose sessions report no
+    /// status, one host at a time.
+    // [impl->dsn~missing-hooks-bar~1]
+    private Node hooksBar() {
+        Label text = new Label();
+        text.setWrapText(true);
+        text.setMinHeight(Region.USE_PREF_SIZE);
+        text.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(text, Priority.ALWAYS);
+        Button setUp = new Button("Set up…");
+        setUp.getStyleClass().add(Styles.SMALL);
+        setUp.setMinWidth(Region.USE_PREF_SIZE);
+        setUp.setTooltip(new Tooltip(
+                "Open the setup wizard, whose tools page installs the status reporting hooks"));
+        setUp.setOnAction(event -> onSetUpHooks.accept(hooksMissing.getFirst()));
+        Button hide = iconButton(MDIInterface.CLOSE, "Hide until the next start");
+        hide.setMinWidth(Region.USE_PREF_SIZE);
+        hide.setOnAction(event -> hooksMissing.removeFirst());
+        HBox bar = new HBox(8, text, setUp, hide);
+        bar.setId("hooks-bar");
+        bar.getStyleClass().add("hooks-bar");
+        bar.setAlignment(Pos.CENTER_LEFT);
+        Runnable update = () -> {
+            boolean shown = !hooksMissing.isEmpty();
+            bar.setVisible(shown);
+            bar.setManaged(shown);
+            if (shown) {
+                String host = hooksMissing.getFirst();
+                text.setText("Claude reports no status on "
+                        + (TmuxHost.isLocal(host) ? "this machine" : host) + ".");
+            }
+        };
+        hooksMissing.addListener((javafx.beans.InvalidationListener) change -> update.run());
+        update.run();
+        return bar;
+    }
+
     /// Installs the setup-wizard handler (see [#onSetupWizard]).
     // [impl->dsn~setup-wizard~13]
     public void setOnSetupWizard(Runnable handler) {
@@ -1525,7 +1589,7 @@ public class MainWindow {
         Node findBarNode = findBar();
         StackPane listStack = installStickyHeader(list);
         ListToolbar listToolbar = toolBar();
-        VBox leftPane = new VBox(listToolbar.bar(), findBarNode, listStack);
+        VBox leftPane = new VBox(hooksBar(), listToolbar.bar(), findBarNode, listStack);
         VBox.setVgrow(listStack, Priority.ALWAYS);
 
         // The notes editor; the task's message queue docks below it by default.
