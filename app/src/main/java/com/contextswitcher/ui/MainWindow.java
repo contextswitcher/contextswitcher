@@ -8744,7 +8744,7 @@ public class MainWindow {
             }
             publishPrevious();
         }
-        onTaskShown.accept(shown == null ? "" : shown.id(), shown == null ? "" : shown.title());
+        onTaskShown.accept(shown == null ? "" : shown.id(), shown == null ? "" : keyLabel(shown.title()));
         DockWindow window = dock;
         if (window != null) {
             window.refresh();
@@ -9900,6 +9900,16 @@ public class MainWindow {
                         keyLabel(task.title()), groupOf(task.id()).isEmpty() ? "Tasks" : groupOf(task.id()),
                         task.status() == TaskStatus.SUSPENDED ? "suspended" : dotStatusFor(task))));
         onTargets.accept(targets);
+        // The task in view as the list has it now: a rename replaces the
+        // entry, not the task the preview holds (Oliver, 2026-12-12: the
+        // Current task key took ~30 s). [impl->dsn~stream-deck-task-key~4]
+        Task shown = previewedTask;
+        if (shown != null) {
+            entries.stream().filter(TaskEntry.Loaded.class::isInstance)
+                    .map(entry -> ((TaskEntry.Loaded) entry).task())
+                    .filter(task -> task.id().equals(shown.id())).findFirst()
+                    .ifPresent(task -> onTaskShown.accept(task.id(), keyLabel(task.title())));
+        }
     }
 
     private boolean queueFieldFocused() {

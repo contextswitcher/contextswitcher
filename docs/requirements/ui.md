@@ -4159,6 +4159,7 @@ Needs: impl, utest
 The Stream Deck software starts `plugin.js` of `streamdeck/com.contextswitcher.streamdeck.sdPlugin`, which relays between it and the application (`dsn~stream-deck-relay~1`), so the logic is in the application and the plugin has none.
 
 The key *Current task* shows the title of the task in view, broken into lines, on a face in the colour of its dot as *Switch to* draws it (`dsn~stream-deck-switch-key~4`), and nothing on the plain face when none is.
+The title is the list's: a rename reaches the key with the list's next rebuild, not with the next switch (Oliver, 2026-12-12: "der Rename kam im Stream Deck erst nach ca. 30 Sekunden an").
 A press raises the main window with the keyboard where the user writes: in the notes editor when that had it after the queue did, else in the queue's add box — which resumes a suspended task, as a click there does (Oliver, 2026-12-11).
 The press is no input to ContextSwitcher, so Windows' foreground lock would show the window and leave the keyboard with the window in front before: `WindowsWindowMove.frontSelf` gets past it (`CsMv.FrontProcess`), for a window on the desktop in view only.
 The press counts when the key is released; held for two seconds (`StreamDeck.LONG_PRESS`), the key instead puts the task in view on a free *Switch to* key and shows the check mark, as a held *Previous task* key does (`dsn~stream-deck-previous-keys~4`; Oliver, 2026-12-11: "long press on current task does not offer pinning it?").
