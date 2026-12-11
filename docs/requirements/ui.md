@@ -4191,6 +4191,21 @@ Covers:
 
 Needs: impl, utest
 
+### Stream Deck keys of the tasks before
+`dsn~stream-deck-previous-keys~1`
+
+`MainWindow` keeps the tasks shown, most recent first (each once, at most 30), and hands them to the extension server without the one in view whenever that changes.
+The *Previous task* keys on view, in reading order, show them in turn: the first the task shown before the one in view, the second the one before that, and so on (Oliver, 2026-12-11: four in a row, "the stack" of the last tasks).
+Each shows the task's title on the face of its dot as *Switch to* does (`dsn~stream-deck-switch-key~2`), skipping tasks that are done or gone; a key beyond the list is grey and empty, and its press shows the Stream Deck's alert.
+A press switches to the task as *Switch to* does, so the task in view moves to the first key.
+
+Tags: windows
+
+Covers:
+- req~stream-deck~2
+
+Needs: impl, utest
+
 ### Stream Deck key for the notes
 `dsn~stream-deck-notes-key~1`
 

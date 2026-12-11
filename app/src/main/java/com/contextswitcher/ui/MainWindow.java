@@ -8663,8 +8663,40 @@ public class MainWindow {
                 com.contextswitcher.extension.StreamDeckTarget.CATEGORY_PREFIX + currentGroup);
     }
 
+    /// The tasks shown, most recent first, the one in view included; for the
+    /// Stream Deck's *Previous task* keys.
+    // [impl->dsn~stream-deck-previous-keys~1]
+    private final java.util.LinkedList<String> shownTasks = new java.util.LinkedList<>();
+    private Consumer<List<String>> onPrevious = previous -> { };
+
+    // [impl->dsn~stream-deck-previous-keys~1]
+    public void setOnPrevious(Consumer<List<String>> handler) {
+        onPrevious = handler;
+        publishPrevious();
+    }
+
+    // [impl->dsn~stream-deck-previous-keys~1]
+    private void publishPrevious() {
+        Task shown = previewedTask;
+        onPrevious.accept(shownTasks.stream()
+                .filter(id -> shown == null || !id.equals(shown.id()))
+                .map(id -> com.contextswitcher.extension.StreamDeckTarget.TASK_PREFIX + id)
+                .toList());
+    }
+
     private void refreshDock() {
         Task shown = previewedTask;
+        // [impl->dsn~stream-deck-previous-keys~1]
+        if (shown == null || shownTasks.isEmpty() || !shownTasks.getFirst().equals(shown.id())) {
+            if (shown != null) {
+                shownTasks.remove(shown.id());
+                shownTasks.addFirst(shown.id());
+                while (shownTasks.size() > 30) {
+                    shownTasks.removeLast();
+                }
+            }
+            publishPrevious();
+        }
         onTaskShown.accept(shown == null ? "" : shown.id(), shown == null ? "" : shown.title());
         DockWindow window = dock;
         if (window != null) {

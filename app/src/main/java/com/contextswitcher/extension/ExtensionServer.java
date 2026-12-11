@@ -107,6 +107,7 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
     private volatile @Nullable Consumer<String> streamDeckPressHandler;
     /// What *Switch to* keys can go to, for the Stream Deck.
     private volatile List<StreamDeckTarget> streamDeckTargets = List.of();
+    private volatile List<String> streamDeckPrevious = List.of();
 
     /// The title of the task in view, for the Stream Deck; empty for none.
     private volatile String taskTitle = "";
@@ -195,6 +196,7 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
                 handler.accept(DeepLink.SHOW_URL);
             }
         }, () -> conn.close(1000, "Stream Deck connection ended"));
+        deck.showPrevious(streamDeckPrevious);
         StreamDeck previous = streamDecks.put(conn, deck);
         if (previous != null) {
             previous.close();
@@ -209,6 +211,16 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
         if (!targets.equals(streamDeckTargets)) {
             streamDeckTargets = List.copyOf(targets);
             streamDecks.values().forEach(deck -> deck.showTargets(streamDeckTargets));
+        }
+    }
+
+    /// The tasks shown before the one in view, most recent first, as
+    /// [StreamDeckTarget#key]s, for the *Previous task* keys.
+    // [impl->dsn~stream-deck-previous-keys~1]
+    public void showPrevious(List<String> previous) {
+        if (!previous.equals(streamDeckPrevious)) {
+            streamDeckPrevious = List.copyOf(previous);
+            streamDecks.values().forEach(deck -> deck.showPrevious(streamDeckPrevious));
         }
     }
 

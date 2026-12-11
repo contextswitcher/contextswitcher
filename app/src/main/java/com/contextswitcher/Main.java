@@ -1236,6 +1236,8 @@ public class Main extends Application {
         // [impl->dsn~stream-deck-task-key~3]
         // [impl->dsn~stream-deck-switch-key~2]
         window.setOnTargets(extensionServer::showTargets);
+        // [impl->dsn~stream-deck-previous-keys~1]
+        window.setOnPrevious(extensionServer::showPrevious);
         // [impl->dsn~stream-deck-slots~1]
         window.setStreamDeckKeys(new MainWindow.StreamDeckKeys() {
             @Override

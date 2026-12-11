@@ -25,6 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 // [utest->dsn~stream-deck-switch-key~2]
 // [utest->dsn~stream-deck-notes-key~1]
 // [utest->dsn~stream-deck-slots~1]
+// [utest->dsn~stream-deck-previous-keys~1]
 class StreamDeckTest {
 
     private final BlockingQueue<String> links = new LinkedBlockingQueue<>();
@@ -239,6 +240,30 @@ class StreamDeckTest {
         assertThat(next()).contains("setTitle", "early", "Free");
         next();
         assertThat(app.onStreamDeck("category:lecture")).isFalse();
+    }
+
+    @Test
+    void previousKeysShowTheTasksBeforeInReadingOrder() throws Exception {
+        BlockingQueue<String> presses = new LinkedBlockingQueue<>();
+        app.setStreamDeckPressHandler(presses::add);
+        app.showTargets(List.of(StreamDeckTarget.task("a", "Task A", "c", null),
+                StreamDeckTarget.task("b", "Task B", "c", null)));
+        app.showPrevious(List.of("task:b", "task:gone", "task:a"));
+        new Plugin().handOver("secret");
+        next();
+        deck.send("willAppear", "previous", "second", "{\"coordinates\":{\"row\":0,\"column\":1}}");
+        assertThat(next()).contains("setTitle", "second", "Task B");
+        next();
+        deck.send("willAppear", "previous", "first", "{\"coordinates\":{\"row\":0,\"column\":0}}");
+        java.util.List<String> sent = new java.util.ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            sent.add(next());
+        }
+        assertThat(sent).anyMatch(m -> m.contains("setTitle") && m.contains("\"first\"") && m.contains("Task B"))
+                .anyMatch(m -> m.contains("setTitle") && m.contains("\"second\"") && m.contains("Task A"));
+
+        deck.send("keyDown", "previous", "second", "{}");
+        assertThat(presses.poll(5, TimeUnit.SECONDS)).isEqualTo("task:a");
     }
 
     @Test

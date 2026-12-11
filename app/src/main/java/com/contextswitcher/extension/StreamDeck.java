@@ -35,6 +35,7 @@ final class StreamDeck extends WebSocketClient {
     static final String TASK_ACTION = "com.contextswitcher.streamdeck.task";
     static final String SWITCH_ACTION = "com.contextswitcher.streamdeck.switch";
     static final String NOTES_ACTION = "com.contextswitcher.streamdeck.notes";
+    static final String PREVIOUS_ACTION = "com.contextswitcher.streamdeck.previous";
 
     static final String PRESS_CURRENT = "";
     static final String PRESS_NOTES = "notes";
@@ -81,6 +82,8 @@ final class StreamDeck extends WebSocketClient {
     private volatile String taskId;
     private volatile String title;
     private volatile List<StreamDeckTarget> targets;
+    /// The tasks shown before, most recent first, as target keys.
+    private volatile List<String> previous = List.of();
 
     StreamDeck(ExtensionProtocol.StreamDeckHello hello, String taskId, String title,
             List<StreamDeckTarget> targets, Consumer<String> onPress, Runnable onClosed) {
@@ -101,6 +104,12 @@ final class StreamDeck extends WebSocketClient {
                 render(context, key);
             }
         });
+    }
+
+    // [impl->dsn~stream-deck-previous-keys~1]
+    void showPrevious(List<String> fresh) {
+        previous = fresh;
+        renderPrevious();
     }
 
     void showTargets(List<StreamDeckTarget> fresh) {
@@ -144,9 +153,19 @@ final class StreamDeck extends WebSocketClient {
                         event.path("device").asText(), payload.path("coordinates").path("row").asInt(),
                         payload.path("coordinates").path("column").asInt());
                 keys.put(context, key);
-                render(context, key);
+                if (action.equals(PREVIOUS_ACTION)) {
+                    // Its place in the row numbers every other one.
+                    renderPrevious();
+                } else {
+                    render(context, key);
+                }
             }
-            case "willDisappear" -> keys.remove(context);
+            case "willDisappear" -> {
+                Key gone = keys.remove(context);
+                if (gone != null && gone.action().equals(PREVIOUS_ACTION)) {
+                    renderPrevious();
+                }
+            }
             case "keyDown" -> press(context, action);
             case "sendToPlugin" -> sendTargets(context, action);
             default -> {
@@ -195,6 +214,14 @@ final class StreamDeck extends WebSocketClient {
         switch (action) {
             case TASK_ACTION -> onPress.accept(PRESS_CURRENT);
             case NOTES_ACTION -> onPress.accept(PRESS_NOTES);
+            case PREVIOUS_ACTION -> {
+                String target = previousFor(context);
+                if (target == null) {
+                    sendQuietly(event("showAlert", context));
+                } else {
+                    onPress.accept(target);
+                }
+            }
             case SWITCH_ACTION -> {
                 Key key = keys.get(context);
                 if (key == null || find(key.target()) == null) {
@@ -227,10 +254,41 @@ final class StreamDeck extends WebSocketClient {
                 message.putObject("payload").put("image", face(target));
                 sendQuietly(message);
             }
+            case PREVIOUS_ACTION -> {
+                String previousKey = previousFor(context);
+                StreamDeckTarget target = previousKey == null ? null : find(previousKey);
+                sendTitle(context, target == null ? "" : wrapped(target.label()));
+                ObjectNode message = event("setImage", context);
+                message.putObject("payload").put("image", target == null ? faceOf(FACE_SUSPENDED) : face(target));
+                sendQuietly(message);
+            }
             default -> {
                 // Notes: the face from the manifest.
             }
         }
+    }
+
+    /// The *Previous task* keys in reading order each show the next task
+    /// back: the first the one before the task in view.
+    // [impl->dsn~stream-deck-previous-keys~1]
+    private void renderPrevious() {
+        keys.forEach((context, key) -> {
+            if (key.action().equals(PREVIOUS_ACTION)) {
+                render(context, key);
+            }
+        });
+    }
+
+    /// The target the *Previous task* key `context` goes to: by its place
+    /// among those keys, the task that many steps back that still exists.
+    // [impl->dsn~stream-deck-previous-keys~1]
+    private @Nullable String previousFor(String context) {
+        List<String> row = keys.entrySet().stream()
+                .filter(entry -> entry.getValue().action().equals(PREVIOUS_ACTION))
+                .sorted(READING_ORDER).map(Map.Entry::getKey).toList();
+        List<String> back = previous.stream().filter(key -> find(key) != null).toList();
+        int place = row.indexOf(context);
+        return place < 0 || place >= back.size() ? null : back.get(place);
     }
 
     private @Nullable StreamDeckTarget find(String key) {
