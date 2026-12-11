@@ -1,0 +1,26 @@
+{
+  "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+  "UUID": "com.contextswitcher.streamdeck",
+  "Name": "ContextSwitcher",
+  "Version": "0.1.0.0",
+  "Author": "ContextSwitcher",
+  "Description": "The current task of ContextSwitcher on a key",
+  "URL": "https://github.com/contextswitcher/contextswitcher",
+  "Category": "ContextSwitcher",
+  "Icon": "plugin",
+  "SDKVersion": 3,
+  "Software": { "MinimumVersion": "7.1" },
+  "OS": [{ "Platform": "windows", "MinimumVersion": "10" }],
+  "Nodejs": { "Version": "24" },
+  "CodePath": "plugin.js",
+  "Actions": [
+    {
+      "UUID": "com.contextswitcher.streamdeck.task",
+      "Name": "Current task",
+      "Icon": "action",
+      "Tooltip": "Shows the task selected in ContextSwitcher; a press raises its window",
+      "Controllers": ["Keypad"],
+      "States": [{ "Image": "key", "TitleAlignment": "middle", "FontSize": 10 }]
+    }
+  ]
+}

@@ -8420,7 +8420,20 @@ public class MainWindow {
         return button;
     }
 
+    /// Told the title of the task in view, empty for none, at least whenever
+    /// it changes.
+    // [impl->dsn~stream-deck-task-key~1]
+    private Consumer<String> onTaskShown = title -> { };
+
+    // [impl->dsn~stream-deck-task-key~1]
+    public void setOnTaskShown(Consumer<String> handler) {
+        onTaskShown = handler;
+        refreshDock();
+    }
+
     private void refreshDock() {
+        Task shown = previewedTask;
+        onTaskShown.accept(shown == null ? "" : shown.title());
         DockWindow window = dock;
         if (window != null) {
             window.refresh();

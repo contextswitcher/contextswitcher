@@ -1212,6 +1212,8 @@ public class Main extends Application {
         // [impl->dsn~deep-link-url~1]
         extensionServer.setDeepLinkHandler(url -> Platform.runLater(
                 () -> handleDeepLink(orchestrator, repository, files, stage, url)));
+        // [impl->dsn~stream-deck-task-key~1]
+        window.setOnTaskShown(extensionServer::showTask);
         // Clicking a task's tab in the browser selects that task: the
         // extension reports the activated tab, the app follows.
         // [impl->dsn~browser-tab-selects-task~8]

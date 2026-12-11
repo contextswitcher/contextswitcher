@@ -62,7 +62,8 @@ public final class ExtensionProtocol {
 
     /// A message a client sends to the app.
     public sealed interface Incoming
-            permits Hello, Result, Deeplink, TabActivated, RaiseWindow, DuplicateTab, OpenLink, AddWindowUrls {
+            permits Hello, Result, Deeplink, TabActivated, RaiseWindow, DuplicateTab, OpenLink, AddWindowUrls,
+            StreamDeckHello {
     }
 
     /// The extension closed a duplicate tab and activated the older one in
@@ -95,6 +96,14 @@ public final class ExtensionProtocol {
 
     /// First message after connecting; authenticates the extension.
     public record Hello(String token, String client) implements Incoming {
+    }
+
+    /// The Stream Deck plugin's only message: how to register with the Stream
+    /// Deck software, which listens on the loopback `port`. Not a `hello` —
+    /// that would make the plugin the browser the tab commands go to.
+    // [impl->dsn~stream-deck-task-key~1]
+    public record StreamDeckHello(String token, int port, String pluginUuid, String registerEvent)
+            implements Incoming {
     }
 
     /// The user activated a browser tab; the app selects the task owning the
@@ -372,6 +381,11 @@ public final class ExtensionProtocol {
             case "deeplink" -> new Deeplink(
                     requiredText(node, "deeplink", "token"),
                     requiredText(node, "deeplink", "url"));
+            case "stream-deck" -> new StreamDeckHello(
+                    requiredText(node, "stream-deck", "token"),
+                    node.path("port").asInt(),
+                    requiredText(node, "stream-deck", "pluginUuid"),
+                    requiredText(node, "stream-deck", "registerEvent"));
             case "tab-activated" -> new TabActivated(requiredText(node, "tab-activated", "url"));
             case "raise-window" -> new RaiseWindow(requiredText(node, "raise-window", "title"));
             case "duplicate-tab" -> new DuplicateTab(

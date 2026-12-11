@@ -258,6 +258,18 @@ Covers:
 
 Needs: dsn
 
+### Stream Deck
+`req~stream-deck~1`
+
+An Elgato Stream Deck shows the task in view and brings the application to the front.
+
+Tags: windows, linux_no
+
+Covers:
+- feat~task-context-switching~1
+
+Needs: dsn
+
 ### Back and forward through visited tasks
 `req~task-history-navigation~1`
 
@@ -4067,6 +4079,24 @@ Tags: windows, linux
 
 Covers:
 - req~docked-window~1
+
+Needs: impl, utest
+
+### Stream Deck key of the current task
+`dsn~stream-deck-task-key~1`
+
+The Stream Deck software starts `plugin.js` of `streamdeck/com.contextswitcher.streamdeck.sdPlugin` with the port and the identifiers to register with.
+The script sends them to the extension server in one `stream-deck` message, with the `wsToken` it reads from `~/.contextswitcher/settings.yaml`; it is no `hello`, which would make the plugin the browser that tab commands go to.
+A message with a wrong token is answered by closing the connection.
+`StreamDeck` then registers with the Stream Deck software on the loopback port as that plugin, so the logic is in the application and the plugin has none.
+The plugin's connection and the one to the Stream Deck end together; the script starts over after three seconds, so either program may start first.
+
+The key *Current task* shows the title of the task in view, broken into lines, and nothing when none is; a press raises the main window.
+
+Tags: windows
+
+Covers:
+- req~stream-deck~1
 
 Needs: impl, utest
 

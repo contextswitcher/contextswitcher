@@ -100,6 +100,13 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
     // [impl->dsn~extension-connection-indicator~2]
     private volatile @Nullable Consumer<@Nullable Browser> connectionHandler;
 
+    /// The Stream Deck connections, by the plugin socket each was asked for on.
+    // [impl->dsn~stream-deck-task-key~1]
+    private final Map<WebSocket, StreamDeck> streamDecks = new ConcurrentHashMap<>();
+
+    /// The title of the task in view, for the Stream Deck; empty for none.
+    private volatile String taskTitle = "";
+
     public ExtensionServer(int port, String expectedToken) {
         super(new InetSocketAddress(InetAddress.getLoopbackAddress(), port));
         this.expectedToken = expectedToken;
@@ -157,6 +164,32 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
                     Logger.info("Extension client is now the chosen: {}", entry.getValue());
                     reportConnection();
                 });
+    }
+
+    /// Shows `title` (empty for no task) on the Stream Deck.
+    // [impl->dsn~stream-deck-task-key~1]
+    public void showTask(String title) {
+        if (!title.equals(taskTitle)) {
+            taskTitle = title;
+            streamDecks.values().forEach(deck -> deck.showTitle(title));
+        }
+    }
+
+    /// Connects to the Stream Deck `hello` names; the plugin's socket `conn`
+    /// and that connection end together, and the plugin then tries again.
+    // [impl->dsn~stream-deck-task-key~1]
+    private void connectStreamDeck(WebSocket conn, ExtensionProtocol.StreamDeckHello hello) {
+        StreamDeck deck = new StreamDeck(hello, taskTitle, () -> {
+            Consumer<String> handler = deepLinkHandler;
+            if (handler != null) {
+                handler.accept(DeepLink.SHOW_URL);
+            }
+        }, () -> conn.close(1000, "Stream Deck connection ended"));
+        StreamDeck previous = streamDecks.put(conn, deck);
+        if (previous != null) {
+            previous.close();
+        }
+        deck.connect();
     }
 
     public void setDeepLinkHandler(Consumer<String> handler) {
@@ -430,6 +463,14 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
                 handler.accept(deeplink.url());
                 conn.close(1000, "deep link accepted");
             }
+            case ExtensionProtocol.StreamDeckHello hello -> {
+                if (!tokenAccepted(hello.token())) {
+                    Logger.warn("Rejecting Stream Deck plugin: token mismatch");
+                    conn.close(4001, "token mismatch");
+                    return;
+                }
+                connectStreamDeck(conn, hello);
+            }
             case ExtensionProtocol.TabActivated activated -> {
                 // Unauthenticated connections never get here: only the socket
                 // that passed `hello` is the client, and a report from any
@@ -535,6 +576,10 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
     @Override
     public void onClose(WebSocket conn, int code, String reason, boolean remote) {
         clients.remove(conn);
+        StreamDeck deck = streamDecks.remove(conn);
+        if (deck != null) {
+            deck.close();
+        }
         if (conn != client) {
             return;
         }

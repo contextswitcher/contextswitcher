@@ -8,6 +8,10 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 ## [Unreleased]
 
+### Added
+
+- A first plugin for the Elgato Stream Deck (Windows): a key shows the selected task, and pressing it brings ContextSwitcher to the front.
+
 ### Changed
 
 - The *What's new* window of `just run`, `just run-debug` and `just loop` shows the ContextSwitcher icon instead of the generic Java one.
