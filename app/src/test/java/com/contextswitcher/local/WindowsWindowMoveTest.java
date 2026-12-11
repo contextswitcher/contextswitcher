@@ -69,7 +69,7 @@ class WindowsWindowMoveTest {
 
     /// The way to the keyboard: past the foreground lock, but only
     /// for a window of the given process on this desktop.
-    // [utest->dsn~stream-deck-task-key~2]
+    // [utest->dsn~stream-deck-task-key~3]
     @Test
     void theOwnProcessIsRaisedUnlessItIsInFrontAlready() {
         String script = WindowsWindowMove.selfScript(4711);
