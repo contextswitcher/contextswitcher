@@ -1464,7 +1464,7 @@ public class TaskFileParser {
     /// round-trip); a no-op without a `claude:` section (a `sessionId` without
     /// `cwd` would not parse) or without a frontmatter fence. Mirrors
     /// [#withIntellijProjectPath].
-    // [impl->dsn~tmux-sync~7]
+    // [impl->dsn~tmux-sync~8]
     public static String withClaudeSessionId(String content, String sessionId) {
         return withClaudeChild(content, "sessionId", sessionId);
     }

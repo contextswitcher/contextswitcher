@@ -6622,7 +6622,7 @@ public class MainWindow {
     ///    recreate the window but could not `claude --resume` the conversation,
     ///    so the session context would be lost (the id is published a few
     ///    seconds after the session starts and the post-create backfill records
-    ///    it, `dsn~tmux-sync~7`; suspending before then is the risky case worth
+    ///    it, `dsn~tmux-sync~8`; suspending before then is the risky case worth
     ///    a warning).
     /// `action` ("Suspend"/"Complete") titles the dialog and its confirm button
     /// ("Suspend nevertheless" / "Return").
@@ -7557,7 +7557,7 @@ public class MainWindow {
 
     /// Reloads the editor lane if it currently shows `fileName` and has **no**
     /// unsaved edits — for a **background** write to the open file (the sync's
-    /// session-id backfill / status reconcile, `dsn~tmux-sync~7`): a stale clean
+    /// session-id backfill / status reconcile, `dsn~tmux-sync~8`): a stale clean
     /// editor would otherwise both hide the written value and overwrite it on
     /// its next auto-save. Nulling `editedFileName` first keeps [#openInEditor]'s
     /// `saveEditorIfDirty` from re-flushing the (identical) content before the
@@ -7565,7 +7565,7 @@ public class MainWindow {
     /// in-progress edits must not be discarded; the on-disk write stands and a
     /// later sync re-applies it if the editor's save meanwhile dropped it. FX
     /// thread only; a no-op when another file is open.
-    // [impl->dsn~tmux-sync~7]
+    // [impl->dsn~tmux-sync~8]
     public void reloadEditorIfShowing(String fileName) {
         if (fileName.equals(editedFileName) && editorText().equals(editorLoadedContent)) {
             editedFileName = null;
@@ -8215,7 +8215,7 @@ public class MainWindow {
             onRestartTmux.accept(() -> restartTmux.setDisable(false));
         });
 
-        // [impl->dsn~tmux-sync~7]
+        // [impl->dsn~tmux-sync~8]
         MenuItem syncTmux = tooltipMenuItem("Sync tmux windows…",
                 "Mark tasks running or suspended as their tmux windows exist, and import windows without a task.");
         syncTmux.setOnAction(event -> {

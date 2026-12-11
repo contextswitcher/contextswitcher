@@ -253,7 +253,7 @@ public class Main extends Application {
     /// For a task of another agent: its description never goes to Claude.
     // [impl->dsn~task-create-local-title~4]
     private @Nullable InitialTitleAdopter initialTitlesOffline;
-    /// Fires the one-shot post-create sync (`dsn~tmux-sync~7`) — a daemon so a
+    /// Fires the one-shot post-create sync (`dsn~tmux-sync~8`) — a daemon so a
     /// pending 30 s wait cannot hold the JVM open after the window closes.
     private @Nullable ScheduledExecutorService scheduler;
     private @Nullable Thread fxWatchdog;
@@ -1789,7 +1789,7 @@ public class Main extends Application {
     /// the first ask, so a launch never competes with a `fetch`.
     private static final int UPDATE_CHECK_MINUTES = 5;
 
-    /// Schedules the recurring silent reconcile (`dsn~tmux-sync~7`). Unlike the
+    /// Schedules the recurring silent reconcile (`dsn~tmux-sync~8`). Unlike the
     /// manual sync it does **not** import new windows — it only reconciles
     /// statuses (suspend a gone window, reactivate a returned one, delete a
     /// disposable shell) and backfills session ids, so it never auto-spawns a
@@ -1801,7 +1801,7 @@ public class Main extends Application {
     /// wake — each reconcile costing an ssh round-trip plus one pane capture
     /// per window, which held the six ssh slots for minutes
     /// (`dsn~poll-no-wake-backlog~1`).
-    // [impl->dsn~tmux-sync~7]
+    // [impl->dsn~tmux-sync~8]
     // [impl->dsn~poll-no-wake-backlog~1]
     private void schedulePeriodicReconcile(TaskRepository repository, AppSettings settings,
             MainWindow.TaskFileAccess files) {
@@ -1841,7 +1841,7 @@ public class Main extends Application {
             }
             Task task = loaded.task();
             // A suspended task's window id may already name a stranger's
-            // window on a restarted server (dsn~tmux-sync~7); the poller keys
+            // window on a restarted server (dsn~tmux-sync~8); the poller keys
             // by id alone, so never adopt for a suspended task.
             String host = TmuxHost.of(task);
             if (host == null || task.tmux().window() == null
@@ -1902,7 +1902,7 @@ public class Main extends Application {
             }
             Task task = loaded.task();
             // A suspended task's window id may already name a stranger's
-            // window on a restarted server (dsn~tmux-sync~7); the poller keys
+            // window on a restarted server (dsn~tmux-sync~8); the poller keys
             // by id alone, so never adopt for a suspended task.
             String host = TmuxHost.of(task);
             if (host == null || task.tmux().window() == null
@@ -3363,10 +3363,10 @@ public class Main extends Application {
     /// still-selected task shows its new `sessionId` at once instead of the
     /// stale content overwriting it on the editor's next auto-save.
     /// `announce` shows the summary alert (manual sync); the silent post-create
-    /// sync (`dsn~tmux-sync~7`) passes false and only logs.
+    /// sync (`dsn~tmux-sync~8`) passes false and only logs.
     /// `done` runs on the FX thread once the sync ended (any outcome) — the
     /// toolbar button stays disabled with an hourglass until then.
-    // [impl->dsn~tmux-sync~7]
+    // [impl->dsn~tmux-sync~8]
     // [impl->dsn~tmux-task-import~12]
     private void syncTmuxSessions(TaskRepository repository, AppSettings settings,
             MainWindow.TaskFileAccess files, Runnable done, boolean announce, boolean importNew) {
@@ -3440,7 +3440,7 @@ public class Main extends Application {
                                 case TmuxSync.Reconciliation.Delete ignored -> {
                                     // A disposable shell (closed plain window,
                                     // nothing recorded): remove it instead of
-                                    // leaving a suspended husk (dsn~tmux-sync~7).
+                                    // leaving a suspended husk (dsn~tmux-sync~8).
                                     // Not added to changedFiles — reloading a
                                     // just-deleted file would show error text.
                                     String error = files.delete(fileName);
@@ -3467,7 +3467,7 @@ public class Main extends Application {
                                         suspended++;
                                         // Name the task and why: a taken-over
                                         // window looks exactly like a dead one
-                                        // from the outside (dsn~tmux-sync~7).
+                                        // from the outside (dsn~tmux-sync~8).
                                         String note = "Suspended %s — %s. Press play to resume."
                                                 .formatted(change.taskId(), set.reason());
                                         MainWindow shown = this.window;
@@ -3538,7 +3538,7 @@ public class Main extends Application {
                         // Import (create tasks for not-yet-covered windows) only
                         // on the manual sync. The periodic/auto passes reconcile
                         // and backfill but must not auto-spawn a task for every
-                        // tmux window (dsn~tmux-sync~7).
+                        // tmux window (dsn~tmux-sync~8).
                         if (importNew) {
                             var result = TmuxTaskImporter.write(remote, sessions,
                                     TmuxSync.coverageKeys(tasks, remote), knownSessionIds,
@@ -3609,7 +3609,7 @@ public class Main extends Application {
             String outcome;
             try {
                 // The plain discovery listing, not the enrichment: only the id
-                // the session published itself may be written (dsn~tmux-sync~7).
+                // the session published itself may be written (dsn~tmux-sync~8).
                 var found = new TmuxDiscovery(ssh).listSessions(remote).stream()
                         .flatMap(session -> session.windows().stream())
                         .filter(live -> live.id().equals(windowId))
@@ -3683,13 +3683,13 @@ public class Main extends Application {
 
     /// How many times the post-create backfill retries before giving up. Retries
     /// (not one-shot) so the id still lands when Claude booted slowly **or** when
-    /// the user's editor save dropped a just-written id back out (`dsn~tmux-sync~7`).
+    /// the user's editor save dropped a just-written id back out (`dsn~tmux-sync~8`).
     private static final int POST_CREATE_SYNC_ATTEMPTS = 5;
 
     /// Starts the retrying post-create backfill for a freshly created live task,
     /// so the session id Claude publishes on startup is recorded without the
     /// user pressing "Sync tmux windows…".
-    // [impl->dsn~tmux-sync~7]
+    // [impl->dsn~tmux-sync~8]
     private void schedulePostCreateSync(TaskRepository repository, AppSettings settings,
             MainWindow.TaskFileAccess files, String taskId) {
         scheduleSessionIdBackfill(repository, settings, files, taskId, POST_CREATE_SYNC_ATTEMPTS);
@@ -3697,12 +3697,12 @@ public class Main extends Application {
 
     /// Schedules one silent [#syncTmuxSessions] `POST_CREATE_SYNC_SECONDS` out,
     /// then chains the next attempt — stopping as soon as `taskId` carries a
-    /// `claude.sessionId` (`dsn~tmux-sync~7`). Each tick first checks the
+    /// `claude.sessionId` (`dsn~tmux-sync~8`). Each tick first checks the
     /// repository (updated by the file watcher within ~1 s of the previous
     /// sync's write), so a captured id ends the chain and a dropped one (an
     /// editor save between attempts) is written again. Daemon-scheduled off the
     /// FX thread; the sync is re-entered on the FX thread.
-    // [impl->dsn~tmux-sync~7]
+    // [impl->dsn~tmux-sync~8]
     private void scheduleSessionIdBackfill(TaskRepository repository, AppSettings settings,
             MainWindow.TaskFileAccess files, String taskId, int attemptsLeft) {
         ScheduledExecutorService scheduler = this.scheduler;
@@ -4523,7 +4523,7 @@ public class Main extends Application {
                 finishCreation(window, taskId, windowId, remote, windowFailure(remote, launcher.failure()));
                 if (windowId != null) {
                     // Record the session id Claude publishes on startup without
-                    // the user pressing "Sync tmux windows…" (dsn~tmux-sync~7).
+                    // the user pressing "Sync tmux windows…" (dsn~tmux-sync~8).
                     schedulePostCreateSync(repository, settings, files, taskId);
                 }
             });
