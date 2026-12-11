@@ -24,7 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 // [utest->dsn~stream-deck-task-key~3]
 // [utest->dsn~stream-deck-switch-key~2]
 // [utest->dsn~stream-deck-notes-key~1]
-// [utest->dsn~stream-deck-slots~1]
+// [utest->dsn~stream-deck-slots~2]
 // [utest->dsn~stream-deck-previous-keys~1]
 class StreamDeckTest {
 
@@ -240,6 +240,33 @@ class StreamDeckTest {
         assertThat(next()).contains("setTitle", "early", "Free");
         next();
         assertThat(app.onStreamDeck("category:lecture")).isFalse();
+    }
+
+    @Test
+    void withNoFreeKeyInViewATargetGoesToOneOnAnotherPageOrWaitsForOne() throws Exception {
+        app.showTargets(List.of(StreamDeckTarget.category("one"), StreamDeckTarget.category("two")));
+        new Plugin().handOver("secret");
+        next();
+        deck.send("willAppear", "switch", "page2", "{\"settings\":{},\"coordinates\":{\"row\":0,\"column\":0}}");
+        next();
+        next();
+        deck.send("willDisappear", "switch", "page2", "{}");
+        // The page turned: a show alert to a key on view comes back only after it.
+        deck.send("keyDown", "switch", "page2", "{}");
+        assertThat(next()).contains("showAlert", "page2");
+        assertThat(app.putOnStreamDeck("category:one", "one")).contains("another page");
+        assertThat(next()).contains("setSettings", "page2", "category:one");
+        assertThat(app.onStreamDeck("category:one")).isTrue();
+        // Back in view without the settings: they are given again.
+        deck.send("willAppear", "switch", "page2", "{\"settings\":{},\"coordinates\":{\"row\":0,\"column\":0}}");
+        assertThat(next()).contains("setSettings", "page2", "category:one");
+        assertThat(next()).contains("setTitle", "page2", "one");
+        next();
+
+        assertThat(app.putOnStreamDeck("category:two", "two")).contains("next free");
+        assertThat(app.onStreamDeck("category:two")).isTrue();
+        deck.send("willAppear", "switch", "page3", "{\"settings\":{},\"coordinates\":{\"row\":0,\"column\":0}}");
+        assertThat(next()).contains("setSettings", "page3", "category:two");
     }
 
     @Test

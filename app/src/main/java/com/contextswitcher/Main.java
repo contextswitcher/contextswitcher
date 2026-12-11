@@ -1238,7 +1238,7 @@ public class Main extends Application {
         window.setOnTargets(extensionServer::showTargets);
         // [impl->dsn~stream-deck-previous-keys~1]
         window.setOnPrevious(extensionServer::showPrevious);
-        // [impl->dsn~stream-deck-slots~1]
+        // [impl->dsn~stream-deck-slots~2]
         window.setStreamDeckKeys(new MainWindow.StreamDeckKeys() {
             @Override
             public boolean connected() {

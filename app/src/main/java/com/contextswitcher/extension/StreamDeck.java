@@ -79,6 +79,17 @@ final class StreamDeck extends WebSocketClient {
 
     /// The keys on view, by the context Stream Deck names them with.
     private final Map<String, Key> keys = new ConcurrentHashMap<>();
+    /// *Switch to* keys seen on another page of the deck, in the order seen:
+    /// the plugin hears of a key only while its page is in view.
+    // [impl->dsn~stream-deck-slots~2]
+    private final Map<String, Key> elsewhere = java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<>());
+    /// Targets put on the deck while no free key was known: the next free
+    /// *Switch to* key that comes into view takes the first.
+    // [impl->dsn~stream-deck-slots~2]
+    private final List<String> waiting = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    /// Where [#putOnFreeKey] put a target.
+    enum Placement { IN_VIEW, OTHER_PAGE, WAITING }
     private volatile String taskId;
     private volatile String title;
     private volatile List<StreamDeckTarget> targets;
@@ -152,6 +163,16 @@ final class StreamDeck extends WebSocketClient {
                 Key key = new Key(action, payload.path("settings").path("target").asText(),
                         event.path("device").asText(), payload.path("coordinates").path("row").asInt(),
                         payload.path("coordinates").path("column").asInt());
+                // [impl->dsn~stream-deck-slots~2]
+                Key remembered = elsewhere.remove(context);
+                if (remembered != null && key.free() && !remembered.target().isEmpty()) {
+                    setTarget(context, key.withTarget(remembered.target()));
+                    return;
+                }
+                if (key.free() && !waiting.isEmpty()) {
+                    setTarget(context, key.withTarget(waiting.removeFirst()));
+                    return;
+                }
                 keys.put(context, key);
                 if (action.equals(PREVIOUS_ACTION)) {
                     // Its place in the row numbers every other one.
@@ -165,6 +186,9 @@ final class StreamDeck extends WebSocketClient {
                 if (gone != null && gone.action().equals(PREVIOUS_ACTION)) {
                     renderPrevious();
                 }
+                if (gone != null && gone.action().equals(SWITCH_ACTION)) {
+                    elsewhere.put(context, gone);
+                }
             }
             case "keyDown" -> press(context, action);
             case "sendToPlugin" -> sendTargets(context, action);
@@ -174,39 +198,72 @@ final class StreamDeck extends WebSocketClient {
         }
     }
 
-    /// Whether a *Switch to* key on view goes to `target`.
-    // [impl->dsn~stream-deck-slots~1]
+    /// Whether a *Switch to* key goes to `target`, on view or on a page seen
+    /// before, or `target` waits for a free key.
+    // [impl->dsn~stream-deck-slots~2]
     boolean shows(String target) {
-        return keys.values().stream().anyMatch(key -> key.action().equals(SWITCH_ACTION)
-                && key.target().equals(target));
+        return holding(keys, target).findAny().isPresent() || waiting.contains(target)
+                || snapshot().stream().anyMatch(entry -> entry.getValue().target().equals(target));
+    }
+
+    private List<Map.Entry<String, Key>> snapshot() {
+        synchronized (elsewhere) {
+            return List.copyOf(elsewhere.entrySet());
+        }
+    }
+
+    private static java.util.stream.Stream<Map.Entry<String, Key>> holding(Map<String, Key> in, String target) {
+        return in.entrySet().stream().filter(entry -> entry.getValue().action().equals(SWITCH_ACTION)
+                && entry.getValue().target().equals(target));
     }
 
     /// Puts `target` on the first free *Switch to* key on view, in reading
-    /// order, kept in that key's settings; false when there is none.
-    // [impl->dsn~stream-deck-slots~1]
-    boolean putOnFreeKey(String target) {
+    /// order; else on the first free one seen on another page, to show when
+    /// that page does; else on the next free one that comes into view.
+    /// Kept in the key's settings, as a pick on the key's page would be.
+    // [impl->dsn~stream-deck-slots~2]
+    Placement putOnFreeKey(String target) {
         var free = keys.entrySet().stream().filter(entry -> entry.getValue().free())
                 .sorted(READING_ORDER).findFirst();
-        free.ifPresent(entry -> setTarget(entry.getKey(), entry.getValue().withTarget(target)));
-        return free.isPresent();
+        if (free.isPresent()) {
+            setTarget(free.get().getKey(), free.get().getValue().withTarget(target));
+            return Placement.IN_VIEW;
+        }
+        var away = snapshot().stream().filter(entry -> entry.getValue().free()).findFirst();
+        if (away.isPresent()) {
+            // The key's page is not in view: Stream Deck may take the settings
+            // now or not; the key gets them when it comes back either way.
+            elsewhere.put(away.get().getKey(), away.get().getValue().withTarget(target));
+            sendSettings(away.get().getKey(), target);
+            return Placement.OTHER_PAGE;
+        }
+        waiting.add(target);
+        return Placement.WAITING;
     }
 
-    /// Frees every *Switch to* key on view that goes to `target`; how many.
-    // [impl->dsn~stream-deck-slots~1]
+    /// Frees every *Switch to* key that goes to `target`, and stops it
+    /// waiting for one; how many.
+    // [impl->dsn~stream-deck-slots~2]
     int takeOff(String target) {
-        var holding = keys.entrySet().stream()
-                .filter(entry -> entry.getValue().action().equals(SWITCH_ACTION)
-                        && entry.getValue().target().equals(target))
-                .toList();
-        holding.forEach(entry -> setTarget(entry.getKey(), entry.getValue().withTarget("")));
-        return holding.size();
+        var here = holding(keys, target).toList();
+        here.forEach(entry -> setTarget(entry.getKey(), entry.getValue().withTarget("")));
+        var away = snapshot().stream().filter(entry -> entry.getValue().target().equals(target)).toList();
+        away.forEach(entry -> {
+            elsewhere.put(entry.getKey(), entry.getValue().withTarget(""));
+            sendSettings(entry.getKey(), "");
+        });
+        return here.size() + away.size() + (waiting.remove(target) ? 1 : 0);
+    }
+
+    private void sendSettings(String context, String target) {
+        ObjectNode message = event("setSettings", context);
+        message.putObject("payload").put("target", target);
+        sendQuietly(message);
     }
 
     private void setTarget(String context, Key key) {
         keys.put(context, key);
-        ObjectNode message = event("setSettings", context);
-        message.putObject("payload").put("target", key.target());
-        sendQuietly(message);
+        sendSettings(context, key.target());
         render(context, key);
     }
 
