@@ -17,6 +17,7 @@ import javafx.scene.control.MenuButton;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 
@@ -86,6 +87,13 @@ class DockWindowInMainUiTest {
         awaitPresent(() -> "alpha".equals(category.getText()) && "one".equals(task.getText())
                 ? Optional.of(true) : Optional.empty(), "the dock to show alpha / one");
         assertThat(UiTestSupport.truncatedTexts(category.getScene().getRoot())).isEmpty();
+        // The window paints the theme's ground: its root is a split pane, which
+        // the theme leaves transparent — a dark theme's light text then stood
+        // on the scene's white (Oliver's screenshot, 2026-12-11).
+        Region dockRoot = (Region) category.getScene().getRoot();
+        assertThat(onFxThread(() -> dockRoot.getBackground() != null
+                && dockRoot.getBackground().getFills().stream().anyMatch(fill -> fill.getFill().isOpaque())))
+                .as("the docked window's root has an opaque background").isTrue();
 
         // The trash can of the folder's row writes the task file.
         HBox folder = dockNode(".dock-thing-field-directories");

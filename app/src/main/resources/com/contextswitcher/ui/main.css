@@ -664,6 +664,12 @@
 /* The docked window: a row of a thing lights up under the mouse, a group
    (or the space beside the groups) while a drag is over it.
    [impl->dsn~docked-window~1] */
+/* Its root is a split pane, which the theme leaves transparent: without a
+   ground of its own the scene's white showed, under a dark theme's light text. */
+.dock-window {
+    -fx-background-color: -color-bg-default;
+}
+
 /* The category reads as the heading of the window, at the task's size. */
 .dock-window #dock-category {
     -fx-font-size: 1em;
