@@ -4156,11 +4156,7 @@ Needs: impl, utest
 ### Stream Deck key of the current task
 `dsn~stream-deck-task-key~4`
 
-The Stream Deck software starts `plugin.js` of `streamdeck/com.contextswitcher.streamdeck.sdPlugin` with the port and the identifiers to register with.
-The script sends them to the extension server in one `stream-deck` message, with the `wsToken` it reads from `~/.contextswitcher/settings.yaml`; it is no `hello`, which would make the plugin the browser that tab commands go to.
-A message with a wrong token is answered by closing the connection.
-`StreamDeck` then registers with the Stream Deck software on the loopback port as that plugin, so the logic is in the application and the plugin has none.
-The plugin's connection and the one to the Stream Deck end together; the script starts over after three seconds, so either program may start first.
+The Stream Deck software starts `plugin.js` of `streamdeck/com.contextswitcher.streamdeck.sdPlugin`, which relays between it and the application (`dsn~stream-deck-relay~1`), so the logic is in the application and the plugin has none.
 
 The key *Current task* shows the title of the task in view, broken into lines, on a face in the colour of its dot as *Switch to* draws it (`dsn~stream-deck-switch-key~4`), and nothing on the plain face when none is.
 A press raises the main window with the keyboard where the user writes: in the notes editor when that had it after the queue did, else in the queue's add box — which resumes a suspended task, as a click there does (Oliver, 2026-12-11).
@@ -4207,6 +4203,26 @@ So `StreamDeck` remembers the *Switch to* keys of pages seen before; with no fre
 With no free key known at all, the target waits, and the first free *Switch to* key that comes into view takes it.
 The status bar says which of the three happened.
 *Take off* frees every key that goes there, seen or remembered, and ends the wait.
+
+Tags: windows
+
+Covers:
+- req~stream-deck~2
+
+Needs: impl, utest
+
+### Stream Deck plugin as a relay
+`dsn~stream-deck-relay~1`
+
+The Stream Deck software starts `plugin.js` with the port and the identifiers to register with; the script registers with it itself and stays connected.
+It connects to the extension server and hands over in one `stream-deck` message, with the `wsToken` it reads from `~/.contextswitcher/settings.yaml`; it is no `hello`, which would make the plugin the browser that tab commands go to.
+A message with a wrong token is answered by closing the connection.
+From then on that socket carries the Stream Deck's events to `StreamDeck`, and what `StreamDeck` sends back to the Stream Deck.
+The script remembers the keys on view (each `willAppear`, with the settings of later `didReceiveSettings` and of the application's own `setSettings`, which Stream Deck does not echo) and tells them again on every hand-over: Stream Deck tells of a key once.
+Without the application the script tries again every three seconds; it ends when the Stream Deck goes away, and Stream Deck starts it anew.
+
+Before, the application registered with the Stream Deck itself, with the identifiers the script handed over, and the script did nothing else.
+While the application did not run, nothing registered: Stream Deck stopped the script after 30 s each time, and after 13 such starts disabled the plugin until its next restart (field report 2026-12-11, 23:32–23:38, "currently all buttons dead").
 
 Tags: windows
 

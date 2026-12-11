@@ -183,11 +183,12 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
         }
     }
 
-    /// Connects to the Stream Deck `hello` names; the plugin's socket `conn`
-    /// and that connection end together, and the plugin then tries again.
+    /// Takes the plugin's socket `conn` as the Stream Deck's: the plugin
+    /// relays the Stream Deck's events on it, and what [StreamDeck] sends.
     // [impl->dsn~stream-deck-task-key~4]
-    private void connectStreamDeck(WebSocket conn, ExtensionProtocol.StreamDeckHello hello) {
-        StreamDeck deck = new StreamDeck(hello, taskId, taskTitle, streamDeckTargets, what -> {
+    // [impl->dsn~stream-deck-relay~1]
+    private void connectStreamDeck(WebSocket conn) {
+        StreamDeck deck = new StreamDeck(taskId, taskTitle, streamDeckTargets, what -> {
             Consumer<String> press = streamDeckPressHandler;
             Consumer<String> handler = deepLinkHandler;
             if (press != null) {
@@ -195,13 +196,10 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
             } else if (handler != null && what.isEmpty()) {
                 handler.accept(DeepLink.SHOW_URL);
             }
-        }, () -> conn.close(1000, "Stream Deck connection ended"));
+        }, conn::send);
         deck.showPrevious(streamDeckPrevious);
-        StreamDeck previous = streamDecks.put(conn, deck);
-        if (previous != null) {
-            previous.close();
-        }
-        deck.connect();
+        streamDecks.put(conn, deck);
+        Logger.info("Stream Deck plugin connected");
     }
 
     /// Shows on *Switch to* keys what they can go to, each in the colour of
@@ -506,6 +504,13 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
 
     @Override
     public void onMessage(WebSocket conn, String message) {
+        // After its hand-over the plugin's socket carries the Stream Deck's
+        // events. [impl->dsn~stream-deck-relay~1]
+        StreamDeck relayed = streamDecks.get(conn);
+        if (relayed != null) {
+            relayed.onMessage(message);
+            return;
+        }
         ExtensionProtocol.Incoming incoming;
         try {
             incoming = ExtensionProtocol.parse(message);
@@ -561,7 +566,7 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
                     conn.close(4001, "token mismatch");
                     return;
                 }
-                connectStreamDeck(conn, hello);
+                connectStreamDeck(conn);
             }
             case ExtensionProtocol.TabActivated activated -> {
                 // Unauthenticated connections never get here: only the socket
@@ -679,9 +684,8 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
     @Override
     public void onClose(WebSocket conn, int code, String reason, boolean remote) {
         clients.remove(conn);
-        StreamDeck deck = streamDecks.remove(conn);
-        if (deck != null) {
-            deck.close();
+        if (streamDecks.remove(conn) != null) {
+            Logger.info("Stream Deck plugin disconnected ({} {})", code, reason);
         }
         if (conn != client) {
             return;

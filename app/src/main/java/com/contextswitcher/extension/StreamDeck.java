@@ -1,6 +1,5 @@
 package com.contextswitcher.extension;
 
-import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -13,21 +12,20 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import org.java_websocket.client.WebSocketClient;
-import org.java_websocket.handshake.ServerHandshake;
 import org.jspecify.annotations.Nullable;
 import org.tinylog.Logger;
 
-/// The connection to the Stream Deck software, as the plugin it started: the
-/// plugin's `plugin.js` only hands over how to register
-/// ([ExtensionProtocol.StreamDeckHello]). Three kinds of key: *Current task*
+/// The Stream Deck's keys, through the plugin's `plugin.js`: it holds the
+/// connection to the Stream Deck software and relays its events here and
+/// what this sends back ([ExtensionProtocol.StreamDeckHello]). Kinds of key: *Current task*
 /// shows the task in view, *Switch to* a task or category picked in the key's
 /// settings, *Notes* has no face of its own. A press runs `onPress` with
 /// [#PRESS_CURRENT], [#PRESS_NOTES] or the picked target's key.
 // [impl->dsn~stream-deck-task-key~4]
 // [impl->dsn~stream-deck-switch-key~4]
 // [impl->dsn~stream-deck-notes-key~1]
-final class StreamDeck extends WebSocketClient {
+// [impl->dsn~stream-deck-relay~1]
+final class StreamDeck {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
@@ -73,9 +71,9 @@ final class StreamDeck extends WebSocketClient {
                     .thenComparingInt(entry -> entry.getValue().row())
                     .thenComparingInt(entry -> entry.getValue().column());
 
-    private final ExtensionProtocol.StreamDeckHello hello;
+    /// To the Stream Deck software, through the plugin.
+    private final Consumer<String> sender;
     private final Consumer<String> onPress;
-    private final Runnable onClosed;
 
     /// The keys on view, by the context Stream Deck names them with.
     private final Map<String, Key> keys = new ConcurrentHashMap<>();
@@ -110,15 +108,13 @@ final class StreamDeck extends WebSocketClient {
     /// The tasks shown before, most recent first, as target keys.
     private volatile List<String> previous = List.of();
 
-    StreamDeck(ExtensionProtocol.StreamDeckHello hello, String taskId, String title,
-            List<StreamDeckTarget> targets, Consumer<String> onPress, Runnable onClosed) {
-        super(URI.create("ws://127.0.0.1:" + hello.port()));
-        this.hello = hello;
+    StreamDeck(String taskId, String title,
+            List<StreamDeckTarget> targets, Consumer<String> onPress, Consumer<String> sender) {
+        this.sender = sender;
         this.taskId = taskId;
         this.title = title;
         this.targets = targets;
         this.onPress = onPress;
-        this.onClosed = onClosed;
     }
 
     void showTask(String id, String text) {
@@ -146,17 +142,7 @@ final class StreamDeck extends WebSocketClient {
         });
     }
 
-    @Override
-    public void onOpen(ServerHandshake handshake) {
-        ObjectNode register = MAPPER.createObjectNode();
-        register.put("event", hello.registerEvent());
-        register.put("uuid", hello.pluginUuid());
-        send(register.toString());
-        Logger.info("Connected to the Stream Deck on port {}", hello.port());
-    }
-
-    @Override
-    public void onMessage(String message) {
+    void onMessage(String message) {
         JsonNode event;
         try {
             event = MAPPER.readTree(message);
@@ -481,7 +467,7 @@ final class StreamDeck extends WebSocketClient {
 
     private void sendQuietly(ObjectNode message) {
         try {
-            send(message.toString());
+            sender.accept(message.toString());
         } catch (RuntimeException e) {
             // Went away; its keys come back with the next connection.
             Logger.debug("Cannot send to the Stream Deck: {}", e.toString());
@@ -506,16 +492,5 @@ final class StreamDeck extends WebSocketClient {
             length += word.length();
         }
         return lines.toString();
-    }
-
-    @Override
-    public void onClose(int code, String reason, boolean remote) {
-        Logger.info("Stream Deck connection closed ({} {})", code, reason);
-        onClosed.run();
-    }
-
-    @Override
-    public void onError(Exception e) {
-        Logger.warn("Stream Deck connection: {}", e.toString());
     }
 }

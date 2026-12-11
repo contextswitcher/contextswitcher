@@ -23,4 +23,4 @@ Copy-Item -Recurse -Force streamdeck\com.contextswitcher.streamdeck.sdPlugin "$e
 Then restart the Stream Deck software (*Quit* in its tray icon's menu) and drag the keys from *ContextSwitcher* onto the deck.
 The list of *Switch to* comes from the running ContextSwitcher.
 
-`~/.contextswitcher/logs/` tells whether it works: `Connected to the Stream Deck on port …`.
+`~/.contextswitcher/logs/` tells whether it works: `Stream Deck plugin connected`.

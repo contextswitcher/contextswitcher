@@ -26,6 +26,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 // [utest->dsn~stream-deck-notes-key~1]
 // [utest->dsn~stream-deck-slots~2]
 // [utest->dsn~stream-deck-previous-keys~4]
+// [utest->dsn~stream-deck-relay~1]
 class StreamDeckTest {
 
     private final BlockingQueue<String> links = new LinkedBlockingQueue<>();
@@ -73,10 +74,11 @@ class StreamDeckTest {
         }
     }
 
-    /// Stands in for `plugin.js`.
+    /// Stands in for `plugin.js`: registers with the Stream Deck and relays.
     private final class Plugin extends WebSocketClient {
         final CountDownLatch closed = new CountDownLatch(1);
         volatile int closeCode;
+        private @org.jspecify.annotations.Nullable WebSocketClient toDeck;
 
         Plugin() {
             super(URI.create("ws://127.0.0.1:" + app.getPort()));
@@ -88,6 +90,10 @@ class StreamDeckTest {
 
         @Override
         public void onMessage(String message) {
+            WebSocketClient link = toDeck;
+            if (link != null) {
+                link.send(message);
+            }
         }
 
         @Override
@@ -101,6 +107,30 @@ class StreamDeckTest {
         }
 
         void handOver(String token) throws InterruptedException {
+            Plugin plugin = this;
+            WebSocketClient link = new WebSocketClient(URI.create("ws://127.0.0.1:" + deck.getPort())) {
+                @Override
+                public void onOpen(ServerHandshake handshake) {
+                    send("{\"event\":\"registerPlugin\",\"uuid\":\"u1\"}");
+                }
+
+                @Override
+                public void onMessage(String message) {
+                    if (plugin.isOpen()) {
+                        plugin.send(message);
+                    }
+                }
+
+                @Override
+                public void onClose(int code, String reason, boolean remote) {
+                }
+
+                @Override
+                public void onError(Exception e) {
+                }
+            };
+            link.connectBlocking();
+            toDeck = link;
             connectBlocking();
             send("{\"type\":\"stream-deck\",\"token\":\"" + token + "\",\"port\":" + deck.getPort()
                     + ",\"pluginUuid\":\"u1\",\"registerEvent\":\"registerPlugin\"}");
@@ -153,20 +183,12 @@ class StreamDeckTest {
     }
 
     @Test
-    void aLostStreamDeckClosesThePluginSoThatItTriesAgain() throws Exception {
-        Plugin plugin = new Plugin();
-        plugin.handOver("secret");
-        next();
-        deck.stop(1000);
-        assertThat(plugin.closed.await(5, TimeUnit.SECONDS)).isTrue();
-    }
-
-    @Test
     void aWrongTokenIsRejected() throws Exception {
         Plugin plugin = new Plugin();
         plugin.handOver("wrong");
         assertThat(plugin.closed.await(5, TimeUnit.SECONDS)).isTrue();
         assertThat(plugin.closeCode).isEqualTo(4001);
+        assertThat(next()).contains("registerPlugin");
         assertThat(deck.received).isEmpty();
     }
 
