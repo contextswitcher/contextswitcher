@@ -467,9 +467,14 @@ final class ConversationPane {
 
     private static final java.util.regex.Pattern FENCE = java.util.regex.Pattern.compile("(`{3,})(\\w*)");
 
-    /// `text` folded to its first command line and a `…` linking to [#EXPAND]`key` —
-    /// when it is only fenced blocks, the first a command (`sh`), and has more than that line;
-    /// otherwise null.
+    /// The most of the command line a folded bubble shows: a long one wraps
+    /// over many lines and the fold would hide nothing.
+    // ponytail: a fixed count, not the bubble's width; measure the text if narrow panes still wrap.
+    static final int FOLDED_CHARS = 50;
+
+    /// `text` folded to its first command line, cut at [#FOLDED_CHARS], and a `…` linking
+    /// to [#EXPAND]`key` — when it is only fenced blocks, the first a command (`sh`), and
+    /// has more than that line or the line is longer; otherwise null.
     // [impl->dsn~conversation-shell-fold~1]
     static @Nullable String folded(String text, String key) {
         String first = null;
@@ -494,8 +499,11 @@ final class ConversationPane {
             open = fence.group(1);
             marks = marks == null ? open : marks;
         }
-        if (first == null || text.strip().lines().count() <= 3) {
+        if (first == null || text.strip().lines().count() <= 3 && first.length() <= FOLDED_CHARS) {
             return null;
+        }
+        if (first.length() > FOLDED_CHARS) {
+            first = first.substring(0, FOLDED_CHARS) + "…";
         }
         return marks + "sh\n" + first + "\n" + marks + "\n\n[…](" + EXPAND + key + ")";
     }

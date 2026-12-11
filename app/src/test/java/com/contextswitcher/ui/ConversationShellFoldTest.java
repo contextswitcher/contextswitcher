@@ -19,6 +19,13 @@ class ConversationShellFoldTest {
     }
 
     @Test
+    void aLongCommandLineIsCut() {
+        String command = "$ cd /data/kopp/contextswitcher-workspaces/contextswitcher; git fetch -q origin";
+        assertThat(ConversationPane.folded("```sh\n" + command + "\n```", "k"))
+                .isEqualTo("```sh\n" + command.substring(0, ConversationPane.FOLDED_CHARS) + "…\n```\n\n[…](expand:k)");
+    }
+
+    @Test
     void proseOrALoneOneLineCommandStaysAsItIs() {
         assertThat(ConversationPane.folded("Done.\n\n```sh\n$ ls\n```\n\n```\na\n```", "k")).isNull();
         assertThat(ConversationPane.folded("```sh\n$ ls\n```", "k")).isNull();
