@@ -441,8 +441,8 @@ final class StreamDeck {
     static String face(@Nullable StreamDeckTarget target) {
         return faceOf(target == null ? FACE_SUSPENDED
                 : target.key().startsWith(StreamDeckTarget.CATEGORY_PREFIX) ? FACE_CATEGORY
-                : "suspended".equals(target.status()) ? FACE_SUSPENDED
-                : FACE_BY_STATUS.getOrDefault(String.valueOf(target.status()), FACE_PLAIN));
+                // No dot in the list (no session started): grey, as suspended.
+                : FACE_BY_STATUS.getOrDefault(String.valueOf(target.status()), FACE_SUSPENDED));
     }
 
     private static String faceOf(String colour) {

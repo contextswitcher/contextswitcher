@@ -390,6 +390,13 @@ class StreamDeckTest {
     }
 
     @Test
+    void aTaskWithoutADotIsGreyLikeASuspendedOne() {
+        assertThat(StreamDeck.face(StreamDeckTarget.task("a", "A", "c", null)))
+                .isEqualTo(StreamDeck.face(StreamDeckTarget.task("a", "A", "c", "suspended")))
+                .contains("%23555555");
+    }
+
+    @Test
     void aTitleIsBrokenIntoLines() {
         assertThat(StreamDeck.wrapped("Stream Deck Plugin Ideas")).isEqualTo("Stream Deck\nPlugin\nIdeas");
         assertThat(StreamDeck.wrapped("")).isEmpty();
