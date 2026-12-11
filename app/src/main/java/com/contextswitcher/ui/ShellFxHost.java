@@ -334,6 +334,7 @@ public final class ShellFxHost {
         // Everforest recolouring in particular) goes back on top — forced, since
         // JavaFX ignores a re-set of the same Nord URL. MainWindow.show forces it
         // once more when the window is up.
+        Themes.markLightness(stage.getScene().getRoot());
         Themes.refresh();
         stage.setWidth(1100);
         stage.setHeight(650);
