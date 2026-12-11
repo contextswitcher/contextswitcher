@@ -18,14 +18,12 @@ import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyProperty;
 import javafx.beans.value.ChangeListener;
 import javafx.collections.ListChangeListener;
-import javafx.event.ActionEvent;
 import javafx.event.Event;
 import javafx.geometry.Point2D;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Labeled;
-import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.TextArea;
 import javafx.scene.input.Clipboard;
@@ -153,24 +151,18 @@ final class UiTestSupport {
         FX_ROBOT.mouse().moveTo(awaitButton(text)).click();
     }
 
-    /// Opens the "Add task…" dialog from the toolbar's icon "add" menu button
-    /// (id `add-menu`, `dsn~task-list-toolbar~3`). "Add task…" is a `MenuItem`
-    /// there, not a `Button`, so its action is fired directly (the item text
-    /// alone cannot be reached with a plain button lookup); the fire is
-    /// fire-and-forget because the handler calls the dialog's blocking
-    /// `showAndWait`. The dialog's description field (id `add-task-description`)
-    /// is then focused explicitly — a fired action opens the dialog a beat
-    /// before the field grabs focus, so without this the first keystrokes leak
-    /// to the default button.
+    /// Opens the "Add task…" dialog from the toolbar's plus button (id
+    /// `add-task`, `dsn~task-list-toolbar~3`). The fire is fire-and-forget
+    /// because the handler calls the dialog's blocking `showAndWait`. The
+    /// dialog's description field (id `add-task-description`) is then focused
+    /// explicitly — the dialog opens a beat before the field grabs focus, so
+    /// without this the first keystrokes leak to the default button.
     static void openAddTask() {
-        MenuButton add = awaitPresent(
-                () -> FX_ROBOT.selectNodes(MenuButton.class).fromAll()
-                        .filter(button -> "add-menu".equals(button.getId())).findFirst(),
-                "add menu button");
-        Platform.runLater(() -> add.getItems().stream()
-                .filter(item -> "Add task…".equals(item.getText()))
-                .findFirst().orElseThrow()
-                .getOnAction().handle(new ActionEvent()));
+        Button add = awaitPresent(
+                () -> FX_ROBOT.selectNodes(Button.class).fromAll()
+                        .filter(button -> "add-task".equals(button.getId())).findFirst(),
+                "add task button");
+        Platform.runLater(add::fire);
         TextArea field = awaitPresent(
                 () -> FX_ROBOT.selectNodes(TextArea.class).fromAll()
                         .filter(area -> "add-task-description".equals(area.getId())).findFirst(),

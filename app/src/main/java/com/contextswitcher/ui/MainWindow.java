@@ -1662,8 +1662,8 @@ public class MainWindow {
         // [impl->dsn~task-history-navigation~3]
         KeyCombination back = new KeyCodeCombination(KeyCode.LEFT, KeyCombination.ALT_DOWN);
         KeyCombination forward = new KeyCodeCombination(KeyCode.RIGHT, KeyCombination.ALT_DOWN);
-        // Ctrl+T opens "Add task" for the selected category, like the add
-        // menu's item. Capture-phase for the terminal's sake again (it loses
+        // Ctrl+T opens "Add task" for the selected category, like the
+        // toolbar's plus. Capture-phase for the terminal's sake again (it loses
         // transpose-chars, ^T). Deferred: the dialog's nested event loop must
         // not run inside this filter.
         // [impl->dsn~task-create-ui~15]
@@ -4173,7 +4173,7 @@ public class MainWindow {
 
         TextArea field = new TextArea();
         // Id so a TestFX test can focus this field after opening the dialog from
-        // the toolbar add menu (dsn~task-list-toolbar~3).
+        // the toolbar's plus button (dsn~task-list-toolbar~3).
         field.setId("add-task-description");
         field.setWrapText(true);
         field.setPrefRowCount(3);
@@ -8027,7 +8027,7 @@ public class MainWindow {
 
     /// The task list's icon toolbar, sitting above the find field at the top of
     /// the left pane: the back/forward history arrows lead the bar, followed by
-    /// an add menu (task / category), a filter menu (the three narrowing
+    /// the add-task and add-category buttons, a filter menu (the three narrowing
     /// filters plus the tag filter as a submenu), a sort menu, a
     /// group-by-labels toggle, and single-shot icon buttons for
     /// open-tasks-directory, restart-running, and sync-tmux. Every control is
@@ -8101,7 +8101,8 @@ public class MainWindow {
         // [impl->dsn~restart-to-update~13]
         Button update = updateNews.button();
 
-        MenuButton add = addButton();
+        Button addTask = addTaskButton();
+        Button addCategory = addCategoryButton();
 
         Button browser = iconButton(MDITechnology.WEB, "");
         browser.setOnAction(event -> browserSwitch());
@@ -8124,7 +8125,8 @@ public class MainWindow {
         // controls in constant use. [impl->dsn~task-list-toolbar~3]
         Region moreSpacer = new Region();
         HBox.setHgrow(moreSpacer, Priority.ALWAYS);
-        ToolBar bar = new ToolBar(back, forward, jump, add, filter, sort, groupBy, moreSpacer, more);
+        ToolBar bar = new ToolBar(back, forward, jump, addTask, addCategory, filter, sort, groupBy,
+                moreSpacer, more);
         // Shares one fixed height (main.css) with every pane toolbar, so the
         // bands line up across the panes.
         bar.getStyleClass().add("list-toolbar");
@@ -9102,26 +9104,31 @@ public class MainWindow {
         return menu;
     }
 
-    /// The toolbar "add" menu (plus icon): create a task in the category in view
-    /// (`selectedGroup`) or a new category. Given an id so a UI test can target
-    /// it among the toolbar's several menu buttons.
+    /// The toolbar's plus button: creates a task in the category in view
+    /// (`selectedGroup`), not always the root — a task is usually added to the
+    /// context in view.
     // [impl->dsn~task-create-ui~15]
-    // [impl->dsn~category-create-ui~3]
     // [impl->dsn~task-list-toolbar~3]
-    private MenuButton addButton() {
-        MenuButton button = iconMenuButton(MDIInterface.PLUS, "Add…");
-        button.setId("add-menu");
-        // Target the category the user is looking at (the selection's group
-        // while on screen, else the topmost visible one), not always the root —
-        // a task is usually added to the context in view. (dsn~task-create-ui~15)
-        MenuItem addTask = new MenuItem("Add task…");
-        addTask.setOnAction(event -> addTask(selectedGroup()));
-        button.getItems().addAll(addTask, addCategoryItem());
+    private Button addTaskButton() {
+        Button button = iconButton(MDIInterface.PLUS, "Add task… (Ctrl+T)");
+        button.setId("add-task");
+        button.setOnAction(event -> addTask(selectedGroup()));
         return button;
     }
 
-    /// `Add category…` is the setup wizard's re-entry, in the add menu and
-    /// the list's context menu: its last page creates the category, the
+    /// The toolbar's `Add category…` button; a category is a directory, hence
+    /// the folder glyph.
+    // [impl->dsn~category-create-ui~3]
+    // [impl->dsn~task-list-toolbar~3]
+    private Button addCategoryButton() {
+        Button button = iconButton(MDITechnology.FOLDER_PLUS, "Add category…");
+        button.setId("add-category");
+        button.setOnAction(event -> onSetupWizard.run());
+        return button;
+    }
+
+    /// `Add category…` is the setup wizard's re-entry, as a toolbar button
+    /// and in the list's context menu: its last page creates the category, the
     /// pages before it set up a second remote or the tools on a new host.
     // [impl->dsn~setup-wizard~13]
     // [impl->dsn~category-create-ui~3]
@@ -9365,7 +9372,7 @@ public class MainWindow {
     }
 
     /// A flat icon-only `MenuButton` for the toolbar — the [#iconButton] shape
-    /// for a drop-down control (filter, sort, tags, add). The `.small`
+    /// for a drop-down control (filter, sort, group). The `.small`
     /// menu-button sizing AtlantaFX lacks is patched in `main.css`.
     // [impl->dsn~task-list-toolbar~3]
     private static MenuButton iconMenuButton(SVG icon, String tooltip) {
