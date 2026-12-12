@@ -102,11 +102,12 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
     private volatile @Nullable Consumer<@Nullable Browser> connectionHandler;
 
     /// The Stream Deck connections, by the plugin socket each was asked for on.
-    // [impl->dsn~stream-deck-task-key~3]
+    // [impl->dsn~stream-deck-task-key~4]
     private final Map<WebSocket, StreamDeck> streamDecks = new ConcurrentHashMap<>();
     private volatile @Nullable Consumer<String> streamDeckPressHandler;
     /// What *Switch to* keys can go to, for the Stream Deck.
     private volatile List<StreamDeckTarget> streamDeckTargets = List.of();
+    private volatile List<String> streamDeckPrevious = List.of();
 
     /// The title of the task in view, for the Stream Deck; empty for none.
     private volatile String taskTitle = "";
@@ -173,7 +174,7 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
 
     /// Shows the task `id` titled `title` (both empty for no task) on the
     /// Stream Deck.
-    // [impl->dsn~stream-deck-task-key~3]
+    // [impl->dsn~stream-deck-task-key~4]
     public void showTask(String id, String title) {
         if (!id.equals(taskId) || !title.equals(taskTitle)) {
             taskId = id;
@@ -182,11 +183,12 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
         }
     }
 
-    /// Connects to the Stream Deck `hello` names; the plugin's socket `conn`
-    /// and that connection end together, and the plugin then tries again.
-    // [impl->dsn~stream-deck-task-key~3]
-    private void connectStreamDeck(WebSocket conn, ExtensionProtocol.StreamDeckHello hello) {
-        StreamDeck deck = new StreamDeck(hello, taskId, taskTitle, streamDeckTargets, what -> {
+    /// Takes the plugin's socket `conn` as the Stream Deck's: the plugin
+    /// relays the Stream Deck's events on it, and what [StreamDeck] sends.
+    // [impl->dsn~stream-deck-task-key~4]
+    // [impl->dsn~stream-deck-relay~1]
+    private void connectStreamDeck(WebSocket conn) {
+        StreamDeck deck = new StreamDeck(taskId, taskTitle, streamDeckTargets, what -> {
             Consumer<String> press = streamDeckPressHandler;
             Consumer<String> handler = deepLinkHandler;
             if (press != null) {
@@ -194,17 +196,15 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
             } else if (handler != null && what.isEmpty()) {
                 handler.accept(DeepLink.SHOW_URL);
             }
-        }, () -> conn.close(1000, "Stream Deck connection ended"));
-        StreamDeck previous = streamDecks.put(conn, deck);
-        if (previous != null) {
-            previous.close();
-        }
-        deck.connect();
+        }, conn::send);
+        deck.showPrevious(streamDeckPrevious);
+        streamDecks.put(conn, deck);
+        Logger.info("Stream Deck plugin connected");
     }
 
     /// Shows on *Switch to* keys what they can go to, each in the colour of
     /// its status.
-    // [impl->dsn~stream-deck-switch-key~2]
+    // [impl->dsn~stream-deck-switch-key~4]
     public void showTargets(List<StreamDeckTarget> targets) {
         if (!targets.equals(streamDeckTargets)) {
             streamDeckTargets = List.copyOf(targets);
@@ -212,34 +212,49 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
         }
     }
 
+    /// The tasks shown before the one in view, most recent first, as
+    /// [StreamDeckTarget#key]s, for the *Previous task* keys.
+    // [impl->dsn~stream-deck-previous-keys~4]
+    public void showPrevious(List<String> previous) {
+        if (!previous.equals(streamDeckPrevious)) {
+            streamDeckPrevious = List.copyOf(previous);
+            streamDecks.values().forEach(deck -> deck.showPrevious(streamDeckPrevious));
+        }
+    }
+
     /// Whether a Stream Deck is connected.
-    // [impl->dsn~stream-deck-slots~1]
+    // [impl->dsn~stream-deck-slots~2]
     public boolean streamDeckConnected() {
         return !streamDecks.isEmpty();
     }
 
     /// Whether a *Switch to* key on view goes to `target`.
-    // [impl->dsn~stream-deck-slots~1]
+    // [impl->dsn~stream-deck-slots~2]
     public boolean onStreamDeck(String target) {
         return streamDecks.values().stream().anyMatch(deck -> deck.shows(target));
     }
 
     /// Puts `target` on the first free *Switch to* key; a line for the status bar.
-    // [impl->dsn~stream-deck-slots~1]
+    // [impl->dsn~stream-deck-slots~2]
+    // [impl->dsn~stream-deck-slots~2]
     public String putOnStreamDeck(String target, String label) {
-        for (StreamDeck deck : streamDecks.values()) {
-            if (deck.putOnFreeKey(target)) {
-                return "\"" + label + "\" is on the Stream Deck";
-            }
+        StreamDeck deck = streamDecks.values().stream().findFirst().orElse(null);
+        if (deck == null) {
+            return "No Stream Deck connected";
         }
-        return "No free Switch to key on the Stream Deck's page in view: drag one there from the ContextSwitcher actions";
+        return switch (deck.putOnFreeKey(target)) {
+            case IN_VIEW -> "\"" + label + "\" is on the Stream Deck";
+            case OTHER_PAGE -> "\"" + label + "\" is on a free key on another page of the Stream Deck";
+            case WAITING -> "\"" + label + "\" goes on the next free Switch to key the Stream Deck shows:"
+                    + " turn the page, or drag one there";
+        };
     }
 
     /// Frees the *Switch to* keys going to `target`; a line for the status bar.
-    // [impl->dsn~stream-deck-slots~1]
+    // [impl->dsn~stream-deck-slots~2]
     public String takeOffStreamDeck(String target, String label) {
         int freed = streamDecks.values().stream().mapToInt(deck -> deck.takeOff(target)).sum();
-        return freed == 0 ? "\"" + label + "\" is not on the Stream Deck's page in view"
+        return freed == 0 ? "\"" + label + "\" is not on the Stream Deck"
                 : "\"" + label + "\" is off the Stream Deck";
     }
 
@@ -247,8 +262,8 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
     /// *Current task*, `notes` for *Notes*, else the [StreamDeckTarget#key]
     /// of a *Switch to* key. Without one, *Current task* is a `show` deep
     /// link and the others do nothing.
-    // [impl->dsn~stream-deck-task-key~3]
-    // [impl->dsn~stream-deck-switch-key~2]
+    // [impl->dsn~stream-deck-task-key~4]
+    // [impl->dsn~stream-deck-switch-key~4]
     // [impl->dsn~stream-deck-notes-key~1]
     public void setStreamDeckPressHandler(Consumer<String> handler) {
         this.streamDeckPressHandler = handler;
@@ -489,6 +504,13 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
 
     @Override
     public void onMessage(WebSocket conn, String message) {
+        // After its hand-over the plugin's socket carries the Stream Deck's
+        // events. [impl->dsn~stream-deck-relay~1]
+        StreamDeck relayed = streamDecks.get(conn);
+        if (relayed != null) {
+            relayed.onMessage(message);
+            return;
+        }
         ExtensionProtocol.Incoming incoming;
         try {
             incoming = ExtensionProtocol.parse(message);
@@ -544,7 +566,7 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
                     conn.close(4001, "token mismatch");
                     return;
                 }
-                connectStreamDeck(conn, hello);
+                connectStreamDeck(conn);
             }
             case ExtensionProtocol.TabActivated activated -> {
                 // Unauthenticated connections never get here: only the socket
@@ -662,9 +684,8 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
     @Override
     public void onClose(WebSocket conn, int code, String reason, boolean remote) {
         clients.remove(conn);
-        StreamDeck deck = streamDecks.remove(conn);
-        if (deck != null) {
-            deck.close();
+        if (streamDecks.remove(conn) != null) {
+            Logger.info("Stream Deck plugin disconnected ({} {})", code, reason);
         }
         if (conn != client) {
             return;

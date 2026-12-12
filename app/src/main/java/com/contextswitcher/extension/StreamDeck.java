@@ -1,6 +1,5 @@
 package com.contextswitcher.extension;
 
-import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -13,21 +12,20 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import org.java_websocket.client.WebSocketClient;
-import org.java_websocket.handshake.ServerHandshake;
 import org.jspecify.annotations.Nullable;
 import org.tinylog.Logger;
 
-/// The connection to the Stream Deck software, as the plugin it started: the
-/// plugin's `plugin.js` only hands over how to register
-/// ([ExtensionProtocol.StreamDeckHello]). Three kinds of key: *Current task*
+/// The Stream Deck's keys, through the plugin's `plugin.js`: it holds the
+/// connection to the Stream Deck software and relays its events here and
+/// what this sends back ([ExtensionProtocol.StreamDeckHello]). Kinds of key: *Current task*
 /// shows the task in view, *Switch to* a task or category picked in the key's
 /// settings, *Notes* has no face of its own. A press runs `onPress` with
 /// [#PRESS_CURRENT], [#PRESS_NOTES] or the picked target's key.
-// [impl->dsn~stream-deck-task-key~3]
-// [impl->dsn~stream-deck-switch-key~2]
+// [impl->dsn~stream-deck-task-key~4]
+// [impl->dsn~stream-deck-switch-key~4]
 // [impl->dsn~stream-deck-notes-key~1]
-final class StreamDeck extends WebSocketClient {
+// [impl->dsn~stream-deck-relay~1]
+final class StreamDeck {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
@@ -35,14 +33,17 @@ final class StreamDeck extends WebSocketClient {
     static final String TASK_ACTION = "com.contextswitcher.streamdeck.task";
     static final String SWITCH_ACTION = "com.contextswitcher.streamdeck.switch";
     static final String NOTES_ACTION = "com.contextswitcher.streamdeck.notes";
+    static final String PREVIOUS_ACTION = "com.contextswitcher.streamdeck.previous";
 
     static final String PRESS_CURRENT = "";
     static final String PRESS_NOTES = "notes";
 
     /// The key faces of *Switch to*, by the dot colour of the task: the same
     /// colours as `main.css`'s `-cs-*`, which a Stream Deck key cannot read.
-    private static final String FACE_PLAIN = "#0077BB";
-    private static final String FACE_CATEGORY = "#004488";
+    /// Faces that are no status are no colour either: blue is the dot of a
+    /// session that asks (Oliver, 2026-12-12: "blau ist doch was anderes").
+    private static final String FACE_PLAIN = "#333333";
+    private static final String FACE_CATEGORY = "#333333";
     private static final String FACE_SUSPENDED = "#555555";
     private static final Map<String, String> FACE_BY_STATUS = Map.of(
             "working", "#CCBB44",
@@ -72,25 +73,50 @@ final class StreamDeck extends WebSocketClient {
                     .thenComparingInt(entry -> entry.getValue().row())
                     .thenComparingInt(entry -> entry.getValue().column());
 
-    private final ExtensionProtocol.StreamDeckHello hello;
+    /// To the Stream Deck software, through the plugin.
+    private final Consumer<String> sender;
     private final Consumer<String> onPress;
-    private final Runnable onClosed;
 
     /// The keys on view, by the context Stream Deck names them with.
     private final Map<String, Key> keys = new ConcurrentHashMap<>();
+    /// *Switch to* keys seen on another page of the deck, in the order seen:
+    /// the plugin hears of a key only while its page is in view.
+    // [impl->dsn~stream-deck-slots~2]
+    private final Map<String, Key> elsewhere = java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<>());
+    /// Targets put on the deck while no free key was known: the next free
+    /// *Switch to* key that comes into view takes the first.
+    // [impl->dsn~stream-deck-slots~2]
+    private final List<String> waiting = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    /// How long a *Previous task* key is held to put its task on a free
+    /// *Switch to* key rather than switch to it (Oliver, 2026-12-11: two
+    /// seconds, "nicht, dass es versehentlich passiert").
+    // [impl->dsn~stream-deck-previous-keys~4]
+    static final java.time.Duration LONG_PRESS = java.time.Duration.ofSeconds(2);
+
+    /// A *Previous task* key held down: the task it showed then, and
+    /// whether the press is spent (put after [#LONG_PRESS], or released).
+    private record Hold(@Nullable Runnable longPress, Runnable shortPress,
+            java.util.concurrent.atomic.AtomicBoolean spent) {
+    }
+
+    private final Map<String, Hold> holds = new ConcurrentHashMap<>();
+
+    /// Where [#putOnFreeKey] put a target.
+    enum Placement { IN_VIEW, OTHER_PAGE, WAITING }
     private volatile String taskId;
     private volatile String title;
     private volatile List<StreamDeckTarget> targets;
+    /// The tasks shown before, most recent first, as target keys.
+    private volatile List<String> previous = List.of();
 
-    StreamDeck(ExtensionProtocol.StreamDeckHello hello, String taskId, String title,
-            List<StreamDeckTarget> targets, Consumer<String> onPress, Runnable onClosed) {
-        super(URI.create("ws://127.0.0.1:" + hello.port()));
-        this.hello = hello;
+    StreamDeck(String taskId, String title,
+            List<StreamDeckTarget> targets, Consumer<String> onPress, Consumer<String> sender) {
+        this.sender = sender;
         this.taskId = taskId;
         this.title = title;
         this.targets = targets;
         this.onPress = onPress;
-        this.onClosed = onClosed;
     }
 
     void showTask(String id, String text) {
@@ -103,6 +129,12 @@ final class StreamDeck extends WebSocketClient {
         });
     }
 
+    // [impl->dsn~stream-deck-previous-keys~4]
+    void showPrevious(List<String> fresh) {
+        previous = fresh;
+        renderPrevious();
+    }
+
     void showTargets(List<StreamDeckTarget> fresh) {
         targets = fresh;
         keys.forEach((context, key) -> {
@@ -112,17 +144,7 @@ final class StreamDeck extends WebSocketClient {
         });
     }
 
-    @Override
-    public void onOpen(ServerHandshake handshake) {
-        ObjectNode register = MAPPER.createObjectNode();
-        register.put("event", hello.registerEvent());
-        register.put("uuid", hello.pluginUuid());
-        send(register.toString());
-        Logger.info("Connected to the Stream Deck on port {}", hello.port());
-    }
-
-    @Override
-    public void onMessage(String message) {
+    void onMessage(String message) {
         JsonNode event;
         try {
             event = MAPPER.readTree(message);
@@ -143,11 +165,64 @@ final class StreamDeck extends WebSocketClient {
                 Key key = new Key(action, payload.path("settings").path("target").asText(),
                         event.path("device").asText(), payload.path("coordinates").path("row").asInt(),
                         payload.path("coordinates").path("column").asInt());
+                // [impl->dsn~stream-deck-slots~2]
+                Key remembered = elsewhere.remove(context);
+                if (remembered != null && key.free() && !remembered.target().isEmpty()) {
+                    setTarget(context, key.withTarget(remembered.target()));
+                    return;
+                }
+                if (key.free() && !waiting.isEmpty()) {
+                    setTarget(context, key.withTarget(waiting.removeFirst()));
+                    return;
+                }
                 keys.put(context, key);
-                render(context, key);
+                if (action.equals(PREVIOUS_ACTION)) {
+                    // Its place in the row numbers every other one.
+                    renderPrevious();
+                } else {
+                    render(context, key);
+                }
             }
-            case "willDisappear" -> keys.remove(context);
-            case "keyDown" -> press(context, action);
+            case "willDisappear" -> {
+                Key gone = keys.remove(context);
+                if (gone != null && gone.action().equals(PREVIOUS_ACTION)) {
+                    renderPrevious();
+                }
+                if (gone != null && gone.action().equals(SWITCH_ACTION)) {
+                    elsewhere.put(context, gone);
+                }
+            }
+            case "keyDown" -> {
+                if (action.equals(PREVIOUS_ACTION)) {
+                    String target = previousFor(context);
+                    hold(context, putting(context, target), () -> {
+                        if (target == null) {
+                            sendQuietly(event("showAlert", context));
+                        } else {
+                            onPress.accept(target);
+                        }
+                    });
+                } else if (action.equals(TASK_ACTION)) {
+                    // [impl->dsn~stream-deck-task-key~4]
+                    hold(context, putting(context, taskId.isEmpty() ? null : StreamDeckTarget.TASK_PREFIX + taskId),
+                            () -> onPress.accept(PRESS_CURRENT));
+                } else if (action.equals(SWITCH_ACTION)) {
+                    // Held, a Switch to key is free again (Oliver, 2026-12-11:
+                    // "long press auf -> entfernt es da einfach").
+                    // [impl->dsn~stream-deck-switch-key~4]
+                    Key key = keys.get(context);
+                    hold(context, key == null || key.target().isEmpty() ? null : () -> {
+                        Key now = keys.get(context);
+                        if (now != null) {
+                            setTarget(context, now.withTarget(""));
+                        }
+                        sendQuietly(event("showOk", context));
+                    }, () -> press(context, action));
+                } else {
+                    press(context, action);
+                }
+            }
+            case "keyUp" -> release(context);
             case "sendToPlugin" -> sendTargets(context, action);
             default -> {
                 // Not of interest.
@@ -155,45 +230,124 @@ final class StreamDeck extends WebSocketClient {
         }
     }
 
-    /// Whether a *Switch to* key on view goes to `target`.
-    // [impl->dsn~stream-deck-slots~1]
+    /// Whether a *Switch to* key goes to `target`, on view or on a page seen
+    /// before, or `target` waits for a free key.
+    // [impl->dsn~stream-deck-slots~2]
     boolean shows(String target) {
-        return keys.values().stream().anyMatch(key -> key.action().equals(SWITCH_ACTION)
-                && key.target().equals(target));
+        return holding(keys, target).findAny().isPresent() || waiting.contains(target)
+                || snapshot().stream().anyMatch(entry -> entry.getValue().target().equals(target));
+    }
+
+    private List<Map.Entry<String, Key>> snapshot() {
+        synchronized (elsewhere) {
+            return List.copyOf(elsewhere.entrySet());
+        }
+    }
+
+    private static java.util.stream.Stream<Map.Entry<String, Key>> holding(Map<String, Key> in, String target) {
+        return in.entrySet().stream().filter(entry -> entry.getValue().action().equals(SWITCH_ACTION)
+                && entry.getValue().target().equals(target));
     }
 
     /// Puts `target` on the first free *Switch to* key on view, in reading
-    /// order, kept in that key's settings; false when there is none.
-    // [impl->dsn~stream-deck-slots~1]
-    boolean putOnFreeKey(String target) {
+    /// order; else on the first free one seen on another page, to show when
+    /// that page does; else on the next free one that comes into view.
+    /// Kept in the key's settings, as a pick on the key's page would be.
+    // [impl->dsn~stream-deck-slots~2]
+    Placement putOnFreeKey(String target) {
+        Logger.debug("Putting {} on the Stream Deck: {} keys in view, {} seen on other pages, {} waiting",
+                target, keys.size(), elsewhere.size(), waiting.size());
         var free = keys.entrySet().stream().filter(entry -> entry.getValue().free())
                 .sorted(READING_ORDER).findFirst();
-        free.ifPresent(entry -> setTarget(entry.getKey(), entry.getValue().withTarget(target)));
-        return free.isPresent();
+        if (free.isPresent()) {
+            setTarget(free.get().getKey(), free.get().getValue().withTarget(target));
+            return Placement.IN_VIEW;
+        }
+        var away = snapshot().stream().filter(entry -> entry.getValue().free()).findFirst();
+        if (away.isPresent()) {
+            // The key's page is not in view: Stream Deck may take the settings
+            // now or not; the key gets them when it comes back either way.
+            elsewhere.put(away.get().getKey(), away.get().getValue().withTarget(target));
+            sendSettings(away.get().getKey(), target);
+            return Placement.OTHER_PAGE;
+        }
+        waiting.add(target);
+        return Placement.WAITING;
     }
 
-    /// Frees every *Switch to* key on view that goes to `target`; how many.
-    // [impl->dsn~stream-deck-slots~1]
+    /// Frees every *Switch to* key that goes to `target`, and stops it
+    /// waiting for one; how many.
+    // [impl->dsn~stream-deck-slots~2]
     int takeOff(String target) {
-        var holding = keys.entrySet().stream()
-                .filter(entry -> entry.getValue().action().equals(SWITCH_ACTION)
-                        && entry.getValue().target().equals(target))
-                .toList();
-        holding.forEach(entry -> setTarget(entry.getKey(), entry.getValue().withTarget("")));
-        return holding.size();
+        var here = holding(keys, target).toList();
+        here.forEach(entry -> setTarget(entry.getKey(), entry.getValue().withTarget("")));
+        var away = snapshot().stream().filter(entry -> entry.getValue().target().equals(target)).toList();
+        away.forEach(entry -> {
+            elsewhere.put(entry.getKey(), entry.getValue().withTarget(""));
+            sendSettings(entry.getKey(), "");
+        });
+        return here.size() + away.size() + (waiting.remove(target) ? 1 : 0);
+    }
+
+    private void sendSettings(String context, String target) {
+        ObjectNode message = event("setSettings", context);
+        message.putObject("payload").put("target", target);
+        sendQuietly(message);
     }
 
     private void setTarget(String context, Key key) {
         keys.put(context, key);
-        ObjectNode message = event("setSettings", context);
-        message.putObject("payload").put("target", key.target());
-        sendQuietly(message);
+        sendSettings(context, key.target());
         render(context, key);
+    }
+
+    /// A *Previous task* key goes down: held for [#LONG_PRESS], its task
+    /// goes on a free *Switch to* key; released before, [#release] switches.
+    // [impl->dsn~stream-deck-previous-keys~4]
+    // [impl->dsn~stream-deck-task-key~4]
+    /// What a held key that puts `target` on a free *Switch to* key does;
+    /// null without a target.
+    private @Nullable Runnable putting(String context, @Nullable String target) {
+        if (target == null) {
+            return null;
+        }
+        return () -> {
+            Placement placement = putOnFreeKey(target);
+            Logger.info("Stream Deck: held key put {} {}", target, placement);
+            // Put, or waiting for a free key to come into view: either way
+            // the task has its key now (no switch; Oliver, 2026-12-11).
+            sendQuietly(event("showOk", context));
+        };
+    }
+
+    private void hold(String context, @Nullable Runnable longPress, Runnable shortPress) {
+        Hold hold = new Hold(longPress, shortPress, new java.util.concurrent.atomic.AtomicBoolean());
+        holds.put(context, hold);
+        java.util.concurrent.CompletableFuture.delayedExecutor(LONG_PRESS.toMillis(),
+                java.util.concurrent.TimeUnit.MILLISECONDS).execute(() -> {
+                    if (hold.spent().getAndSet(true)) {
+                        return;
+                    }
+                    holds.remove(context, hold);
+                    if (longPress == null) {
+                        sendQuietly(event("showAlert", context));
+                    } else {
+                        longPress.run();
+                    }
+                });
+    }
+
+    // [impl->dsn~stream-deck-previous-keys~4]
+    private void release(String context) {
+        Hold hold = holds.remove(context);
+        if (hold == null || hold.spent().getAndSet(true)) {
+            return;
+        }
+        hold.shortPress().run();
     }
 
     private void press(String context, String action) {
         switch (action) {
-            case TASK_ACTION -> onPress.accept(PRESS_CURRENT);
             case NOTES_ACTION -> onPress.accept(PRESS_NOTES);
             case SWITCH_ACTION -> {
                 Key key = keys.get(context);
@@ -227,10 +381,41 @@ final class StreamDeck extends WebSocketClient {
                 message.putObject("payload").put("image", face(target));
                 sendQuietly(message);
             }
+            case PREVIOUS_ACTION -> {
+                String previousKey = previousFor(context);
+                StreamDeckTarget target = previousKey == null ? null : find(previousKey);
+                sendTitle(context, target == null ? "" : wrapped(target.label()));
+                ObjectNode message = event("setImage", context);
+                message.putObject("payload").put("image", target == null ? faceOf(FACE_SUSPENDED) : face(target));
+                sendQuietly(message);
+            }
             default -> {
                 // Notes: the face from the manifest.
             }
         }
+    }
+
+    /// The *Previous task* keys in reading order each show the next task
+    /// back: the first the one before the task in view.
+    // [impl->dsn~stream-deck-previous-keys~4]
+    private void renderPrevious() {
+        keys.forEach((context, key) -> {
+            if (key.action().equals(PREVIOUS_ACTION)) {
+                render(context, key);
+            }
+        });
+    }
+
+    /// The target the *Previous task* key `context` goes to: by its place
+    /// among those keys, the task that many steps back that still exists.
+    // [impl->dsn~stream-deck-previous-keys~4]
+    private @Nullable String previousFor(String context) {
+        List<String> row = keys.entrySet().stream()
+                .filter(entry -> entry.getValue().action().equals(PREVIOUS_ACTION))
+                .sorted(READING_ORDER).map(Map.Entry::getKey).toList();
+        List<String> back = previous.stream().filter(key -> find(key) != null).toList();
+        int place = row.indexOf(context);
+        return place < 0 || place >= back.size() ? null : back.get(place);
     }
 
     private @Nullable StreamDeckTarget find(String key) {
@@ -258,8 +443,8 @@ final class StreamDeck extends WebSocketClient {
     static String face(@Nullable StreamDeckTarget target) {
         return faceOf(target == null ? FACE_SUSPENDED
                 : target.key().startsWith(StreamDeckTarget.CATEGORY_PREFIX) ? FACE_CATEGORY
-                : "suspended".equals(target.status()) ? FACE_SUSPENDED
-                : FACE_BY_STATUS.getOrDefault(String.valueOf(target.status()), FACE_PLAIN));
+                // No dot in the list (no session started): grey, as suspended.
+                : FACE_BY_STATUS.getOrDefault(String.valueOf(target.status()), FACE_SUSPENDED));
     }
 
     private static String faceOf(String colour) {
@@ -284,7 +469,7 @@ final class StreamDeck extends WebSocketClient {
 
     private void sendQuietly(ObjectNode message) {
         try {
-            send(message.toString());
+            sender.accept(message.toString());
         } catch (RuntimeException e) {
             // Went away; its keys come back with the next connection.
             Logger.debug("Cannot send to the Stream Deck: {}", e.toString());
@@ -309,16 +494,5 @@ final class StreamDeck extends WebSocketClient {
             length += word.length();
         }
         return lines.toString();
-    }
-
-    @Override
-    public void onClose(int code, String reason, boolean remote) {
-        Logger.info("Stream Deck connection closed ({} {})", code, reason);
-        onClosed.run();
-    }
-
-    @Override
-    public void onError(Exception e) {
-        Logger.warn("Stream Deck connection: {}", e.toString());
     }
 }

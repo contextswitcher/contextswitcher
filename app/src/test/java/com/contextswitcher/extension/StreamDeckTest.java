@@ -21,10 +21,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /// The Stream Deck plugin's hand-over, against a stand-in for the Stream Deck
 /// software.
-// [utest->dsn~stream-deck-task-key~3]
-// [utest->dsn~stream-deck-switch-key~2]
+// [utest->dsn~stream-deck-task-key~4]
+// [utest->dsn~stream-deck-switch-key~4]
 // [utest->dsn~stream-deck-notes-key~1]
-// [utest->dsn~stream-deck-slots~1]
+// [utest->dsn~stream-deck-slots~2]
+// [utest->dsn~stream-deck-previous-keys~4]
+// [utest->dsn~stream-deck-relay~1]
 class StreamDeckTest {
 
     private final BlockingQueue<String> links = new LinkedBlockingQueue<>();
@@ -72,10 +74,11 @@ class StreamDeckTest {
         }
     }
 
-    /// Stands in for `plugin.js`.
+    /// Stands in for `plugin.js`: registers with the Stream Deck and relays.
     private final class Plugin extends WebSocketClient {
         final CountDownLatch closed = new CountDownLatch(1);
         volatile int closeCode;
+        private @org.jspecify.annotations.Nullable WebSocketClient toDeck;
 
         Plugin() {
             super(URI.create("ws://127.0.0.1:" + app.getPort()));
@@ -87,6 +90,10 @@ class StreamDeckTest {
 
         @Override
         public void onMessage(String message) {
+            WebSocketClient link = toDeck;
+            if (link != null) {
+                link.send(message);
+            }
         }
 
         @Override
@@ -100,6 +107,30 @@ class StreamDeckTest {
         }
 
         void handOver(String token) throws InterruptedException {
+            Plugin plugin = this;
+            WebSocketClient link = new WebSocketClient(URI.create("ws://127.0.0.1:" + deck.getPort())) {
+                @Override
+                public void onOpen(ServerHandshake handshake) {
+                    send("{\"event\":\"registerPlugin\",\"uuid\":\"u1\"}");
+                }
+
+                @Override
+                public void onMessage(String message) {
+                    if (plugin.isOpen()) {
+                        plugin.send(message);
+                    }
+                }
+
+                @Override
+                public void onClose(int code, String reason, boolean remote) {
+                }
+
+                @Override
+                public void onError(Exception e) {
+                }
+            };
+            link.connectBlocking();
+            toDeck = link;
             connectBlocking();
             send("{\"type\":\"stream-deck\",\"token\":\"" + token + "\",\"port\":" + deck.getPort()
                     + ",\"pluginUuid\":\"u1\",\"registerEvent\":\"registerPlugin\"}");
@@ -141,22 +172,14 @@ class StreamDeckTest {
         assertThat(next()).isEqualTo("{\"event\":\"registerPlugin\",\"uuid\":\"u1\"}");
         deck.key("willAppear");
         assertThat(next()).contains("setTitle", "k1", "Fix it");
-        assertThat(next()).contains("setImage", "k1", "%230077BB");
+        assertThat(next()).contains("setImage", "k1", "%23333333");
         app.showTask("t2", "Next one");
         assertThat(next()).contains("setTitle", "Next one");
         assertThat(next()).contains("setImage");
         deck.key("keyDown");
+        deck.key("keyUp");
         assertThat(links.poll(5, TimeUnit.SECONDS)).isEqualTo(DeepLink.SHOW_URL);
         assertThat(app.hasClient()).as("not the browser").isFalse();
-    }
-
-    @Test
-    void aLostStreamDeckClosesThePluginSoThatItTriesAgain() throws Exception {
-        Plugin plugin = new Plugin();
-        plugin.handOver("secret");
-        next();
-        deck.stop(1000);
-        assertThat(plugin.closed.await(5, TimeUnit.SECONDS)).isTrue();
     }
 
     @Test
@@ -165,6 +188,7 @@ class StreamDeckTest {
         plugin.handOver("wrong");
         assertThat(plugin.closed.await(5, TimeUnit.SECONDS)).isTrue();
         assertThat(plugin.closeCode).isEqualTo(4001);
+        assertThat(next()).contains("registerPlugin");
         assertThat(deck.received).isEmpty();
     }
 
@@ -185,6 +209,7 @@ class StreamDeckTest {
         assertThat(next()).contains("setImage", "%23228833");
 
         deck.send("keyDown", "switch", "s1", "{}");
+        deck.send("keyUp", "switch", "s1", "{}");
         assertThat(presses.poll(5, TimeUnit.SECONDS)).isEqualTo("task:lecture/prog1");
         deck.send("keyDown", "notes", "n1", "{}");
         assertThat(presses.poll(5, TimeUnit.SECONDS)).isEqualTo("notes");
@@ -202,6 +227,7 @@ class StreamDeckTest {
         assertThat(next()).contains("setTitle", "Free");
         next();
         deck.send("keyDown", "switch", "s1", "{}");
+        deck.send("keyUp", "switch", "s1", "{}");
         assertThat(next()).contains("showAlert", "s1");
 
         deck.send("sendToPlugin", "switch", "s1", "{\"request\":\"targets\"}");
@@ -211,6 +237,7 @@ class StreamDeckTest {
         assertThat(next()).contains("setTitle", "lecture");
         next();
         deck.send("keyDown", "switch", "s1", "{}");
+        deck.send("keyUp", "switch", "s1", "{}");
         assertThat(presses.poll(5, TimeUnit.SECONDS)).isEqualTo("category:lecture");
     }
 
@@ -239,6 +266,134 @@ class StreamDeckTest {
         assertThat(next()).contains("setTitle", "early", "Free");
         next();
         assertThat(app.onStreamDeck("category:lecture")).isFalse();
+    }
+
+    @Test
+    void withNoFreeKeyInViewATargetGoesToOneOnAnotherPageOrWaitsForOne() throws Exception {
+        app.showTargets(List.of(StreamDeckTarget.category("one"), StreamDeckTarget.category("two")));
+        new Plugin().handOver("secret");
+        next();
+        deck.send("willAppear", "switch", "page2", "{\"settings\":{},\"coordinates\":{\"row\":0,\"column\":0}}");
+        next();
+        next();
+        deck.send("willDisappear", "switch", "page2", "{}");
+        // The page turned: a show alert to a key on view comes back only after it.
+        deck.send("keyDown", "switch", "page2", "{}");
+        deck.send("keyUp", "switch", "page2", "{}");
+        assertThat(next()).contains("showAlert", "page2");
+        assertThat(app.putOnStreamDeck("category:one", "one")).contains("another page");
+        assertThat(next()).contains("setSettings", "page2", "category:one");
+        assertThat(app.onStreamDeck("category:one")).isTrue();
+        // Back in view without the settings: they are given again.
+        deck.send("willAppear", "switch", "page2", "{\"settings\":{},\"coordinates\":{\"row\":0,\"column\":0}}");
+        assertThat(next()).contains("setSettings", "page2", "category:one");
+        assertThat(next()).contains("setTitle", "page2", "one");
+        next();
+
+        assertThat(app.putOnStreamDeck("category:two", "two")).contains("next free");
+        assertThat(app.onStreamDeck("category:two")).isTrue();
+        deck.send("willAppear", "switch", "page3", "{\"settings\":{},\"coordinates\":{\"row\":0,\"column\":0}}");
+        assertThat(next()).contains("setSettings", "page3", "category:two");
+    }
+
+    @Test
+    void previousKeysShowTheTasksBeforeInReadingOrder() throws Exception {
+        BlockingQueue<String> presses = new LinkedBlockingQueue<>();
+        app.setStreamDeckPressHandler(presses::add);
+        app.showTargets(List.of(StreamDeckTarget.task("a", "Task A", "c", null),
+                StreamDeckTarget.task("b", "Task B", "c", null)));
+        app.showPrevious(List.of("task:b", "task:gone", "task:a"));
+        new Plugin().handOver("secret");
+        next();
+        deck.send("willAppear", "previous", "second", "{\"coordinates\":{\"row\":0,\"column\":1}}");
+        assertThat(next()).contains("setTitle", "second", "Task B");
+        next();
+        deck.send("willAppear", "previous", "first", "{\"coordinates\":{\"row\":0,\"column\":0}}");
+        java.util.List<String> sent = new java.util.ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            sent.add(next());
+        }
+        assertThat(sent).anyMatch(m -> m.contains("setTitle") && m.contains("\"first\"") && m.contains("Task B"))
+                .anyMatch(m -> m.contains("setTitle") && m.contains("\"second\"") && m.contains("Task A"));
+
+        deck.send("keyDown", "previous", "second", "{}");
+        deck.send("keyUp", "previous", "second", "{}");
+        assertThat(presses.poll(5, TimeUnit.SECONDS)).isEqualTo("task:a");
+
+    }
+
+    @Test
+    void holdingAPreviousKeyPutsItsTaskOnAFreeKeyWithoutSwitching() throws Exception {
+        BlockingQueue<String> presses = new LinkedBlockingQueue<>();
+        app.setStreamDeckPressHandler(presses::add);
+        app.showTargets(List.of(StreamDeckTarget.task("a", "Task A", "c", null)));
+        app.showPrevious(List.of("task:a"));
+        new Plugin().handOver("secret");
+        next();
+        deck.send("willAppear", "previous", "back", "{\"coordinates\":{\"row\":0,\"column\":0}}");
+        next();
+        next();
+        deck.send("willAppear", "switch", "free", "{\"settings\":{},\"coordinates\":{\"row\":1,\"column\":0}}");
+        next();
+        next();
+
+        deck.send("keyDown", "previous", "back", "{}");
+        java.util.List<String> sent = new java.util.ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            sent.add(next());
+        }
+        assertThat(sent).anyMatch(m -> m.contains("setSettings") && m.contains("\"free\"") && m.contains("task:a"))
+                .anyMatch(m -> m.contains("showOk") && m.contains("\"back\""));
+        deck.send("keyUp", "previous", "back", "{}");
+        assertThat(presses.poll(500, TimeUnit.MILLISECONDS)).isNull();
+    }
+
+    @Test
+    void holdingTheCurrentTaskKeyPutsTheTaskOnAFreeKey() throws Exception {
+        BlockingQueue<String> presses = new LinkedBlockingQueue<>();
+        app.setStreamDeckPressHandler(presses::add);
+        app.showTargets(List.of(StreamDeckTarget.task("a", "Task A", "c", null)));
+        app.showTask("a", "Task A");
+        new Plugin().handOver("secret");
+        next();
+        deck.send("willAppear", "switch", "free", "{\"settings\":{},\"coordinates\":{\"row\":1,\"column\":0}}");
+        next();
+        next();
+
+        deck.key("keyDown");
+        assertThat(next()).contains("setSettings", "free", "task:a");
+        next();
+        next();
+        assertThat(next()).contains("showOk", "k1");
+        deck.key("keyUp");
+        assertThat(presses.poll(500, TimeUnit.MILLISECONDS)).isNull();
+    }
+
+    @Test
+    void holdingASwitchKeyFreesIt() throws Exception {
+        BlockingQueue<String> presses = new LinkedBlockingQueue<>();
+        app.setStreamDeckPressHandler(presses::add);
+        app.showTargets(List.of(StreamDeckTarget.category("lecture")));
+        new Plugin().handOver("secret");
+        next();
+        deck.send("willAppear", "switch", "s1", "{\"settings\":{\"target\":\"category:lecture\"}}");
+        next();
+        next();
+
+        deck.send("keyDown", "switch", "s1", "{}");
+        assertThat(next()).contains("setSettings", "s1", "\"target\":\"\"");
+        assertThat(next()).contains("setTitle", "s1", "Free");
+        next();
+        assertThat(next()).contains("showOk", "s1");
+        deck.send("keyUp", "switch", "s1", "{}");
+        assertThat(presses.poll(500, TimeUnit.MILLISECONDS)).isNull();
+    }
+
+    @Test
+    void aTaskWithoutADotIsGreyLikeASuspendedOne() {
+        assertThat(StreamDeck.face(StreamDeckTarget.task("a", "A", "c", null)))
+                .isEqualTo(StreamDeck.face(StreamDeckTarget.task("a", "A", "c", "suspended")))
+                .contains("%23555555");
     }
 
     @Test

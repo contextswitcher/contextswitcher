@@ -1,4 +1,6 @@
 ---
+# Stable id for contextswitcher://task/<id> links; the app writes it once, leave it as it is
+# id: k8m3x2q9v7c4n1p5r6t0w2ya
 # Title shown in the task list
 title: "Example: review JabRef PR"
 # active | suspended | done — suspending from the app ends the tmux window (confirmed); resuming recreates it

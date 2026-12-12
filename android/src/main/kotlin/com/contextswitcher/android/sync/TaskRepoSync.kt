@@ -2,6 +2,7 @@ package com.contextswitcher.android.sync
 
 import com.contextswitcher.queue.QueueFile
 import com.contextswitcher.tasks.TaskFileParser
+import com.contextswitcher.tasks.TaskLinkIds
 import com.contextswitcher.tasks.TaskRepository
 import java.io.File
 import org.eclipse.jgit.api.Git
@@ -119,7 +120,9 @@ class TaskRepoSync(private val beforePush: () -> Unit = {}) {
     ): CreateResult {
         var taskId = ""
         val error = pushChange(dir, username, token) { git ->
-            taskId = commitNewTask(dir, git, category, name, content)
+            // The task is born with its stable link id, like on the desktop.
+            // [impl->dsn~task-link-id~1]
+            taskId = commitNewTask(dir, git, category, name) { prefix -> TaskLinkIds.ensure(content(prefix), null) }
             true
         }
         return if (error == null) CreateResult.Created(taskId) else CreateResult.Failed(error)

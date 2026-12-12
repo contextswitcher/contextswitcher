@@ -28,9 +28,9 @@ class ExplorerFolderActionTest {
         return LocalFolderFocus.forWindows(new LocalCommandRunner() {
             @Override
             public LocalResult run(java.util.List<String> command) {
-                String script = new String(java.util.Base64.getDecoder()
-                        .decode(command.getLast()), java.nio.charset.StandardCharsets.UTF_16LE);
-                boolean fails = java.util.Arrays.stream(missing).anyMatch(script::contains);
+                String script = com.contextswitcher.local.PowerShellScripts.scriptOf(command);
+                boolean fails = java.util.Arrays.stream(missing)
+                        .anyMatch(folder -> script.contains("$target = '" + folder + "'"));
                 return new LocalResult(fails ? 2 : 0, fails ? "missing" : "focused", "");
             }
         });
@@ -84,8 +84,7 @@ class ExplorerFolderActionTest {
         LocalFolderFocus recording = LocalFolderFocus.forWindows(new LocalCommandRunner() {
             @Override
             public LocalResult run(java.util.List<String> command) {
-                scripts.add(new String(java.util.Base64.getDecoder().decode(command.getLast()),
-                        java.nio.charset.StandardCharsets.UTF_16LE));
+                scripts.add(com.contextswitcher.local.PowerShellScripts.scriptOf(command));
                 return new LocalResult(0, "focused", "");
             }
         });

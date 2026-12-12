@@ -80,7 +80,7 @@ public final class OneNoteBacklinks {
                 var task = loaded.task();
                 String note = oneNote(task.note());
                 if (note != null) {
-                    links.add(new Link(note, task.title(), DeepLinkUrls.taskUrl(task.id()),
+                    links.add(new Link(note, task.title(), DeepLinkUrls.taskUrl(task.linkTarget()),
                             task.status() == TaskStatus.DONE));
                 }
             }

@@ -41,6 +41,10 @@ public class TaskRepository implements AutoCloseable {
 
     private final Path tasksDir;
     private final TaskFileParser parser;
+    /// Whether loading writes a missing `id:` into the task file
+    /// ([#backfillLinkIds]). Off by default: the phone reads its git clone
+    /// with this class and must not write into it.
+    private volatile boolean backfillLinkIds;
     private final Executor uiExecutor;
     private final List<TaskEntry> entries;
     private final Set<String> folders;
@@ -435,14 +439,45 @@ public class TaskRepository implements AutoCloseable {
         }
     }
 
+    /// Makes every later load give a task file without `id:` one
+    /// ([TaskLinkIds]) — the desktop app's repository, before it scans.
+    // [impl->dsn~task-link-id~1]
+    public void backfillLinkIds() {
+        backfillLinkIds = true;
+    }
+
     private TaskEntry load(Path file) {
         // [impl->dsn~frontmatter-duplicate-keys~1]
         logDuplicateKeys(file);
         try {
-            return new TaskEntry.Loaded(parser.parse(tasksDir, file));
+            Task task = parser.parse(tasksDir, file);
+            return new TaskEntry.Loaded(task.linkId() != null || !backfillLinkIds ? task : withLinkId(file, task));
         } catch (TaskParseException e) {
             Logger.warn("Cannot parse task file {}: {}", file, e.getMessage());
             return new TaskEntry.Failed(relativeId(file), relativePath(file), e.getMessage());
+        }
+    }
+
+    /// Backfills the `id:` of a task file that has none — written by hand, on
+    /// the phone, by an importer, or before ids existed — so every task has
+    /// the stable link target ([TaskLinkIds]). The write makes the watcher
+    /// deliver the file once more, which then finds the id. A file that
+    /// cannot be written keeps loading without one; its links fall back to
+    /// the path id.
+    // [impl->dsn~task-link-id~1]
+    private Task withLinkId(Path file, Task task) {
+        try {
+            String content = TextFiles.read(file);
+            String updated = TaskLinkIds.ensure(content, null);
+            if (updated.equals(content)) {
+                return task;
+            }
+            TextFiles.write(file, updated);
+            Logger.info("Gave {} the link id {}", relativePath(file), TaskLinkIds.of(updated));
+            return parser.parse(relativeId(file), updated);
+        } catch (IOException | TaskParseException | RuntimeException e) {
+            Logger.warn("Cannot give {} a link id: {}", file, e.getMessage());
+            return task;
         }
     }
 

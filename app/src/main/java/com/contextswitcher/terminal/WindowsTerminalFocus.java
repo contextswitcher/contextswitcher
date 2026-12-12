@@ -6,6 +6,7 @@ import org.jspecify.annotations.Nullable;
 
 import com.contextswitcher.local.LocalCommandRunner;
 import com.contextswitcher.local.PowerShellCommand;
+import com.contextswitcher.local.TaskWindows;
 import com.contextswitcher.local.WindowsWindowMove;
 
 /// Focuses a Windows Terminal tab by its (fixed) title using UI Automation,
@@ -46,6 +47,28 @@ public class WindowsTerminalFocus {
             "@
             $title = '__TITLE__'
             $paths = @(__PATHS__)
+            $back = __BACK__
+            __TASK_FUNCTIONS__
+            # Selecting another tab makes Windows Terminal take the front
+            # itself: then the app is raised again, as nothing else can.
+            function Select-Item($tab, [IntPtr] $hwnd) {
+              $item = $tab.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern)
+              if ($item.Current.IsSelected) { return $false }
+              $item.Select()
+              return $true
+            }
+            function Show-Terminal([IntPtr] $hwnd, [bool] $selected) {
+              $outcome = Show-TaskWindow $hwnd
+              if ($selected -and $back -gt 0 -and -not [CsMv]::ProcessInFront([uint32]$back)) {
+                for ($i = 0; $i -lt 3; $i++) {
+                  Start-Sleep -Milliseconds 100
+                  if (-not [CsMv]::ProcessInFront([uint32]$back)) {
+                    if ([CsMv]::FrontProcess([uint32]$back) -eq 'none') { break }
+                  }
+                }
+              }
+              return $outcome
+            }
             # A shell may write its directory into the tab title over the
             # pinned one (MSYS2's UCRT64: "UCRT64:/c/…"): a tab whose title
             # ends in the task's directory, in any spelling of it, counts too.
@@ -61,10 +84,10 @@ public class WindowsTerminalFocus {
             function Select-Tab($w, $hwnd) {
               $tab = $w.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $tabCond)
               if ($tab -eq $null) { return $false }
-              $tab.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+              $selected = Select-Item $tab $hwnd
               # UIA lists only windows of this desktop, but the raise goes
               # through the same guard as the fallback below.
-              [CsMv]::Focus($hwnd) | Out-Null
+              Show-Terminal $hwnd $selected | Out-Null
               return $true
             }
             $winCond = New-Object System.Windows.Automation.PropertyCondition($au::ClassNameProperty, 'CASCADIA_HOSTING_WINDOW_CLASS')
@@ -78,8 +101,9 @@ public class WindowsTerminalFocus {
             foreach ($w in $wins) {
               foreach ($tab in $w.FindAll([System.Windows.Automation.TreeScope]::Descendants, $typeCond)) {
                 if (Test-PathTitle $tab.Current.Name) {
-                  $tab.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
-                  [CsMv]::Focus([IntPtr]$w.Current.NativeWindowHandle) | Out-Null
+                  $hwnd = [IntPtr]$w.Current.NativeWindowHandle
+                  $selected = Select-Item $tab $hwnd
+                  Show-Terminal $hwnd $selected | Out-Null
                   Write-Output ("by directory: " + $tab.Current.Name)
                   exit 0
                 }
@@ -103,7 +127,7 @@ public class WindowsTerminalFocus {
               }
               $true }, [IntPtr]::Zero) | Out-Null
             foreach ($h in $hwnds) {
-              $outcome = [CsMv]::Focus($h)
+              $outcome = Show-Terminal $h $false
               Write-Output ($outcome + ": " + $title)
               if ($outcome -like 'elsewhere*') { exit 3 }
               exit 0
@@ -132,9 +156,17 @@ public class WindowsTerminalFocus {
     /// a tab whose title ends in `directory` ([#pathSpellings]).
     // [impl->dsn~local-terminal-focus~8]
     static String script(String tabTitle, @Nullable String directory) {
+        return script(tabTitle, directory, null);
+    }
+
+    /// As [#script(String, String)], for a switch to a task with `task`'s
+    /// windows (`dsn~switch-without-raise~1`); null for no switch.
+    static String script(String tabTitle, @Nullable String directory, @Nullable TaskWindows task) {
         String paths = directory == null ? ""
                 : String.join(", ", pathSpellings(directory).stream().map(p -> "'" + escape(p) + "'").toList());
-        return SCRIPT_TEMPLATE.replace("__MOVE_TYPES__", WindowsWindowMove.TYPES.strip())
+        return SCRIPT_TEMPLATE.replace("__MOVE_TYPES__", WindowsWindowMove.TYPES.strip() + "\n" + WindowsWindowMove.TASK_TYPES.strip())
+                .replace("__TASK_FUNCTIONS__", WindowsWindowMove.taskFunctions(task).strip())
+                .replace("__BACK__", Long.toString(task == null ? 0 : ProcessHandle.current().pid()))
                 .replace("__TITLE__", escape(tabTitle))
                 .replace("__PATHS__", paths);
     }
@@ -144,7 +176,7 @@ public class WindowsTerminalFocus {
     /// (MSYS2, Git Bash) and `/mnt/c/x/y` (WSL). Only the first for a path
     /// without a drive letter.
     // [impl->dsn~local-terminal-focus~8]
-    static List<String> pathSpellings(String directory) {
+    public static List<String> pathSpellings(String directory) {
         String windows = directory.strip().toLowerCase(java.util.Locale.ROOT).replaceAll("[\\\\/]+$", "");
         if (!windows.matches("[a-z]:([\\\\/].*)?")) {
             return List.of(windows);
@@ -161,7 +193,11 @@ public class WindowsTerminalFocus {
     }
 
     static List<String> command(String tabTitle, @Nullable String directory) {
-        return PowerShellCommand.of(script(tabTitle, directory));
+        return command(tabTitle, directory, null);
+    }
+
+    static List<String> command(String tabTitle, @Nullable String directory, @Nullable TaskWindows task) {
+        return PowerShellCommand.of(script(tabTitle, directory, task));
     }
 
     public FocusResult focus(String tabTitle) {
@@ -182,7 +218,13 @@ public class WindowsTerminalFocus {
     /// is opened in `folder` when one is given.
     // [impl->dsn~local-terminal-focus~8]
     public FocusResult focus(String tabTitle, @Nullable String folder) {
-        LocalCommandRunner.LocalResult result = runner.run(command(tabTitle, folder));
+        return focus(tabTitle, folder, null);
+    }
+
+    /// As [#focus(String, String)], for a switch to a task with `task`'s
+    /// windows: ContextSwitcher stays in front (`dsn~switch-without-raise~1`).
+    public FocusResult focus(String tabTitle, @Nullable String folder, @Nullable TaskWindows task) {
+        LocalCommandRunner.LocalResult result = runner.run(command(tabTitle, folder, task));
         if (result.exitCode() == 0) {
             String out = result.stdout().strip();
             return new FocusResult(true, out.startsWith("by directory: ")

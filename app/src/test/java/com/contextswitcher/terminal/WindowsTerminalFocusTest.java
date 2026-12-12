@@ -31,8 +31,7 @@ class WindowsTerminalFocusTest {
         List<String> command = WindowsTerminalFocus.command("mytab");
 
         assertThat(command).startsWith("powershell", "-NoProfile", "-NonInteractive", "-EncodedCommand");
-        String decoded = new String(
-                Base64.getDecoder().decode(command.getLast()), StandardCharsets.UTF_16LE);
+        String decoded = com.contextswitcher.local.PowerShellScripts.scriptOf(command);
         assertThat(decoded).isEqualTo(WindowsTerminalFocus.script("mytab"));
         assertThat(decoded).contains("$title = 'mytab'");
     }
@@ -52,8 +51,9 @@ class WindowsTerminalFocusTest {
     void aTabLeftOnAnotherDesktopIsReportedNotJumpedToOrReopened() {
         String script = WindowsTerminalFocus.script("t");
         assertThat(script).contains(com.contextswitcher.local.WindowsWindowMove.TYPES.strip())
-                .contains("[CsMv]::Focus($hwnd)")
-                .contains("$outcome = [CsMv]::Focus($h)")
+                .contains("Show-Terminal $hwnd $selected | Out-Null")
+                .contains("$outcome = Show-Terminal $h $false")
+                .contains("if ($back -le 0) { return [CsMv]::Focus($h) }")
                 .contains("if ($outcome -like 'elsewhere*') { exit 3 }")
                 .doesNotContain("SwitchToThisWindow");
         java.util.List<java.util.List<String>> ran = new java.util.ArrayList<>();

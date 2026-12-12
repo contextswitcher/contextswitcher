@@ -328,7 +328,7 @@ public class MainWindow {
     private long lastQueueKeystrokeNanos;
     /// Whether the notes editor, not the queue, was the last of the two to
     /// have the keyboard ([#focusForTyping]).
-    // [impl->dsn~stream-deck-task-key~3]
+    // [impl->dsn~stream-deck-task-key~4]
     private boolean notesFocusedLast;
     /// How long after the last keystroke in the queue pane a desktop switch
     /// still counts as arriving mid-sentence.
@@ -1712,7 +1712,7 @@ public class MainWindow {
                 listToolbar.appControls(), contextsOnly));
         shell = hosted;
         Scene scene = hosted.scene();
-        // [impl->dsn~stream-deck-task-key~3]
+        // [impl->dsn~stream-deck-task-key~4]
         scene.focusOwnerProperty().addListener((obs, old, owner) -> {
             if (within(owner, notesEditor)) {
                 notesFocusedLast = true;
@@ -6474,6 +6474,19 @@ public class MainWindow {
     /// then runs a regular switch of [Task#forCategory], which leaves exactly
     /// the category's own switch actions.
     // [impl->dsn~category-switch~1]
+    /// Goes to the virtual desktop of task `id`'s category, as a category
+    /// switch does, then runs `then` on the FX thread; runs it at once when
+    /// the category has no desktop. For a Stream Deck key's task switch.
+    // [impl->dsn~stream-deck-switch-key~4]
+    public void toTaskDesktop(String id, Runnable then) {
+        String desktop = groupDesktop(groupOf(id));
+        if (desktop == null) {
+            then.run();
+        } else {
+            onFocusDesktop.accept(desktop, then);
+        }
+    }
+
     public void switchCategory(String group) {
         saveEditorIfDirty();
         Task task = Task.forCategory(group, groupDefaults(group).remote());
@@ -8640,10 +8653,10 @@ public class MainWindow {
 
     /// Told the id and title of the task in view, both empty for none, at
     /// least whenever it changes.
-    // [impl->dsn~stream-deck-task-key~3]
+    // [impl->dsn~stream-deck-task-key~4]
     private java.util.function.BiConsumer<String, String> onTaskShown = (id, title) -> { };
 
-    // [impl->dsn~stream-deck-task-key~3]
+    // [impl->dsn~stream-deck-task-key~4]
     public void setOnTaskShown(java.util.function.BiConsumer<String, String> handler) {
         onTaskShown = handler;
         refreshDock();
@@ -8652,7 +8665,7 @@ public class MainWindow {
     /// Whether a Stream Deck target ([com.contextswitcher.extension.StreamDeckTarget#key])
     /// is already what the window shows: the task in view, or the category
     /// whose header is selected.
-    // [impl->dsn~stream-deck-switch-key~2]
+    // [impl->dsn~stream-deck-switch-key~4]
     public boolean inView(String target) {
         Task shown = previewedTask;
         if (target.startsWith(com.contextswitcher.extension.StreamDeckTarget.TASK_PREFIX)) {
@@ -8663,9 +8676,75 @@ public class MainWindow {
                 com.contextswitcher.extension.StreamDeckTarget.CATEGORY_PREFIX + currentGroup);
     }
 
+    /// The tasks shown, most recent first, the one in view included; for the
+    /// Stream Deck's *Previous task* keys.
+    // [impl->dsn~stream-deck-previous-keys~4]
+    private final java.util.LinkedList<String> shownTasks = new java.util.LinkedList<>();
+    private Consumer<List<String>> onPrevious = previous -> { };
+    /// Where [#shownTasks] lasts from one run to the next, one task id a line.
+    private java.nio.file.@Nullable Path shownTasksFile;
+
+    /// Reads the tasks shown in earlier runs from `file`, and keeps it up to
+    /// date from now on. [impl->dsn~stream-deck-previous-keys~4]
+    public void setShownTasksFile(java.nio.file.Path file) {
+        shownTasksFile = file;
+        try {
+            if (java.nio.file.Files.exists(file)) {
+                for (String line : java.nio.file.Files.readAllLines(file)) {
+                    String id = line.strip();
+                    if (!id.isEmpty() && !shownTasks.contains(id) && shownTasks.size() < 30) {
+                        shownTasks.addLast(id);
+                    }
+                }
+            }
+        } catch (java.io.IOException e) {
+            Logger.warn("Cannot read the tasks shown before from {}: {}", file, e.getMessage());
+        }
+        publishPrevious();
+    }
+
+    private void saveShownTasks() {
+        java.nio.file.Path file = shownTasksFile;
+        if (file == null) {
+            return;
+        }
+        try {
+            java.nio.file.Files.write(file, List.copyOf(shownTasks));
+        } catch (java.io.IOException e) {
+            Logger.warn("Cannot keep the tasks shown before in {}: {}", file, e.getMessage());
+        }
+    }
+
+    // [impl->dsn~stream-deck-previous-keys~4]
+    public void setOnPrevious(Consumer<List<String>> handler) {
+        onPrevious = handler;
+        publishPrevious();
+    }
+
+    // [impl->dsn~stream-deck-previous-keys~4]
+    private void publishPrevious() {
+        Task shown = previewedTask;
+        onPrevious.accept(shownTasks.stream()
+                .filter(id -> shown == null || !id.equals(shown.id()))
+                .map(id -> com.contextswitcher.extension.StreamDeckTarget.TASK_PREFIX + id)
+                .toList());
+    }
+
     private void refreshDock() {
         Task shown = previewedTask;
-        onTaskShown.accept(shown == null ? "" : shown.id(), shown == null ? "" : shown.title());
+        // [impl->dsn~stream-deck-previous-keys~4]
+        if (shown == null || shownTasks.isEmpty() || !shownTasks.getFirst().equals(shown.id())) {
+            if (shown != null) {
+                shownTasks.remove(shown.id());
+                shownTasks.addFirst(shown.id());
+                while (shownTasks.size() > 30) {
+                    shownTasks.removeLast();
+                }
+                saveShownTasks();
+            }
+            publishPrevious();
+        }
+        onTaskShown.accept(shown == null ? "" : shown.id(), shown == null ? "" : keyLabel(shown.title()));
         DockWindow window = dock;
         if (window != null) {
             window.refresh();
@@ -9701,7 +9780,7 @@ public class MainWindow {
     /// Puts the keyboard where the user writes: the notes editor when it had
     /// the keyboard after the queue did, else the queue's add box
     /// (`focusAddBox`); that pane's tab comes to the front.
-    // [impl->dsn~stream-deck-task-key~3]
+    // [impl->dsn~stream-deck-task-key~4]
     public void focusForTyping(Runnable focusAddBox) {
         if (notesFocusedLast) {
             focusNotes();
@@ -9727,7 +9806,7 @@ public class MainWindow {
 
     /// The Stream Deck's *Switch to* keys as the task list's menus place
     /// targets on them ([com.contextswitcher.extension.ExtensionServer]).
-    // [impl->dsn~stream-deck-slots~1]
+    // [impl->dsn~stream-deck-slots~2]
     public interface StreamDeckKeys {
         boolean connected();
 
@@ -9740,24 +9819,39 @@ public class MainWindow {
 
     private @Nullable StreamDeckKeys streamDeckKeys;
 
-    // [impl->dsn~stream-deck-slots~1]
+    // [impl->dsn~stream-deck-slots~2]
     public void setStreamDeckKeys(StreamDeckKeys keys) {
         streamDeckKeys = keys;
     }
 
     /// *Put on the Stream Deck* or, when a key already goes there, *Take off
-    /// the Stream Deck*; null while no Stream Deck is connected.
-    // [impl->dsn~stream-deck-slots~1]
+    /// the Stream Deck*; hidden while no Stream Deck is connected. Decided
+    /// each time its menu opens: a row's menu is built when the row is drawn,
+    /// often before the Stream Deck connects.
+    // [impl->dsn~stream-deck-slots~2]
     private @Nullable MenuItem streamDeckItem(String target) {
         StreamDeckKeys keys = streamDeckKeys;
-        if (keys == null || !keys.connected()) {
+        if (keys == null) {
             return null;
         }
-        String label = target.startsWith(com.contextswitcher.extension.StreamDeckTarget.TASK_PREFIX)
-                ? targetLabel(target) : target.substring(target.indexOf(':') + 1);
-        boolean on = keys.shows(target);
-        MenuItem item = new MenuItem(on ? "Take off the Stream Deck" : "Put on the Stream Deck");
-        item.setOnAction(event -> statusBar.message(on ? keys.takeOff(target, label) : keys.put(target, label)));
+        MenuItem item = new MenuItem();
+        Runnable refresh = () -> {
+            item.setVisible(keys.connected());
+            item.setText(keys.shows(target) ? "Take off the Stream Deck" : "Put on the Stream Deck");
+        };
+        refresh.run();
+        item.parentPopupProperty().addListener((observable, old, popup) -> {
+            if (popup != null) {
+                popup.addEventHandler(javafx.stage.WindowEvent.WINDOW_SHOWING, event -> refresh.run());
+            }
+        });
+        item.setOnAction(event -> {
+            String label = target.startsWith(com.contextswitcher.extension.StreamDeckTarget.TASK_PREFIX)
+                    ? targetLabel(target) : target.substring(target.indexOf(':') + 1);
+            String outcome = keys.shows(target) ? keys.takeOff(target, label) : keys.put(target, label);
+            Logger.info("Stream Deck: {}", outcome);
+            statusBar.message(outcome);
+        });
         return item;
     }
 
@@ -9772,7 +9866,7 @@ public class MainWindow {
 
     /// A task title as a key shows it: without the `[image: <path>]`
     /// markers a title taken from a first prompt starts with.
-    // [impl->dsn~stream-deck-switch-key~2]
+    // [impl->dsn~stream-deck-switch-key~4]
     static String keyLabel(String title) {
         String text = title.replaceAll("\\[image: [^\\]]*\\]", " ").strip().replaceAll("\\s+", " ");
         return text.isEmpty() ? title : text;
@@ -9780,10 +9874,10 @@ public class MainWindow {
 
     /// Told what a Stream Deck *Switch to* key can go to whenever the list
     /// or a status may have changed.
-    // [impl->dsn~stream-deck-switch-key~2]
+    // [impl->dsn~stream-deck-switch-key~4]
     private Consumer<List<com.contextswitcher.extension.StreamDeckTarget>> onTargets = targets -> { };
 
-    // [impl->dsn~stream-deck-switch-key~2]
+    // [impl->dsn~stream-deck-switch-key~4]
     public void setOnTargets(Consumer<List<com.contextswitcher.extension.StreamDeckTarget>> handler) {
         onTargets = handler;
         publishTargets();
@@ -9791,7 +9885,7 @@ public class MainWindow {
 
     /// The categories, then every task not done, by category and title, each
     /// with the status its dot shows (FX thread).
-    // [impl->dsn~stream-deck-switch-key~2]
+    // [impl->dsn~stream-deck-switch-key~4]
     private void publishTargets() {
         List<com.contextswitcher.extension.StreamDeckTarget> targets = new ArrayList<>();
         new TreeSet<>(folders).stream().filter(folder -> !folder.isEmpty())
@@ -9806,6 +9900,16 @@ public class MainWindow {
                         keyLabel(task.title()), groupOf(task.id()).isEmpty() ? "Tasks" : groupOf(task.id()),
                         task.status() == TaskStatus.SUSPENDED ? "suspended" : dotStatusFor(task))));
         onTargets.accept(targets);
+        // The task in view as the list has it now: a rename replaces the
+        // entry, not the task the preview holds (Oliver, 2026-12-12: the
+        // Current task key took ~30 s). [impl->dsn~stream-deck-task-key~4]
+        Task shown = previewedTask;
+        if (shown != null) {
+            entries.stream().filter(TaskEntry.Loaded.class::isInstance)
+                    .map(entry -> ((TaskEntry.Loaded) entry).task())
+                    .filter(task -> task.id().equals(shown.id())).findFirst()
+                    .ifPresent(task -> onTaskShown.accept(task.id(), keyLabel(task.title())));
+        }
     }
 
     private boolean queueFieldFocused() {

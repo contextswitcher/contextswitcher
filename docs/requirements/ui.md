@@ -1306,6 +1306,23 @@ Covers:
 
 Needs: impl, utest
 
+### Task links name a stable id
+`dsn~task-link-id~1`
+
+The file name of a task is its path id, and it changes: a title Claude publishes renames the file (`dsn~claude-title-sync~3`), a drag'n'drop moves it.
+A link naming the path id broke at each such rename (field report 2026-12-11), so every task file carries a frontmatter `id:`, a [cuid2](https://github.com/paralleldrive/cuid2) written once and never changed (`TaskLinkIds`, parsed into `Task.linkId`).
+*Copy link* and the OneNote backlinks (`dsn~onenote-backlinks~1`) hand out `contextswitcher://task/<id>` with it (`Task.linkTarget`); `Main.handleDeepLink` looks a `task`/`switch` link up by `id:` first and by path id second, so links copied before keep working as long as the file is not renamed.
+The desktop app writes the id in two places: every task-file save through `TaskFileAccess.save` adds one when the text lacks it — the id the file on disk already has, else a fresh one, so an editor buffer read before the id was written does not drop it — and `TaskRepository` backfills a file loaded without one (created by hand, by an importer, on the phone, or before ids existed), inserting the line right after the opening fence.
+The phone writes the id into every task it creates (`TaskRepoSync.createTaskFile`); its repository does not backfill, so reading the clone never turns into a commit of its own. Android's crypto providers lack SHA3, so there the cuid2 hash falls back to SHA-512.
+The id stays local to the task file; group sync (`dsn~task-sync-groups~1`) does not share it.
+
+Tags: windows, linux
+
+Covers:
+- req~task-link-copy~1
+
+Needs: impl, utest
+
 ### Deep-link single instance via extension server
 `dsn~deep-link-forward~1`
 
@@ -4137,17 +4154,15 @@ Covers:
 Needs: impl, utest
 
 ### Stream Deck key of the current task
-`dsn~stream-deck-task-key~3`
+`dsn~stream-deck-task-key~4`
 
-The Stream Deck software starts `plugin.js` of `streamdeck/com.contextswitcher.streamdeck.sdPlugin` with the port and the identifiers to register with.
-The script sends them to the extension server in one `stream-deck` message, with the `wsToken` it reads from `~/.contextswitcher/settings.yaml`; it is no `hello`, which would make the plugin the browser that tab commands go to.
-A message with a wrong token is answered by closing the connection.
-`StreamDeck` then registers with the Stream Deck software on the loopback port as that plugin, so the logic is in the application and the plugin has none.
-The plugin's connection and the one to the Stream Deck end together; the script starts over after three seconds, so either program may start first.
+The Stream Deck software starts `plugin.js` of `streamdeck/com.contextswitcher.streamdeck.sdPlugin`, which relays between it and the application (`dsn~stream-deck-relay~1`), so the logic is in the application and the plugin has none.
 
-The key *Current task* shows the title of the task in view, broken into lines, on a face in the colour of its dot as *Switch to* draws it (`dsn~stream-deck-switch-key~2`), and nothing on the plain face when none is.
+The key *Current task* shows the title of the task in view, broken into lines, on a face in the colour of its dot as *Switch to* draws it (`dsn~stream-deck-switch-key~4`), and nothing on the plain dark grey face when none is.
+The title is the list's: a rename reaches the key with the list's next rebuild, not with the next switch (Oliver, 2026-12-12: "der Rename kam im Stream Deck erst nach ca. 30 Sekunden an").
 A press raises the main window with the keyboard where the user writes: in the notes editor when that had it after the queue did, else in the queue's add box — which resumes a suspended task, as a click there does (Oliver, 2026-12-11).
 The press is no input to ContextSwitcher, so Windows' foreground lock would show the window and leave the keyboard with the window in front before: `WindowsWindowMove.frontSelf` gets past it (`CsMv.FrontProcess`), for a window on the desktop in view only.
+The press counts when the key is released; held for two seconds (`StreamDeck.LONG_PRESS`), the key instead puts the task in view on a free *Switch to* key and shows the check mark, as a held *Previous task* key does (`dsn~stream-deck-previous-keys~4`; Oliver, 2026-12-11: "long press on current task does not offer pinning it?").
 
 Tags: windows
 
@@ -4157,15 +4172,18 @@ Covers:
 Needs: impl, utest
 
 ### Stream Deck key switching to a task or category
-`dsn~stream-deck-switch-key~2`
+`dsn~stream-deck-switch-key~4`
 
 The action *Switch to* keeps its target in the key's settings, `task:<id>` or `category:<name>` (`StreamDeckTarget`).
 Its settings page (`switch.html`, the Stream Deck's property inspector) asks the plugin for the list with `sendToPlugin`; `StreamDeck` answers with `sendToPropertyInspector`: the categories, then every task not done, under its category.
 The page shows them in a list box of twelve rows under a search field that keeps the entries holding every typed word, in the title or the category: a drop-down's list opens across the whole screen in the Stream Deck software (Oliver, 2026-12-11: "hard to find something").
 A task's title on the key and in the list leaves out the `[image: <path>]` markers of a title taken from a first prompt (`MainWindow.keyLabel`).
 `MainWindow` hands that list over at every rebuild of the rows and every change of the running statuses; the extension server passes it on only when it changed.
-The key shows the target's title, broken into lines, on a face in the colour of the task's dot (the `-cs-*` colours of `main.css`), grey for a suspended task, dark blue for a category; *Free* without a target and *Gone* for one that no longer exists, whose press only shows the Stream Deck's alert.
-A press runs the target's switch deep link (`contextswitcher://switch/<id>`, `contextswitcher://switch-category/<name>`), as a click on that link in a note does; once the switch's actions are done (within 30 s), the keyboard goes where *Current task* puts it.
+The key shows the target's title, broken into lines, on a face in the colour of the task's dot (the `-cs-*` colours of `main.css`), grey for a suspended task and for one without a dot (no session started; Oliver, 2026-12-12: blue there read as a status), dark grey for a category, as the plain face and the *Notes* key: blue is the dot of a session that asks (Oliver, 2026-12-12: "blau ist doch was anderes"); *Free* without a target and *Gone* for one that no longer exists, whose press only shows the Stream Deck's alert.
+A press runs the target's switch deep link (`contextswitcher://switch/<id>`, `contextswitcher://switch-category/<name>`), as a click on that link in a note does.
+The press counts when the key is released; held for two seconds (`StreamDeck.LONG_PRESS`), a *Switch to* key with a target is free again instead and shows the check mark (Oliver, 2026-12-11: "long press auf -> entfernt es da einfach").
+For a task it first goes to the virtual desktop of the task's category (its `desktop:`, else the fallback desktop), as a category switch does (`MainWindow.toTaskDesktop`); a task switch from the list stays on the desktop in view (Oliver, 2026-12-11: "move stable to black forest doesn't change desktops", then "bau das für Stream-Deck-Wechsel").
+The task's windows then come to that desktop (`req~app-window-on-current-desktop~2`); once the switch's actions are done (within 30 s), the keyboard goes where *Current task* puts it.
 A press on the task already in view, or on the category whose header is selected, switches nothing again and is a press of *Current task* (Oliver, 2026-12-11: a second press opened a second Windows Terminal tab).
 
 Tags: windows
@@ -4176,13 +4194,54 @@ Covers:
 Needs: impl, utest
 
 ### Putting a task or category on the Stream Deck
-`dsn~stream-deck-slots~1`
+`dsn~stream-deck-slots~2`
 
 The Stream Deck's interface lets a plugin change the keys it has, not lay out new ones; so a free *Switch to* key is a slot, and the task list fills it.
 The context menu of a task row and of a category header has *Put on the Stream Deck* while a Stream Deck is connected, and *Take off the Stream Deck* instead while a *Switch to* key on view goes there.
-*Put* gives the target to the first free *Switch to* key on view, in reading order (device, row, column of the key's `coordinates`), and stores it in that key's settings (`setSettings`), as a pick on the key's page would; with none free, the status bar says to drag one there.
-*Take off* frees every such key.
-Keys on a page not in view are not known to the plugin and are left alone.
+*Put* gives the target to the first free *Switch to* key on view, in reading order (device, row, column of the key's `coordinates`), and stores it in that key's settings (`setSettings`), as a pick on the key's page would.
+The plugin hears of a key only while its page is in view, and cannot turn pages (Oliver, 2026-12-11: free keys on the next page).
+So `StreamDeck` remembers the *Switch to* keys of pages seen before; with no free key on view, the target goes to the first free one of those, in the order seen: its settings are sent at once, and again when the key comes back into view without them.
+With no free key known at all, the target waits, and the first free *Switch to* key that comes into view takes it.
+The status bar says which of the three happened.
+*Take off* frees every key that goes there, seen or remembered, and ends the wait.
+
+Tags: windows
+
+Covers:
+- req~stream-deck~2
+
+Needs: impl, utest
+
+### Stream Deck plugin as a relay
+`dsn~stream-deck-relay~1`
+
+The Stream Deck software starts `plugin.js` with the port and the identifiers to register with; the script registers with it itself and stays connected.
+It connects to the extension server and hands over in one `stream-deck` message, with the `wsToken` it reads from `~/.contextswitcher/settings.yaml`; it is no `hello`, which would make the plugin the browser that tab commands go to.
+A message with a wrong token is answered by closing the connection.
+From then on that socket carries the Stream Deck's events to `StreamDeck`, and what `StreamDeck` sends back to the Stream Deck.
+The script remembers the keys on view (each `willAppear`, with the settings of later `didReceiveSettings` and of the application's own `setSettings`, which Stream Deck does not echo) and tells them again on every hand-over: Stream Deck tells of a key once.
+Without the application the script tries again every three seconds; it ends when the Stream Deck goes away, and Stream Deck starts it anew.
+
+Before, the application registered with the Stream Deck itself, with the identifiers the script handed over, and the script did nothing else.
+While the application did not run, nothing registered: Stream Deck stopped the script after 30 s each time, and after 13 such starts disabled the plugin until its next restart (field report 2026-12-11, 23:32–23:38, "currently all buttons dead").
+
+Tags: windows
+
+Covers:
+- req~stream-deck~2
+
+Needs: impl, utest
+
+### Stream Deck keys of the tasks before
+`dsn~stream-deck-previous-keys~4`
+
+`MainWindow` keeps the tasks shown, most recent first (each once, at most 30), and hands them to the extension server without the one in view whenever that changes.
+It keeps them in `recent-tasks.txt` in the configuration directory, one task id a line, written on every change, so the row is full again after a restart (Oliver, 2026-12-11: "session-übergreifend die last tasks merken").
+The *Previous task* keys on view, in reading order, show them in turn: the first the task shown before the one in view, the second the one before that, and so on (Oliver, 2026-12-11: four in a row, "the stack" of the last tasks).
+Each shows the task's title on the face of its dot as *Switch to* does (`dsn~stream-deck-switch-key~4`), skipping tasks that are done or gone; a task with its own *Switch to* key stays in the row (Oliver, 2026-12-11, after trying it the other way: a key emptying on a click "ist seltsam", "lieber erstmal keep"); a key beyond the list is grey and empty, and its press shows the Stream Deck's alert.
+A press switches to the task as *Switch to* does, so the task in view moves to the first key.
+The switch comes when the key is released (`keyUp`): held for two seconds (`StreamDeck.LONG_PRESS`), the key instead puts its task on a free *Switch to* key as *Put on the Stream Deck* does (`dsn~stream-deck-slots~2`) shows the Stream Deck's check mark, also when the task only waits for a free key; it does not switch, and the release then does nothing (Oliver, 2026-12-11: "bei long press von previous task diesen in das nächste freie switch to übernehmen", two seconds so that it does not happen by mistake; "long press only the checkmark + add, NOT switch in addition").
+The Stream Deck reports only `keyDown` and `keyUp`, so the plugin times the hold itself.
 
 Tags: windows
 
@@ -4194,7 +4253,7 @@ Needs: impl, utest
 ### Stream Deck key for the notes
 `dsn~stream-deck-notes-key~1`
 
-The action *Notes* raises the main window as *Current task* does (`dsn~stream-deck-task-key~3`), but always with the Notes tab in front and the keyboard in the notes editor.
+The action *Notes* raises the main window as *Current task* does (`dsn~stream-deck-task-key~4`), but always with the Notes tab in front and the keyboard in the notes editor.
 
 Tags: windows
 

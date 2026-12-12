@@ -3,7 +3,10 @@ package com.contextswitcher.switching;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
+
 import com.contextswitcher.local.LocalFolderFocus;
+import com.contextswitcher.local.TaskWindows;
 import com.contextswitcher.tasks.Task;
 
 /// Focuses (or opens) the task's local `folders` in File Explorer — a window
@@ -33,7 +36,7 @@ public class ExplorerFolderAction implements SwitchAction {
 
     @Override
     public ActionResult run(Task task) {
-        return open(task.folders(), true);
+        return open(task.folders(), SwitchWindows.of(task));
     }
 
     /// Focuses (or opens) each of the given folders, the switch action's own
@@ -41,10 +44,12 @@ public class ExplorerFolderAction implements SwitchAction {
     /// `folders:` without switching to any of its tasks.
     // [impl->dsn~category-folders-button~1]
     public ActionResult open(List<String> folders) {
-        return open(folders, false);
+        return open(folders, null);
     }
 
-    private ActionResult open(List<String> folders, boolean keepAppInFront) {
+    /// `task`: the windows of the task switched to, which keeps ContextSwitcher
+    /// in front; null leaves Explorer there.
+    private ActionResult open(List<String> folders, @Nullable TaskWindows task) {
         if (folders.isEmpty()) {
             return ActionResult.failure("directory not configured");
         }
@@ -53,7 +58,7 @@ public class ExplorerFolderAction implements SwitchAction {
         List<String> failed = new ArrayList<>();
         String lastDetail = "";
         for (String folder : folders) {
-            LocalFolderFocus.FocusResult result = focus.focus(folder, keepAppInFront);
+            LocalFolderFocus.FocusResult result = focus.focus(folder, task);
             lastDetail = result.detail();
             if (!result.ok()) {
                 failed.add(folder);

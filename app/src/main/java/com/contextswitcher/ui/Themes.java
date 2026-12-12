@@ -427,15 +427,57 @@ public final class Themes {
     /// root goes with it. FX thread only.
     private static final Set<Parent> LIGHTNESS_MARKED = Collections.newSetFromMap(new WeakHashMap<>());
 
-    /// Marks `root` with `theme-light` or `theme-dark`, now and on every theme
-    /// switch. For the scenes that carry ShellFX's stylesheets: its per-theme
-    /// sheet sets `-color-fg-default` to a softened Nord colour of its own (since
-    /// the build of 2026-12-11), over the theme's — `main.css` takes it back
-    /// under these classes, to the palette entry the theme draws text with.
+    /// Whether [#markLightnessEverywhere] already watches the windows.
+    private static boolean lightnessWatched;
+
+    private static final String LIGHTNESS_WATCHED = Themes.class.getName() + ".lightnessWatched";
+
+    /// Marks the scene root of every open and every future window with
+    /// `theme-light` or `theme-dark`, kept current on every theme switch.
+    /// ShellFX's per-theme sheet sets `-color-fg-default` to a softened Nord
+    /// colour of its own (since the build of 2026-12-11), over the theme's —
+    /// `main.css` takes it back under these classes, to the palette entry the
+    /// theme draws text with. Every window, because the sheet travels: JavaFX
+    /// binds a dialog's stylesheets to its owner's, so each dialog of the main
+    /// window carries it too (Oliver's *Add task* screenshot, 2026-12-11:
+    /// grey-white text in Everforest dark). FX thread.
     // [impl->dsn~theme-select~9]
-    static void markLightness(Parent root) {
-        LIGHTNESS_MARKED.add(root);
-        setLightnessClass(root);
+    static void markLightnessEverywhere() {
+        if (lightnessWatched) {
+            return;
+        }
+        lightnessWatched = true;
+        Window.getWindows().forEach(Themes::watchLightness);
+        Window.getWindows().addListener((ListChangeListener<Window>) change -> {
+            while (change.next()) {
+                change.getAddedSubList().forEach(Themes::watchLightness);
+            }
+        });
+    }
+
+    private static void watchLightness(Window window) {
+        markLightness(window.getScene());
+        if (window.getProperties().putIfAbsent(LIGHTNESS_WATCHED, Boolean.TRUE) == null) {
+            window.sceneProperty().addListener((obs, old, scene) -> markLightness(scene));
+        }
+    }
+
+    /// A dialog's scene gets its root — the dialog pane — after it was created.
+    private static void markLightness(@Nullable Scene scene) {
+        if (scene == null) {
+            return;
+        }
+        markLightness(scene.getRoot());
+        if (scene.getProperties().putIfAbsent(LIGHTNESS_WATCHED, Boolean.TRUE) == null) {
+            scene.rootProperty().addListener((obs, old, root) -> markLightness(root));
+        }
+    }
+
+    private static void markLightness(@Nullable Parent root) {
+        if (root != null) {
+            LIGHTNESS_MARKED.add(root);
+            setLightnessClass(root);
+        }
     }
 
     private static void setLightnessClass(Parent root) {

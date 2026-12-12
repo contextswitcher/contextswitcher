@@ -6,13 +6,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions are release dates ([CalVer](https://calver.org/), `YYYY-MM-DD`), tagged `v<date>` on GitHub.
 Changes collect under *Unreleased* until the next morning's automatic release turns them into that day's version.
 
+## [2026-12-12] - 2026-12-12
+
+### Changed
+
+- *Copy link* and the OneNote backlinks point to a task by a fixed `id:` the app writes into each task file, so a link keeps working when the title Claude publishes renames the task file. Older links still open their task until its file is renamed.
+- A switch no longer brings File Explorer and Windows Terminal to the front for a moment: their windows are laid right behind ContextSwitcher, and left as they are when no other window lies between.
+
 ## [2026-12-11] - 2026-12-11
 
 ### Added
 
 - The docked window has a filter field below *In no task*: typing narrows the open tabs and windows to those that match, hiding the applications and browser windows left empty.
 - A first plugin for the Elgato Stream Deck (Windows): a key shows the selected task in the colour of its status dot, and pressing it brings ContextSwitcher to the front, ready to type into the queue, or into the notes if you were writing there last.
-  Further keys switch to a task or category picked in the key's settings, coloured like the task's dot, or bring up the notes; a switch key of the task already in view only brings up the queue.
+  Further keys switch to a task or category picked in the key's settings, coloured like the task's dot, or bring up the notes; a switch key of the task already in view only brings up the queue, and a task switch from the Stream Deck goes to the category's desktop first.
+  *Previous task* keys show the last tasks you had, one per key and kept across restarts, to switch back with a press; held for two seconds, one puts its task on a free switch key instead, as a held current-task key does; a held switch key is free again.
+  The Stream Deck plugin stays up while ContextSwitcher is closed, so Stream Deck no longer disables it.
   *Put on the Stream Deck* in the menu of a task or category puts it on the first free switch key.
 - In the settings, *Tasks directory* and *todo.txt file* have a browse button.
 - A bar above the task list tells when Claude reports no status on a host because the status hooks are missing there; its *Set up…* opens the setup wizard for that host.
@@ -761,6 +770,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 - *Restart to update* in the "What's new" window works while "Checking remote …" is still running.
 - "Review comments sync" no longer queues qodo findings with a stack of repeated "The issue below was found during a code review…" lines: the preamble is stripped again now that qodo writes its headings without `##`.
 
+[2026-12-12]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-11...v2026-12-12
 [2026-12-11]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-10...v2026-12-11
 [2026-12-10]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-09...v2026-12-10
 [2026-12-09]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-07...v2026-12-09

@@ -7,6 +7,7 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
 import org.tinylog.Logger;
 
 
@@ -38,11 +39,14 @@ import org.tinylog.Logger;
 /// window opens here instead: never a desktop jump.
 ///
 /// During a **switch** ContextSwitcher stays in front: the script is told the
-/// app's own process id, waits for a newly launched window to show up, and
-/// raises the app's topmost window on this desktop again — the Explorer
-/// window ends up just behind it, and the user keeps typing where they were
-/// (field report 2026-11-17). Pid `0` (the category header's folder button,
-/// an explicit "show me the folder") leaves Explorer in front.
+/// app's own process id. A window already open is laid right behind the app
+/// without being activated, and left alone when only the task's own windows
+/// lie between ([TaskWindows], `dsn~switch-without-raise~1`). A tab or window
+/// that has to be opened takes the front itself: the script waits for it to
+/// show up and raises the app's topmost window on this desktop again, so the
+/// user keeps typing where they were (field report 2026-11-17). Pid `0` (the
+/// category header's folder button, an explicit "show me the folder") leaves
+/// Explorer in front.
 ///
 /// The script is passed as a base64 `-EncodedCommand`, so there is no shell
 /// quoting to get wrong; the only escaping is doubling `'` for the folder
@@ -62,6 +66,7 @@ public class LocalFolderFocus {
             "@
             $target = '__PATH__'
             $back = __BACK__
+            __TASK_FUNCTIONS__
             $norm = $target.TrimEnd('\\', '/')
             function Get-FolderWindowCount {
               $n = 0
@@ -115,7 +120,7 @@ public class LocalFolderFocus {
               $path = $null
               try { $path = $w.Document.Folder.Self.Path } catch { continue }
               if ($path -and ($path.TrimEnd('\\', '/') -ieq $norm)) {
-                $outcome = [CsMv]::Focus([IntPtr]$w.HWND)
+                $outcome = Show-TaskWindow ([IntPtr]$w.HWND)
                 if ($outcome -like 'elsewhere*') {
                   if (Open-AsTab) {
                     Restore-Back (-1)
@@ -128,7 +133,6 @@ public class LocalFolderFocus {
                   Write-Output ("opened here, the open window is on another desktop (" + $outcome + "): " + $target)
                   exit 0
                 }
-                Restore-Back (-1)
                 if ($outcome -eq 'moved') { Write-Output ("moved here: " + $target) } else { Write-Output ("focused: " + $target) }
                 exit 0
               }
@@ -175,14 +179,23 @@ public class LocalFolderFocus {
     /// then raises process `backPid`'s window again (`0`: leaves Explorer in
     /// front).
     static String script(String folder, long backPid) {
-        return SCRIPT_TEMPLATE.replace("__MOVE_TYPES__", WindowsWindowMove.TYPES.strip())
+        return script(folder, backPid, null);
+    }
+
+    static String script(String folder, long backPid, @Nullable TaskWindows task) {
+        return SCRIPT_TEMPLATE.replace("__MOVE_TYPES__", WindowsWindowMove.TYPES.strip() + "\n" + WindowsWindowMove.TASK_TYPES.strip())
+                .replace("__TASK_FUNCTIONS__", WindowsWindowMove.taskFunctions(task).strip())
                 .replace("__PATH__", escape(folder))
                 .replace("__BACK__", Long.toString(Math.max(0, backPid)));
     }
 
     /// The local argv: the script as a base64 `-EncodedCommand` (UTF-16LE).
     static List<String> command(String folder, long backPid) {
-        return PowerShellCommand.of(script(folder, backPid));
+        return command(folder, backPid, null);
+    }
+
+    static List<String> command(String folder, long backPid, @Nullable TaskWindows task) {
+        return PowerShellCommand.of(script(folder, backPid, task));
     }
 
     /// Focuses the folder's Explorer window, opening one when none is showing
@@ -193,14 +206,20 @@ public class LocalFolderFocus {
     }
 
     /// As [#focus(String)]; with `keepAppInFront` ContextSwitcher's own window
-    /// is raised again afterwards (Windows only — elsewhere the file manager
-    /// decides).
+    /// stays in front (Windows only — elsewhere the file manager decides).
     public FocusResult focus(String folder, boolean keepAppInFront) {
+        return focus(folder, keepAppInFront ? TaskWindows.NONE : null);
+    }
+
+    /// As [#focus(String)], for a switch to a task with `task`'s windows:
+    /// ContextSwitcher stays in front (Windows only); null for no switch,
+    /// which leaves Explorer in front.
+    public FocusResult focus(String folder, @Nullable TaskWindows task) {
         if (!windows) {
             return open(folder);
         }
-        long backPid = keepAppInFront ? ProcessHandle.current().pid() : 0;
-        LocalCommandRunner.LocalResult result = runner.run(command(folder, backPid));
+        long backPid = task != null ? ProcessHandle.current().pid() : 0;
+        LocalCommandRunner.LocalResult result = runner.run(command(folder, backPid, task));
         if (result.exitCode() == 0) {
             String out = result.stdout().strip();
             // The move outcome on this Windows build, for a recurrence to be
