@@ -282,7 +282,7 @@ public class TaskListCell extends ListCell<Object> {
     private final Consumer<String> onOpenAutoSearch;
 
     /// A press on the header's name: opens the go-to-category popup.
-    /// [impl->dsn~category-go-to~2]
+    /// [impl->dsn~category-go-to~3]
     private final Consumer<String> onCategoryName;
     /// Scopes the find field to a category (never lifts the scope) — the
     /// "Find task…" row. [impl->dsn~category-action-rows~2]
@@ -1046,7 +1046,7 @@ public class TaskListCell extends ListCell<Object> {
         // The name opens the go-to-category popup (recent first, one click
         // goes); the rest of the header still opens the config. Pressed, not
         // clicked, for the arrow's reason above.
-        // [impl->dsn~category-go-to~2]
+        // [impl->dsn~category-go-to~3]
         Label label = new Label(header.name());
         label.setId("group-name-label");
         label.setMinWidth(0);

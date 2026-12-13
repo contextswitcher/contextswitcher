@@ -3103,7 +3103,7 @@ Needs: impl, utest
 `dsn~category-search~4`
 
 There is one filter field, the list's find bar (`dsn~task-find~9`); a category is searched by scoping that field to it (`~3`, Carl, 2026-09-16 — `~2` put a second search field in a row under a selected category header).
-The selected category's *Find task…* row (`dsn~category-action-rows~2`) calls `MainWindow.scopeToCategory`; `~3` also scoped on a press on the header's name, which now opens the go-to popup (`dsn~category-go-to~2`). The name appears as a chip inside the find field, between the magnifier and the text, the prompt becomes "Find in <name>…", and the keyboard moves into the field, so typing searches that category. The rest of the header still opens the category config (`dsn~group-config-create~9`); the press is consumed, and acts on press rather than click for the arrow's reason (`dsn~collapse-on-press~1`).
+The selected category's *Find task…* row (`dsn~category-action-rows~2`) calls `MainWindow.scopeToCategory`; `~3` also scoped on a press on the header's name, which now opens the go-to popup (`dsn~category-go-to~3`). The name appears as a chip inside the find field, between the magnifier and the text, the prompt becomes "Find in <name>…", and the keyboard moves into the field, so typing searches that category. The rest of the header still opens the category config (`dsn~group-config-create~9`); the press is consumed, and acts on press rather than click for the arrow's reason (`dsn~collapse-on-press~1`).
 While scoped, `rebuildRows` keeps only the category's entries (ungrouped tasks, other categories and other categories' done tasks leave the list) and force-expands it; the scoped category stays even when nothing in it matches. A query then narrows it like any find — the same `TaskSearch` matching on the search worker, the queue-message fallback included — and the find bar's match count counts its hits.
 The chip's × (`find-scope-remove`, tooltip "Search all categories"), or Backspace at the start of the field, removes the scope; the typed query stays and searches every category again. Escape clears the query as before and keeps the scope.
 Nothing about the scope appears or moves on hover. GemsFX's `TagsField` was considered for the chip, but it commits typed text into tags on Enter, while here Enter selects the first match and the typed text is always the query — so the chip is a plain `HBox` (`find-scope-chip`) inside the existing search box.
@@ -3138,10 +3138,11 @@ Covers:
 Needs: impl, utest
 
 ### Go to category from the header name
-`dsn~category-go-to~2`
+`dsn~category-go-to~3`
 
 Pressing a category header's **name** (`TaskListCell` label `group-name-label`, hand cursor, tooltip "Go to category… (recent first)") opens the `Ctrl+J` popup (`dsn~category-jump~3`) in a light form, like Android's *Go to category* (`dsn~android-recent-categories~2`): prompt "Go to category…", the same rows with the recent five on top, a single click or Enter (or *Go*) goes.
-Going selects the category's header, expanding it and lifting a find scope to another category, and records the pick as recent — no switch actions, so a quick look or a message to another task does not leave the current context (Oliver, 2026-12-01: the airplane's jump is "too strong … dauert zu lange … nur kurz was an einen anderen Task senden").
+Going selects the category's top task — its first task row below the header, or the header when it shows none — expanding the category and lifting a find scope to another category, and records the pick as recent — no switch actions, so a quick look or a message to another task does not leave the current context (Oliver, 2026-12-01: the airplane's jump is "too strong … dauert zu lange … nur kurz was an einen anderen Task senden").
+`~2` selected the header itself (Oliver, 2026-12-13: "the top task of the category should be selected, not the category itself").
 A category on another virtual desktop (one under "Other desktops") focuses that desktop first, as the full jump does; one on the active desktop, or with none, stays put. `~1` never switched the desktop (Oliver, 2026-12-01: "If I click on a category of another desktop, desktop needs to be switched, too").
 The airplane button and `Ctrl+J` keep the full jump.
 The press is consumed and acts on press, for the arrow's reason (`dsn~collapse-on-press~1`).
@@ -3158,7 +3159,7 @@ Needs: impl, utest
 
 `Ctrl+E` (a capture-phase scene filter like `Ctrl+J`'s, `dsn~category-jump~3`; the terminal loses `^E`, and with `readlineKeys` on a text input keeps it as end-of-line) opens a popup at the top of the window, like OneNote's `Ctrl+E`: a field searched as you type and, under the headings "Categories (n)", "Tasks (n)" and "Messages (n)", the category names containing the text, the tasks matching it on their own fields (`TaskSearch`, as the find bar does) with their category on the right, and per task whose queued or sent chat messages contain it the first such line (cut around the match) with the task's title on the right; empty sections are left out.
 The rows are computed on the find bar's search worker, the messages being read from disk; a newer keystroke drops an older result.
-Up/Down move over the rows (headings are skipped), Enter or a click goes: a category as the header name's *Go to* does (`dsn~category-go-to~2`), a task or a message selects its task and gives the list the keyboard. Escape or a click outside closes it.
+Up/Down move over the rows (headings are skipped), Enter or a click goes: a category as the header name's *Go to* does (`dsn~category-go-to~3`), a task or a message selects its task and gives the list the keyboard. Escape or a click outside closes it.
 The find bar (`dsn~task-find~9`) stays as it is, so both can be tried (Oliver, 2026-12-10: "the search at the right side could stay as is as current alternative. to try out which UX is better").
 
 Tags: windows, linux
@@ -4131,7 +4132,7 @@ It lies on top of what is at that edge unless it is pinned (`dsn~docked-window-p
 The window holds no state; `MainWindow` hands it a `DockWindow.Host` and rebuilds it on every selection and every replacement of the editor buffer.
 From the top:
 
-- the **category** in view (`dock-category`): a press opens the go-to popup of `dsn~category-go-to~2` over the docked window. Unlike a press on a header's name it lands on the task last selected in that category (Java Preferences node `lastTaskByCategory`, written on every task selection), falling back to the header, so the docked window shows a task again;
+- the **category** in view (`dock-category`): a press opens the go-to popup of `dsn~category-go-to~3` over the docked window. Unlike a press on a header's name it lands on the task last selected in that category (Java Preferences node `lastTaskByCategory`, written on every task selection), falling back to the header, so the docked window shows a task again;
 - the **task** in view (`dock-task`, a menu button): its menu lists the category's tasks that are not done, the one in view greyed, and a pick selects that task in the main window. The play button beside it (`dock-play`) switches to the task, or into the category while a header is selected, as the list's play does;
 - one **group per application**, in the order and under the names of the *Switch actions* pane (`dsn~switch-action-sections~1`), then *Other windows* for the `windowTitle:` entries (`dsn~switch-by-window-title~1`): `DockThings.groups` of the task's file, or of the category's `CONTEXTSWITCHER.md` while a header is selected. A group the file does not use shows its muted name only and still takes drops.
 

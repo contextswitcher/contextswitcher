@@ -2028,7 +2028,7 @@ public class MainWindow {
     /// `full` jumps (desktop and switch actions); otherwise — a press on a
     /// header's name — a single click only goes to the category in the list.
     // [impl->dsn~category-jump~3]
-    // [impl->dsn~category-go-to~2]
+    // [impl->dsn~category-go-to~3]
     private void openCategoryJump(boolean full) {
         openCategoryJump(full, null);
     }
@@ -2277,7 +2277,7 @@ public class MainWindow {
     /// not `full`: then it only switches the desktop when the category lives
     /// on another one, and selects the header.
     // [impl->dsn~category-jump~3]
-    // [impl->dsn~category-go-to~2]
+    // [impl->dsn~category-go-to~3]
     private void jumpToCategory(Popup popup, CategoryJump.@Nullable Row row, boolean full, boolean toLastTask) {
         if (row == null || row.header()) {
             return;
@@ -2307,6 +2307,7 @@ public class MainWindow {
                     selectTask(last);
                 } else {
                     selectJumpedCategory(group);
+                    selectTopTask(group);
                 }
             };
         }
@@ -2328,6 +2329,29 @@ public class MainWindow {
                     }
                     arrive.run();
                 })));
+    }
+
+    /// Moves the selection from the category's header to its top task, the
+    /// first of its task rows below the header; stays on the header when the
+    /// category shows none.
+    // [impl->dsn~category-go-to~3]
+    private void selectTopTask(String group) {
+        ListView<Object> list = taskList;
+        int from = list == null ? -1 : list.getSelectionModel().getSelectedIndex();
+        if (from < 0) {
+            return;
+        }
+        for (int i = from + 1; i < visibleRows.size(); i++) {
+            Object row = visibleRows.get(i);
+            if (row instanceof GroupHeader) {
+                return;
+            }
+            if (row instanceof TaskEntry entry && entry.group().equals(group)) {
+                list.getSelectionModel().select(i);
+                scrollRowIntoView(list, i);
+                return;
+            }
+        }
     }
 
     /// Selects the jumped-to category's header and gives the list the keyboard.
