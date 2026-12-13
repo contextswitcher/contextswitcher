@@ -91,8 +91,8 @@ class CategoryJumpUiTest {
     }
 
     /// A press on a header's name opens the light go-to popup; one click on a
-    /// name selects that category.
-    // [utest->dsn~category-go-to~2]
+    /// name selects that category's top task.
+    // [utest->dsn~category-go-to~3]
     @Test
     void headerNameOpensGoToAndOneClickSelects() throws Exception {
         Path dir = UiTestSupport.tasksDir;
@@ -124,8 +124,8 @@ class CategoryJumpUiTest {
                 "the eta row");
         FX_ROBOT.mouse().moveTo(row).click();
 
-        awaitPresent(() -> list.getSelectionModel().getSelectedItem() instanceof TaskListCell.GroupHeader header
-                && header.name().equals("eta") ? Optional.of(true) : Optional.empty(),
-                "the eta header to be selected");
+        awaitPresent(() -> list.getSelectionModel().getSelectedItem() instanceof TaskEntry.Loaded loaded
+                && loaded.id().equals("eta/five") ? Optional.of(true) : Optional.empty(),
+                "eta's top task to be selected");
     }
 }
