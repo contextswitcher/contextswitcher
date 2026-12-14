@@ -15,7 +15,7 @@ import com.contextswitcher.tasks.DeepLinkUrls;
 /// Task ids contain `/` (group folders) — they live in the URL's
 /// path; other characters arrive percent-encoded and are decoded by the `URI`
 /// path accessor.
-// [impl->dsn~deep-link-url~1]
+// [impl->dsn~deep-link-url~2]
 public record DeepLink(Kind kind, String target) {
 
     /// What the link points at — a task (by id), a category (by name), or

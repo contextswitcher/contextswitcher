@@ -42,6 +42,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
   The Stream Deck plugin stays up while ContextSwitcher is closed, so Stream Deck no longer disables it.
   Three dials for the Stream Deck+ step through the categories, the tasks and the tasks that need you, previewed on the touch strip, and switch on a push.
   A switch key of a category counts its tasks that are done, working and need you, coloured when one needs you.
+  A switch link or Stream Deck key of a suspended task resumes it.
   *Put on the Stream Deck* in the menu of a task or category puts it on the first free switch key.
 - In the settings, *Tasks directory* and *todo.txt file* have a browse button.
 - A bar above the task list tells when Claude reports no status on a host because the status hooks are missing there; its *Set up…* opens the setup wizard for that host.

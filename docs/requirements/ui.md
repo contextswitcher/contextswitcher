@@ -1278,10 +1278,10 @@ Covers:
 Needs: impl, utest
 
 ### Deep-link URL handling
-`dsn~deep-link-url~1`
+`dsn~deep-link-url~2`
 
 `DeepLink.parse` maps `contextswitcher://<task|switch>/<task id>` onto kind and (percent-decoded) id — the kind parses as the URI host, the id as the path, so grouped ids (`jabref/fix-npe`) need no encoding.
-`Main.handleDeepLink` (FX thread) selects the task, de-iconifies and raises the stage, and for `switch` runs the regular switch orchestration; a malformed link or an unknown task id reports in the status bar — the click happened in another application, so silence would read as a dead link.
+`Main.handleDeepLink` (FX thread) selects the task, de-iconifies and raises the stage, and for `switch` runs the regular switch orchestration — for a suspended task the resume instead (`MainWindow.resumeTask`, as the row's *Resume*: status back to active, then the switch that brings its window and Claude back; Oliver, 2026-12-14: a Stream Deck press on a suspended task did not start it); a malformed link or an unknown task id reports in the status bar — the click happened in another application, so silence would read as a dead link.
 Registration is per-OS and not code: `scripts/register-url-handler.cmd` (HKCU registry, no admin) and `scripts/register-url-handler.sh` (`.desktop` file + `xdg-mime`), shipped in the packageApp zip next to the app image so their default launcher path holds (MADR 0016).
 
 Tags: windows, linux
@@ -1309,7 +1309,7 @@ Needs: impl, utest
 `dsn~task-link-copy~1`
 
 `DeepLink.taskUrl` builds `contextswitcher://task/<id>`, percent-encoding each `/`-separated segment of the id, which `DeepLink.parse` decodes back to the same id.
-The task context menu's "Copy link" puts that URL on the system clipboard; following it is handled like any `task` link (`dsn~deep-link-url~1`).
+The task context menu's "Copy link" puts that URL on the system clipboard; following it is handled like any `task` link (`dsn~deep-link-url~2`).
 
 Tags: windows, linux
 

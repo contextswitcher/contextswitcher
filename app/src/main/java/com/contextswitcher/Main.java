@@ -1233,7 +1233,7 @@ public class Main extends Application {
         // Deep links (https://github.com/contextswitcher/contextswitcher-private/issues/47): forwarded from a second instance over the
         // extension server, or passed as program argument when this launch
         // was itself the protocol handler and no instance was running yet.
-        // [impl->dsn~deep-link-url~1]
+        // [impl->dsn~deep-link-url~2]
         extensionServer.setDeepLinkHandler(url -> Platform.runLater(
                 () -> handleDeepLink(orchestrator, repository, files, stage, url)));
         // [impl->dsn~stream-deck-task-key~4]
@@ -2898,7 +2898,7 @@ public class Main extends Application {
     /// the app; a `switch` link additionally runs the full switch. Unknown
     /// links and unknown targets surface in the status bar — the click
     /// happened in another application, so silence would read as a dead link.
-    // [impl->dsn~deep-link-url~1]
+    // [impl->dsn~deep-link-url~2]
     // [impl->dsn~category-link-copy~1]
     private void handleDeepLink(SwitchOrchestrator orchestrator, TaskRepository repository,
             MainWindow.TaskFileAccess files, Stage stage, String url) {
@@ -2961,7 +2961,13 @@ public class Main extends Application {
         stage.setIconified(false);
         stage.toFront();
         stage.requestFocus();
-        if (link.kind() == DeepLink.Kind.SWITCH && loaded != null) {
+        if (link.kind() == DeepLink.Kind.SWITCH && loaded != null
+                && loaded.task().status() == TaskStatus.SUSPENDED) {
+            // A switch to a suspended task resumes it, as the row's Resume
+            // does: status back to active, its window and Claude brought back
+            // (Oliver, 2026-12-14, a Stream Deck press). [impl->dsn~deep-link-url~2]
+            window.resumeTask(loaded.task());
+        } else if (link.kind() == DeepLink.Kind.SWITCH && loaded != null) {
             switchTo(orchestrator, files, loaded.task());
         } else if (link.kind() == DeepLink.Kind.SWITCH_CATEGORY) {
             window.switchCategory(link.target());
