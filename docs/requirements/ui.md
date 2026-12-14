@@ -2848,7 +2848,7 @@ The stage title is `<category> | <n> waiting | <n> working | ContextSwitcher` fo
 The counts are over that category's tasks: `waiting` is the same "needs the user" set the awaits-input filter uses (`dsn~awaits-input-filter~1`), `working` the orange running dot.
 The app name goes last because a taskbar button or window switcher truncates the end: the category and its counts are what distinguish two ContextSwitcher windows, the app name is not.
 Selecting a category header, a task, or a corrupt row switches the title's category; a label header leaves it alone (it sits inside the category already shown).
-A virtual-desktop switch under the active-desktop filter (`dsn~active-desktop-filter~6`) switches it too, to the category of the task that desktop re-selects (`dsn~desktop-last-task-selection~6`) — even while that selection waits for the queue box to lose the keyboard.
+A virtual-desktop switch under the active-desktop filter (`dsn~active-desktop-filter~6`) switches it too, to the category of the task that desktop re-selects (`dsn~desktop-last-task-selection~7`) — even while that selection waits for the queue box to lose the keyboard.
 A desktop with no task to select names itself: its desktop name stands in for the category, so the title never keeps the previous desktop's category.
 The counts follow the status poller (`dsn~task-running-indicator~11`) and every row rebuild, so the title stays as current as the dots.
 
@@ -2885,7 +2885,7 @@ Clicking into an editor or queue input therefore leaves the list exactly where i
 A row that does have to be revealed is scrolled so it lands about a third of a viewport down (`scrollToTop(index - visibleRows / 3)`) — clear of the pinned header, and with rows above and below it, so the user can scroll in both directions from where they landed instead of being parked against an edge.
 Near the list's end that position can lie beyond the end, which is cut to the end: left to the flow's next layout, the correction by estimated row heights stopped a row short of the last one.
 Before the first layout there is no flow (or no cells) to measure, and the plain `ListView.scrollTo` is used.
-Right after a rebuild (a desktop switch replaces every row, `dsn~desktop-last-task-selection~6`) the flow still holds the previous rows' cells, whose indices say nothing about the new rows: the list is laid out first, and a flow still out of step with the items falls back to `ListView.scrollTo` too.
+Right after a rebuild (a desktop switch replaces every row, `dsn~desktop-last-task-selection~7`) the flow still holds the previous rows' cells, whose indices say nothing about the new rows: the list is laid out first, and a flow still out of step with the items falls back to `ListView.scrollTo` too.
 
 Tags: windows, linux
 
@@ -3135,7 +3135,7 @@ Needs: impl, utest
 The last five categories jumped to (newest first, kept across restarts in Java Preferences, gone ones left out) come first under "Recent", like Android's `dsn~android-recent-categories~2`; they stay at their usual place below as well.
 Then the categories on the active virtual desktop (`desktop:`, or the fallback desktop, `dsn~fallback-desktop~2`) under "This desktop (<name>)", the rest under "Other desktops"; while the active desktop is unknown (non-Windows, unnamed) those names come without headings ("All categories" below "Recent").
 The popup reads the active desktop afresh in the background and regroups when the read arrives, since the window only keeps it current while a desktop watch runs.
-Up/Down move over the names (headings are skipped); a click only picks a name. Enter, *Jump* or a double click jumps: the category's virtual desktop is focused (as the header's desktop button does, `dsn~category-desktop-focus~4`), the active desktop is read again, and only then the category's top task is selected — its first task row below the header, or the header when it shows none — expanding the category (`MainWindow.selectCategory`) and lifting a find scope to another category (`dsn~category-search~4`) — reading first keeps the desktop's last-task selection (`dsn~desktop-last-task-selection~6`) from taking the selection away afterwards.
+Up/Down move over the names (headings are skipped); a click only picks a name. Enter, *Jump* or a double click jumps: the category's virtual desktop is focused (as the header's desktop button does, `dsn~category-desktop-focus~4`), the active desktop is read again, and only then the category's top task is selected — its first task row below the header, or the header when it shows none — expanding the category (`MainWindow.selectCategory`) and lifting a find scope to another category (`dsn~category-search~4`) — reading first keeps the desktop's last-task selection (`dsn~desktop-last-task-selection~7`) from taking the selection away afterwards.
 Then the category itself is switched to, as the header's switch button does (`dsn~category-switch~1`): the category's own switch actions run.
 `~3` selected the header itself (Oliver, 2026-12-14: "Also select the top task for the Ctrl+J jump").
 `~2` stopped at the selection (Oliver, 2026-11-22: "und dann wechselt man in die kategorie").
@@ -3221,10 +3221,10 @@ The task-list selection listener calls `recordHistory(id)` for every loaded task
 `navigateHistory(±1)` first drops every entry whose task no longer exists in `entries` (deleted or renamed since the visit), adjusting the cursor for each removal below it, then moves the cursor one step and hands the id to `selectTask` — which already reveals a row a collapsed group or a find query hides.
 Back is therefore never a no-op that looks like a dead button; `updateHistoryButtons` disables each arrow at its end of the trail.
 The trail spans desktops, but the list under "Show active desktop only" (`dsn~active-desktop-filter~6`) does not: a step onto a task whose category lives on another desktop goes to that desktop first, the way a search hit off the desktop does (`dsn~search-hits-off-desktop~2`) — `onFocusDesktop`, then `updateActiveDesktop` at once so the row exists.
-Before the switch the task is stored as that desktop's last task (`dsn~desktop-last-task-selection~6`) and handed to `selectTask`, whose pending id the rebuild applies directly: no other task is selected in between, so nothing is recorded and the forward branch survives.
+Before the switch the task is stored as that desktop's last task (`dsn~desktop-last-task-selection~7`) and handed to `selectTask`, whose pending id the rebuild applies directly: no other task is selected in between, so nothing is recorded and the forward branch survives.
 Without this the task stayed pending, the click changed nothing on screen while the cursor walked on, and the arrows looked dead (field report 2026-12-10).
 A visit replaced within `TRANSIENT_VISIT_NANOS` (1 s) of being appended is no visit: the next task takes its entry instead of being appended after it.
-A desktop switch re-selects that desktop's last task (`dsn~desktop-last-task-selection~6`) and the browser window it activates reports its tab a moment later (`dsn~browser-tab-selects-task~9`); Back then landed on the task that had only flashed, not on the one worked on before (field report 2026-09-13).
+A desktop switch re-selects that desktop's last task (`dsn~desktop-last-task-selection~7`) and the browser window it activates reports its tab a moment later (`dsn~browser-tab-selects-task~9`); Back then landed on the task that had only flashed, not on the one worked on before (field report 2026-09-13).
 Only an append stamps the time and `navigateHistory` clears it, so the replaced entry is always the newest one and a step taken with the arrows is never overwritten.
 
 The two icon buttons (`ARROW_LEFT`, `ARROW_RIGHT`) sit at the **left** end of the list toolbar (`dsn~task-list-toolbar~3`), before the add buttons, where a browser puts them.
@@ -3361,10 +3361,11 @@ Covers:
 Needs: impl, utest
 
 ### Last selected task per desktop
-`dsn~desktop-last-task-selection~6`
+`dsn~desktop-last-task-selection~7`
 
 `MainWindow` maps desktop name → last selected task id in a preferences child node (`lastTaskByDesktop`, so the memory outlives a restart): the task list's selection listener records every selected `TaskEntry.Loaded` under the currently active desktop (nothing is recorded while the active desktop is unknown — non-Windows, unnamed, or not yet read).
 `updateActiveDesktop` — only while the filter is on — reads the remembered id *before* its rebuild, whose own selection changes would otherwise be recorded under the desktop just switched to and overwrite it, and re-selects the task afterwards via `selectTask`, which also scrolls the row into view; the selection change then drives the terminal, editor, and queue panes as any click would.
+A switch that goes to a task's desktop first (a Stream Deck press, `dsn~stream-deck-switch-key~4`) names that task beforehand (`MainWindow.expectArrival`); for five seconds the desktop change it causes re-selects that task instead of the remembered one, since the watcher reports the change only after the switch has selected its task (field report 2026-12-14: a press on *open-java-format PR + ADR* ended with *Reference checker*, then *Move stable*, selected).
 Only an id the narrowed rows actually show is handed to `selectTask` — a deleted or otherwise filtered-out id would sit in `pendingSelectionId` forever and block the selection preservation of every later rebuild — and a desktop with no usable remembered id falls back to the first task of the narrowed list.
 A desktop whose narrowed list holds no task at all empties the task panes instead (`MainWindow.showNoTask`): no previewed task, the terminal's "Select a task" placeholder, an empty queue, and no file in the editor lane (unsaved edits of the file being left are saved first) — the panes never keep the previous desktop's task beside an empty list (field report 2026-11-20).
 

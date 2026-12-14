@@ -324,7 +324,7 @@ public class MainWindow {
     private final Node queueNode;
     /// When a character was last typed anywhere in the queue pane
     /// (`System.nanoTime`); [#queueFieldFocused] only counts typing this recent.
-    // [impl->dsn~desktop-last-task-selection~6]
+    // [impl->dsn~desktop-last-task-selection~7]
     private long lastQueueKeystrokeNanos;
     /// Whether the notes editor, not the queue, was the last of the two to
     /// have the keyboard ([#focusForTyping]).
@@ -332,7 +332,7 @@ public class MainWindow {
     private boolean notesFocusedLast;
     /// How long after the last keystroke in the queue pane a desktop switch
     /// still counts as arriving mid-sentence.
-    // [impl->dsn~desktop-last-task-selection~6]
+    // [impl->dsn~desktop-last-task-selection~7]
     static final long QUEUE_TYPING_PAUSE_NANOS = 3_000_000_000L;
     private final Runnable onPreviewCleared;
     /// Focuses the terminal mirror after a click on a task row ([TaskListCell]),
@@ -609,7 +609,7 @@ public class MainWindow {
     /// not the previous desktop's. Kept across restarts (a preferences child
     /// node, one entry per desktop): the memory is worthless if the first
     /// switch after every launch has nothing to restore.
-    // [impl->dsn~desktop-last-task-selection~6]
+    // [impl->dsn~desktop-last-task-selection~7]
     static final Preferences LAST_TASK_BY_DESKTOP =
             Preferences.userNodeForPackage(MainWindow.class).node("lastTaskByDesktop");
     /// The task last selected in each category, which the docked window's
@@ -1259,7 +1259,7 @@ public class MainWindow {
         this.files = files;
         this.terminal = terminal;
         this.queueNode = queueNode;
-        // [impl->dsn~desktop-last-task-selection~6]
+        // [impl->dsn~desktop-last-task-selection~7]
         this.lastQueueKeystrokeNanos = System.nanoTime() - QUEUE_TYPING_PAUSE_NANOS;
         queueNode.addEventFilter(javafx.scene.input.KeyEvent.KEY_TYPED,
                 event -> lastQueueKeystrokeNanos = System.nanoTime());
@@ -2325,7 +2325,7 @@ public class MainWindow {
         }
         // Read the new desktop before selecting: the poller reporting it later
         // would otherwise re-select that desktop's last task over the category
-        // (`dsn~desktop-last-task-selection~6`).
+        // (`dsn~desktop-last-task-selection~7`).
         onFocusDesktop.accept(desktop, () -> CompletableFuture
                 .supplyAsync(() -> new WindowsVirtualDesktopFocus(new LocalCommandRunner()).current())
                 .thenAccept(active -> Platform.runLater(() -> {
@@ -3826,7 +3826,7 @@ public class MainWindow {
                 if (EnergySaver.active()) {
                     EnergySaver.refreshTask();
                 }
-                // [impl->dsn~desktop-last-task-selection~6]
+                // [impl->dsn~desktop-last-task-selection~7]
                 rememberLastTask(activeDesktop, loaded.id());
                 // [impl->dsn~docked-window~1]
                 if (!loaded.group().isEmpty() && loaded.group().length() <= Preferences.MAX_KEY_LENGTH
@@ -6510,6 +6510,7 @@ public class MainWindow {
     /// the category has no desktop. For a Stream Deck key's task switch.
     // [impl->dsn~stream-deck-switch-key~4]
     public void toTaskDesktop(String id, Runnable then) {
+        expectArrival(id);
         String desktop = groupDesktop(groupOf(id));
         if (desktop == null) {
             then.run();
@@ -7752,7 +7753,7 @@ public class MainWindow {
     /// Empties every task pane: no previewed task, a blank terminal and queue
     /// (`onPreviewCleared`), and an editor lane with no file open — unsaved
     /// edits of the file being left are saved first, as on a task switch.
-    // [impl->dsn~desktop-last-task-selection~6]
+    // [impl->dsn~desktop-last-task-selection~7]
     private void showNoTask() {
         pendingSelectionId = null;
         previewedTask = null;
@@ -9299,6 +9300,19 @@ public class MainWindow {
     /// desktop's last task. With the filter off the list does not follow the
     /// desktop, so neither does the selection.
     // [impl->dsn~active-desktop-filter~6]
+    /// A task a switch is taking the user to on its desktop, for a few
+    /// seconds: the desktop change that switch causes re-selects it rather
+    /// than the desktop's last task (Oliver, 2026-12-14: a Stream Deck press on
+    /// a task ended with the category's first task selected).
+    private @Nullable String arrivingTask;
+    private long arrivingUntil;
+
+    // [impl->dsn~desktop-last-task-selection~7]
+    public void expectArrival(String taskId) {
+        arrivingTask = taskId;
+        arrivingUntil = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
+    }
+
     public void updateActiveDesktop(@Nullable String desktop) {
         if (Objects.equals(desktop, activeDesktop)) {
             return;
@@ -9311,8 +9325,10 @@ public class MainWindow {
         // Read before the rebuild: the rebuild's own selection changes run
         // through the list's listener, which would record them under the
         // desktop just switched to — overwriting what it remembered.
-        // [impl->dsn~desktop-last-task-selection~6]
-        String last = desktop == null ? null : LAST_TASK_BY_DESKTOP.get(desktop, null);
+        // [impl->dsn~desktop-last-task-selection~7]
+        String arriving = arrivingTask != null && System.nanoTime() < arrivingUntil ? arrivingTask : null;
+        String last = arriving != null ? arriving
+                : desktop == null ? null : LAST_TASK_BY_DESKTOP.get(desktop, null);
         rebuildRows();
         // Re-select the task last selected on the now-active desktop, so the
         // panes follow the desktop switch. Only a row the narrowed list
@@ -9322,7 +9338,7 @@ public class MainWindow {
         // preservation) — a desktop with nothing remembered, or whose
         // remembered task is gone, falls back to its first task, since the
         // previous desktop's task is exactly the foreign view to avoid.
-        // [impl->dsn~desktop-last-task-selection~6]
+        // [impl->dsn~desktop-last-task-selection~7]
         TaskEntry.@Nullable Loaded target = visibleRows.stream()
                 .filter(TaskEntry.Loaded.class::isInstance)
                 .map(TaskEntry.Loaded.class::cast)
@@ -9343,7 +9359,7 @@ public class MainWindow {
         // `selectCreatedTask` has kept this guard for the same reason since
         // `dsn~task-from-pr~6`; the desktop switch is the other caller that
         // needed it.
-        // [impl->dsn~desktop-last-task-selection~6]
+        // [impl->dsn~desktop-last-task-selection~7]
         if (!queueFieldFocused()) {
             if (target != null) {
                 selectTask(target.id());
@@ -9351,7 +9367,7 @@ public class MainWindow {
                 // A desktop without tasks shows no task: the panes would
                 // otherwise keep the previous desktop's terminal, queue and
                 // notes beside an empty list (field report 2026-11-20).
-                // [impl->dsn~desktop-last-task-selection~6]
+                // [impl->dsn~desktop-last-task-selection~7]
                 showNoTask();
             }
         }
@@ -9370,7 +9386,7 @@ public class MainWindow {
     /// A desktop that is not known (non-Windows, unnamed, not yet read) has no
     /// key to store under, and an over-long name would blow the preferences
     /// key limit — both simply record nothing.
-    // [impl->dsn~desktop-last-task-selection~6]
+    // [impl->dsn~desktop-last-task-selection~7]
     private void rememberLastTask(@Nullable String desktop, String taskId) {
         if (desktop != null && desktop.length() <= Preferences.MAX_KEY_LENGTH
                 && taskId.length() <= Preferences.MAX_VALUE_LENGTH) {
@@ -9798,7 +9814,7 @@ public class MainWindow {
     /// no typing either; guarding on focus plus text did the same (field
     /// report 2026-11-20).
     // [impl->dsn~task-from-pr~6]
-    // [impl->dsn~desktop-last-task-selection~6]
+    // [impl->dsn~desktop-last-task-selection~7]
     private static boolean within(@Nullable Node node, Node ancestor) {
         for (Node n = node; n != null; n = n.getParent()) {
             if (n == ancestor) {

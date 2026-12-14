@@ -208,7 +208,7 @@ class SelectTaskRevealsRowUiTest {
     /// Field report 2026-11-23: switching desktops selected that desktop's
     /// last task, but the list stayed where the other desktop's list had been
     /// scrolled, leaving the selected row out of view.
-    // [utest->dsn~desktop-last-task-selection~6]
+    // [utest->dsn~desktop-last-task-selection~7]
     // [utest->dsn~task-list-scroll-into-view~1]
     @Test
     void aDesktopSwitchScrollsToThatDesktopsLastTask() throws Exception {
