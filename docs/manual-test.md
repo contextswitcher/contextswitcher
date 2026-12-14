@@ -1552,6 +1552,7 @@ Needs a checkout whose upstream has a commit the local branch does not (push one
 - [ ] Cut the network, click it and press **Restart to update** while "Checking remote …" still runs → the app restarts.
 - [ ] Press **Later** instead → the window closes and nothing restarts; the update button is still there and opens it again.
 - [ ] Press **Mark as read and later** instead → the window closes, the badge goes away; the next click lists only changes that landed since.
+- [ ] Quit, then `just loop` → its *What's new* window does not list the changes marked read.
 - [ ] With the app up to date, click it → after the check the window has no **Restart to update**, and the other button reads **Close**.
 - [ ] Press **Restart to update** → the app closes, the script pulls and rebuilds, and the app comes up again on the new commit; the window is where it was left.
 - [ ] Quit that new instance normally → the script's loop ends, the terminal is back at the prompt.

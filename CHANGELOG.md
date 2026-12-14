@@ -16,6 +16,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 ### Fixed
 
+- A change marked read in the *What's new* window no longer pops up again in the `just` recipes' *What's new* window after the next pull: both keep one record of what you have seen.
 - Giving old task files their link id no longer makes them look just updated: the *Last update* sort and the recently suspended tasks under *Show running tasks only* are right again.
 
 ## [2026-12-13] - 2026-12-13

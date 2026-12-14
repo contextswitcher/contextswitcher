@@ -11,7 +11,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-// [utest->dsn~whats-new-upstream~8]
+// [utest->dsn~whats-new-upstream~9]
 class WhatsNewTest {
 
     private static final String OLD = "a".repeat(40);
@@ -104,7 +104,8 @@ class WhatsNewTest {
                 new WhatsNew.Item("me — remotely", "2026-09-12", "Added", List.of("Pushed elsewhere.")));
         WhatsNew.announce(copy, sources);
         assertThat(WhatsNew.pending(copy, sources)).isEmpty();
-        assertThat(Files.readAllLines(copy)).contains("- Pushed.", "- **Local** edit.");
+        assertThat(Files.readAllLines(copy)).contains("2026-09-12\tAdded\tPushed.",
+                "2026-09-12\tAdded\t**Local** edit. Uncommitted.");
     }
     @Test
     void releaseRenamingUnreleasedMakesNothingNew(@TempDir Path dir) throws Exception {
@@ -130,7 +131,20 @@ class WhatsNewTest {
         WhatsNew.announce(copy, Map.of(true, source(older, WhatsNew.ME, o, o, o)));
 
         assertThat(WhatsNew.pending(copy, Map.of(true, source(newer, WhatsNew.ME, o, o, o, o, o)))).isEmpty();
-        assertThat(Files.readAllLines(copy)).containsExactly("- Newer.", "  Continued.", "- Older.");
+        assertThat(Files.readAllLines(copy)).containsExactly("Unreleased\tAdded\tNewer. Continued.",
+                "Unreleased\tAdded\tOlder.");
+    }
+
+    @Test
+    void entriesChangelogNewsAnnouncedAreOld(@TempDir Path dir) throws Exception {
+        Path copy = dir.resolve("whats-new-announced.tsv");
+        // As changelog-news writes it: its own release label, continuation lines joined by a space.
+        Files.write(copy, List.of("Unreleased\tAdded\tSeen\tthere. Continued."));
+        List<String> changelog = List.of("## [Unreleased]", "### Added", "- Seen\tthere.", "  Continued.", "- New.");
+        String o = OLD + " Old x@y";
+
+        assertThat(WhatsNew.pending(copy, Map.of(true, source(changelog, WhatsNew.ME, o, o, o, o, o))))
+                .containsExactly(new WhatsNew.Item("Old", "Unreleased", "Added", List.of("New.")));
     }
 
     private static List<String> links(String line) {
