@@ -644,6 +644,7 @@ public class Main extends Application {
         // [impl->dsn~extension-server-protocol~4]
         ExtensionServer extensionServer = new ExtensionServer(settings.wsPort(), settings.wsToken());
         this.extensionServer = extensionServer;
+        extensionServer.setTasksDir(settings.tasksDir());
         extensionServer.start();
         // Per-task message queues (+ the qodo-sourced sidecar) live inside the
         // task directory under a dot-prefixed `.queues/` the repository scanner
@@ -807,6 +808,8 @@ public class Main extends Application {
         TerminalPane terminalPane = new TerminalPane(actionExecutor, ssh);
         this.terminalPane = terminalPane;
         terminalPane.setAttachmentsDir(configDir().resolve("attachments"));
+        // [impl->dsn~intellij-local-terminal~1]
+        terminalPane.setOnGuest(extensionServer::showIdeLocal);
         // [impl->dsn~terminal-diff-window~2]
         terminalPane.setDiffOpener((remote, tmux) ->
                 showDiffWindow(repository, files, ssh, terminalPane, remote, tmux));

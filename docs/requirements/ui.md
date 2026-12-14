@@ -286,6 +286,7 @@ Needs: dsn
 `req~intellij-task-terminal~1`
 
 A tool window in IntelliJ IDEA shows the terminal of the task in view and follows when another task comes into view, so the task's Claude session can be watched and typed into beside the code (Oliver, 2026-12-14: "Similar to Claude/AIR tab, but the current task of context switcher is shown").
+That holds for a local task too, whose session the application runs itself, and the task's notes open in an IntelliJ editor (Oliver, 2026-12-14: "especially working should be: local task. / so no tmux - and also the notes").
 
 Tags: windows, linux
 
@@ -4360,10 +4361,39 @@ Needs: impl, utest
 `dsn~intellij-task-terminal~1`
 
 The plugin in `intellij/` reads `wsPort` and `wsToken` from `~/.contextswitcher/settings.yaml`, connects to the application's WebSocket and says `{"type": "ide", "token": …}`; it tries again every 3 s while the application is not running.
-The application then sends `{"type": "task", "title": …, "command": […]}` at once and whenever the title or the command changes: the title of the task in view and the argv with which the terminal pane attached its mirror (`TmuxMirrorCommands.attachCommand`, `dsn~terminal-pane~14`), empty when the pane shows no mirror.
+The application then sends `{"type": "task", "title": …, "command": […], "file": …, "local": …}` at once and whenever one of them changes: the title of the task in view and the argv with which the terminal pane attached its mirror (`TmuxMirrorCommands.attachCommand`, `dsn~terminal-pane~14`), empty when the pane shows no mirror; `file` and `local` are those of `dsn~intellij-notes~1` and `dsn~intellij-local-terminal~1`.
 The tool window *ContextSwitcher* runs that argv in a terminal of its own and names its tab after the task; a new command ends the old process first, an empty one shows a line saying the task has no terminal.
 It attaches the very mirror session of the pane, so within one tmux session it follows the pane's `select-window` without being sent anything, and its keys reach the task's window.
 Choosing a task from IntelliJ is not offered: the selection stays ContextSwitcher's.
+
+Tags: windows, linux
+
+Covers:
+- req~intellij-task-terminal~1
+
+Needs: impl, utest
+
+### IntelliJ tool window of an app-owned session
+`dsn~intellij-local-terminal~1`
+
+A session the application runs itself (`dsn~terminal-owned-session~7`, a local task on Windows) has no tmux the plugin could attach, so the application shares it: while the terminal pane shows one, `local` in the task message names its task, and every chunk of output the pane's widget is given goes to the plugin as `{"type": "output", "data": …}` as well (`PtyTtyConnector.copyOutput`).
+The plugin runs a terminal on those chunks and answers with `{"type": "input", "data": …}` for what is typed there and `{"type": "resize", "columns": …, "rows": …}` for its size; the application takes both only from a socket that said `ide`.
+The pty has one size, so whoever typed last has theirs, as tmux's `window-size latest`: the plugin's input and size set it, a keystroke in the pane (or a message the application sends itself) sets the pane's back.
+A size from the plugin first sets one row less and the true size 150 ms later, so the session redraws its whole screen for a plugin that has just connected.
+A new connection sets the plugin's terminal up anew, since a restarted application runs new sessions.
+
+Tags: windows, linux
+
+Covers:
+- req~intellij-task-terminal~1
+
+Needs: impl, utest
+
+### IntelliJ notes of the task in view
+`dsn~intellij-notes~1`
+
+The task message's `file` is the task's file below the tasks directory (empty for none); its body is the task's notes.
+The tool window's *Open Notes* button opens it in an IntelliJ editor, and the application, which watches the tasks directory, takes up what is saved there.
 
 Tags: windows, linux
 

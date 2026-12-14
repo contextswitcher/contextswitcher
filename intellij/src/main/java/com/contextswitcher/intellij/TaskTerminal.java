@@ -45,10 +45,13 @@ final class TaskTerminal implements Disposable {
     private volatile boolean disposed;
     private volatile WebSocket socket;
 
-    /// EDT only.
-    private List<String> command = List.of();
+    /// EDT only. What runs: the mirror's argv, or `local:<task id>` for a
+    /// session ContextSwitcher runs itself.
+    private List<String> running = List.of();
     private JBTerminalWidget widget;
     private PtyProcess process;
+    private GuestConnector guest;
+    private volatile String notes = "";
 
     TaskTerminal(Project project) {
         this.project = project;
@@ -82,10 +85,15 @@ final class TaskTerminal implements Disposable {
                         return;
                     }
                     socket = ws;
+                    // A new connection may be a restarted ContextSwitcher, with
+                    // new local sessions: the next task message sets the
+                    // terminal up again. Queued before the hello is sent, so
+                    // before that message is handled.
+                    ApplicationManager.getApplication().invokeLater(() -> running = List.of());
                     JsonObject hello = new JsonObject();
                     hello.addProperty("type", "ide");
                     hello.addProperty("token", settings.token());
-                    ws.sendText(hello.toString(), true);
+                    send(hello.toString());
                 });
     }
 
@@ -127,23 +135,49 @@ final class TaskTerminal implements Disposable {
         if (disposed) {
             return;
         }
-        JsonObject task = JsonParser.parseString(message).getAsJsonObject();
-        if (!"task".equals(task.get("type").getAsString())) {
-            return;
+        JsonObject received = JsonParser.parseString(message).getAsJsonObject();
+        switch (received.get("type").getAsString()) {
+            case "task" -> showTask(received);
+            case "output" -> {
+                if (guest != null) {
+                    guest.output(received.get("data").getAsString());
+                }
+            }
+            default -> {
+            }
         }
+    }
+
+    /// The task's file, whose body is its notes; empty for none.
+    // [impl->dsn~intellij-notes~1]
+    String notes() {
+        return notes;
+    }
+
+    private void showTask(JsonObject task) {
         String title = task.get("title").getAsString();
         onTitle.accept(title);
-        List<String> next = task.getAsJsonArray("command").asList().stream()
-                .map(element -> element.getAsString()).toList();
-        // The same command again leaves a running terminal alone: within one
-        // tmux session the mirror follows the pane by itself.
+        notes = task.has("file") ? task.get("file").getAsString() : "";
+        String local = task.has("local") ? task.get("local").getAsString() : "";
+        List<String> next = local.isEmpty()
+                ? task.getAsJsonArray("command").asList().stream().map(element -> element.getAsString()).toList()
+                : List.of("local:" + local);
+        // The same terminal again is left alone: within one tmux session the
+        // mirror follows the pane by itself, and a local session is the same
+        // stream.
         // ponytail: a terminal whose ssh dropped stays ended until the next
         // selection; reconnect with backoff as the app's pane does if it bites.
-        if (next.equals(command) && process != null && process.isAlive()) {
+        if (next.equals(running) && (guest != null || process != null && process.isAlive())) {
             return;
         }
-        command = next;
+        running = next;
         stop();
+        if (!local.isEmpty()) {
+            // [impl->dsn~intellij-local-terminal~1]
+            guest = new GuestConnector(this::send);
+            start(guest);
+            return;
+        }
         if (next.isEmpty()) {
             show(new JBLabel(title.isEmpty() ? "No task in view." : "This task has no terminal.",
                     SwingConstants.CENTER));
@@ -158,9 +192,24 @@ final class TaskTerminal implements Disposable {
             show(new JBLabel("Cannot start the terminal: " + e.getMessage(), SwingConstants.CENTER));
             return;
         }
+        start(new PtyProcessTtyConnector(process, StandardCharsets.UTF_8));
+    }
+
+    private void start(com.jediterm.terminal.TtyConnector connector) {
         widget = new JBTerminalWidget(project, new JBTerminalSystemSettingsProviderBase(), this);
         show(widget.getComponent());
-        widget.start(new PtyProcessTtyConnector(process, StandardCharsets.UTF_8));
+        widget.start(connector);
+    }
+
+    private void send(String message) {
+        WebSocket ws = socket;
+        if (ws != null) {
+            // One frame at a time: the WebSocket refuses a send while another
+            // is still under way.
+            synchronized (this) {
+                ws.sendText(message, true).join();
+            }
+        }
     }
 
     private void show(JComponent component) {
@@ -171,6 +220,10 @@ final class TaskTerminal implements Disposable {
     }
 
     private void stop() {
+        if (guest != null) {
+            guest.close();
+            guest = null;
+        }
         if (process != null) {
             process.destroy();
             process = null;

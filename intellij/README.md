@@ -5,7 +5,9 @@ Typing there types into the task's window, for example to answer its Claude sess
 The tab carries the task's title.
 
 ContextSwitcher has to run on the same machine; the plugin finds it through `wsPort` and `wsToken` in `~/.contextswitcher/settings.yaml` and keeps trying every three seconds while it is not running.
-A task without a tmux window, such as a Claude session of the app's own on Windows, shows no terminal.
+A local task on Windows, whose session ContextSwitcher runs itself, shows the same: the plugin gets that terminal's output from ContextSwitcher and sends back what you type.
+That terminal has one size, so whichever side you typed in last has it, and the other side may show the screen garbled until you type there.
+*Open Notes* in the tool window's title bar opens the task's file in an editor: its body is the task's notes, and ContextSwitcher picks up what you save.
 
 ## Install
 
