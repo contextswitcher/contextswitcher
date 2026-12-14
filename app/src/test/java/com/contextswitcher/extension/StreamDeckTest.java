@@ -444,12 +444,17 @@ class StreamDeckTest {
         new Plugin().handOver("secret");
         next();
         deck.send("willAppear", "task-dial", "d1", "{\"settings\":{}}");
-        assertThat(next()).contains("\"title\":\"Stream Deck\"", "\"title2\":\"Testtaste …\"");
+        assertThat(next()).contains("\"title\":\"Stream Deck\"", "\"title2\":\"Testtaste Context…\"");
     }
 
     @Test
     void aTitleIsBrokenIntoLines() {
         assertThat(StreamDeck.wrapped("Stream Deck Plugin Ideas")).isEqualTo("Stream Deck\nPlugin\nIdeas");
         assertThat(StreamDeck.wrapped("")).isEmpty();
+        assertThat(StreamDeck.wrapped("Temperatur-Orientierungswerte"))
+                .isEqualTo("Temperatur-\nOrientierun\ngswerte");
+        assertThat(StreamDeck.wrapped("ContextSwitcher")).isEqualTo("ContextSwit\ncher");
+        assertThat(StreamDeck.wrapped("als Text in Moodle zu RQ stellen? Mir würde eigentlich reichen,"))
+                .isEqualTo("als Text in\nMoodle zu\nRQ stellen?\nMir würde…");
     }
 }

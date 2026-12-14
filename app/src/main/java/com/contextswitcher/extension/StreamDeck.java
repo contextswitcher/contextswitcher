@@ -507,9 +507,9 @@ final class StreamDeck {
         // task in view.
         // Two lines of title: the strip's text items do not wrap (Oliver,
         // 2026-12-14: "we should have line wrap?"). [impl->dsn~stream-deck-dials~2]
-        String[] lines = wrapped((preview ? "› " : "") + heading, 18).split("\n");
+        String[] lines = wrapped((preview ? "› " : "") + heading, 18, 2).split("\n");
         payload.put("title", lines[0]);
-        payload.put("title2", lines.length < 2 ? "" : lines.length == 2 ? lines[1] : lines[1] + " …");
+        payload.put("title2", lines.length < 2 ? "" : lines[1]);
         payload.put("value", value);
         sendQuietly(message);
     }
@@ -537,7 +537,7 @@ final class StreamDeck {
                 boolean category = target != null && target.key().startsWith(StreamDeckTarget.CATEGORY_PREFIX);
                 sendTitle(context, target == null
                         ? (key.target().isEmpty() ? "Free" : "Gone")
-                        : category ? wrapped(target.label()) + "\n" + counts(target.label())
+                        : category ? wrapped(target.label(), 11, 3) + "\n" + counts(target.label())
                         : wrapped(target.label()));
                 ObjectNode message = event("setImage", context);
                 message.putObject("payload").put("image",
@@ -680,24 +680,57 @@ final class StreamDeck {
     /// cuts off what does not fit.
     // ponytail: counts characters, not pixels; draw the key as an SVG when that looks bad
     static String wrapped(String text) {
-        return wrapped(text, 11);
+        return wrapped(text, 11, 4);
     }
 
-    /// `text` in lines of at most `width` characters, words kept whole.
-    static String wrapped(String text, int width) {
-        StringBuilder lines = new StringBuilder();
-        int length = 0;
+    /// `text` in at most `maxLines` lines of at most `width` characters: a
+    /// line breaks between words, after a hyphen, and inside a word longer
+    /// than a line; what does not fit ends the last line in `…` (Oliver,
+    /// 2026-12-14: "Temperatur-Orientierungswerte" ran off the key, and a
+    /// long title off its bottom).
+    // [impl->dsn~stream-deck-switch-key~4]
+    static String wrapped(String text, int width, int maxLines) {
+        List<String> lines = new java.util.ArrayList<>();
+        StringBuilder line = new StringBuilder();
         for (String word : text.strip().split("\\s+")) {
-            if (length > 0 && length + 1 + word.length() > width) {
-                lines.append('\n');
-                length = 0;
-            } else if (length > 0) {
-                lines.append(' ');
-                length++;
+            if (word.isEmpty()) {
+                continue;
             }
-            lines.append(word);
-            length += word.length();
+            boolean first = true;
+            for (String piece : pieces(word, width)) {
+                String gap = first ? " " : "";
+                first = false;
+                if (line.isEmpty()) {
+                    line.append(piece);
+                } else if (line.length() + gap.length() + piece.length() <= width) {
+                    line.append(gap).append(piece);
+                } else {
+                    lines.add(line.toString());
+                    line = new StringBuilder(piece);
+                }
+            }
         }
-        return lines.toString();
+        if (!line.isEmpty()) {
+            lines.add(line.toString());
+        }
+        if (lines.size() > maxLines) {
+            // The last line takes as much of the rest as fits.
+            String rest = String.join(" ", lines.subList(maxLines - 1, lines.size()));
+            lines = new java.util.ArrayList<>(lines.subList(0, maxLines - 1));
+            lines.add(rest.substring(0, Math.min(rest.length(), width - 1)).strip() + "…");
+        }
+        return String.join("\n", lines);
+    }
+
+    /// `word` cut after each hyphen, and each part longer than `width` into
+    /// parts of `width`.
+    private static List<String> pieces(String word, int width) {
+        List<String> pieces = new java.util.ArrayList<>();
+        for (String part : word.split("(?<=-)")) {
+            for (int at = 0; at < part.length(); at += width) {
+                pieces.add(part.substring(at, Math.min(part.length(), at + width)));
+            }
+        }
+        return pieces;
     }
 }
