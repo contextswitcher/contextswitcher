@@ -481,7 +481,7 @@ Load per [extension/firefox/README.md](https://github.com/contextswitcher/contex
 - [ ] A long description renamed right away, before the title arrives, keeps your rename.
 - [ ] **Linux** with `claude` off `PATH` and out of `~/.local/bin`: the title becomes the description's first words.
 
-### Windows: the app owns the local Claude session (`dsn~terminal-owned-session~6`)
+### Windows: the app owns the local Claude session (`dsn~terminal-owned-session~7`)
 
 Windows only — ConPTY exists nowhere else, so none of this can be checked on Linux.
 

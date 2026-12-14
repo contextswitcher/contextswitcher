@@ -2600,7 +2600,7 @@ public class MainWindow {
     /// same way the poller builds its map (`host windowId`). A suspended
     /// task has none: its window was killed, so a window matching a
     /// lingering id belongs to some other context. An app-owned local
-    /// session (`dsn~terminal-owned-session~6`) reports through its status
+    /// session (`dsn~terminal-owned-session~7`) reports through its status
     /// file instead, keyed [OwnedStatus#key] — but only while its process
     /// runs: the file outlives the session and would keep its last word.
     // [impl->dsn~task-running-indicator~11]
@@ -2696,7 +2696,7 @@ public class MainWindow {
         return task.remote() != null ? task.remote() : groupDefaults(groupOf(task.id())).remote();
     }
 
-    // [impl->dsn~terminal-owned-session~6]
+    // [impl->dsn~terminal-owned-session~7]
     private boolean ownedSessionStopped(Task task) {
         return task.status() == TaskStatus.ACTIVE
                 && com.contextswitcher.terminal.LocalClaudeLauncher.ownsSession(task)
@@ -5715,7 +5715,7 @@ public class MainWindow {
         }
         // Play on a local task with no session running starts (or resumes)
         // it, rather than leaving the user at the placeholder's button.
-        // [impl->dsn~terminal-owned-session~6]
+        // [impl->dsn~terminal-owned-session~7]
         if (com.contextswitcher.terminal.LocalClaudeLauncher.ownsSession(task)
                 && !terminal.isOwnedRunning(task.id())) {
             terminal.requestOwnedStart(task.id());

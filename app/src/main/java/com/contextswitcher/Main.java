@@ -454,6 +454,8 @@ public class Main extends Application {
     /// authoritative copy lives in [MainWindow], which the poller thread
     /// cannot ask.
     private volatile Map<String, String> liveStatuses = Map.of();
+    /// Owned sessions already logged as working on screen against their file.
+    private final Set<String> reportedMidTurn = new java.util.HashSet<>();
 
     /// The latest published `@cs_session_id` per window (`host windowId ->
     /// Claude session id`), from the same status poll. Windows that publish
@@ -807,7 +809,7 @@ public class Main extends Application {
         // [impl->dsn~terminal-diff-window~2]
         terminalPane.setDiffOpener((remote, tmux) ->
                 showDiffWindow(repository, files, ssh, terminalPane, remote, tmux));
-        // [impl->dsn~terminal-owned-session~6]
+        // [impl->dsn~terminal-owned-session~7]
         terminalPane.setOwnedDiffOpener(taskId -> showOwnedDiff(repository, taskId));
         // [impl->dsn~terminal-mirrored-task~2]
         terminalPane.setMirroredTaskSelector((remote, window) ->
@@ -861,7 +863,7 @@ public class Main extends Application {
                     case ChatRoute.Tmux(String host, Task.TmuxConfig tmux) -> SendResult.of(
                             messageSender.send(host, tmux.target(), text, ClaudeMode.DEFAULT, progress));
                     // Windows: no tmux, the chat runs in the pane's own ConPTY
-                    // and is typed into. [impl->dsn~terminal-owned-session~6]
+                    // and is typed into. [impl->dsn~terminal-owned-session~7]
                     case ChatRoute.Owned(String taskId) ->
                             terminalPane.sendToOwned(taskId, messageSender.localText(text));
                     case ChatRoute.None() -> new SendResult.Failed("No tmux window configured for this task.");
@@ -1401,19 +1403,30 @@ public class Main extends Application {
         recomputeStatusHosts(repository);
         taskEntries.addListener(
                 (javafx.collections.ListChangeListener<TaskEntry>) change -> recomputeStatusHosts(repository));
-        TmuxStatusPoller poller = new TmuxStatusPoller(ssh, this::pollableStatusHosts,
-                statuses -> {
-                    // Stashed (volatile) before the FX hop: the refactoring
-                    // poller's idle gate reads it from its own thread.
-                    // [impl->dsn~refactoring-analysis-poller~2]
-                    Map<String, String> previous = liveStatuses;
-                    liveStatuses = statuses;
-                    // App-hosted sessions report through files of their own.
-                    // [impl->dsn~terminal-owned-session~6]
+        // The statuses with those of the app-hosted sessions, which report
+        // through files of their own, onto the rows, the queue and the
+        // terminal: on every poll tick and on every change of such a file.
+        // [impl->dsn~terminal-owned-session~7]
+        Path ownedStatusDir = configDir().resolve("owned-status");
+        java.util.function.Consumer<Map<String, String>> showStatuses = statuses -> {
                     Map<String, String> withOwned = new HashMap<>(statuses);
-                    withOwned.putAll(OwnedStatus.read(configDir().resolve("owned-status")));
-                    refreshPrStatesOfStoppedSessions(previous, statuses);
+                    withOwned.putAll(OwnedStatus.read(ownedStatusDir));
                     Platform.runLater(() -> {
+                        // The screen says what Claude does now: mid-turn it
+                        // is working, whatever its file says (Oliver,
+                        // 2026-12-14: green while "Considering…"). Logged, to
+                        // find the hook that did not write.
+                        for (String key : terminalPane.ownedMidTurn()) {
+                            String said = withOwned.get(key);
+                            if (said == null || said.equals("waiting") || said.equals("done")) {
+                                if (reportedMidTurn.add(key)) {
+                                    Logger.info("Owned session {} works on screen, its status file says {}", key, said);
+                                }
+                                withOwned.put(key, "working");
+                            } else {
+                                reportedMidTurn.remove(key);
+                            }
+                        }
                         // The rows' dots too. [impl->dsn~task-running-indicator~11]
                         window.updateRunningStatuses(withOwned);
                         // A message armed for "delayed next" goes out on the
@@ -1424,6 +1437,19 @@ public class Main extends Application {
                         // App-hosted sessions included: their finished replies refresh too.
                         terminalPane.showStatuses(withOwned);
                     });
+        };
+        // Pushed: a hook's write shows at once, not on the next ssh round
+        // (Oliver, 2026-12-14: "push vs. pull"). [impl->dsn~terminal-owned-session~7]
+        OwnedStatus.watch(ownedStatusDir, () -> showStatuses.accept(liveStatuses));
+        TmuxStatusPoller poller = new TmuxStatusPoller(ssh, this::pollableStatusHosts,
+                statuses -> {
+                    // Stashed (volatile) before the FX hop: the refactoring
+                    // poller's idle gate reads it from its own thread.
+                    // [impl->dsn~refactoring-analysis-poller~2]
+                    Map<String, String> previous = liveStatuses;
+                    liveStatuses = statuses;
+                    refreshPrStatesOfStoppedSessions(previous, statuses);
+                    showStatuses.accept(statuses);
                 },
                 // [impl->dsn~claude-mode-report~2]
                 modes -> Platform.runLater(() -> terminalPane.showSessionModes(modes)),
@@ -3415,7 +3441,7 @@ public class Main extends Application {
     /// The hook settings an app-hosted session reports its status through, or
     /// null when they cannot be written — the session then runs without, as
     /// before.
-    // [impl->dsn~terminal-owned-session~6]
+    // [impl->dsn~terminal-owned-session~7]
     private static @Nullable Path ownedStatusSettings(String taskId) {
         try {
             return OwnedStatus.prepare(configDir().resolve("owned-status"), taskId);
@@ -5079,7 +5105,7 @@ public class Main extends Application {
         if (LocalClaudeLauncher.onWindows() && terminal != null) {
             // Windows has no tmux to run the session in, so the **app** hosts
             // it in the terminal pane's own ConPTY — a Windows Terminal tab
-            // could not be typed into from here (`dsn~terminal-owned-session~6`).
+            // could not be typed into from here (`dsn~terminal-owned-session~7`).
             // The session id is chosen here and pinned with `--session-id`, so
             // the task file names its own transcript: the cwd alone is shared
             // by every task started in the same folder.
@@ -5139,7 +5165,7 @@ public class Main extends Application {
     /// Starts `agent` (not Claude) in the app's own terminal and types
     /// `prompt` once its TUI is up — the pause the remote flow makes too.
     // [impl->dsn~task-agent~1]
-    // [impl->dsn~terminal-owned-session~6]
+    // [impl->dsn~terminal-owned-session~7]
     private void startOwnedAgent(TerminalPane terminal, String taskId, Agent agent, ClaudeMode mode,
             String prompt, boolean resume, String cwd) {
         terminal.startOwned(taskId, LocalClaudeLauncher.ownedAgentCommand(agent, mode, resume), cwd);
@@ -5161,7 +5187,7 @@ public class Main extends Application {
     /// sections the remote flow writes, minus a `remote:`: that absence is
     /// what marks the session as local, and the mirror addresses it as
     /// `TmuxHost.LOCAL` instead of over ssh. An app-owned session records its
-    /// `sessionId` too (`dsn~terminal-owned-session~6`). FX thread.
+    /// `sessionId` too (`dsn~terminal-owned-session~7`). FX thread.
     // [impl->dsn~terminal-local-mirror~2]
     private void writeLocalWindowBack(MainWindow.TaskFileAccess files, String taskId,
             @Nullable String windowId, String workdir, @Nullable String sessionId) {
@@ -5384,11 +5410,11 @@ public class Main extends Application {
         });
     }
 
-    /// "Show diff" for an app-owned session (`dsn~terminal-owned-session~6`):
+    /// "Show diff" for an app-owned session (`dsn~terminal-owned-session~7`):
     /// git runs on this machine in the task's workspace — the recorded
     /// `claude.workspace`, else the directory the session runs in — and the
     /// colored output opens in a read-only terminal window.
-    // [impl->dsn~terminal-owned-session~6]
+    // [impl->dsn~terminal-owned-session~7]
     private void showOwnedDiff(TaskRepository repository, String taskId) {
         ExecutorService executor = this.actionExecutor;
         if (executor == null) {
@@ -5954,7 +5980,7 @@ public class Main extends Application {
         // On Windows a task with no host runs in the app's own ConPTY, so the
         // owned branch answers *before* the remote offers below — those two
         // buttons open a window on a remote, which such a task does not have.
-        // [impl->dsn~terminal-owned-session~6]
+        // [impl->dsn~terminal-owned-session~7]
         if (LocalClaudeLauncher.ownsSession(task) && showOwnedSession(files, terminal, task)) {
             return;
         }
@@ -6023,7 +6049,7 @@ public class Main extends Application {
     /// be started from the placeholder even when its creation died before the
     /// write-back. Null for a task with neither, the one case that still has
     /// nowhere to run and says so.
-    // [impl->dsn~terminal-owned-session~6]
+    // [impl->dsn~terminal-owned-session~7]
     private static @Nullable String ownedCwd(Task task) {
         if (task.claude() != null) {
             return task.claude().cwd();
@@ -6036,12 +6062,12 @@ public class Main extends Application {
     /// offer is a **resume**: the task's `claude.sessionId` (else the newest
     /// transcript for its `cwd` that no other task claims) continues the same
     /// conversation, which is what replaces the detach a
-    /// tmux mirror would have given (`dsn~terminal-owned-session~6`).
+    /// tmux mirror would have given (`dsn~terminal-owned-session~7`).
     /// Whichever id is started or resumed is written to the task file, so the
     /// transcript is claimed and no other task in the folder falls back to it.
     /// False when the task names no directory to run in, the one case that
     /// falls through to the ordinary "No tmux configured" placeholder.
-    // [impl->dsn~terminal-owned-session~6]
+    // [impl->dsn~terminal-owned-session~7]
     private boolean showOwnedSession(MainWindow.TaskFileAccess files, TerminalPane terminal,
             Task task) {
         if (terminal.showOwnedIfRunning(task.id())) {
@@ -6105,7 +6131,7 @@ public class Main extends Application {
 
     /// The `claude.sessionId`s every task but `taskId` records — the
     /// transcripts an owned session must not fall back to.
-    // [impl->dsn~terminal-owned-session~6]
+    // [impl->dsn~terminal-owned-session~7]
     private Set<String> sessionIdsClaimedByOthers(String taskId) {
         TaskRepository repository = this.repository;
         if (repository == null) {
@@ -6123,7 +6149,7 @@ public class Main extends Application {
 
     /// Writes the id an owned session was started or resumed with into the
     /// task file — the claim [#sessionIdsClaimedByOthers] reads. FX thread.
-    // [impl->dsn~terminal-owned-session~6]
+    // [impl->dsn~terminal-owned-session~7]
     private void recordOwnedSession(MainWindow.TaskFileAccess files, String taskId, String cwd,
             String sessionId) {
         String fileName = taskId + ".md";
