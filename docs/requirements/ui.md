@@ -1903,7 +1903,7 @@ Needs: impl, utest
 `dsn~task-create-category-pick~1`
 
 With a few dozen categories the Add-task dialog's flat, alphabetical category combo (`dsn~task-create-ui~15`) makes the one wanted a scroll away, although it is almost always one of the active virtual desktop's (Oliver, 2026-10-22).
-The combo therefore lists its entries like the `Ctrl+J` popup does (`CategoryJump.rows`, `dsn~category-jump~3`): `(no category)` first, then the active desktop's categories under a `This desktop (<name>)` heading, then the rest under `Other desktops` — each group alphabetical; with the active desktop unknown (non-Windows, no desktop watch running) the list is flat.
+The combo therefore lists its entries like the `Ctrl+J` popup does (`CategoryJump.rows`, `dsn~category-jump~4`): `(no category)` first, then the active desktop's categories under a `This desktop (<name>)` heading, then the rest under `Other desktops` — each group alphabetical; with the active desktop unknown (non-Windows, no desktop watch running) the list is flat.
 A heading is a disabled, caption-styled cell; the arrow keys step over it in the direction they were going instead of landing on it.
 A host picker right of the combo (`add-task-host`) narrows the list: `(all hosts)` (the default), `local` for the local categories (a CS config with a directory and no `remote:`, `dsn~task-create-local~5`) and one entry per remote some category resolves to (`CategoryJump.hosts`/`onHost`; a category's host is what `Add remote Claude` would use — its own `remote:`, else the settings fallback).
 A pick that the filter removes falls back to the category the dialog was opened for, which is always listed.
@@ -3117,14 +3117,15 @@ Covers:
 Needs: impl, utest
 
 ### Jump to category
-`dsn~category-jump~3`
+`dsn~category-jump~4`
 
 `Ctrl+J` (a capture-phase scene filter like `Ctrl+T`'s, `dsn~task-create-ui~15`) or the list toolbar's airplane button opens a popup over the task list: a field, the category names containing its text, case-insensitive, and *Jump* / *Cancel*.
 The last five categories jumped to (newest first, kept across restarts in Java Preferences, gone ones left out) come first under "Recent", like Android's `dsn~android-recent-categories~2`; they stay at their usual place below as well.
 Then the categories on the active virtual desktop (`desktop:`, or the fallback desktop, `dsn~fallback-desktop~2`) under "This desktop (<name>)", the rest under "Other desktops"; while the active desktop is unknown (non-Windows, unnamed) those names come without headings ("All categories" below "Recent").
 The popup reads the active desktop afresh in the background and regroups when the read arrives, since the window only keeps it current while a desktop watch runs.
-Up/Down move over the names (headings are skipped); a click only picks a name. Enter, *Jump* or a double click jumps: the category's virtual desktop is focused (as the header's desktop button does, `dsn~category-desktop-focus~4`), the active desktop is read again, and only then the category's header row is selected, expanding it (`MainWindow.selectCategory`) and lifting a find scope to another category (`dsn~category-search~4`) — reading first keeps the desktop's last-task selection (`dsn~desktop-last-task-selection~6`) from taking the selection away afterwards.
+Up/Down move over the names (headings are skipped); a click only picks a name. Enter, *Jump* or a double click jumps: the category's virtual desktop is focused (as the header's desktop button does, `dsn~category-desktop-focus~4`), the active desktop is read again, and only then the category's top task is selected — its first task row below the header, or the header when it shows none — expanding the category (`MainWindow.selectCategory`) and lifting a find scope to another category (`dsn~category-search~4`) — reading first keeps the desktop's last-task selection (`dsn~desktop-last-task-selection~6`) from taking the selection away afterwards.
 Then the category itself is switched to, as the header's switch button does (`dsn~category-switch~1`): the category's own switch actions run.
+`~3` selected the header itself (Oliver, 2026-12-14: "Also select the top task for the Ctrl+J jump").
 `~2` stopped at the selection (Oliver, 2026-11-22: "und dann wechselt man in die kategorie").
 Escape, *Cancel* or a click outside closes it.
 `~1` had neither the button, the recent list nor the desktop switch (Oliver, 2026-11-20: "jump-to-category … evtl. ein Flieger … die top 5 oben … Jump und nicht Cancel … sprint man dann zu dem Desktop").
@@ -3140,7 +3141,7 @@ Needs: impl, utest
 ### Go to category from the header name
 `dsn~category-go-to~3`
 
-Pressing a category header's **name** (`TaskListCell` label `group-name-label`, hand cursor, tooltip "Go to category… (recent first)") opens the `Ctrl+J` popup (`dsn~category-jump~3`) in a light form, like Android's *Go to category* (`dsn~android-recent-categories~2`): prompt "Go to category…", the same rows with the recent five on top, a single click or Enter (or *Go*) goes.
+Pressing a category header's **name** (`TaskListCell` label `group-name-label`, hand cursor, tooltip "Go to category… (recent first)") opens the `Ctrl+J` popup (`dsn~category-jump~4`) in a light form, like Android's *Go to category* (`dsn~android-recent-categories~2`): prompt "Go to category…", the same rows with the recent five on top, a single click or Enter (or *Go*) goes.
 Going selects the category's top task — its first task row below the header, or the header when it shows none — expanding the category and lifting a find scope to another category, and records the pick as recent — no switch actions, so a quick look or a message to another task does not leave the current context (Oliver, 2026-12-01: the airplane's jump is "too strong … dauert zu lange … nur kurz was an einen anderen Task senden").
 `~2` selected the header itself (Oliver, 2026-12-13: "the top task of the category should be selected, not the category itself").
 A category on another virtual desktop (one under "Other desktops") focuses that desktop first, as the full jump does; one on the active desktop, or with none, stays put. `~1` never switched the desktop (Oliver, 2026-12-01: "If I click on a category of another desktop, desktop needs to be switched, too").
@@ -3157,7 +3158,7 @@ Needs: impl, utest
 ### Search popup
 `dsn~quick-search~1`
 
-`Ctrl+E` (a capture-phase scene filter like `Ctrl+J`'s, `dsn~category-jump~3`; the terminal loses `^E`, and with `readlineKeys` on a text input keeps it as end-of-line) opens a popup at the top of the window, like OneNote's `Ctrl+E`: a field searched as you type and, under the headings "Categories (n)", "Tasks (n)" and "Messages (n)", the category names containing the text, the tasks matching it on their own fields (`TaskSearch`, as the find bar does) with their category on the right, and per task whose queued or sent chat messages contain it the first such line (cut around the match) with the task's title on the right; empty sections are left out.
+`Ctrl+E` (a capture-phase scene filter like `Ctrl+J`'s, `dsn~category-jump~4`; the terminal loses `^E`, and with `readlineKeys` on a text input keeps it as end-of-line) opens a popup at the top of the window, like OneNote's `Ctrl+E`: a field searched as you type and, under the headings "Categories (n)", "Tasks (n)" and "Messages (n)", the category names containing the text, the tasks matching it on their own fields (`TaskSearch`, as the find bar does) with their category on the right, and per task whose queued or sent chat messages contain it the first such line (cut around the match) with the task's title on the right; empty sections are left out.
 The rows are computed on the find bar's search worker, the messages being read from disk; a newer keystroke drops an older result.
 Up/Down move over the rows (headings are skipped), Enter or a click goes: a category as the header name's *Go to* does (`dsn~category-go-to~3`), a task or a message selects its task and gives the list the keyboard. Escape or a click outside closes it.
 The find bar (`dsn~task-find~9`) stays as it is, so both can be tried (Oliver, 2026-12-10: "the search at the right side could stay as is as current alternative. to try out which UX is better").

@@ -871,7 +871,7 @@ public class MainWindow {
     private static final long TRANSIENT_VISIT_NANOS = 1_000_000_000L;
     private static final String LAST_IMPORT_HOST = "lastImportHost";
     /// The jump popup's recent categories, newest first, one per line.
-    // [impl->dsn~category-jump~3]
+    // [impl->dsn~category-jump~4]
     private static final String RECENT_JUMPS = "recentJumpCategories";
     private static final String LAST_MODEL = "lastClaudeModel";
     private static final String LAST_EFFORT = "lastClaudeEffort";
@@ -1748,7 +1748,7 @@ public class MainWindow {
         KeyCombination addTaskKeys = new KeyCodeCombination(KeyCode.T, KeyCombination.SHORTCUT_DOWN);
         // Ctrl+J opens the jump-to-category popup; capture-phase like the
         // others (the terminal loses ^J, which Enter sends anyway).
-        // [impl->dsn~category-jump~3]
+        // [impl->dsn~category-jump~4]
         KeyCombination jumpKeys = new KeyCodeCombination(KeyCode.J, KeyCombination.SHORTCUT_DOWN);
         // Ctrl+E opens the search popup, as in OneNote; capture-phase like the
         // others (the terminal loses end-of-line, ^E).
@@ -2027,7 +2027,7 @@ public class MainWindow {
     /// is only kept current while a desktop watch runs — and regroups the rows.
     /// `full` jumps (desktop and switch actions); otherwise — a press on a
     /// header's name — a single click only goes to the category in the list.
-    // [impl->dsn~category-jump~3]
+    // [impl->dsn~category-jump~4]
     // [impl->dsn~category-go-to~3]
     private void openCategoryJump(boolean full) {
         openCategoryJump(full, null);
@@ -2252,14 +2252,14 @@ public class MainWindow {
     }
 
     /// The jump popup's recent categories, newest first.
-    // [impl->dsn~category-jump~3]
+    // [impl->dsn~category-jump~4]
     private static List<String> recentJumps() {
         return PREFERENCES.get(RECENT_JUMPS, "").lines().filter(line -> !line.isBlank()).toList();
     }
 
     /// Selects the first category row from `index` on in direction `step`,
     /// skipping headings; stays put when there is none.
-    // [impl->dsn~category-jump~3]
+    // [impl->dsn~category-jump~4]
     private static void selectJumpRow(ListView<CategoryJump.Row> choices, int index, int step) {
         List<CategoryJump.Row> rows = choices.getItems();
         for (int i = index; i >= 0 && i < rows.size(); i += step) {
@@ -2276,7 +2276,7 @@ public class MainWindow {
     /// switches to the category, as the header's switch button does — unless
     /// not `full`: then it only switches the desktop when the category lives
     /// on another one, and selects the header.
-    // [impl->dsn~category-jump~3]
+    // [impl->dsn~category-jump~4]
     // [impl->dsn~category-go-to~3]
     private void jumpToCategory(Popup popup, CategoryJump.@Nullable Row row, boolean full, boolean toLastTask) {
         if (row == null || row.header()) {
@@ -2307,7 +2307,6 @@ public class MainWindow {
                     selectTask(last);
                 } else {
                     selectJumpedCategory(group);
-                    selectTopTask(group);
                 }
             };
         }
@@ -2354,10 +2353,12 @@ public class MainWindow {
         }
     }
 
-    /// Selects the jumped-to category's header and gives the list the keyboard.
-    // [impl->dsn~category-jump~3]
+    /// Selects the jumped-to category's top task (its header when it shows
+    /// none) and gives the list the keyboard.
+    // [impl->dsn~category-jump~4]
     private void selectJumpedCategory(String group) {
         if (selectCategory(group)) {
+            selectTopTask(group);
             if (taskList != null) {
                 taskList.requestFocus();
             }
@@ -8302,7 +8303,7 @@ public class MainWindow {
         Button forward = iconButton(MDIInterface.ARROW_RIGHT,
                 "Forward again (Alt+\u2192)");
         forward.setOnAction(event -> navigateHistory(1));
-        // [impl->dsn~category-jump~3]
+        // [impl->dsn~category-jump~4]
         Button jump = iconButton(MDIWorld.AIRPLANE, "Jump to category (Ctrl+J)");
         jump.setId("category-jump-open");
         jump.setOnAction(event -> openCategoryJump(true));

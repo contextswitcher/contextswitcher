@@ -25,8 +25,8 @@ import static com.contextswitcher.ui.UiTestSupport.awaitPresent;
 import static io.gitlab.fxlabs.testfx.util.FxRobotService.FX_ROBOT;
 
 /// Ctrl+J, a few letters of a category's name and Enter select that
-/// category's header in the task list.
-// [utest->dsn~category-jump~3]
+/// category's top task in the task list.
+// [utest->dsn~category-jump~4]
 @Tag("ui")
 @TestFxApplication(UiTestSupport.TestApp.class)
 class CategoryJumpUiTest {
@@ -56,9 +56,9 @@ class CategoryJumpUiTest {
             field.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ENTER, false, false, false, false));
         });
 
-        awaitPresent(() -> list.getSelectionModel().getSelectedItem() instanceof TaskListCell.GroupHeader header
-                && header.name().equals("delta") ? Optional.of(true) : Optional.empty(),
-                "the delta header to be selected");
+        awaitPresent(() -> list.getSelectionModel().getSelectedItem() instanceof TaskEntry.Loaded loaded
+                && loaded.id().equals("delta/two") ? Optional.of(true) : Optional.empty(),
+                "delta's top task to be selected");
     }
 
     @Test
@@ -85,9 +85,9 @@ class CategoryJumpUiTest {
                 .findFirst(), "the enabled Jump button");
         Platform.runLater(jump::fire);
 
-        awaitPresent(() -> list.getSelectionModel().getSelectedItem() instanceof TaskListCell.GroupHeader header
-                && header.name().equals("epsilon") ? Optional.of(true) : Optional.empty(),
-                "the epsilon header to be selected");
+        awaitPresent(() -> list.getSelectionModel().getSelectedItem() instanceof TaskEntry.Loaded loaded
+                && loaded.id().equals("epsilon/three") ? Optional.of(true) : Optional.empty(),
+                "epsilon's top task to be selected");
     }
 
     /// A press on a header's name opens the light go-to popup; one click on a
