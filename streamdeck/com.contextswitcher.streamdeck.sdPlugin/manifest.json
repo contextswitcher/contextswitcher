@@ -80,6 +80,30 @@
       "States": [{ "Image": "key" }]
     },
     {
+      "UUID": "com.contextswitcher.streamdeck.model-dial",
+      "Name": "Model dial",
+      "Icon": "model-dial",
+      "Tooltip": "The model of the task in view, or the Add task dialog's pick; turn to another, press to switch to it",
+      "Controllers": ["Encoder"],
+      "Encoder": {
+        "layout": "dial.json",
+        "TriggerDescription": { "Rotate": "Preview a model", "Push": "Switch to it", "Touch": "Switch to it" }
+      },
+      "States": [{ "Image": "key" }]
+    },
+    {
+      "UUID": "com.contextswitcher.streamdeck.effort-dial",
+      "Name": "Effort dial",
+      "Icon": "effort-dial",
+      "Tooltip": "The effort of the task in view, or the Add task dialog's pick; turn to another, press to switch to it",
+      "Controllers": ["Encoder"],
+      "Encoder": {
+        "layout": "dial.json",
+        "TriggerDescription": { "Rotate": "Preview an effort", "Push": "Switch to it", "Touch": "Switch to it" }
+      },
+      "States": [{ "Image": "key" }]
+    },
+    {
       "UUID": "com.contextswitcher.streamdeck.notes",
       "Name": "Notes",
       "Icon": "notes",

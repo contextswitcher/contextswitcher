@@ -28,7 +28,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 // [utest->dsn~stream-deck-previous-keys~4]
 // [utest->dsn~stream-deck-relay~1]
 // [utest->dsn~stream-deck-category-key~1]
-// [utest->dsn~stream-deck-dials~3]
+// [utest->dsn~stream-deck-dials~4]
 class StreamDeckTest {
 
     private final BlockingQueue<String> links = new LinkedBlockingQueue<>();
@@ -484,5 +484,34 @@ class StreamDeckTest {
         assertThat(StreamDeck.wrapped("ContextSwitcher")).isEqualTo("ContextSwit\ncher");
         assertThat(StreamDeck.wrapped("als Text in Moodle zu RQ stellen? Mir würde eigentlich reichen,"))
                 .isEqualTo("als Text in\nMoodle zu\nRQ stellen?\nMir würde…");
+    }
+
+    @Test
+    void modelAndEffortDialsShowTurnAndPick() throws Exception {
+        BlockingQueue<String> presses = new LinkedBlockingQueue<>();
+        app.setStreamDeckPressHandler(presses::add);
+        app.showMode(new StreamDeckMode("Task A", "Opus 5.5", List.of("opus", "sonnet"), "high", List.of("low", "high")));
+        new Plugin().handOver("secret");
+        next();
+        deck.send("willAppear", "model-dial", "m", "{\"settings\":{}}");
+        assertThat(next()).contains("\"title\":\"Opus 5.5\"", "Model · Task A");
+        // Unturned, a push changes nothing.
+        deck.send("dialDown", "model-dial", "m", "{}");
+        assertThat(next()).contains("\"title\":\"Opus 5.5\"");
+        deck.send("dialRotate", "model-dial", "m", "{\"ticks\":1}");
+        assertThat(next()).contains("\"title\":\"›\u00a0opus\"");
+        deck.send("dialDown", "model-dial", "m", "{}");
+        assertThat(presses.poll(5, TimeUnit.SECONDS)).isEqualTo("model:opus");
+        assertThat(presses).isEmpty();
+        next();
+
+        deck.send("willAppear", "effort-dial", "e", "{\"settings\":{}}");
+        assertThat(next()).contains("\"title\":\"high\"", "Effort · Task A");
+        deck.send("dialRotate", "effort-dial", "e", "{\"ticks\":-1}");
+        assertThat(next()).contains("\"title\":\"›\u00a0low\"");
+        // The Add task dialog opens: the dials follow its pickers.
+        app.showMode(new StreamDeckMode("Add task", null, List.of("opus"), "low", List.of("low", "high")));
+        assertThat(List.of(next(), next())).anySatisfy(message -> assertThat(message)
+                .contains("\"context\":\"e\"", "\"title\":\"low\"", "Effort · Add task"));
     }
 }

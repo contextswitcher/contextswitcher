@@ -108,6 +108,7 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
     /// What *Switch to* keys can go to, for the Stream Deck.
     private volatile List<StreamDeckTarget> streamDeckTargets = List.of();
     private volatile List<String> streamDeckPrevious = List.of();
+    private volatile StreamDeckMode streamDeckMode = StreamDeckMode.NONE;
 
     /// The title of the task in view, for the Stream Deck; empty for none.
     private volatile String taskTitle = "";
@@ -198,6 +199,7 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
             }
         }, conn::send);
         deck.showPrevious(streamDeckPrevious);
+        deck.showMode(streamDeckMode);
         streamDecks.put(conn, deck);
         Logger.info("Stream Deck plugin connected");
     }
@@ -219,6 +221,15 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
         if (!previous.equals(streamDeckPrevious)) {
             streamDeckPrevious = List.copyOf(previous);
             streamDecks.values().forEach(deck -> deck.showPrevious(streamDeckPrevious));
+        }
+    }
+
+    /// The model and effort for the *Model* and *Effort* dials.
+    // [impl->dsn~stream-deck-dials~4]
+    public void showMode(StreamDeckMode mode) {
+        if (!mode.equals(streamDeckMode)) {
+            streamDeckMode = mode;
+            streamDecks.values().forEach(deck -> deck.showMode(mode));
         }
     }
 

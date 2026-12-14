@@ -117,6 +117,34 @@ final class OwnedSession implements TerminalSession {
         return new SendResult.Sent();
     }
 
+    /// Submits Claude slash `commands` one by one, each followed by a second
+    /// `Enter` that takes the preselected *Yes* of `/effort`'s "Change effort
+    /// level?" modal and lands on an empty input box elsewhere, as the tmux
+    /// route's `pasteCommand(target, true)` does. Blocking.
+    // [impl->dsn~stream-deck-dials~4]
+    SendResult sendCommands(List<String> commands) {
+        for (String command : commands) {
+            SendResult sent = send(command);
+            if (sent instanceof SendResult.Failed) {
+                return sent;
+            }
+            try {
+                Thread.sleep(SUBMIT_PAUSE_MS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return new SendResult.Failed("Interrupted while switching the model or effort.");
+            }
+            widget.getTerminalStarter().sendString("\r", true);
+            try {
+                Thread.sleep(SUBMIT_PAUSE_MS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return new SendResult.Failed("Interrupted while switching the model or effort.");
+            }
+        }
+        return new SendResult.Sent();
+    }
+
     /// Ends the process and its terminal — application shutdown, or a session
     /// found dead. The app owns the process; leaving it behind would orphan a
     /// Claude with no terminal attached to it.

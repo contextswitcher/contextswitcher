@@ -1632,6 +1632,16 @@ public class TerminalPane {
     /// ([OwnedSession#send]) — the message queue's delivery for a chat no tmux
     /// holds. Blocking, for the background executor.
     // [impl->dsn~terminal-owned-session~7]
+    /// Submits `mode`'s slash commands to the owned session `key`. Blocking.
+    // [impl->dsn~stream-deck-dials~4]
+    public SendResult switchOwnedMode(String key, ClaudeMode mode) {
+        OwnedSession target = owned.get(key);
+        if (target == null || !target.isAlive()) {
+            return new SendResult.Failed("No Claude session is running for this task.");
+        }
+        return target.sendCommands(mode.commands());
+    }
+
     public SendResult sendToOwned(String key, String text) {
         OwnedSession target = owned.get(key);
         if (target == null || !target.isAlive()) {

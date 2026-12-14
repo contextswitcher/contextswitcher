@@ -4470,6 +4470,13 @@ public class MainWindow {
         ClaudeMode remembered = lastMode();
         QueuePane.selectMode(modelBox, remembered.model());
         QueuePane.selectMode(effortBox, remembered.effort());
+        // The Model and Effort dials pick here while the dialog is open, and
+        // show what is picked. [impl->dsn~stream-deck-dials~4]
+        javafx.beans.InvalidationListener dialsFollow = observable -> publishMode();
+        for (ComboBox<String> box : List.of(modelBox, effortBox)) {
+            box.valueProperty().addListener(dialsFollow);
+            box.getItems().addListener(dialsFollow);
+        }
         // The CLI the new session starts, preset with the category's; the
         // model and effort lists follow it.
         // [impl->dsn~agent-mode-select~1]
@@ -4644,7 +4651,17 @@ public class MainWindow {
         QueuePane.installComposeKeys(field, fireDefault, fireDefault);
         Platform.runLater(field::requestFocus);
 
-        ButtonType clicked = dialog.showAndWait().orElse(ButtonType.CANCEL);
+        dialogModelBox = modelBox;
+        dialogEffortBox = effortBox;
+        publishMode();
+        ButtonType clicked;
+        try {
+            clicked = dialog.showAndWait().orElse(ButtonType.CANCEL);
+        } finally {
+            dialogModelBox = null;
+            dialogEffortBox = null;
+            publishMode();
+        }
         if (clicked == ButtonType.CANCEL) {
             return;
         }
@@ -9981,6 +9998,114 @@ public class MainWindow {
                     .filter(task -> task.id().equals(shown.id())).findFirst()
                     .ifPresent(task -> onTaskShown.accept(task.id(), keyLabel(task.title())));
         }
+        publishMode();
+    }
+
+    /// Switches a running chat's model or effort: the task, what to send,
+    /// and the outcome (null: done, else why not) back on the FX thread.
+    // [impl->dsn~stream-deck-dials~4]
+    public interface ModeSwitcher {
+        void switchMode(Task task, ClaudeMode mode, Consumer<@Nullable String> done);
+    }
+
+    private Consumer<com.contextswitcher.extension.StreamDeckMode> onMode = mode -> {
+    };
+    private ModeSwitcher modeSwitcher = (task, mode, done) -> done.accept("Not available.");
+    /// The *Add task* dialog's pickers while it is open: the dials follow
+    /// them then, not the task in view (Oliver, 2026-12-14).
+    private @Nullable ComboBox<String> dialogModelBox;
+    private @Nullable ComboBox<String> dialogEffortBox;
+    /// The model and effort the sessions report (`@cs_model`, `@cs_effort`).
+    private Map<String, ClaudeMode> sessionModeByKey = Map.of();
+    /// What a dial last set per task, for a session that reports nothing.
+    private final Map<String, ClaudeMode> setModeByTask = new HashMap<>();
+
+    // [impl->dsn~stream-deck-dials~4]
+    public void setOnMode(Consumer<com.contextswitcher.extension.StreamDeckMode> handler, ModeSwitcher switcher) {
+        onMode = handler;
+        modeSwitcher = switcher;
+        publishMode();
+    }
+
+    /// The poller's model and effort per window. FX thread.
+    // [impl->dsn~stream-deck-dials~4]
+    public void updateSessionModes(Map<String, ClaudeMode> fresh) {
+        if (!fresh.equals(sessionModeByKey)) {
+            sessionModeByKey = Map.copyOf(fresh);
+            publishMode();
+        }
+    }
+
+    // [impl->dsn~stream-deck-dials~4]
+    private void publishMode() {
+        ComboBox<String> modelBox = dialogModelBox;
+        ComboBox<String> effortBox = dialogEffortBox;
+        if (modelBox != null && effortBox != null) {
+            onMode.accept(new com.contextswitcher.extension.StreamDeckMode("Add task",
+                    QueuePane.modeValue(modelBox), modelBox.getItems().subList(1, modelBox.getItems().size()),
+                    QueuePane.modeValue(effortBox), effortBox.getItems().subList(1, effortBox.getItems().size())));
+            return;
+        }
+        Task shown = previewedTask;
+        if (shown == null) {
+            onMode.accept(com.contextswitcher.extension.StreamDeckMode.NONE);
+            return;
+        }
+        Task fresh = entries.stream().filter(TaskEntry.Loaded.class::isInstance)
+                .map(entry -> ((TaskEntry.Loaded) entry).task())
+                .filter(task -> task.id().equals(shown.id())).findFirst().orElse(shown);
+        ClaudeMode known = modeOf(fresh);
+        Agent agent = fresh.agent(groupDefaults(groupOf(fresh.id())));
+        onMode.accept(new com.contextswitcher.extension.StreamDeckMode(keyLabel(fresh.title()),
+                known.model(), agent.models(), known.effort(), agent.efforts()));
+    }
+
+    /// What the session reports, else what a dial last set, per half.
+    private ClaudeMode modeOf(Task task) {
+        ClaudeMode reported = task.remote() == null || task.tmux() == null || task.tmux().window() == null
+                ? null : sessionModeByKey.get(task.remote() + " " + task.tmux().window());
+        ClaudeMode set = setModeByTask.getOrDefault(task.id(), ClaudeMode.DEFAULT);
+        return new ClaudeMode(
+                reported != null && reported.model() != null ? reported.model() : set.model(),
+                reported != null && reported.effort() != null ? reported.effort() : set.effort());
+    }
+
+    /// A push of the *Model* or *Effort* dial (`model:<alias>`,
+    /// `effort:<level>`): with the *Add task* dialog open it picks there;
+    /// else it switches the chat in view, but only while Claude waits — a
+    /// paste into a running turn or a permission prompt would answer it.
+    // [impl->dsn~stream-deck-dials~4]
+    public void applyStreamDeckMode(String what) {
+        boolean model = what.startsWith(com.contextswitcher.extension.StreamDeckMode.MODEL_PREFIX);
+        String value = what.substring(what.indexOf(':') + 1);
+        ComboBox<String> box = model ? dialogModelBox : dialogEffortBox;
+        if (box != null) {
+            QueuePane.selectMode(box, value);
+            return;
+        }
+        Task task = previewedTask;
+        if (task == null) {
+            return;
+        }
+        String status = runningStatusFor(task);
+        if (!"waiting".equals(status) && !"done".equals(status)) {
+            statusBar.message("Not switched to " + value + ": Claude " + (status == null ? "is not running"
+                    : "is " + status) + " in " + keyLabel(task.title()) + "; turn and push again once it waits.");
+            return;
+        }
+        ClaudeMode mode = model ? new ClaudeMode(value, null) : new ClaudeMode(null, value);
+        statusBar.message("Switching " + keyLabel(task.title()) + " to " + value + " …");
+        modeSwitcher.switchMode(task, mode, error -> {
+            if (error != null) {
+                statusBar.message("Not switched to " + value + ": " + error);
+                return;
+            }
+            ClaudeMode before = setModeByTask.getOrDefault(task.id(), ClaudeMode.DEFAULT);
+            setModeByTask.put(task.id(), model ? new ClaudeMode(value, before.effort())
+                    : new ClaudeMode(before.model(), value));
+            statusBar.message("Switched " + keyLabel(task.title()) + " to " + value + ".");
+            publishMode();
+        });
     }
 
     private boolean queueFieldFocused() {

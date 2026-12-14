@@ -1274,6 +1274,13 @@ public class Main extends Application {
         // [impl->dsn~stream-deck-switch-key~4]
         // [impl->dsn~stream-deck-notes-key~1]
         streamDeckPress = what -> {
+            // The Model and Effort dials: no switch, no raise.
+            // [impl->dsn~stream-deck-dials~4]
+            if (what.startsWith(com.contextswitcher.extension.StreamDeckMode.MODEL_PREFIX)
+                    || what.startsWith(com.contextswitcher.extension.StreamDeckMode.EFFORT_PREFIX)) {
+                window.applyStreamDeckMode(what);
+                return;
+            }
             boolean target = what.startsWith(StreamDeckTarget.TASK_PREFIX)
                     || what.startsWith(StreamDeckTarget.CATEGORY_PREFIX);
             if (target && !window.inView(what)) {
@@ -1302,6 +1309,18 @@ public class Main extends Application {
         extensionServer.setStreamDeckPressHandler(what -> Platform.runLater(() -> streamDeckPressed(what)));
         // [impl->dsn~stream-deck-task-key~4]
         window.setOnTaskShown(extensionServer::showTask);
+        // [impl->dsn~stream-deck-dials~4]
+        window.setOnMode(extensionServer::showMode, (task, mode, done) -> actionExecutor.execute(() -> {
+            String error = switch (ChatRoute.of(task)) {
+                case ChatRoute.Tmux(String host, Task.TmuxConfig tmux) ->
+                        messageSender.switchMode(host, tmux.target(), mode);
+                case ChatRoute.Owned(String taskId) ->
+                        terminalPane.switchOwnedMode(taskId, mode) instanceof SendResult.Failed(String reason)
+                                ? reason : null;
+                case ChatRoute.None() -> "No chat runs for this task.";
+            };
+            Platform.runLater(() -> done.accept(error));
+        }));
         // Clicking a task's tab in the browser selects that task: the
         // extension reports the activated tab, the app follows.
         // [impl->dsn~browser-tab-selects-task~9]
@@ -1452,7 +1471,11 @@ public class Main extends Application {
                     showStatuses.accept(statuses);
                 },
                 // [impl->dsn~claude-mode-report~2]
-                modes -> Platform.runLater(() -> terminalPane.showSessionModes(modes)),
+                modes -> Platform.runLater(() -> {
+                    terminalPane.showSessionModes(modes);
+                    // [impl->dsn~stream-deck-dials~4]
+                    window.updateSessionModes(modes);
+                }),
                 // [impl->dsn~tmux-window-ownership~4]
                 sessionIds -> {
                     Map<String, String> owned = uniqueSessionIds(sessionIds);
