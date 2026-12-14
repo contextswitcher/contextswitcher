@@ -114,6 +114,12 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
     private volatile String taskTitle = "";
     private volatile String taskId = "";
 
+    /// The IntelliJ plugins' sockets, and the argv attaching the terminal of
+    /// the task in view (empty for none) they are sent with the title.
+    // [impl->dsn~intellij-task-terminal~1]
+    private final Set<WebSocket> ides = ConcurrentHashMap.newKeySet();
+    private volatile List<String> ideCommand = List.of();
+
     public ExtensionServer(int port, String expectedToken) {
         super(new InetSocketAddress(InetAddress.getLoopbackAddress(), port));
         this.expectedToken = expectedToken;
@@ -181,7 +187,29 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
             taskId = id;
             taskTitle = title;
             streamDecks.values().forEach(deck -> deck.showTask(id, title));
+            sendToIdes();
         }
+    }
+
+    /// The argv attaching the terminal of the task in view, for the IntelliJ
+    /// plugin; empty when that task has no terminal to mirror.
+    // [impl->dsn~intellij-task-terminal~1]
+    public void showIdeTerminal(List<String> command) {
+        if (!command.equals(ideCommand)) {
+            ideCommand = List.copyOf(command);
+            sendToIdes();
+        }
+    }
+
+    private void sendToIdes() {
+        String message = ExtensionProtocol.encodeIdeTask(taskTitle, ideCommand);
+        ides.forEach(ide -> {
+            try {
+                ide.send(message);
+            } catch (RuntimeException e) {
+                Logger.debug("Could not reach an IntelliJ plugin: {}", e.toString());
+            }
+        });
     }
 
     /// Takes the plugin's socket `conn` as the Stream Deck's: the plugin
@@ -578,6 +606,17 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
                 }
                 connectStreamDeck(conn);
             }
+            case ExtensionProtocol.IdeHello hello -> {
+                if (!tokenAccepted(hello.token())) {
+                    Logger.warn("Rejecting IntelliJ plugin: token mismatch");
+                    conn.close(4001, "token mismatch");
+                    return;
+                }
+                // [impl->dsn~intellij-task-terminal~1]
+                ides.add(conn);
+                Logger.info("IntelliJ plugin connected");
+                conn.send(ExtensionProtocol.encodeIdeTask(taskTitle, ideCommand));
+            }
             case ExtensionProtocol.TabActivated activated -> {
                 // Unauthenticated connections never get here: only the socket
                 // that passed `hello` is the client, and a report from any
@@ -694,6 +733,7 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
     @Override
     public void onClose(WebSocket conn, int code, String reason, boolean remote) {
         clients.remove(conn);
+        ides.remove(conn);
         if (streamDecks.remove(conn) != null) {
             Logger.info("Stream Deck plugin disconnected ({} {})", code, reason);
         }

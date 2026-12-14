@@ -282,6 +282,18 @@ Covers:
 
 Needs: dsn
 
+### The task's terminal in IntelliJ
+`req~intellij-task-terminal~1`
+
+A tool window in IntelliJ IDEA shows the terminal of the task in view and follows when another task comes into view, so the task's Claude session can be watched and typed into beside the code (Oliver, 2026-12-14: "Similar to Claude/AIR tab, but the current task of context switcher is shown").
+
+Tags: windows, linux
+
+Covers:
+- feat~task-context-switching~1
+
+Needs: dsn
+
 ### Back and forward through visited tasks
 `req~task-history-navigation~1`
 
@@ -4341,6 +4353,22 @@ Tags: windows
 
 Covers:
 - req~stream-deck~2
+
+Needs: impl, utest
+
+### IntelliJ tool window of the task in view
+`dsn~intellij-task-terminal~1`
+
+The plugin in `intellij/` reads `wsPort` and `wsToken` from `~/.contextswitcher/settings.yaml`, connects to the application's WebSocket and says `{"type": "ide", "token": …}`; it tries again every 3 s while the application is not running.
+The application then sends `{"type": "task", "title": …, "command": […]}` at once and whenever the title or the command changes: the title of the task in view and the argv with which the terminal pane attached its mirror (`TmuxMirrorCommands.attachCommand`, `dsn~terminal-pane~14`), empty when the pane shows no mirror.
+The tool window *ContextSwitcher* runs that argv in a terminal of its own and names its tab after the task; a new command ends the old process first, an empty one shows a line saying the task has no terminal.
+It attaches the very mirror session of the pane, so within one tmux session it follows the pane's `select-window` without being sent anything, and its keys reach the task's window.
+Choosing a task from IntelliJ is not offered: the selection stays ContextSwitcher's.
+
+Tags: windows, linux
+
+Covers:
+- req~intellij-task-terminal~1
 
 Needs: impl, utest
 

@@ -20,3 +20,9 @@ Recommended on the remote: `tmux set -g mouse on` (wheel scrolls inside tmux) an
 * **`<model> · <effort>`** — what the mirrored chat currently runs, once the session reports it.
 
 Details and ceilings: [`docs/requirements/terminal.md`](requirements/terminal.md).
+
+## In IntelliJ IDEA
+
+The plugin in [`intellij/`](https://github.com/contextswitcher/contextswitcher/tree/main/intellij) puts this lane's terminal into a tool window of IntelliJ IDEA: it shows the task in view and follows the selection, so you can watch and answer the task's Claude session next to the code.
+Its README says how to build and install it.
+

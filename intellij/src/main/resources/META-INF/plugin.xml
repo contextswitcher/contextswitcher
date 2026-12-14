@@ -1,0 +1,14 @@
+<idea-plugin>
+  <id>com.contextswitcher.intellij</id>
+  <name>ContextSwitcher</name>
+  <vendor url="https://github.com/contextswitcher/contextswitcher">ContextSwitcher</vendor>
+  <description><![CDATA[
+    Shows the terminal of the task ContextSwitcher has in view, in a tool window that follows when another task comes into view.
+    ContextSwitcher has to run on the same machine.
+  ]]></description>
+  <depends>com.intellij.modules.platform</depends>
+  <extensions defaultExtensionNs="com.intellij">
+    <toolWindow id="ContextSwitcher" anchor="right" icon="AllIcons.Debugger.Console"
+                factoryClass="com.contextswitcher.intellij.TaskToolWindowFactory"/>
+  </extensions>
+</idea-plugin>

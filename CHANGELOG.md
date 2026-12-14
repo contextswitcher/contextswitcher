@@ -8,6 +8,10 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 ## [Unreleased]
 
+### Added
+
+- An IntelliJ IDEA plugin (`intellij/`) with a tool window that shows the terminal of the task in view and follows when you select another task.
+
 ### Changed
 
 - A task selected from outside the list — a link, a Stream Deck key, the switch-by-window hotkey, a browser tab — that a list filter hides switches the filters off, so the switch lands on a task you can see.

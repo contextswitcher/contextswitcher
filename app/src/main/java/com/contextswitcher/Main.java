@@ -147,6 +147,7 @@ import com.contextswitcher.terminal.HostCommandRunner;
 import com.contextswitcher.terminal.LocalTmuxRunner;
 import com.contextswitcher.terminal.WslTmuxRunner;
 import com.contextswitcher.terminal.TmuxHost;
+import com.contextswitcher.terminal.TmuxMirrorCommands;
 import com.contextswitcher.tasks.IdleRemoval;
 import com.contextswitcher.tasks.MergedCleanup;
 import com.contextswitcher.tasks.TaskEntry;
@@ -971,6 +972,7 @@ public class Main extends Application {
                     terminalPane.blankThen(() ->
                             terminalPane.showMessage("Select a task to show its terminal."));
                     terminalPane.setTaskSource(null, null);
+                    showIdeTerminal(List.of());
                     queuePane.showTask(null);
                 },
                 terminalPane::focusTerminal,
@@ -5990,7 +5992,26 @@ public class Main extends Application {
     /// the session's current window: that window belongs to whichever task was
     /// mirrored last, so the pane would silently show *another* task's session.
     // [impl->dsn~terminal-pane~14]
+    /// The argv [#previewTerminal] attached the pane's mirror with, for the
+    /// IntelliJ plugin; empty when the task shows no mirror. FX thread.
+    // [impl->dsn~intellij-task-terminal~1]
+    private List<String> mirrorCommand = List.of();
+
     private void previewTask(MainWindow.TaskFileAccess files, TerminalPane terminal, Task task) {
+        mirrorCommand = List.of();
+        previewTerminal(files, terminal, task);
+        showIdeTerminal(mirrorCommand);
+    }
+
+    // [impl->dsn~intellij-task-terminal~1]
+    private void showIdeTerminal(List<String> command) {
+        ExtensionServer server = extensionServer;
+        if (server != null) {
+            server.showIdeTerminal(command);
+        }
+    }
+
+    private void previewTerminal(MainWindow.TaskFileAccess files, TerminalPane terminal, Task task) {
         // Which task the mirror is being pointed at, next to the
         // `select-window` the pane then issues: without it a pane that shows
         // another task's session is undiagnosable from the log alone — the ssh
@@ -6069,6 +6090,7 @@ public class Main extends Application {
                     + "own window back.").formatted(tmux.window(), owner));
             return;
         }
+        mirrorCommand = TmuxMirrorCommands.attachCommand(host, tmux);
         terminal.show(host, tmux);
     }
 
