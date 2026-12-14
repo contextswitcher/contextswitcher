@@ -4258,6 +4258,25 @@ Covers:
 
 Needs: impl, utest
 
+### Stream Deck dials
+`dsn~stream-deck-dials~1`
+
+Three dial actions for the Stream Deck+, each with its field on the touch strip (the plugin's layout `dial.json`: a background in a status colour, a title, a value line):
+
+- *Category dial* shows the category of the task in view with its counts and colour as a category key has them (`dsn~stream-deck-category-key~1`).
+- *Task dial* shows the task in view in the colour of its dot, with its category; it steps through the tasks in the order the *Switch to* list has them (by category, then title), not the order of the task list.
+- *Waiting dial* shows how many tasks need the user (asks you, blocked, interrupted) and the first of them; with none, *Nobody waits*.
+
+Turning only previews: the field shows the category or task that many steps on, marked with `›`, and nothing switches (the plan Oliver agreed to, 2026-12-11).
+Pushing the dial or tapping its field switches to what the field shows, as a *Switch to* key does (`dsn~stream-deck-switch-key~4`); the dial then follows what is in view again, as it does after any switch.
+
+Tags: windows
+
+Covers:
+- req~stream-deck~2
+
+Needs: impl, utest
+
 ### Stream Deck plugin as a relay
 `dsn~stream-deck-relay~1`
 

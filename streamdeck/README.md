@@ -9,6 +9,7 @@ A plugin for the Elgato Stream Deck on Windows, with these keys:
 - *Previous task* shows the task you had before the one in view; a second such key the one before that, and so on, in reading order. Four in a row are the stack of your last tasks, kept across restarts.
   Hold a *Previous task* key for two seconds to put its task on a free *Switch to* key without switching; the same for *Current task*.
   Hold a *Switch to* key for two seconds to free it.
+- On a Stream Deck+, *Category dial*, *Task dial* and *Waiting dial* show the category and task in view and how many tasks need you on the touch strip. Turning previews another one; pushing or tapping switches to it.
 - *Notes* brings ContextSwitcher to the front with the keyboard in the notes.
 
 It needs the Stream Deck software 7.1 or later.

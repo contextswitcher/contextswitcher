@@ -28,6 +28,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 // [utest->dsn~stream-deck-previous-keys~4]
 // [utest->dsn~stream-deck-relay~1]
 // [utest->dsn~stream-deck-category-key~1]
+// [utest->dsn~stream-deck-dials~1]
 class StreamDeckTest {
 
     private final BlockingQueue<String> links = new LinkedBlockingQueue<>();
@@ -401,6 +402,37 @@ class StreamDeckTest {
         assertThat(StreamDeck.face(StreamDeckTarget.task("a", "A", "c", null)))
                 .isEqualTo(StreamDeck.face(StreamDeckTarget.task("a", "A", "c", "suspended")))
                 .contains("%23555555");
+    }
+
+    @Test
+    void turningADialPreviewsAndPushingSwitches() throws Exception {
+        BlockingQueue<String> presses = new LinkedBlockingQueue<>();
+        app.setStreamDeckPressHandler(presses::add);
+        app.showTargets(List.of(StreamDeckTarget.category("c1"), StreamDeckTarget.category("c2"),
+                StreamDeckTarget.task("a", "Task A", "c1", "working"),
+                StreamDeckTarget.task("b", "Task B", "c2", "attention")));
+        app.showTask("a", "Task A");
+        new Plugin().handOver("secret");
+        next();
+
+        deck.send("willAppear", "task-dial", "d1", "{\"settings\":{}}");
+        assertThat(next()).contains("setFeedback", "d1", "\"title\":\"Task A\"", "%23CCBB44");
+        deck.send("dialRotate", "task-dial", "d1", "{\"ticks\":1}");
+        assertThat(next()).contains("setFeedback", "\"title\":\"› Task B\"", "%2333BBEE");
+        deck.send("dialDown", "task-dial", "d1", "{}");
+        assertThat(presses.poll(5, TimeUnit.SECONDS)).isEqualTo("task:b");
+        next();
+
+        deck.send("willAppear", "category-dial", "c", "{\"settings\":{}}");
+        assertThat(next()).contains("setFeedback", "\"title\":\"c1\"", "0/1/0");
+        deck.send("dialRotate", "category-dial", "c", "{\"ticks\":-1}");
+        assertThat(next()).contains("\"title\":\"› c2\"");
+        deck.send("touchTap", "category-dial", "c", "{}");
+        assertThat(presses.poll(5, TimeUnit.SECONDS)).isEqualTo("category:c2");
+        next();
+
+        deck.send("willAppear", "waiting-dial", "w", "{\"settings\":{}}");
+        assertThat(next()).contains("\"title\":\"Task B\"", "1 needs you");
     }
 
     @Test
