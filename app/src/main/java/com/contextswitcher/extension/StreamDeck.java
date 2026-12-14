@@ -411,14 +411,15 @@ final class StreamDeck {
     private record DialList(List<StreamDeckTarget> items, int current, boolean inView) {
     }
 
-    /// The category the *Category dial* on view is turned to; null without
-    /// such a dial or while it follows the task in view, so that a dial for
-    /// those who ask you spans every category. [impl->dsn~stream-deck-dials~3]
+    /// The category the *Category dial* on view stands at, turned to or
+    /// following the task in view; null without such a dial (Oliver,
+    /// 2026-12-14: "wenn links 1/0/3 steht, erwarte ich rechts 4 Aufgaben").
+    /// [impl->dsn~stream-deck-dials~3]
     private @Nullable String categoryDialAt() {
         for (Map.Entry<String, Key> entry : keys.entrySet()) {
-            if (entry.getValue().action().equals(CATEGORY_DIAL) && dialAt.containsKey(entry.getKey())) {
+            if (entry.getValue().action().equals(CATEGORY_DIAL)) {
                 DialList categories = dialList("", CATEGORY_DIAL);
-                int index = dialAt.get(entry.getKey());
+                int index = dialAt.getOrDefault(entry.getKey(), categories.current());
                 return index < categories.items().size() ? categories.items().get(index).label() : null;
             }
         }
@@ -440,13 +441,16 @@ final class StreamDeck {
             default -> {
                 // The ticked statuses, narrowed to the category the category
                 // dial is turned to. [impl->dsn~stream-deck-dials~3]
+                // None ticked: all four, the tasks a category's counts count;
+                // never the suspended ones or those without a dot.
+                java.util.Set<String> ticked = dialShows.getOrDefault(context, DEFAULT_SHOWS);
                 java.util.Set<String> statuses = new java.util.HashSet<>();
-                dialShows.getOrDefault(context, DEFAULT_SHOWS)
+                (ticked.isEmpty() ? STATUSES_OF.keySet() : ticked)
                         .forEach(box -> statuses.addAll(STATUSES_OF.getOrDefault(box, java.util.Set.of())));
                 String category = categoryDialAt();
                 List<StreamDeckTarget> tasks = all.stream()
                         .filter(target -> target.key().startsWith(StreamDeckTarget.TASK_PREFIX))
-                        .filter(target -> statuses.isEmpty() || statuses.contains(String.valueOf(target.status())))
+                        .filter(target -> statuses.contains(String.valueOf(target.status())))
                         .filter(target -> category == null || target.group().equals(category)).toList();
                 int at = java.util.stream.IntStream.range(0, tasks.size())
                         .filter(i -> tasks.get(i).key().equals(shownKey)).findFirst().orElse(-1);

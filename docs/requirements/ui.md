@@ -4268,10 +4268,11 @@ Needs: impl, utest
 Two dial actions for the Stream Deck+, each with its field on the touch strip (the plugin's layout `dial.json`: a background in a status colour, a title, a value line):
 
 - *Category dial* shows the category of the task in view with its counts and colour as a category key has them (`dsn~stream-deck-category-key~1`).
-- *Task dial* steps through the tasks whose dot its settings tick: *working*, *asks you*, *blocked* (limit, not running, interrupted), *done* (done, waiting); *asks you* and *blocked* are ticked by default, and with none ticked it steps through every task (Oliver, 2026-12-14: the step-through and the waiting dial "könnten doch kombiniert werden").
+- *Task dial* steps through the tasks whose dot its settings tick: *working*, *asks you*, *blocked* (limit, not running, interrupted), *done* (done, waiting); *asks you* and *blocked* are ticked by default, and with none ticked it steps through all four, the tasks a category's counts count; suspended tasks and those without a dot never (Oliver, 2026-12-14: the step-through and the waiting dial "könnten doch kombiniert werden").
   It shows the task in view when that is among them, else the first, in the colour of its dot; the value line says which of how many, and the category.
   It goes in the order the *Switch to* list has them (by category, then title), not the order of the task list.
-  While the *Category dial* is turned to a category, it steps only through that category's tasks, and turning the category dial starts it over there (Oliver, 2026-12-14: "der Kategorie-Regler sollte die Tasks beim Task-Regler filtern"); a category dial that follows the task in view narrows nothing, so that a dial for those who need the user spans every category.
+  With a *Category dial* on view it steps only through the tasks of the category that dial shows, turned to or following the task in view, and turning the category dial starts it over there (Oliver, 2026-12-14: "der Kategorie-Regler sollte die Tasks beim Task-Regler filtern"; "wenn links 1/0/3 steht, erwarte ich rechts 4 Aufgaben").
+  Both dials follow every switch: the category dial to the category of the task in view, the task dial to that task when it is among its ticks.
   The *Waiting dial* of earlier versions is hidden from the action list and works as a task dial; dials already placed keep working.
 
 A title takes two lines of 18 characters, the second ending in `…` when more is left: the strip's text items do not wrap (Oliver, 2026-12-14: "we should have line wrap?"); the `›` sticks to the first word.

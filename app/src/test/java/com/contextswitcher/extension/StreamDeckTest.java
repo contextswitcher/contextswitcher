@@ -433,9 +433,10 @@ class StreamDeckTest {
         assertThat(presses.poll(5, TimeUnit.SECONDS)).isEqualTo("category:c2");
         next();
 
-        // Untouched, the category dial narrows nothing.
+        // Following the task in view, the category dial narrows to its
+        // category: c1 has nobody waiting.
         deck.send("willAppear", "waiting-dial", "w", "{\"settings\":{}}");
-        assertThat(next()).contains("\"title\":\"›\u00a0Task B\"", "1 of 1 · c2");
+        assertThat(next()).contains("\"title\":\"No task\"");
     }
 
     @Test
@@ -452,15 +453,21 @@ class StreamDeckTest {
         assertThat(next()).contains("\"title\":\"›\u00a0Task B\"", "1 of 2");
         deck.send("dialRotate", "task-dial", "d1", "{\"ticks\":1}");
         assertThat(next()).contains("\"title\":\"›\u00a0Task C\"", "2 of 2");
+        // A switch, from wherever: the dial follows it, unmarked.
+        app.showTask("b", "Task B");
+        assertThat(next()).contains("\"title\":\"Task B\"", "1 of 2");
         deck.send("didReceiveSettings", "task-dial", "d1", "{\"settings\":{\"shows\":[\"working\"]}}");
-        assertThat(next()).contains("\"title\":\"Task A\"", "1 of 1");
+        assertThat(next()).contains("\"title\":\"›\u00a0Task A\"", "1 of 1");
         deck.send("didReceiveSettings", "task-dial", "d1", "{\"settings\":{\"shows\":[\"done\"]}}");
         assertThat(next()).contains("\"title\":\"No task\"");
+        // None ticked: every task with a dot, not the one without (Task D).
+        deck.send("didReceiveSettings", "task-dial", "d1", "{\"settings\":{\"shows\":[]}}");
+        assertThat(next()).contains("\"title\":\"Task B\"", "2 of 3");
     }
 
     @Test
     void aDialTitleTakesTwoLines() throws Exception {
-        app.showTargets(List.of(StreamDeckTarget.task("a", "Stream Deck Testtaste ContextSwitcher einrichten", "c", null)));
+        app.showTargets(List.of(StreamDeckTarget.task("a", "Stream Deck Testtaste ContextSwitcher einrichten", "c", "working")));
         app.showTask("a", "x");
         new Plugin().handOver("secret");
         next();
