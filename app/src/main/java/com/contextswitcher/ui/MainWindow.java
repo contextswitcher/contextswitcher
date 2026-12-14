@@ -1533,6 +1533,8 @@ public class MainWindow {
             updateWindowTitle();
             updateAwaitsInputButton();
             list.refresh();
+            // The keys show the dots too. [impl->dsn~stream-deck-switch-key~4]
+            publishTargets();
         });
         list.setPlaceholder(emptyStatePlaceholder());
         installDragAutoScroll(list);
@@ -9910,6 +9912,12 @@ public class MainWindow {
     public void setOnTargets(Consumer<List<com.contextswitcher.extension.StreamDeckTarget>> handler) {
         onTargets = handler;
         publishTargets();
+        // A dot can change without a rebuild of the list or a new set of
+        // statuses (Oliver, 2026-12-14: a Stream Deck started after the app
+        // kept stale colours); the extension server drops an unchanged list.
+        Timeline refresh = new Timeline(new KeyFrame(Duration.seconds(5), event -> publishTargets()));
+        refresh.setCycleCount(Animation.INDEFINITE);
+        refresh.play();
     }
 
     /// The categories, then every task not done, by category and title, each

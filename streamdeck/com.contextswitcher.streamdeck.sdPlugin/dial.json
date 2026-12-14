@@ -17,14 +17,31 @@
       "key": "title",
       "type": "text",
       "rect": [
-        12,
-        14,
-        176,
-        44
+        10,
+        8,
+        180,
+        24
       ],
       "zOrder": 1,
       "font": {
-        "size": 20,
+        "size": 17,
+        "weight": 600
+      },
+      "alignment": "left",
+      "text-overflow": "ellipsis"
+    },
+    {
+      "key": "title2",
+      "type": "text",
+      "rect": [
+        10,
+        32,
+        180,
+        24
+      ],
+      "zOrder": 1,
+      "font": {
+        "size": 17,
         "weight": 600
       },
       "alignment": "left",
@@ -34,14 +51,14 @@
       "key": "value",
       "type": "text",
       "rect": [
-        12,
-        62,
-        176,
-        28
+        10,
+        66,
+        180,
+        24
       ],
       "zOrder": 1,
       "font": {
-        "size": 16,
+        "size": 14,
         "weight": 400
       },
       "alignment": "left",

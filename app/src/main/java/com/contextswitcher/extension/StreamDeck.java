@@ -40,7 +40,7 @@ final class StreamDeck {
 
     /// Where each dial's preview stands, by context: an index into its list,
     /// absent while it follows what is in view. Turning moves it, a press
-    /// switches there and lets it follow again. [impl->dsn~stream-deck-dials~1]
+    /// switches there and lets it follow again. [impl->dsn~stream-deck-dials~2]
     private final Map<String, Integer> dialAt = new ConcurrentHashMap<>();
 
     static final String PRESS_CURRENT = "";
@@ -242,7 +242,7 @@ final class StreamDeck {
                 }
             }
             case "keyUp" -> release(context);
-            // [impl->dsn~stream-deck-dials~1]
+            // [impl->dsn~stream-deck-dials~2]
             case "dialRotate" -> turn(context, event.path("payload").path("ticks").asInt());
             case "dialDown", "touchTap" -> pushDial(context);
             case "sendToPlugin" -> sendTargets(context, action);
@@ -382,8 +382,21 @@ final class StreamDeck {
     }
 
     /// The list a dial steps through, and where it stands when it follows
-    /// what is in view. [impl->dsn~stream-deck-dials~1]
-    private record DialList(List<StreamDeckTarget> items, int current) {
+    /// what is in view. [impl->dsn~stream-deck-dials~2]
+    private record DialList(List<StreamDeckTarget> items, int current, boolean inView) {
+    }
+
+    /// The category the *Category dial* on view stands at, previewed or in
+    /// view; null without such a dial. [impl->dsn~stream-deck-dials~2]
+    private @Nullable String categoryDialAt() {
+        for (Map.Entry<String, Key> entry : keys.entrySet()) {
+            if (entry.getValue().action().equals(CATEGORY_DIAL)) {
+                DialList categories = dialList(CATEGORY_DIAL);
+                int index = dialAt.getOrDefault(entry.getKey(), categories.current());
+                return index < categories.items().size() ? categories.items().get(index).label() : null;
+            }
+        }
+        return null;
     }
 
     private DialList dialList(String action) {
@@ -394,23 +407,27 @@ final class StreamDeck {
                 List<StreamDeckTarget> categories = all.stream()
                         .filter(target -> target.key().startsWith(StreamDeckTarget.CATEGORY_PREFIX)).toList();
                 StreamDeckTarget shown = find(shownKey);
-                int at = shown == null ? 0 : java.util.stream.IntStream.range(0, categories.size())
-                        .filter(i -> categories.get(i).label().equals(shown.group())).findFirst().orElse(0);
-                yield new DialList(categories, at);
+                int at = shown == null ? -1 : java.util.stream.IntStream.range(0, categories.size())
+                        .filter(i -> categories.get(i).label().equals(shown.group())).findFirst().orElse(-1);
+                yield new DialList(categories, Math.max(at, 0), at >= 0);
             }
             case TASK_DIAL -> {
+                // The category dial narrows it to its category.
+                // [impl->dsn~stream-deck-dials~2]
+                String category = categoryDialAt();
                 List<StreamDeckTarget> tasks = all.stream()
-                        .filter(target -> target.key().startsWith(StreamDeckTarget.TASK_PREFIX)).toList();
+                        .filter(target -> target.key().startsWith(StreamDeckTarget.TASK_PREFIX))
+                        .filter(target -> category == null || target.group().equals(category)).toList();
                 int at = java.util.stream.IntStream.range(0, tasks.size())
-                        .filter(i -> tasks.get(i).key().equals(shownKey)).findFirst().orElse(0);
-                yield new DialList(tasks, at);
+                        .filter(i -> tasks.get(i).key().equals(shownKey)).findFirst().orElse(-1);
+                yield new DialList(tasks, Math.max(at, 0), at >= 0);
             }
             default -> new DialList(all.stream()
-                    .filter(target -> NEEDS_YOU.contains(String.valueOf(target.status()))).toList(), 0);
+                    .filter(target -> NEEDS_YOU.contains(String.valueOf(target.status()))).toList(), 0, true);
         };
     }
 
-    // [impl->dsn~stream-deck-dials~1]
+    // [impl->dsn~stream-deck-dials~2]
     private void turn(String context, int ticks) {
         Key key = keys.get(context);
         if (key == null || !dial(key.action())) {
@@ -424,9 +441,18 @@ final class StreamDeck {
         int from = dialAt.getOrDefault(context, list.current());
         dialAt.put(context, Math.floorMod(from + ticks, size));
         render(context, key);
+        if (key.action().equals(CATEGORY_DIAL)) {
+            // The task dial starts over in the category now shown.
+            keys.forEach((other, otherKey) -> {
+                if (otherKey.action().equals(TASK_DIAL)) {
+                    dialAt.remove(other);
+                    render(other, otherKey);
+                }
+            });
+        }
     }
 
-    // [impl->dsn~stream-deck-dials~1]
+    // [impl->dsn~stream-deck-dials~2]
     private void pushDial(String context) {
         Key key = keys.get(context);
         if (key == null || !dial(key.action())) {
@@ -444,14 +470,14 @@ final class StreamDeck {
     }
 
     /// A dial's field on the touch strip: the layout `dial.json` has a
-    /// background, a title and a value line. [impl->dsn~stream-deck-dials~1]
+    /// background, a title and a value line. [impl->dsn~stream-deck-dials~2]
     private void renderDial(String context, String action) {
         DialList list = dialList(action);
         Integer at = dialAt.get(context);
         int index = at == null ? list.current() : at;
         StreamDeckTarget item = list.items().isEmpty() || index >= list.items().size()
                 ? null : list.items().get(index);
-        boolean preview = at != null;
+        boolean preview = at != null || !list.inView();
         String heading;
         String value;
         String colour;
@@ -479,7 +505,11 @@ final class StreamDeck {
         payload.put("background", faceOf(colour));
         // A preview is marked, so that a turned dial does not pass for the
         // task in view.
-        payload.put("title", (preview ? "› " : "") + heading);
+        // Two lines of title: the strip's text items do not wrap (Oliver,
+        // 2026-12-14: "we should have line wrap?"). [impl->dsn~stream-deck-dials~2]
+        String[] lines = wrapped((preview ? "› " : "") + heading, 18).split("\n");
+        payload.put("title", lines[0]);
+        payload.put("title2", lines.length < 2 ? "" : lines.length == 2 ? lines[1] : lines[1] + " …");
         payload.put("value", value);
         sendQuietly(message);
     }
@@ -650,10 +680,15 @@ final class StreamDeck {
     /// cuts off what does not fit.
     // ponytail: counts characters, not pixels; draw the key as an SVG when that looks bad
     static String wrapped(String text) {
+        return wrapped(text, 11);
+    }
+
+    /// `text` in lines of at most `width` characters, words kept whole.
+    static String wrapped(String text, int width) {
         StringBuilder lines = new StringBuilder();
         int length = 0;
         for (String word : text.strip().split("\\s+")) {
-            if (length > 0 && length + 1 + word.length() > 11) {
+            if (length > 0 && length + 1 + word.length() > width) {
                 lines.append('\n');
                 length = 0;
             } else if (length > 0) {

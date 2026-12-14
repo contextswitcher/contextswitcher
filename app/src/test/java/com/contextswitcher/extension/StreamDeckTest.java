@@ -28,7 +28,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 // [utest->dsn~stream-deck-previous-keys~4]
 // [utest->dsn~stream-deck-relay~1]
 // [utest->dsn~stream-deck-category-key~1]
-// [utest->dsn~stream-deck-dials~1]
+// [utest->dsn~stream-deck-dials~2]
 class StreamDeckTest {
 
     private final BlockingQueue<String> links = new LinkedBlockingQueue<>();
@@ -427,12 +427,24 @@ class StreamDeckTest {
         assertThat(next()).contains("setFeedback", "\"title\":\"c1\"", "0/1/0");
         deck.send("dialRotate", "category-dial", "c", "{\"ticks\":-1}");
         assertThat(next()).contains("\"title\":\"› c2\"");
+        // The task dial narrows to the category dial's category.
+        assertThat(next()).contains("setFeedback", "d1", "\"title\":\"› Task B\"");
         deck.send("touchTap", "category-dial", "c", "{}");
         assertThat(presses.poll(5, TimeUnit.SECONDS)).isEqualTo("category:c2");
         next();
 
         deck.send("willAppear", "waiting-dial", "w", "{\"settings\":{}}");
         assertThat(next()).contains("\"title\":\"Task B\"", "1 needs you");
+    }
+
+    @Test
+    void aDialTitleTakesTwoLines() throws Exception {
+        app.showTargets(List.of(StreamDeckTarget.task("a", "Stream Deck Testtaste ContextSwitcher einrichten", "c", null)));
+        app.showTask("a", "x");
+        new Plugin().handOver("secret");
+        next();
+        deck.send("willAppear", "task-dial", "d1", "{\"settings\":{}}");
+        assertThat(next()).contains("\"title\":\"Stream Deck\"", "\"title2\":\"Testtaste …\"");
     }
 
     @Test
