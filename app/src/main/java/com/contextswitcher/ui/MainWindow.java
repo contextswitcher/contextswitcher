@@ -695,11 +695,11 @@ public class MainWindow {
 
     /// The resurrecting switch of a task resumed from its browser tab — every
     /// action but the browser one; set by `Main`, a no-op until then.
-    /// [impl->dsn~browser-tab-selects-task~8]
+    /// [impl->dsn~browser-tab-selects-task~9]
     private Consumer<Task> onTabResume = task -> { };
 
     /// Installs the browser-less resume switch (see [#onTabResume]).
-    // [impl->dsn~browser-tab-selects-task~8]
+    // [impl->dsn~browser-tab-selects-task~9]
     public void setOnTabResume(Consumer<Task> handler) {
         this.onTabResume = handler;
     }
@@ -1359,6 +1359,7 @@ public class MainWindow {
         Label dot = new Label("●");
         dot.getStyleClass().addAll("running-dot", dotClass);
         Label entry = new Label(text, dot);
+        legendEntries.add(entry);
         entry.getStyleClass().addAll(Styles.TEXT_MUTED, "legend-entry");
         entry.setCursor(Cursor.HAND);
         entry.setTooltip(new Tooltip("Show only \"" + text + "\" tasks — click again to remove"));
@@ -1379,6 +1380,9 @@ public class MainWindow {
     /// no legend filter. Not persisted: a quick look, not a standing view.
     // [impl->dsn~running-dot-legend-filter~1]
     private final Set<String> legendFilter = new HashSet<>();
+    /// The legend's entries, to unmark them when [#liftListFilters] empties
+    /// [#legendFilter].
+    private final List<Label> legendEntries = new ArrayList<>();
 
     // [impl->dsn~running-dot-legend-filter~1]
     private boolean legendMatches(TaskEntry entry) {
@@ -2216,7 +2220,7 @@ public class MainWindow {
                 return;
             }
             popup.hide();
-            selectTask(row.target());
+            revealTask(row.target());
             list.requestFocus();
         };
         field.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
@@ -3714,7 +3718,7 @@ public class MainWindow {
         // at all, and only a click brought the highlight back (field report
         // 2026-09-10). The task still on screen keeps it instead; the id
         // stays pending and wins as soon as it has a row.
-        // [impl->dsn~browser-tab-selects-task~8]
+        // [impl->dsn~browser-tab-selects-task~9]
         if (onScreenId != null && list != null) {
             int row = rowOf(onScreenId);
             if (row >= 0) {
@@ -5520,7 +5524,7 @@ public class MainWindow {
     /// pages opening in front of it is what they did not ask for. The status
     /// on disk decides: a task no longer suspended (a second report of the
     /// same tab while the resume is in flight) is left as it is.
-    // [impl->dsn~browser-tab-selects-task~8]
+    // [impl->dsn~browser-tab-selects-task~9]
     public void resumeTaskFromTab(Task staleTask) {
         Task task = freshTask(staleTask);
         if (task.status() != TaskStatus.SUSPENDED) {
@@ -8853,7 +8857,7 @@ public class MainWindow {
 
             @Override
             public void selectTask(String id) {
-                MainWindow.this.selectTask(id);
+                MainWindow.this.revealTask(id);
             }
 
             @Override
@@ -9763,7 +9767,7 @@ public class MainWindow {
     /// selection is a header, a corrupt file, or nothing. Survives the
     /// transient clear a row rebuild causes, so it answers "is this task
     /// already the one in view" even while a collapsed category hides its row.
-    // [impl->dsn~browser-tab-selects-task~8]
+    // [impl->dsn~browser-tab-selects-task~9]
     public @Nullable String selectedTaskId() {
         Task previewed = previewedTask;
         return previewed == null ? null : previewed.id();
@@ -10073,12 +10077,83 @@ public class MainWindow {
         // see is no selection, and the browser-tab reporter has no other way
         // to say "this task". `rebuildRows` applies the pending selection
         // itself, so each step only has to reveal.
-        // [impl->dsn~browser-tab-selects-task~8]
+        // [impl->dsn~browser-tab-selects-task~9]
         if (collapsedGroups.remove(groupOf(taskId)) | collapsedWhileFinding.remove(groupOf(taskId))) {
             rebuildRows();
         }
         if (pendingSelectionId != null && !searchQuery.strip().isEmpty()) {
             closeFind();
+        }
+    }
+
+    /// Selects a task named from outside the list — a link or a Stream Deck
+    /// key, the switch-by-window hotkey, a browser tab, the terminal, the
+    /// docked window, the search popup — and, when a list filter hides it,
+    /// lifts the filters, so the task selected (and switched to) is the row
+    /// in view. The list's own callers keep the filters ([#selectTask]).
+    // [impl->dsn~outside-selection-lifts-filters~1]
+    public void revealTask(String taskId) {
+        selectTask(taskId);
+        if (!taskId.equals(pendingSelectionId) || entries.stream().noneMatch(entry -> entry.id().equals(taskId))) {
+            // Shown, or not loaded yet (the pending id selects it on arrival).
+            return;
+        }
+        // The desktop filter follows the task's desktop, as a switch goes
+        // there: the watch reports it only later. [impl->dsn~active-desktop-filter~6]
+        String desktop = activeDesktopOnly ? groupDesktop(groupOf(taskId)) : null;
+        if (desktop != null) {
+            updateActiveDesktop(desktop);
+        }
+        if (taskId.equals(pendingSelectionId)) {
+            liftListFilters();
+            statusBar.message("List filters cleared to show " + taskId + ".");
+        }
+    }
+
+    /// Switches every list filter off: the find scope, the tags, the legend,
+    /// awaits input, running tasks, the active desktop and the project
+    /// context; switched-off hosts stay off. The rebuild applies a pending
+    /// selection.
+    // [impl->dsn~outside-selection-lifts-filters~1]
+    private void liftListFilters() {
+        if (scopeCategory != null) {
+            scopeCategory = null;
+            scopeChipLabel.setText("");
+            scopeChip.setVisible(false);
+            TextField field = searchField;
+            if (field != null) {
+                field.setPromptText(FIND_PROMPT);
+            }
+        }
+        if (!activeTags.isEmpty()) {
+            activeTags.clear();
+            Menu menu = tagFilterMenu;
+            if (menu != null) {
+                menu.getItems().forEach(item -> {
+                    if (item instanceof CheckMenuItem check) {
+                        check.setSelected(false);
+                    }
+                });
+            }
+            storeFilterTags();
+            updateTagFilterButton();
+        }
+        legendFilter.clear();
+        legendEntries.forEach(entry -> entry.pseudoClassStateChanged(LEGEND_SELECTED, false));
+        projectContextFilter = KoppterSync.Selection.EMPTY;
+        // The check items persist and rebuild through their listeners.
+        uncheck(awaitsInputButton, () -> awaitsInputOnly = false);
+        uncheck(runningTasksCheck, () -> runningTasksOnly = false);
+        uncheck(activeDesktopButton, () -> activeDesktopOnly = false);
+        updateFilterButton();
+        rebuildRows();
+    }
+
+    private static void uncheck(@Nullable CheckMenuItem item, Runnable withoutItem) {
+        if (item != null) {
+            item.setSelected(false);
+        } else {
+            withoutItem.run();
         }
     }
 
