@@ -176,7 +176,17 @@ class DesktopSwitchWhileTypingUiTest {
         runFx(() -> mainWindow().updateActiveDesktop("Tau2"));
         awaitSelected("tau2/here");
 
-        runFx(() -> mainWindow().expectArrival("sigma2/second"));
+        runFx(() -> mainWindow().expectArrival("sigma2/second", "sigma2"));
+        runFx(() -> mainWindow().updateActiveDesktop("Sigma2"));
+        awaitSelected("sigma2/second");
+        // The watcher's own spelling of the same desktop is no switch.
+        runFx(() -> mainWindow().updateActiveDesktop("SIGMA2"));
+        UiTestSupport.sleep();
+        awaitSelected("sigma2/second");
+        // The arrival was used up: the next change to Sigma2 is a plain one.
+        runFx(() -> mainWindow().updateActiveDesktop("Tau2"));
+        awaitSelected("tau2/here");
+        runFx(() -> mainWindow().selectTask("tau2/here"));
         runFx(() -> mainWindow().updateActiveDesktop("Sigma2"));
         awaitSelected("sigma2/second");
         runFx(() -> filterItem("Show active desktop only").setSelected(false));

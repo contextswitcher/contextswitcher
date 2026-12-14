@@ -3828,6 +3828,11 @@ public class MainWindow {
                 }
                 // [impl->dsn~desktop-last-task-selection~7]
                 rememberLastTask(activeDesktop, loaded.id());
+                // Another task picked: the switch under way is overtaken.
+                Arrival pending = arrival;
+                if (pending != null && !pending.taskId().equals(loaded.id())) {
+                    arrival = null;
+                }
                 // [impl->dsn~docked-window~1]
                 if (!loaded.group().isEmpty() && loaded.group().length() <= Preferences.MAX_KEY_LENGTH
                         && loaded.id().length() <= Preferences.MAX_VALUE_LENGTH) {
@@ -6510,8 +6515,10 @@ public class MainWindow {
     /// the category has no desktop. For a Stream Deck key's task switch.
     // [impl->dsn~stream-deck-switch-key~4]
     public void toTaskDesktop(String id, Runnable then) {
-        expectArrival(id);
         String desktop = groupDesktop(groupOf(id));
+        if (desktop != null && !sameDesktop(desktop, activeDesktop)) {
+            expectArrival(id, desktop);
+        }
         if (desktop == null) {
             then.run();
         } else {
@@ -9300,23 +9307,35 @@ public class MainWindow {
     /// desktop's last task. With the filter off the list does not follow the
     /// desktop, so neither does the selection.
     // [impl->dsn~active-desktop-filter~6]
-    /// A task a switch is taking the user to on its desktop, for a few
-    /// seconds: the desktop change that switch causes re-selects it rather
-    /// than the desktop's last task (Oliver, 2026-12-14: a Stream Deck press on
-    /// a task ended with the category's first task selected).
-    private @Nullable String arrivingTask;
-    private long arrivingUntil;
+    /// A switch on its way to `taskId` on `desktop`: the change to that
+    /// desktop selects the task rather than the desktop's last one, and is
+    /// then done with it; any other desktop change, or the user selecting
+    /// another task, drops it (Oliver, 2026-12-14: a state, not a time).
+    private record Arrival(String taskId, String desktop) {
+    }
+
+    private @Nullable Arrival arrival;
 
     // [impl->dsn~desktop-last-task-selection~7]
-    public void expectArrival(String taskId) {
-        arrivingTask = taskId;
-        arrivingUntil = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
+    public void expectArrival(String taskId, String desktop) {
+        arrival = new Arrival(taskId, desktop);
+    }
+
+    /// Windows compares desktop names ignoring case, and a category's
+    /// `desktop:` may spell one differently from the watcher.
+    private static boolean sameDesktop(@Nullable String one, @Nullable String other) {
+        return one == null ? other == null : one.equalsIgnoreCase(other);
     }
 
     public void updateActiveDesktop(@Nullable String desktop) {
-        if (Objects.equals(desktop, activeDesktop)) {
+        if (sameDesktop(desktop, activeDesktop)) {
+            // Only the spelling changed (`desktop: jabref`, Windows "JabRef"):
+            // no switch, so no re-selection. [impl->dsn~desktop-last-task-selection~7]
+            activeDesktop = desktop;
             return;
         }
+        Arrival expected = arrival;
+        arrival = null;
         activeDesktop = desktop;
         updateActiveDesktopButton();
         if (!activeDesktopOnly) {
@@ -9326,8 +9345,7 @@ public class MainWindow {
         // through the list's listener, which would record them under the
         // desktop just switched to — overwriting what it remembered.
         // [impl->dsn~desktop-last-task-selection~7]
-        String arriving = arrivingTask != null && System.nanoTime() < arrivingUntil ? arrivingTask : null;
-        String last = arriving != null ? arriving
+        String last = expected != null && sameDesktop(expected.desktop(), desktop) ? expected.taskId()
                 : desktop == null ? null : LAST_TASK_BY_DESKTOP.get(desktop, null);
         rebuildRows();
         // Re-select the task last selected on the now-active desktop, so the
@@ -10126,6 +10144,9 @@ public class MainWindow {
         // there: the watch reports it only later. [impl->dsn~active-desktop-filter~6]
         String desktop = activeDesktopOnly ? groupDesktop(groupOf(taskId)) : null;
         if (desktop != null) {
+            // That desktop's change selects this task, not the desktop's last
+            // one (field report 2026-12-14). [impl->dsn~desktop-last-task-selection~7]
+            expectArrival(taskId, desktop);
             updateActiveDesktop(desktop);
         }
         if (taskId.equals(pendingSelectionId)) {
