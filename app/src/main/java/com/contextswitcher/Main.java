@@ -1242,7 +1242,7 @@ public class Main extends Application {
         // [impl->dsn~stream-deck-previous-keys~4]
         window.setOnPrevious(extensionServer::showPrevious);
         window.setShownTasksFile(configDir().resolve("recent-tasks.txt"));
-        // [impl->dsn~stream-deck-slots~2]
+        // [impl->dsn~stream-deck-slots~3]
         window.setStreamDeckKeys(new MainWindow.StreamDeckKeys() {
             @Override
             public boolean connected() {

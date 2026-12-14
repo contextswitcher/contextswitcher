@@ -9831,7 +9831,7 @@ public class MainWindow {
 
     /// The Stream Deck's *Switch to* keys as the task list's menus place
     /// targets on them ([com.contextswitcher.extension.ExtensionServer]).
-    // [impl->dsn~stream-deck-slots~2]
+    // [impl->dsn~stream-deck-slots~3]
     public interface StreamDeckKeys {
         boolean connected();
 
@@ -9844,7 +9844,7 @@ public class MainWindow {
 
     private @Nullable StreamDeckKeys streamDeckKeys;
 
-    // [impl->dsn~stream-deck-slots~2]
+    // [impl->dsn~stream-deck-slots~3]
     public void setStreamDeckKeys(StreamDeckKeys keys) {
         streamDeckKeys = keys;
     }
@@ -9853,7 +9853,7 @@ public class MainWindow {
     /// the Stream Deck*; hidden while no Stream Deck is connected. Decided
     /// each time its menu opens: a row's menu is built when the row is drawn,
     /// often before the Stream Deck connects.
-    // [impl->dsn~stream-deck-slots~2]
+    // [impl->dsn~stream-deck-slots~3]
     private @Nullable MenuItem streamDeckItem(String target) {
         StreamDeckKeys keys = streamDeckKeys;
         if (keys == null) {

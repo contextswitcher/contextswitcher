@@ -4,7 +4,8 @@ A plugin for the Elgato Stream Deck on Windows, with these keys:
 
 - *Current task* shows the task selected in ContextSwitcher; pressing it brings ContextSwitcher to the front with the keyboard in the queue's input box, or in the notes when you wrote there last.
 - *Switch to* switches to the task or category you pick in the key's settings (with a search field); its colour is that of the task's dot.
-  A free *Switch to* key also takes a task or category from ContextSwitcher: right-click it in the task list, then *Put on the Stream Deck*. It goes to the first free key on the page in view; with none there, to a free one on a page you had in view before, else to the next free one you turn to.
+  A free *Switch to* key also takes a task or category from ContextSwitcher: right-click it in the task list, then *Put on the Stream Deck*. It goes to the first free key on the page in view, else to the next free one you turn to.
+  A category's key counts its tasks below the name, `done/working/asks you + blocked`, and takes the colour of one that needs you.
 - *Previous task* shows the task you had before the one in view; a second such key the one before that, and so on, in reading order. Four in a row are the stack of your last tasks, kept across restarts.
   Hold a *Previous task* key for two seconds to put its task on a free *Switch to* key without switching; the same for *Current task*.
   Hold a *Switch to* key for two seconds to free it.

@@ -34,6 +34,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
   Further keys switch to a task or category picked in the key's settings, coloured like the task's dot, or bring up the notes; a switch key of the task already in view only brings up the queue, and a task switch from the Stream Deck goes to the category's desktop first.
   *Previous task* keys show the last tasks you had, one per key and kept across restarts, to switch back with a press; held for two seconds, one puts its task on a free switch key instead, as a held current-task key does; a held switch key is free again.
   The Stream Deck plugin stays up while ContextSwitcher is closed, so Stream Deck no longer disables it.
+  A switch key of a category counts its tasks that are done, working and need you, coloured when one needs you.
   *Put on the Stream Deck* in the menu of a task or category puts it on the first free switch key.
 - In the settings, *Tasks directory* and *todo.txt file* have a browse button.
 - A bar above the task list tells when Claude reports no status on a host because the status hooks are missing there; its *Set up…* opens the setup wizard for that host.

@@ -81,11 +81,11 @@ final class StreamDeck {
     private final Map<String, Key> keys = new ConcurrentHashMap<>();
     /// *Switch to* keys seen on another page of the deck, in the order seen:
     /// the plugin hears of a key only while its page is in view.
-    // [impl->dsn~stream-deck-slots~2]
+    // [impl->dsn~stream-deck-slots~3]
     private final Map<String, Key> elsewhere = java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<>());
     /// Targets put on the deck while no free key was known: the next free
     /// *Switch to* key that comes into view takes the first.
-    // [impl->dsn~stream-deck-slots~2]
+    // [impl->dsn~stream-deck-slots~3]
     private final List<String> waiting = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     /// How long a *Previous task* key is held to put its task on a free
@@ -103,7 +103,7 @@ final class StreamDeck {
     private final Map<String, Hold> holds = new ConcurrentHashMap<>();
 
     /// Where [#putOnFreeKey] put a target.
-    enum Placement { IN_VIEW, OTHER_PAGE, WAITING }
+    enum Placement { IN_VIEW, WAITING }
     private volatile String taskId;
     private volatile String title;
     private volatile List<StreamDeckTarget> targets;
@@ -158,14 +158,14 @@ final class StreamDeck {
         }
         String context = event.path("context").asText();
         String name = event.path("event").asText();
-        Logger.debug("Stream Deck: {} {}", name, action);
+        Logger.debug("Stream Deck: {} {} {}", name, action, context);
         switch (name) {
             case "willAppear", "didReceiveSettings" -> {
                 JsonNode payload = event.path("payload");
                 Key key = new Key(action, payload.path("settings").path("target").asText(),
                         event.path("device").asText(), payload.path("coordinates").path("row").asInt(),
                         payload.path("coordinates").path("column").asInt());
-                // [impl->dsn~stream-deck-slots~2]
+                // [impl->dsn~stream-deck-slots~3]
                 Key remembered = elsewhere.remove(context);
                 if (remembered != null && key.free() && !remembered.target().isEmpty()) {
                     setTarget(context, key.withTarget(remembered.target()));
@@ -232,7 +232,7 @@ final class StreamDeck {
 
     /// Whether a *Switch to* key goes to `target`, on view or on a page seen
     /// before, or `target` waits for a free key.
-    // [impl->dsn~stream-deck-slots~2]
+    // [impl->dsn~stream-deck-slots~3]
     boolean shows(String target) {
         return holding(keys, target).findAny().isPresent() || waiting.contains(target)
                 || snapshot().stream().anyMatch(entry -> entry.getValue().target().equals(target));
@@ -253,7 +253,7 @@ final class StreamDeck {
     /// order; else on the first free one seen on another page, to show when
     /// that page does; else on the next free one that comes into view.
     /// Kept in the key's settings, as a pick on the key's page would be.
-    // [impl->dsn~stream-deck-slots~2]
+    // [impl->dsn~stream-deck-slots~3]
     Placement putOnFreeKey(String target) {
         Logger.debug("Putting {} on the Stream Deck: {} keys in view, {} seen on other pages, {} waiting",
                 target, keys.size(), elsewhere.size(), waiting.size());
@@ -263,21 +263,17 @@ final class StreamDeck {
             setTarget(free.get().getKey(), free.get().getValue().withTarget(target));
             return Placement.IN_VIEW;
         }
-        var away = snapshot().stream().filter(entry -> entry.getValue().free()).findFirst();
-        if (away.isPresent()) {
-            // The key's page is not in view: Stream Deck may take the settings
-            // now or not; the key gets them when it comes back either way.
-            elsewhere.put(away.get().getKey(), away.get().getValue().withTarget(target));
-            sendSettings(away.get().getKey(), target);
-            return Placement.OTHER_PAGE;
-        }
+        // Not a free key remembered from another page: one deleted since
+        // looks just the same, and the task went there unseen (Oliver,
+        // 2026-12-14: check mark, "aber nix zu Buttons hinzu"). The next free
+        // key that comes into view takes it instead.
         waiting.add(target);
         return Placement.WAITING;
     }
 
     /// Frees every *Switch to* key that goes to `target`, and stops it
     /// waiting for one; how many.
-    // [impl->dsn~stream-deck-slots~2]
+    // [impl->dsn~stream-deck-slots~3]
     int takeOff(String target) {
         var here = holding(keys, target).toList();
         here.forEach(entry -> setTarget(entry.getKey(), entry.getValue().withTarget("")));
@@ -374,11 +370,14 @@ final class StreamDeck {
             }
             case SWITCH_ACTION -> {
                 StreamDeckTarget target = find(key.target());
+                boolean category = target != null && target.key().startsWith(StreamDeckTarget.CATEGORY_PREFIX);
                 sendTitle(context, target == null
                         ? (key.target().isEmpty() ? "Free" : "Gone")
+                        : category ? wrapped(target.label()) + "\n" + counts(target.label())
                         : wrapped(target.label()));
                 ObjectNode message = event("setImage", context);
-                message.putObject("payload").put("image", face(target));
+                message.putObject("payload").put("image",
+                        category ? faceOf(categoryColour(target.label())) : face(target));
                 sendQuietly(message);
             }
             case PREVIOUS_ACTION -> {
@@ -393,6 +392,43 @@ final class StreamDeck {
                 // Notes: the face from the manifest.
             }
         }
+    }
+
+    /// The statuses of the tasks of category `name`, by their dots.
+    // [impl->dsn~stream-deck-category-key~1]
+    private List<String> statusesIn(String name) {
+        return targets.stream()
+                .filter(target -> target.key().startsWith(StreamDeckTarget.TASK_PREFIX)
+                        && target.group().equals(name))
+                .map(target -> String.valueOf(target.status()))
+                .toList();
+    }
+
+    /// `done / working / asks you + blocked` of category `name`'s tasks, as
+    /// the list's legend groups the dots.
+    // [impl->dsn~stream-deck-category-key~1]
+    String counts(String name) {
+        List<String> statuses = statusesIn(name);
+        long done = statuses.stream().filter(status -> status.equals("done") || status.equals("waiting")).count();
+        long working = statuses.stream().filter(status -> status.equals("working")).count();
+        long asking = statuses.stream().filter(NEEDS_YOU::contains).count();
+        return done + "/" + working + "/" + asking;
+    }
+
+    private static final java.util.Set<String> NEEDS_YOU =
+            java.util.Set.of("attention", "limit", "not-running", "interrupted");
+
+    /// A category's face: the colour of the most pressing dot among its tasks
+    /// that needs the user (blocked, interrupted, asks you), else dark grey.
+    // [impl->dsn~stream-deck-category-key~1]
+    private String categoryColour(String name) {
+        List<String> statuses = statusesIn(name);
+        for (String status : List.of("limit", "not-running", "interrupted", "attention")) {
+            if (statuses.contains(status)) {
+                return FACE_BY_STATUS.get(status);
+            }
+        }
+        return FACE_CATEGORY;
     }
 
     /// The *Previous task* keys in reading order each show the next task

@@ -24,9 +24,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 // [utest->dsn~stream-deck-task-key~4]
 // [utest->dsn~stream-deck-switch-key~4]
 // [utest->dsn~stream-deck-notes-key~1]
-// [utest->dsn~stream-deck-slots~2]
+// [utest->dsn~stream-deck-slots~3]
 // [utest->dsn~stream-deck-previous-keys~4]
 // [utest->dsn~stream-deck-relay~1]
+// [utest->dsn~stream-deck-category-key~1]
 class StreamDeckTest {
 
     private final BlockingQueue<String> links = new LinkedBlockingQueue<>();
@@ -269,8 +270,8 @@ class StreamDeckTest {
     }
 
     @Test
-    void withNoFreeKeyInViewATargetGoesToOneOnAnotherPageOrWaitsForOne() throws Exception {
-        app.showTargets(List.of(StreamDeckTarget.category("one"), StreamDeckTarget.category("two")));
+    void withNoFreeKeyInViewATargetWaitsForTheNextFreeKeyThatComesIntoView() throws Exception {
+        app.showTargets(List.of(StreamDeckTarget.category("one")));
         new Plugin().handOver("secret");
         next();
         deck.send("willAppear", "switch", "page2", "{\"settings\":{},\"coordinates\":{\"row\":0,\"column\":0}}");
@@ -281,19 +282,25 @@ class StreamDeckTest {
         deck.send("keyDown", "switch", "page2", "{}");
         deck.send("keyUp", "switch", "page2", "{}");
         assertThat(next()).contains("showAlert", "page2");
-        assertThat(app.putOnStreamDeck("category:one", "one")).contains("another page");
-        assertThat(next()).contains("setSettings", "page2", "category:one");
+        assertThat(app.putOnStreamDeck("category:one", "one")).contains("next free");
         assertThat(app.onStreamDeck("category:one")).isTrue();
-        // Back in view without the settings: they are given again.
-        deck.send("willAppear", "switch", "page2", "{\"settings\":{},\"coordinates\":{\"row\":0,\"column\":0}}");
-        assertThat(next()).contains("setSettings", "page2", "category:one");
-        assertThat(next()).contains("setTitle", "page2", "one");
-        next();
-
-        assertThat(app.putOnStreamDeck("category:two", "two")).contains("next free");
-        assertThat(app.onStreamDeck("category:two")).isTrue();
         deck.send("willAppear", "switch", "page3", "{\"settings\":{},\"coordinates\":{\"row\":0,\"column\":0}}");
-        assertThat(next()).contains("setSettings", "page3", "category:two");
+        assertThat(next()).contains("setSettings", "page3", "category:one");
+        assertThat(next()).contains("setTitle", "page3", "one");
+    }
+
+    @Test
+    void aCategoryKeyCountsItsTasksAndTakesTheColourOfOneThatNeedsTheUser() throws Exception {
+        app.showTargets(List.of(StreamDeckTarget.category("c"),
+                StreamDeckTarget.task("a", "A", "c", "done"),
+                StreamDeckTarget.task("b", "B", "c", "working"),
+                StreamDeckTarget.task("d", "D", "c", "attention"),
+                StreamDeckTarget.task("e", "E", "other", "limit")));
+        new Plugin().handOver("secret");
+        next();
+        deck.send("willAppear", "switch", "s1", "{\"settings\":{\"target\":\"category:c\"}}");
+        assertThat(next()).contains("setTitle", "s1", "c\\n1/1/1");
+        assertThat(next()).contains("setImage", "s1", "%2333BBEE");
     }
 
     @Test

@@ -4196,16 +4196,30 @@ Covers:
 Needs: impl, utest
 
 ### Putting a task or category on the Stream Deck
-`dsn~stream-deck-slots~2`
+`dsn~stream-deck-slots~3`
 
 The Stream Deck's interface lets a plugin change the keys it has, not lay out new ones; so a free *Switch to* key is a slot, and the task list fills it.
 The context menu of a task row and of a category header has *Put on the Stream Deck* while a Stream Deck is connected, and *Take off the Stream Deck* instead while a *Switch to* key on view goes there.
 *Put* gives the target to the first free *Switch to* key on view, in reading order (device, row, column of the key's `coordinates`), and stores it in that key's settings (`setSettings`), as a pick on the key's page would.
 The plugin hears of a key only while its page is in view, and cannot turn pages (Oliver, 2026-12-11: free keys on the next page).
-So `StreamDeck` remembers the *Switch to* keys of pages seen before; with no free key on view, the target goes to the first free one of those, in the order seen: its settings are sent at once, and again when the key comes back into view without them.
-With no free key known at all, the target waits, and the first free *Switch to* key that comes into view takes it.
-The status bar says which of the three happened.
+So with no free key on view the target waits, and the first free *Switch to* key that comes into view takes it; the status bar says which of the two happened.
+`StreamDeck` remembers the *Switch to* keys of pages seen before, with their targets, so that the menu knows a target on another page and *Take off* reaches it.
+Revision `~2` put a target on a free key remembered from another page; a key deleted since looks just the same to the plugin, and the target went there unseen (Oliver, 2026-12-14: the check mark, "aber nix zu Buttons hinzu").
 *Take off* frees every key that goes there, seen or remembered, and ends the wait.
+
+Tags: windows
+
+Covers:
+- req~stream-deck~2
+
+Needs: impl, utest
+
+### Stream Deck key of a category
+`dsn~stream-deck-category-key~1`
+
+A *Switch to* key that goes to a category shows its name and, below it, `done/working/asks you + blocked`: how many of the category's tasks show each kind of dot, as the list's legend groups them (green: done and waiting; yellow: working; blue, red and pink: asks you, blocked, interrupted).
+Its face takes the colour of the most pressing of the dots that need the user — blocked, then interrupted, then asks you — and is dark grey while none does (Oliver, 2026-12-14: "Farben für eine Kategorie", "evtl. doch Farbübernahme falls asks you / blocked").
+A press switches to the category as `dsn~stream-deck-switch-key~4` says, which goes to its desktop and selects its top task.
 
 Tags: windows
 
@@ -4242,7 +4256,7 @@ It keeps them in `recent-tasks.txt` in the configuration directory, one task id 
 The *Previous task* keys on view, in reading order, show them in turn: the first the task shown before the one in view, the second the one before that, and so on (Oliver, 2026-12-11: four in a row, "the stack" of the last tasks).
 Each shows the task's title on the face of its dot as *Switch to* does (`dsn~stream-deck-switch-key~4`), skipping tasks that are done or gone; a task with its own *Switch to* key stays in the row (Oliver, 2026-12-11, after trying it the other way: a key emptying on a click "ist seltsam", "lieber erstmal keep"); a key beyond the list is grey and empty, and its press shows the Stream Deck's alert.
 A press switches to the task as *Switch to* does, so the task in view moves to the first key.
-The switch comes when the key is released (`keyUp`): held for two seconds (`StreamDeck.LONG_PRESS`), the key instead puts its task on a free *Switch to* key as *Put on the Stream Deck* does (`dsn~stream-deck-slots~2`) shows the Stream Deck's check mark, also when the task only waits for a free key; it does not switch, and the release then does nothing (Oliver, 2026-12-11: "bei long press von previous task diesen in das nächste freie switch to übernehmen", two seconds so that it does not happen by mistake; "long press only the checkmark + add, NOT switch in addition").
+The switch comes when the key is released (`keyUp`): held for two seconds (`StreamDeck.LONG_PRESS`), the key instead puts its task on a free *Switch to* key as *Put on the Stream Deck* does (`dsn~stream-deck-slots~3`) shows the Stream Deck's check mark, also when the task only waits for a free key; it does not switch, and the release then does nothing (Oliver, 2026-12-11: "bei long press von previous task diesen in das nächste freie switch to übernehmen", two seconds so that it does not happen by mistake; "long press only the checkmark + add, NOT switch in addition").
 The Stream Deck reports only `keyDown` and `keyUp`, so the plugin times the hold itself.
 
 Tags: windows
