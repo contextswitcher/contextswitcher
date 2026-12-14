@@ -151,7 +151,7 @@ public class TaskFileParser {
                 Boolean.parseBoolean(String.valueOf(data.get("pinned"))),
                 // [impl->dsn~auto-pr-category~3]
                 Boolean.parseBoolean(String.valueOf(data.get(AUTO_PR_CLOSED))),
-                // [impl->dsn~task-link-id~1]
+                // [impl->dsn~task-link-id~2]
                 TaskLinkIds.valid(optionalString(data, TaskLinkIds.KEY, null)));
     }
 

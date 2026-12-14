@@ -24,9 +24,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 // [utest->dsn~stream-deck-task-key~4]
 // [utest->dsn~stream-deck-switch-key~4]
 // [utest->dsn~stream-deck-notes-key~1]
-// [utest->dsn~stream-deck-slots~2]
+// [utest->dsn~stream-deck-slots~3]
 // [utest->dsn~stream-deck-previous-keys~4]
 // [utest->dsn~stream-deck-relay~1]
+// [utest->dsn~stream-deck-category-key~1]
+// [utest->dsn~stream-deck-dials~4]
 class StreamDeckTest {
 
     private final BlockingQueue<String> links = new LinkedBlockingQueue<>();
@@ -269,8 +271,8 @@ class StreamDeckTest {
     }
 
     @Test
-    void withNoFreeKeyInViewATargetGoesToOneOnAnotherPageOrWaitsForOne() throws Exception {
-        app.showTargets(List.of(StreamDeckTarget.category("one"), StreamDeckTarget.category("two")));
+    void withNoFreeKeyInViewATargetWaitsForTheNextFreeKeyThatComesIntoView() throws Exception {
+        app.showTargets(List.of(StreamDeckTarget.category("one")));
         new Plugin().handOver("secret");
         next();
         deck.send("willAppear", "switch", "page2", "{\"settings\":{},\"coordinates\":{\"row\":0,\"column\":0}}");
@@ -281,19 +283,25 @@ class StreamDeckTest {
         deck.send("keyDown", "switch", "page2", "{}");
         deck.send("keyUp", "switch", "page2", "{}");
         assertThat(next()).contains("showAlert", "page2");
-        assertThat(app.putOnStreamDeck("category:one", "one")).contains("another page");
-        assertThat(next()).contains("setSettings", "page2", "category:one");
+        assertThat(app.putOnStreamDeck("category:one", "one")).contains("next free");
         assertThat(app.onStreamDeck("category:one")).isTrue();
-        // Back in view without the settings: they are given again.
-        deck.send("willAppear", "switch", "page2", "{\"settings\":{},\"coordinates\":{\"row\":0,\"column\":0}}");
-        assertThat(next()).contains("setSettings", "page2", "category:one");
-        assertThat(next()).contains("setTitle", "page2", "one");
-        next();
-
-        assertThat(app.putOnStreamDeck("category:two", "two")).contains("next free");
-        assertThat(app.onStreamDeck("category:two")).isTrue();
         deck.send("willAppear", "switch", "page3", "{\"settings\":{},\"coordinates\":{\"row\":0,\"column\":0}}");
-        assertThat(next()).contains("setSettings", "page3", "category:two");
+        assertThat(next()).contains("setSettings", "page3", "category:one");
+        assertThat(next()).contains("setTitle", "page3", "one");
+    }
+
+    @Test
+    void aCategoryKeyCountsItsTasksAndTakesTheColourOfOneThatNeedsTheUser() throws Exception {
+        app.showTargets(List.of(StreamDeckTarget.category("c"),
+                StreamDeckTarget.task("a", "A", "c", "done"),
+                StreamDeckTarget.task("b", "B", "c", "working"),
+                StreamDeckTarget.task("d", "D", "c", "attention"),
+                StreamDeckTarget.task("e", "E", "other", "limit")));
+        new Plugin().handOver("secret");
+        next();
+        deck.send("willAppear", "switch", "s1", "{\"settings\":{\"target\":\"category:c\"}}");
+        assertThat(next()).contains("setTitle", "s1", "c\\n1/1/1");
+        assertThat(next()).contains("setImage", "s1", "%2333BBEE");
     }
 
     @Test
@@ -397,8 +405,113 @@ class StreamDeckTest {
     }
 
     @Test
+    void turningADialPreviewsAndPushingSwitches() throws Exception {
+        BlockingQueue<String> presses = new LinkedBlockingQueue<>();
+        app.setStreamDeckPressHandler(presses::add);
+        app.showTargets(List.of(StreamDeckTarget.category("c1"), StreamDeckTarget.category("c2"),
+                StreamDeckTarget.task("a", "Task A", "c1", "working"),
+                StreamDeckTarget.task("b", "Task B", "c2", "attention")));
+        app.showTask("a", "Task A");
+        new Plugin().handOver("secret");
+        next();
+
+        deck.send("willAppear", "task-dial", "d1", "{\"settings\":{\"shows\":[]}}");
+        assertThat(next()).contains("setFeedback", "d1", "\"title\":\"Task A\"", "%23CCBB44", "1 of 2 · c1");
+        deck.send("dialRotate", "task-dial", "d1", "{\"ticks\":1}");
+        assertThat(next()).contains("setFeedback", "\"title\":\"›\u00a0Task B\"", "%2333BBEE");
+        deck.send("dialDown", "task-dial", "d1", "{}");
+        assertThat(presses.poll(5, TimeUnit.SECONDS)).isEqualTo("task:b");
+        next();
+
+        deck.send("willAppear", "category-dial", "c", "{\"settings\":{}}");
+        assertThat(next()).contains("setFeedback", "\"title\":\"c1\"", "0/1/0");
+        deck.send("dialRotate", "category-dial", "c", "{\"ticks\":-1}");
+        assertThat(next()).contains("\"title\":\"›\u00a0c2\"");
+        // The task dial narrows to the category dial's category.
+        assertThat(next()).contains("setFeedback", "d1", "\"title\":\"›\u00a0Task B\"");
+        deck.send("touchTap", "category-dial", "c", "{}");
+        assertThat(presses.poll(5, TimeUnit.SECONDS)).isEqualTo("category:c2");
+        next();
+
+        // Following the task in view, the category dial narrows to its
+        // category: c1 has nobody waiting.
+        deck.send("willAppear", "waiting-dial", "w", "{\"settings\":{}}");
+        assertThat(next()).contains("\"title\":\"No task\"");
+    }
+
+    @Test
+    void aTaskDialStepsThroughTheTickedStatuses() throws Exception {
+        app.showTargets(List.of(StreamDeckTarget.task("a", "Task A", "c1", "working"),
+                StreamDeckTarget.task("b", "Task B", "c2", "attention"),
+                StreamDeckTarget.task("c", "Task C", "c2", "not-running"),
+                StreamDeckTarget.task("d", "Task D", "c2", null)));
+        app.showTask("a", "Task A");
+        new Plugin().handOver("secret");
+        next();
+        // Asks you and blocked by default.
+        deck.send("willAppear", "task-dial", "d1", "{\"settings\":{}}");
+        assertThat(next()).contains("\"title\":\"›\u00a0Task B\"", "1 of 2");
+        deck.send("dialRotate", "task-dial", "d1", "{\"ticks\":1}");
+        assertThat(next()).contains("\"title\":\"›\u00a0Task C\"", "2 of 2");
+        // A switch, from wherever: the dial follows it, unmarked.
+        app.showTask("b", "Task B");
+        assertThat(next()).contains("\"title\":\"Task B\"", "1 of 2");
+        deck.send("didReceiveSettings", "task-dial", "d1", "{\"settings\":{\"shows\":[\"working\"]}}");
+        assertThat(next()).contains("\"title\":\"›\u00a0Task A\"", "1 of 1");
+        deck.send("didReceiveSettings", "task-dial", "d1", "{\"settings\":{\"shows\":[\"done\"]}}");
+        assertThat(next()).contains("\"title\":\"No task\"");
+        // None ticked: every task with a dot, not the one without (Task D).
+        deck.send("didReceiveSettings", "task-dial", "d1", "{\"settings\":{\"shows\":[]}}");
+        assertThat(next()).contains("\"title\":\"Task B\"", "2 of 3");
+    }
+
+    @Test
+    void aDialTitleTakesTwoLines() throws Exception {
+        app.showTargets(List.of(StreamDeckTarget.task("a", "Stream Deck Testtaste ContextSwitcher einrichten", "c", "working")));
+        app.showTask("a", "x");
+        new Plugin().handOver("secret");
+        next();
+        deck.send("willAppear", "task-dial", "d1", "{\"settings\":{\"shows\":[]}}");
+        assertThat(next()).contains("\"title\":\"Stream Deck\"", "\"title2\":\"Testtaste Context…\"");
+    }
+
+    @Test
     void aTitleIsBrokenIntoLines() {
         assertThat(StreamDeck.wrapped("Stream Deck Plugin Ideas")).isEqualTo("Stream Deck\nPlugin\nIdeas");
         assertThat(StreamDeck.wrapped("")).isEmpty();
+        assertThat(StreamDeck.wrapped("Temperatur-Orientierungswerte"))
+                .isEqualTo("Temperatur-\nOrientierun\ngswerte");
+        assertThat(StreamDeck.wrapped("ContextSwitcher")).isEqualTo("ContextSwit\ncher");
+        assertThat(StreamDeck.wrapped("als Text in Moodle zu RQ stellen? Mir würde eigentlich reichen,"))
+                .isEqualTo("als Text in\nMoodle zu\nRQ stellen?\nMir würde…");
+    }
+
+    @Test
+    void modelAndEffortDialsShowTurnAndPick() throws Exception {
+        BlockingQueue<String> presses = new LinkedBlockingQueue<>();
+        app.setStreamDeckPressHandler(presses::add);
+        app.showMode(new StreamDeckMode("Task A", "Opus 5.5", List.of("opus", "sonnet"), "high", List.of("low", "high")));
+        new Plugin().handOver("secret");
+        next();
+        deck.send("willAppear", "model-dial", "m", "{\"settings\":{}}");
+        assertThat(next()).contains("\"title\":\"Opus 5.5\"", "Model · Task A");
+        // Unturned, a push changes nothing.
+        deck.send("dialDown", "model-dial", "m", "{}");
+        assertThat(next()).contains("\"title\":\"Opus 5.5\"");
+        deck.send("dialRotate", "model-dial", "m", "{\"ticks\":1}");
+        assertThat(next()).contains("\"title\":\"›\u00a0opus\"");
+        deck.send("dialDown", "model-dial", "m", "{}");
+        assertThat(presses.poll(5, TimeUnit.SECONDS)).isEqualTo("model:opus");
+        assertThat(presses).isEmpty();
+        next();
+
+        deck.send("willAppear", "effort-dial", "e", "{\"settings\":{}}");
+        assertThat(next()).contains("\"title\":\"high\"", "Effort · Task A");
+        deck.send("dialRotate", "effort-dial", "e", "{\"ticks\":-1}");
+        assertThat(next()).contains("\"title\":\"›\u00a0low\"");
+        // The Add task dialog opens: the dials follow its pickers.
+        app.showMode(new StreamDeckMode("Add task", null, List.of("opus"), "low", List.of("low", "high")));
+        assertThat(List.of(next(), next())).anySatisfy(message -> assertThat(message)
+                .contains("\"context\":\"e\"", "\"title\":\"low\"", "Effort · Add task"));
     }
 }

@@ -147,6 +147,7 @@ import com.contextswitcher.terminal.HostCommandRunner;
 import com.contextswitcher.terminal.LocalTmuxRunner;
 import com.contextswitcher.terminal.WslTmuxRunner;
 import com.contextswitcher.terminal.TmuxHost;
+import com.contextswitcher.terminal.TmuxMirrorCommands;
 import com.contextswitcher.tasks.IdleRemoval;
 import com.contextswitcher.tasks.MergedCleanup;
 import com.contextswitcher.tasks.TaskEntry;
@@ -454,6 +455,8 @@ public class Main extends Application {
     /// authoritative copy lives in [MainWindow], which the poller thread
     /// cannot ask.
     private volatile Map<String, String> liveStatuses = Map.of();
+    /// Owned sessions already logged as working on screen against their file.
+    private final Set<String> reportedMidTurn = new java.util.HashSet<>();
 
     /// The latest published `@cs_session_id` per window (`host windowId ->
     /// Claude session id`), from the same status poll. Windows that publish
@@ -614,7 +617,7 @@ public class Main extends Application {
         ObservableSet<String> taskFolders = FXCollections.observableSet();
         TaskRepository repository = new TaskRepository(
                 settings.tasksDir(), new TaskFileParser(), Platform::runLater, taskEntries, taskFolders);
-        // [impl->dsn~task-link-id~1]
+        // [impl->dsn~task-link-id~2]
         repository.backfillLinkIds();
         this.repository = repository;
 
@@ -807,7 +810,7 @@ public class Main extends Application {
         // [impl->dsn~terminal-diff-window~2]
         terminalPane.setDiffOpener((remote, tmux) ->
                 showDiffWindow(repository, files, ssh, terminalPane, remote, tmux));
-        // [impl->dsn~terminal-owned-session~6]
+        // [impl->dsn~terminal-owned-session~7]
         terminalPane.setOwnedDiffOpener(taskId -> showOwnedDiff(repository, taskId));
         // [impl->dsn~terminal-mirrored-task~2]
         terminalPane.setMirroredTaskSelector((remote, window) ->
@@ -861,7 +864,7 @@ public class Main extends Application {
                     case ChatRoute.Tmux(String host, Task.TmuxConfig tmux) -> SendResult.of(
                             messageSender.send(host, tmux.target(), text, ClaudeMode.DEFAULT, progress));
                     // Windows: no tmux, the chat runs in the pane's own ConPTY
-                    // and is typed into. [impl->dsn~terminal-owned-session~6]
+                    // and is typed into. [impl->dsn~terminal-owned-session~7]
                     case ChatRoute.Owned(String taskId) ->
                             terminalPane.sendToOwned(taskId, messageSender.localText(text));
                     case ChatRoute.None() -> new SendResult.Failed("No tmux window configured for this task.");
@@ -969,6 +972,7 @@ public class Main extends Application {
                     terminalPane.blankThen(() ->
                             terminalPane.showMessage("Select a task to show its terminal."));
                     terminalPane.setTaskSource(null, null);
+                    showIdeTerminal(List.of());
                     queuePane.showTask(null);
                 },
                 terminalPane::focusTerminal,
@@ -1052,7 +1056,7 @@ public class Main extends Application {
             return new com.contextswitcher.ui.SwitchMenu.Targets(effective, orchestrator.configuredActions(effective));
         }, (task, only) -> switchTo(orchestrator, files, task, only));
         // A resume the browser triggered: everything but the browser action.
-        // [impl->dsn~browser-tab-selects-task~8]
+        // [impl->dsn~browser-tab-selects-task~9]
         window.setOnTabResume(task -> switchToExceptBrowser(orchestrator, files, task));
         window.setBrowserTabs(new com.contextswitcher.ui.BrowserTabs() {
             @Override
@@ -1233,7 +1237,7 @@ public class Main extends Application {
         // Deep links (https://github.com/contextswitcher/contextswitcher-private/issues/47): forwarded from a second instance over the
         // extension server, or passed as program argument when this launch
         // was itself the protocol handler and no instance was running yet.
-        // [impl->dsn~deep-link-url~1]
+        // [impl->dsn~deep-link-url~2]
         extensionServer.setDeepLinkHandler(url -> Platform.runLater(
                 () -> handleDeepLink(orchestrator, repository, files, stage, url)));
         // [impl->dsn~stream-deck-task-key~4]
@@ -1242,7 +1246,7 @@ public class Main extends Application {
         // [impl->dsn~stream-deck-previous-keys~4]
         window.setOnPrevious(extensionServer::showPrevious);
         window.setShownTasksFile(configDir().resolve("recent-tasks.txt"));
-        // [impl->dsn~stream-deck-slots~2]
+        // [impl->dsn~stream-deck-slots~3]
         window.setStreamDeckKeys(new MainWindow.StreamDeckKeys() {
             @Override
             public boolean connected() {
@@ -1272,6 +1276,13 @@ public class Main extends Application {
         // [impl->dsn~stream-deck-switch-key~4]
         // [impl->dsn~stream-deck-notes-key~1]
         streamDeckPress = what -> {
+            // The Model and Effort dials: no switch, no raise.
+            // [impl->dsn~stream-deck-dials~4]
+            if (what.startsWith(com.contextswitcher.extension.StreamDeckMode.MODEL_PREFIX)
+                    || what.startsWith(com.contextswitcher.extension.StreamDeckMode.EFFORT_PREFIX)) {
+                window.applyStreamDeckMode(what);
+                return;
+            }
             boolean target = what.startsWith(StreamDeckTarget.TASK_PREFIX)
                     || what.startsWith(StreamDeckTarget.CATEGORY_PREFIX);
             if (target && !window.inView(what)) {
@@ -1289,20 +1300,41 @@ public class Main extends Application {
                 }
                 return;
             }
-            raise(stage);
-            if (what.equals("notes")) {
-                window.focusNotes();
-                keyboardToThisApp(stage);
+            Runnable here = () -> {
+                raise(stage);
+                if (what.equals("notes")) {
+                    window.focusNotes();
+                    keyboardToThisApp(stage);
+                } else {
+                    typing.run();
+                }
+            };
+            if (target) {
+                // In view, but maybe not on its desktop any more.
+                // [impl->dsn~stream-deck-switch-key~4]
+                window.toTargetDesktop(what, here);
             } else {
-                typing.run();
+                here.run();
             }
         };
         extensionServer.setStreamDeckPressHandler(what -> Platform.runLater(() -> streamDeckPressed(what)));
         // [impl->dsn~stream-deck-task-key~4]
         window.setOnTaskShown(extensionServer::showTask);
+        // [impl->dsn~stream-deck-dials~4]
+        window.setOnMode(extensionServer::showMode, (task, mode, done) -> actionExecutor.execute(() -> {
+            String error = switch (ChatRoute.of(task)) {
+                case ChatRoute.Tmux(String host, Task.TmuxConfig tmux) ->
+                        messageSender.switchMode(host, tmux.target(), mode);
+                case ChatRoute.Owned(String taskId) ->
+                        terminalPane.switchOwnedMode(taskId, mode) instanceof SendResult.Failed(String reason)
+                                ? reason : null;
+                case ChatRoute.None() -> "No chat runs for this task.";
+            };
+            Platform.runLater(() -> done.accept(error));
+        }));
         // Clicking a task's tab in the browser selects that task: the
         // extension reports the activated tab, the app follows.
-        // [impl->dsn~browser-tab-selects-task~8]
+        // [impl->dsn~browser-tab-selects-task~9]
         extensionServer.setTabActivatedHandler(url -> Platform.runLater(() -> {
             // Closing a tab activates its neighbour: during a teardown that is
             // the app's own doing, not the user's, and would resume the task
@@ -1401,19 +1433,30 @@ public class Main extends Application {
         recomputeStatusHosts(repository);
         taskEntries.addListener(
                 (javafx.collections.ListChangeListener<TaskEntry>) change -> recomputeStatusHosts(repository));
-        TmuxStatusPoller poller = new TmuxStatusPoller(ssh, this::pollableStatusHosts,
-                statuses -> {
-                    // Stashed (volatile) before the FX hop: the refactoring
-                    // poller's idle gate reads it from its own thread.
-                    // [impl->dsn~refactoring-analysis-poller~2]
-                    Map<String, String> previous = liveStatuses;
-                    liveStatuses = statuses;
-                    // App-hosted sessions report through files of their own.
-                    // [impl->dsn~terminal-owned-session~6]
+        // The statuses with those of the app-hosted sessions, which report
+        // through files of their own, onto the rows, the queue and the
+        // terminal: on every poll tick and on every change of such a file.
+        // [impl->dsn~terminal-owned-session~7]
+        Path ownedStatusDir = configDir().resolve("owned-status");
+        java.util.function.Consumer<Map<String, String>> showStatuses = statuses -> {
                     Map<String, String> withOwned = new HashMap<>(statuses);
-                    withOwned.putAll(OwnedStatus.read(configDir().resolve("owned-status")));
-                    refreshPrStatesOfStoppedSessions(previous, statuses);
+                    withOwned.putAll(OwnedStatus.read(ownedStatusDir));
                     Platform.runLater(() -> {
+                        // The screen says what Claude does now: mid-turn it
+                        // is working, whatever its file says (Oliver,
+                        // 2026-12-14: green while "Considering…"). Logged, to
+                        // find the hook that did not write.
+                        for (String key : terminalPane.ownedMidTurn()) {
+                            String said = withOwned.get(key);
+                            if (said == null || said.equals("waiting") || said.equals("done")) {
+                                if (reportedMidTurn.add(key)) {
+                                    Logger.info("Owned session {} works on screen, its status file says {}", key, said);
+                                }
+                                withOwned.put(key, "working");
+                            } else {
+                                reportedMidTurn.remove(key);
+                            }
+                        }
                         // The rows' dots too. [impl->dsn~task-running-indicator~11]
                         window.updateRunningStatuses(withOwned);
                         // A message armed for "delayed next" goes out on the
@@ -1424,9 +1467,26 @@ public class Main extends Application {
                         // App-hosted sessions included: their finished replies refresh too.
                         terminalPane.showStatuses(withOwned);
                     });
+        };
+        // Pushed: a hook's write shows at once, not on the next ssh round
+        // (Oliver, 2026-12-14: "push vs. pull"). [impl->dsn~terminal-owned-session~7]
+        OwnedStatus.watch(ownedStatusDir, () -> showStatuses.accept(liveStatuses));
+        TmuxStatusPoller poller = new TmuxStatusPoller(ssh, this::pollableStatusHosts,
+                statuses -> {
+                    // Stashed (volatile) before the FX hop: the refactoring
+                    // poller's idle gate reads it from its own thread.
+                    // [impl->dsn~refactoring-analysis-poller~2]
+                    Map<String, String> previous = liveStatuses;
+                    liveStatuses = statuses;
+                    refreshPrStatesOfStoppedSessions(previous, statuses);
+                    showStatuses.accept(statuses);
                 },
                 // [impl->dsn~claude-mode-report~2]
-                modes -> Platform.runLater(() -> terminalPane.showSessionModes(modes)),
+                modes -> Platform.runLater(() -> {
+                    terminalPane.showSessionModes(modes);
+                    // [impl->dsn~stream-deck-dials~4]
+                    window.updateSessionModes(modes);
+                }),
                 // [impl->dsn~tmux-window-ownership~4]
                 sessionIds -> {
                     Map<String, String> owned = uniqueSessionIds(sessionIds);
@@ -1579,7 +1639,7 @@ public class Main extends Application {
     /// Asks git every five minutes whether the checkout the app runs out of is
     /// behind its upstream, offers the restart once it is, and feeds the
     /// fetched changelog to the pending-news projection
-    /// (`dsn~whats-new-upstream~8`); the local `CHANGELOG.md` is watched for
+    /// (`dsn~whats-new-upstream~9`); the local `CHANGELOG.md` is watched for
     /// the same projection, so a parallel session's edit shows up seconds
     /// after the write, committed or not. Started from a zip rather than a
     /// checkout there is no repository above the working directory and none
@@ -1589,7 +1649,7 @@ public class Main extends Application {
     /// and this scheduler is the single thread the memory log, the reconcile
     /// and the desktop watch tick on.
     // [impl->dsn~restart-to-update~13]
-    // [impl->dsn~whats-new-upstream~8]
+    // [impl->dsn~whats-new-upstream~9]
     private void scheduleUpdateCheck(MainWindow window) {
         ScheduledExecutorService scheduler = this.scheduler;
         Path repo = AppUpdate.repositoryRoot(Path.of(""));
@@ -1611,14 +1671,8 @@ public class Main extends Application {
         });
         window.setOnCheckRemote(() -> checkRemoteNow(window, repo));
         scheduler.execute(() -> {
+            announcedNews = WhatsNew.announcedFile(repo);
             WhatsNew.Source local = WhatsNew.blame(repo, null, WhatsNew.ME);
-            // The `just` recipes' changelog-news gate has just shown this
-            // checkout's news, so it is seen: without this the same bullets
-            // would wait as pending dots. [impl->dsn~whats-new-upstream~8]
-            if (local != null && "1".equals(System.getenv("CONTEXTSWITCHER_NEWS_SHOWN"))) {
-                newsSources.put(true, local);
-                announceNews(announcedChangelog());
-            }
             refreshNews(window, repo, true, local);
             watchChangelog(repo, window);
         });
@@ -1639,12 +1693,12 @@ public class Main extends Application {
         }, UPDATE_CHECK_MINUTES, UPDATE_CHECK_MINUTES, TimeUnit.MINUTES);
     }
 
-    /// The last announced copy of `CHANGELOG.md`: the pending news is what the
-    /// current changelog holds beyond it. On disk, so news that lands while the app is closed
-    /// waits for the next start — nothing is missed, nothing shown twice.
-    private static Path announcedChangelog() {
-        return configDir().resolve("whats-new-announced.md");
-    }
+    /// The announced bullets, shared with changelog-news
+    /// (`WhatsNew.announcedFile`): the pending news is what the current
+    /// changelog holds beyond them. On disk, so news that lands while the app
+    /// is closed waits for the next start — nothing is missed, nothing shown
+    /// twice. Set before the first projection.
+    private volatile @Nullable Path announcedNews;
 
     /// The blamed changelogs seen last, by trigger: `true` the local working
     /// tree, `false` the fetched upstream.
@@ -1653,16 +1707,19 @@ public class Main extends Application {
     private final Map<Boolean, WhatsNew.Source> newsSources = new ConcurrentHashMap<>();
 
     /// Records `text` as the latest changelog of its trigger and shows the
-    /// bullets no announced copy holds in the update button's tooltip. Without a copy
+    /// bullets the announced file lacks in the update button's tooltip. Without a file
     /// yet (first run) the current local changelog becomes it silently. Any
     /// thread but FX.
-    // [impl->dsn~whats-new-upstream~8]
+    // [impl->dsn~whats-new-upstream~9]
     private void refreshNews(MainWindow window, Path repo, boolean local, WhatsNew.@Nullable Source text) {
         if (text == null) {
             return;
         }
         newsSources.put(local, text);
-        Path copy = announcedChangelog();
+        Path copy = announcedNews;
+        if (copy == null) {
+            return;
+        }
         if (!Files.exists(copy)) {
             announceNews(copy);
             return;
@@ -1671,7 +1728,7 @@ public class Main extends Application {
         String upstream = newsUpstream(repo);
         // Announcing is one small file write, done right away: it now runs from
         // the *Restart to update* button too, just before the app leaves, and
-        // stop() cuts the action pool short. [impl->dsn~whats-new-upstream~8]
+        // stop() cuts the action pool short. [impl->dsn~whats-new-upstream~9]
         Platform.runLater(() -> window.showPendingNews(items, upstream, () -> announceNews(copy)));
     }
 
@@ -1700,20 +1757,20 @@ public class Main extends Application {
         });
     }
 
-    /// The bullets the current sources hold beyond the announced copy, empty
-    /// while there is no copy yet (first run).
-    // [impl->dsn~whats-new-upstream~8]
+    /// The bullets the current sources hold beyond the announced file, empty
+    /// while there is none yet (first run).
+    // [impl->dsn~whats-new-upstream~9]
     private List<WhatsNew.Item> pendingNews() {
-        Path copy = announcedChangelog();
-        return Files.exists(copy) ? WhatsNew.pending(copy, newsSources) : List.of();
+        Path copy = announcedNews;
+        return copy != null && Files.exists(copy) ? WhatsNew.pending(copy, newsSources) : List.of();
     }
 
     /// `<upstream commit>`, what a restart would bring, or null when it is the
     /// running commit (the news is a local edit nobody pushed) or git cannot
     /// say. Not a start for the pending count: that is measured against the
-    /// announced copy, which has no commit. Any thread but FX \u2014 two
+    /// announced file, which has no commit. Any thread but FX \u2014 two
     /// `git show` calls.
-    // [impl->dsn~whats-new-upstream~8]
+    // [impl->dsn~whats-new-upstream~9]
     private static @Nullable String newsUpstream(Path repo) {
         String head = AppUpdate.describe(repo, AppUpdate.runningCommitOrHead());
         String upstream = AppUpdate.describe(repo, "@{u}");
@@ -1741,7 +1798,7 @@ public class Main extends Application {
     /// file; a rename lands as CREATE, a plain save as MODIFY. Only this
     /// checkout: a worktree writes another file, and a remote session's
     /// bullet arrives through the fetch tick once pushed.
-    // [impl->dsn~whats-new-upstream~8]
+    // [impl->dsn~whats-new-upstream~9]
     private void watchChangelog(Path repo, MainWindow window) {
         WatchService service;
         try {
@@ -2898,7 +2955,7 @@ public class Main extends Application {
     /// the app; a `switch` link additionally runs the full switch. Unknown
     /// links and unknown targets surface in the status bar — the click
     /// happened in another application, so silence would read as a dead link.
-    // [impl->dsn~deep-link-url~1]
+    // [impl->dsn~deep-link-url~2]
     // [impl->dsn~category-link-copy~1]
     private void handleDeepLink(SwitchOrchestrator orchestrator, TaskRepository repository,
             MainWindow.TaskFileAccess files, Stage stage, String url) {
@@ -2945,7 +3002,7 @@ public class Main extends Application {
                     .map(entry -> (TaskEntry.Loaded) entry)
                     .findFirst()
                     // A link copied before the stable id names the path id.
-                    // [impl->dsn~task-link-id~1]
+                    // [impl->dsn~task-link-id~2]
                     .or(() -> repository.entries().stream()
                             .filter(entry -> entry instanceof TaskEntry.Loaded l
                                     && l.id().equals(link.target()))
@@ -2956,12 +3013,18 @@ public class Main extends Application {
                 window.statusBar().message("No task '" + link.target() + "' for link " + url);
                 return;
             }
-            window.selectTask(loaded.id());
+            window.revealTask(loaded.id());
         }
         stage.setIconified(false);
         stage.toFront();
         stage.requestFocus();
-        if (link.kind() == DeepLink.Kind.SWITCH && loaded != null) {
+        if (link.kind() == DeepLink.Kind.SWITCH && loaded != null
+                && loaded.task().status() == TaskStatus.SUSPENDED) {
+            // A switch to a suspended task resumes it, as the row's Resume
+            // does: status back to active, its window and Claude brought back
+            // (Oliver, 2026-12-14, a Stream Deck press). [impl->dsn~deep-link-url~2]
+            window.resumeTask(loaded.task());
+        } else if (link.kind() == DeepLink.Kind.SWITCH && loaded != null) {
             switchTo(orchestrator, files, loaded.task());
         } else if (link.kind() == DeepLink.Kind.SWITCH_CATEGORY) {
             window.switchCategory(link.target());
@@ -3073,12 +3136,12 @@ public class Main extends Application {
         List<String> ids = outcome.ids();
         switch (outcome.kind()) {
             case TASK -> {
-                window.selectTask(ids.getFirst());
+                window.revealTask(ids.getFirst());
                 raise(stage);
                 switchTo(orchestrator, files, byId.get(ids.getFirst()));
             }
             case TASKS -> {
-                window.selectTask(ids.getFirst());
+                window.revealTask(ids.getFirst());
                 raise(stage);
                 window.statusBar().message("Window '%s' matches %d tasks: %s — selected the first, ▶ switches"
                         .formatted(title, ids.size(),
@@ -3247,11 +3310,11 @@ public class Main extends Application {
     /// (or no window yet) does nothing — the user is working in the browser,
     /// and neither a status message nor a raise of the app is wanted there.
     /// A **suspended** match is resumed on top of the selection
-    /// (`dsn~browser-tab-selects-task~8`): its row alone shows nothing to work
+    /// (`dsn~browser-tab-selects-task~9`): its row alone shows nothing to work
     /// with, so the tab opens the same live context a running task's row
     /// already has — minus the browser action, since the user is already on
     /// the page they chose.
-    // [impl->dsn~browser-tab-selects-task~8]
+    // [impl->dsn~browser-tab-selects-task~9]
     // [impl->dsn~browser-tab-context-count~2]
     private void selectTaskForTab(TaskRepository repository, String url, boolean resume) {
         MainWindow window = this.window;
@@ -3303,7 +3366,7 @@ public class Main extends Application {
             // the task already in view only scrolls, repaints and re-reveals
             // its row — visible flicker for a selection that never changed.
             if (!task.id().equals(window.selectedTaskId())) {
-                window.selectTask(task.id());
+                window.revealTask(task.id());
             }
             // The resume (status back to `active`, then the switch that
             // resurrects the tmux window and resumes Claude) — the row's play
@@ -3409,7 +3472,7 @@ public class Main extends Application {
     /// The hook settings an app-hosted session reports its status through, or
     /// null when they cannot be written — the session then runs without, as
     /// before.
-    // [impl->dsn~terminal-owned-session~6]
+    // [impl->dsn~terminal-owned-session~7]
     private static @Nullable Path ownedStatusSettings(String taskId) {
         try {
             return OwnedStatus.prepare(configDir().resolve("owned-status"), taskId);
@@ -4196,7 +4259,7 @@ public class Main extends Application {
 
     /// Whether `fileName` (relative to the tasks directory) names a task file —
     /// not the `TEMPLATE.md` reference, not a category's `CONTEXTSWITCHER.md`.
-    // [impl->dsn~task-link-id~1]
+    // [impl->dsn~task-link-id~2]
     private static boolean isTaskFileName(String fileName) {
         String name = fileName.substring(fileName.lastIndexOf('/') + 1);
         return name.endsWith(".md") && !name.equals(TaskRepository.TEMPLATE_FILE_NAME)
@@ -4240,7 +4303,7 @@ public class Main extends Application {
                     // new one gets a fresh id, a rewrite keeps the file's
                     // even when the text saved lost it (an editor buffer
                     // read before the backfill wrote it).
-                    // [impl->dsn~task-link-id~1]
+                    // [impl->dsn~task-link-id~2]
                     writeAtomically(file, isTaskFileName(fileName)
                             ? TaskLinkIds.ensure(content, Files.exists(file) ? Files.readString(file) : null)
                             : content);
@@ -5073,7 +5136,7 @@ public class Main extends Application {
         if (LocalClaudeLauncher.onWindows() && terminal != null) {
             // Windows has no tmux to run the session in, so the **app** hosts
             // it in the terminal pane's own ConPTY — a Windows Terminal tab
-            // could not be typed into from here (`dsn~terminal-owned-session~6`).
+            // could not be typed into from here (`dsn~terminal-owned-session~7`).
             // The session id is chosen here and pinned with `--session-id`, so
             // the task file names its own transcript: the cwd alone is shared
             // by every task started in the same folder.
@@ -5133,7 +5196,7 @@ public class Main extends Application {
     /// Starts `agent` (not Claude) in the app's own terminal and types
     /// `prompt` once its TUI is up — the pause the remote flow makes too.
     // [impl->dsn~task-agent~1]
-    // [impl->dsn~terminal-owned-session~6]
+    // [impl->dsn~terminal-owned-session~7]
     private void startOwnedAgent(TerminalPane terminal, String taskId, Agent agent, ClaudeMode mode,
             String prompt, boolean resume, String cwd) {
         terminal.startOwned(taskId, LocalClaudeLauncher.ownedAgentCommand(agent, mode, resume), cwd);
@@ -5155,7 +5218,7 @@ public class Main extends Application {
     /// sections the remote flow writes, minus a `remote:`: that absence is
     /// what marks the session as local, and the mirror addresses it as
     /// `TmuxHost.LOCAL` instead of over ssh. An app-owned session records its
-    /// `sessionId` too (`dsn~terminal-owned-session~6`). FX thread.
+    /// `sessionId` too (`dsn~terminal-owned-session~7`). FX thread.
     // [impl->dsn~terminal-local-mirror~2]
     private void writeLocalWindowBack(MainWindow.TaskFileAccess files, String taskId,
             @Nullable String windowId, String workdir, @Nullable String sessionId) {
@@ -5378,11 +5441,11 @@ public class Main extends Application {
         });
     }
 
-    /// "Show diff" for an app-owned session (`dsn~terminal-owned-session~6`):
+    /// "Show diff" for an app-owned session (`dsn~terminal-owned-session~7`):
     /// git runs on this machine in the task's workspace — the recorded
     /// `claude.workspace`, else the directory the session runs in — and the
     /// colored output opens in a read-only terminal window.
-    // [impl->dsn~terminal-owned-session~6]
+    // [impl->dsn~terminal-owned-session~7]
     private void showOwnedDiff(TaskRepository repository, String taskId) {
         ExecutorService executor = this.actionExecutor;
         if (executor == null) {
@@ -5929,7 +5992,26 @@ public class Main extends Application {
     /// the session's current window: that window belongs to whichever task was
     /// mirrored last, so the pane would silently show *another* task's session.
     // [impl->dsn~terminal-pane~14]
+    /// The argv [#previewTerminal] attached the pane's mirror with, for the
+    /// IntelliJ plugin; empty when the task shows no mirror. FX thread.
+    // [impl->dsn~intellij-task-terminal~1]
+    private List<String> mirrorCommand = List.of();
+
     private void previewTask(MainWindow.TaskFileAccess files, TerminalPane terminal, Task task) {
+        mirrorCommand = List.of();
+        previewTerminal(files, terminal, task);
+        showIdeTerminal(mirrorCommand);
+    }
+
+    // [impl->dsn~intellij-task-terminal~1]
+    private void showIdeTerminal(List<String> command) {
+        ExtensionServer server = extensionServer;
+        if (server != null) {
+            server.showIdeTerminal(command);
+        }
+    }
+
+    private void previewTerminal(MainWindow.TaskFileAccess files, TerminalPane terminal, Task task) {
         // Which task the mirror is being pointed at, next to the
         // `select-window` the pane then issues: without it a pane that shows
         // another task's session is undiagnosable from the log alone — the ssh
@@ -5948,7 +6030,7 @@ public class Main extends Application {
         // On Windows a task with no host runs in the app's own ConPTY, so the
         // owned branch answers *before* the remote offers below — those two
         // buttons open a window on a remote, which such a task does not have.
-        // [impl->dsn~terminal-owned-session~6]
+        // [impl->dsn~terminal-owned-session~7]
         if (LocalClaudeLauncher.ownsSession(task) && showOwnedSession(files, terminal, task)) {
             return;
         }
@@ -6008,6 +6090,7 @@ public class Main extends Application {
                     + "own window back.").formatted(tmux.window(), owner));
             return;
         }
+        mirrorCommand = TmuxMirrorCommands.attachCommand(host, tmux);
         terminal.show(host, tmux);
     }
 
@@ -6017,7 +6100,7 @@ public class Main extends Application {
     /// be started from the placeholder even when its creation died before the
     /// write-back. Null for a task with neither, the one case that still has
     /// nowhere to run and says so.
-    // [impl->dsn~terminal-owned-session~6]
+    // [impl->dsn~terminal-owned-session~7]
     private static @Nullable String ownedCwd(Task task) {
         if (task.claude() != null) {
             return task.claude().cwd();
@@ -6030,12 +6113,12 @@ public class Main extends Application {
     /// offer is a **resume**: the task's `claude.sessionId` (else the newest
     /// transcript for its `cwd` that no other task claims) continues the same
     /// conversation, which is what replaces the detach a
-    /// tmux mirror would have given (`dsn~terminal-owned-session~6`).
+    /// tmux mirror would have given (`dsn~terminal-owned-session~7`).
     /// Whichever id is started or resumed is written to the task file, so the
     /// transcript is claimed and no other task in the folder falls back to it.
     /// False when the task names no directory to run in, the one case that
     /// falls through to the ordinary "No tmux configured" placeholder.
-    // [impl->dsn~terminal-owned-session~6]
+    // [impl->dsn~terminal-owned-session~7]
     private boolean showOwnedSession(MainWindow.TaskFileAccess files, TerminalPane terminal,
             Task task) {
         if (terminal.showOwnedIfRunning(task.id())) {
@@ -6099,7 +6182,7 @@ public class Main extends Application {
 
     /// The `claude.sessionId`s every task but `taskId` records — the
     /// transcripts an owned session must not fall back to.
-    // [impl->dsn~terminal-owned-session~6]
+    // [impl->dsn~terminal-owned-session~7]
     private Set<String> sessionIdsClaimedByOthers(String taskId) {
         TaskRepository repository = this.repository;
         if (repository == null) {
@@ -6117,7 +6200,7 @@ public class Main extends Application {
 
     /// Writes the id an owned session was started or resumed with into the
     /// task file — the claim [#sessionIdsClaimedByOthers] reads. FX thread.
-    // [impl->dsn~terminal-owned-session~6]
+    // [impl->dsn~terminal-owned-session~7]
     private void recordOwnedSession(MainWindow.TaskFileAccess files, String taskId, String cwd,
             String sessionId) {
         String fileName = taskId + ".md";
@@ -6153,7 +6236,7 @@ public class Main extends Application {
         Task task = windowTask(repository.entries(), remote, window);
         if (task != null) {
             main.statusBar().message("The terminal shows " + task.title() + ".");
-            main.selectTask(task.id());
+            main.revealTask(task.id());
             return;
         }
         main.statusBar().message("Window %s on %s belongs to no task — \"Sync tmux windows…\" "
@@ -6169,7 +6252,7 @@ public class Main extends Application {
     /// task won, so opening the PR tab of the task you just selected switched
     /// the app (and the terminal mirror) to the *other* one, which reads as
     /// the app switching tasks by itself (field report 2026-09-09).
-    // [impl->dsn~browser-tab-selects-task~8]
+    // [impl->dsn~browser-tab-selects-task~9]
     static java.util.List<Task> rankTabMatches(java.util.List<Task> matches, String url,
             @Nullable String selectedId) {
         return matches.stream()
@@ -6315,7 +6398,7 @@ public class Main extends Application {
     /// task that then resumes in turn — is not what the click meant. A task
     /// whose only configured action is the browser has nothing to resurrect,
     /// and the status flip alone is its resume.
-    // [impl->dsn~browser-tab-selects-task~8]
+    // [impl->dsn~browser-tab-selects-task~9]
     private void switchToExceptBrowser(SwitchOrchestrator orchestrator,
             MainWindow.TaskFileAccess files, Task task) {
         Set<String> only = new java.util.HashSet<>(

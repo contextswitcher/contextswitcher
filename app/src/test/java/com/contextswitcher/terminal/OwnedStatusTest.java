@@ -11,7 +11,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-// [utest->dsn~terminal-owned-session~6]
+// [utest->dsn~terminal-owned-session~7]
 class OwnedStatusTest {
 
     @Test
@@ -38,5 +38,15 @@ class OwnedStatusTest {
     void anOwnedChatCanBeArmed() {
         assertThat(new ChatRoute.Owned("t").canDelay()).isTrue();
         assertThat(new ChatRoute.None().canDelay()).isFalse();
+    }
+
+    @Test
+    void aWriteIsPushedWithoutWaitingForThePoll(@TempDir Path dir) throws Exception {
+        java.util.concurrent.CountDownLatch pushed = new java.util.concurrent.CountDownLatch(1);
+        OwnedStatus.watch(dir, pushed::countDown);
+        Thread.sleep(500);
+        Files.writeString(dir.resolve("c_t.status"), "working\n");
+        assertThat(pushed.await(10, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+        assertThat(OwnedStatus.read(dir)).containsEntry(OwnedStatus.key("c/t"), "working");
     }
 }

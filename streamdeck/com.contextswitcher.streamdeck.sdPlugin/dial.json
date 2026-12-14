@@ -1,0 +1,68 @@
+{
+  "$schema": "https://schemas.elgato.com/streamdeck/plugins/layout.json",
+  "id": "dial",
+  "items": [
+    {
+      "key": "background",
+      "type": "pixmap",
+      "rect": [
+        0,
+        0,
+        200,
+        100
+      ],
+      "zOrder": 0
+    },
+    {
+      "key": "title",
+      "type": "text",
+      "rect": [
+        10,
+        8,
+        180,
+        24
+      ],
+      "zOrder": 1,
+      "font": {
+        "size": 17,
+        "weight": 600
+      },
+      "alignment": "left",
+      "text-overflow": "ellipsis"
+    },
+    {
+      "key": "title2",
+      "type": "text",
+      "rect": [
+        10,
+        32,
+        180,
+        24
+      ],
+      "zOrder": 1,
+      "font": {
+        "size": 17,
+        "weight": 600
+      },
+      "alignment": "left",
+      "text-overflow": "ellipsis"
+    },
+    {
+      "key": "value",
+      "type": "text",
+      "rect": [
+        10,
+        66,
+        180,
+        24
+      ],
+      "zOrder": 1,
+      "font": {
+        "size": 14,
+        "weight": 400
+      },
+      "alignment": "left",
+      "text-overflow": "ellipsis"
+    }
+  ]
+}

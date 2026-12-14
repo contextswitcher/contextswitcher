@@ -11,7 +11,7 @@ class ConversationShellFoldTest {
     void aCommandWithOutputFoldsToItsFirstLine() {
         String text = "```sh\n$ mkdir -p x && cat > y <<'EOF'\n{}\nEOF\n```\n\n```\nok\n```";
         assertThat(ConversationPane.folded(text, "k"))
-                .isEqualTo("```sh\n$ mkdir -p x && cat > y <<'EOF'\n```\n\n[…](expand:k)");
+                .isEqualTo("```sh\n$ mkdir -p…\n```\n\n[…](expand:k)");
         assertThat(org.jabref.chatpane.MessageRenderer.markdown(ConversationPane::highlight)
                 .render(ConversationPane.folded(text, "k")).getLast().spans())
                 .extracting(org.jabref.chatpane.TextSpan::text, org.jabref.chatpane.TextSpan::link)

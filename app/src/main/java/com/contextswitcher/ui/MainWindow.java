@@ -324,7 +324,7 @@ public class MainWindow {
     private final Node queueNode;
     /// When a character was last typed anywhere in the queue pane
     /// (`System.nanoTime`); [#queueFieldFocused] only counts typing this recent.
-    // [impl->dsn~desktop-last-task-selection~6]
+    // [impl->dsn~desktop-last-task-selection~7]
     private long lastQueueKeystrokeNanos;
     /// Whether the notes editor, not the queue, was the last of the two to
     /// have the keyboard ([#focusForTyping]).
@@ -332,7 +332,7 @@ public class MainWindow {
     private boolean notesFocusedLast;
     /// How long after the last keystroke in the queue pane a desktop switch
     /// still counts as arriving mid-sentence.
-    // [impl->dsn~desktop-last-task-selection~6]
+    // [impl->dsn~desktop-last-task-selection~7]
     static final long QUEUE_TYPING_PAUSE_NANOS = 3_000_000_000L;
     private final Runnable onPreviewCleared;
     /// Focuses the terminal mirror after a click on a task row ([TaskListCell]),
@@ -609,7 +609,7 @@ public class MainWindow {
     /// not the previous desktop's. Kept across restarts (a preferences child
     /// node, one entry per desktop): the memory is worthless if the first
     /// switch after every launch has nothing to restore.
-    // [impl->dsn~desktop-last-task-selection~6]
+    // [impl->dsn~desktop-last-task-selection~7]
     static final Preferences LAST_TASK_BY_DESKTOP =
             Preferences.userNodeForPackage(MainWindow.class).node("lastTaskByDesktop");
     /// The task last selected in each category, which the docked window's
@@ -695,11 +695,11 @@ public class MainWindow {
 
     /// The resurrecting switch of a task resumed from its browser tab — every
     /// action but the browser one; set by `Main`, a no-op until then.
-    /// [impl->dsn~browser-tab-selects-task~8]
+    /// [impl->dsn~browser-tab-selects-task~9]
     private Consumer<Task> onTabResume = task -> { };
 
     /// Installs the browser-less resume switch (see [#onTabResume]).
-    // [impl->dsn~browser-tab-selects-task~8]
+    // [impl->dsn~browser-tab-selects-task~9]
     public void setOnTabResume(Consumer<Task> handler) {
         this.onTabResume = handler;
     }
@@ -871,7 +871,7 @@ public class MainWindow {
     private static final long TRANSIENT_VISIT_NANOS = 1_000_000_000L;
     private static final String LAST_IMPORT_HOST = "lastImportHost";
     /// The jump popup's recent categories, newest first, one per line.
-    // [impl->dsn~category-jump~3]
+    // [impl->dsn~category-jump~4]
     private static final String RECENT_JUMPS = "recentJumpCategories";
     private static final String LAST_MODEL = "lastClaudeModel";
     private static final String LAST_EFFORT = "lastClaudeEffort";
@@ -1259,7 +1259,7 @@ public class MainWindow {
         this.files = files;
         this.terminal = terminal;
         this.queueNode = queueNode;
-        // [impl->dsn~desktop-last-task-selection~6]
+        // [impl->dsn~desktop-last-task-selection~7]
         this.lastQueueKeystrokeNanos = System.nanoTime() - QUEUE_TYPING_PAUSE_NANOS;
         queueNode.addEventFilter(javafx.scene.input.KeyEvent.KEY_TYPED,
                 event -> lastQueueKeystrokeNanos = System.nanoTime());
@@ -1359,6 +1359,7 @@ public class MainWindow {
         Label dot = new Label("●");
         dot.getStyleClass().addAll("running-dot", dotClass);
         Label entry = new Label(text, dot);
+        legendEntries.add(entry);
         entry.getStyleClass().addAll(Styles.TEXT_MUTED, "legend-entry");
         entry.setCursor(Cursor.HAND);
         entry.setTooltip(new Tooltip("Show only \"" + text + "\" tasks — click again to remove"));
@@ -1379,6 +1380,9 @@ public class MainWindow {
     /// no legend filter. Not persisted: a quick look, not a standing view.
     // [impl->dsn~running-dot-legend-filter~1]
     private final Set<String> legendFilter = new HashSet<>();
+    /// The legend's entries, to unmark them when [#liftListFilters] empties
+    /// [#legendFilter].
+    private final List<Label> legendEntries = new ArrayList<>();
 
     // [impl->dsn~running-dot-legend-filter~1]
     private boolean legendMatches(TaskEntry entry) {
@@ -1529,6 +1533,8 @@ public class MainWindow {
             updateWindowTitle();
             updateAwaitsInputButton();
             list.refresh();
+            // The keys show the dots too. [impl->dsn~stream-deck-switch-key~4]
+            publishTargets();
         });
         list.setPlaceholder(emptyStatePlaceholder());
         installDragAutoScroll(list);
@@ -1748,7 +1754,7 @@ public class MainWindow {
         KeyCombination addTaskKeys = new KeyCodeCombination(KeyCode.T, KeyCombination.SHORTCUT_DOWN);
         // Ctrl+J opens the jump-to-category popup; capture-phase like the
         // others (the terminal loses ^J, which Enter sends anyway).
-        // [impl->dsn~category-jump~3]
+        // [impl->dsn~category-jump~4]
         KeyCombination jumpKeys = new KeyCodeCombination(KeyCode.J, KeyCombination.SHORTCUT_DOWN);
         // Ctrl+E opens the search popup, as in OneNote; capture-phase like the
         // others (the terminal loses end-of-line, ^E).
@@ -2027,7 +2033,7 @@ public class MainWindow {
     /// is only kept current while a desktop watch runs — and regroups the rows.
     /// `full` jumps (desktop and switch actions); otherwise — a press on a
     /// header's name — a single click only goes to the category in the list.
-    // [impl->dsn~category-jump~3]
+    // [impl->dsn~category-jump~4]
     // [impl->dsn~category-go-to~3]
     private void openCategoryJump(boolean full) {
         openCategoryJump(full, null);
@@ -2216,7 +2222,7 @@ public class MainWindow {
                 return;
             }
             popup.hide();
-            selectTask(row.target());
+            revealTask(row.target());
             list.requestFocus();
         };
         field.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
@@ -2252,14 +2258,14 @@ public class MainWindow {
     }
 
     /// The jump popup's recent categories, newest first.
-    // [impl->dsn~category-jump~3]
+    // [impl->dsn~category-jump~4]
     private static List<String> recentJumps() {
         return PREFERENCES.get(RECENT_JUMPS, "").lines().filter(line -> !line.isBlank()).toList();
     }
 
     /// Selects the first category row from `index` on in direction `step`,
     /// skipping headings; stays put when there is none.
-    // [impl->dsn~category-jump~3]
+    // [impl->dsn~category-jump~4]
     private static void selectJumpRow(ListView<CategoryJump.Row> choices, int index, int step) {
         List<CategoryJump.Row> rows = choices.getItems();
         for (int i = index; i >= 0 && i < rows.size(); i += step) {
@@ -2276,7 +2282,7 @@ public class MainWindow {
     /// switches to the category, as the header's switch button does — unless
     /// not `full`: then it only switches the desktop when the category lives
     /// on another one, and selects the header.
-    // [impl->dsn~category-jump~3]
+    // [impl->dsn~category-jump~4]
     // [impl->dsn~category-go-to~3]
     private void jumpToCategory(Popup popup, CategoryJump.@Nullable Row row, boolean full, boolean toLastTask) {
         if (row == null || row.header()) {
@@ -2307,7 +2313,6 @@ public class MainWindow {
                     selectTask(last);
                 } else {
                     selectJumpedCategory(group);
-                    selectTopTask(group);
                 }
             };
         }
@@ -2320,7 +2325,7 @@ public class MainWindow {
         }
         // Read the new desktop before selecting: the poller reporting it later
         // would otherwise re-select that desktop's last task over the category
-        // (`dsn~desktop-last-task-selection~6`).
+        // (`dsn~desktop-last-task-selection~7`).
         onFocusDesktop.accept(desktop, () -> CompletableFuture
                 .supplyAsync(() -> new WindowsVirtualDesktopFocus(new LocalCommandRunner()).current())
                 .thenAccept(active -> Platform.runLater(() -> {
@@ -2354,10 +2359,12 @@ public class MainWindow {
         }
     }
 
-    /// Selects the jumped-to category's header and gives the list the keyboard.
-    // [impl->dsn~category-jump~3]
+    /// Selects the jumped-to category's top task (its header when it shows
+    /// none) and gives the list the keyboard.
+    // [impl->dsn~category-jump~4]
     private void selectJumpedCategory(String group) {
         if (selectCategory(group)) {
+            selectTopTask(group);
             if (taskList != null) {
                 taskList.requestFocus();
             }
@@ -2593,7 +2600,7 @@ public class MainWindow {
     /// same way the poller builds its map (`host windowId`). A suspended
     /// task has none: its window was killed, so a window matching a
     /// lingering id belongs to some other context. An app-owned local
-    /// session (`dsn~terminal-owned-session~6`) reports through its status
+    /// session (`dsn~terminal-owned-session~7`) reports through its status
     /// file instead, keyed [OwnedStatus#key] — but only while its process
     /// runs: the file outlives the session and would keep its last word.
     // [impl->dsn~task-running-indicator~11]
@@ -2689,7 +2696,7 @@ public class MainWindow {
         return task.remote() != null ? task.remote() : groupDefaults(groupOf(task.id())).remote();
     }
 
-    // [impl->dsn~terminal-owned-session~6]
+    // [impl->dsn~terminal-owned-session~7]
     private boolean ownedSessionStopped(Task task) {
         return task.status() == TaskStatus.ACTIVE
                 && com.contextswitcher.terminal.LocalClaudeLauncher.ownsSession(task)
@@ -3713,7 +3720,7 @@ public class MainWindow {
         // at all, and only a click brought the highlight back (field report
         // 2026-09-10). The task still on screen keeps it instead; the id
         // stays pending and wins as soon as it has a row.
-        // [impl->dsn~browser-tab-selects-task~8]
+        // [impl->dsn~browser-tab-selects-task~9]
         if (onScreenId != null && list != null) {
             int row = rowOf(onScreenId);
             if (row >= 0) {
@@ -3819,8 +3826,13 @@ public class MainWindow {
                 if (EnergySaver.active()) {
                     EnergySaver.refreshTask();
                 }
-                // [impl->dsn~desktop-last-task-selection~6]
+                // [impl->dsn~desktop-last-task-selection~7]
                 rememberLastTask(activeDesktop, loaded.id());
+                // Another task picked: the switch under way is overtaken.
+                Arrival pending = arrival;
+                if (pending != null && !pending.taskId().equals(loaded.id())) {
+                    arrival = null;
+                }
                 // [impl->dsn~docked-window~1]
                 if (!loaded.group().isEmpty() && loaded.group().length() <= Preferences.MAX_KEY_LENGTH
                         && loaded.id().length() <= Preferences.MAX_VALUE_LENGTH) {
@@ -4458,6 +4470,13 @@ public class MainWindow {
         ClaudeMode remembered = lastMode();
         QueuePane.selectMode(modelBox, remembered.model());
         QueuePane.selectMode(effortBox, remembered.effort());
+        // The Model and Effort dials pick here while the dialog is open, and
+        // show what is picked. [impl->dsn~stream-deck-dials~4]
+        javafx.beans.InvalidationListener dialsFollow = observable -> publishMode();
+        for (ComboBox<String> box : List.of(modelBox, effortBox)) {
+            box.valueProperty().addListener(dialsFollow);
+            box.getItems().addListener(dialsFollow);
+        }
         // The CLI the new session starts, preset with the category's; the
         // model and effort lists follow it.
         // [impl->dsn~agent-mode-select~1]
@@ -4632,7 +4651,17 @@ public class MainWindow {
         QueuePane.installComposeKeys(field, fireDefault, fireDefault);
         Platform.runLater(field::requestFocus);
 
-        ButtonType clicked = dialog.showAndWait().orElse(ButtonType.CANCEL);
+        dialogModelBox = modelBox;
+        dialogEffortBox = effortBox;
+        publishMode();
+        ButtonType clicked;
+        try {
+            clicked = dialog.showAndWait().orElse(ButtonType.CANCEL);
+        } finally {
+            dialogModelBox = null;
+            dialogEffortBox = null;
+            publishMode();
+        }
         if (clicked == ButtonType.CANCEL) {
             return;
         }
@@ -5519,7 +5548,7 @@ public class MainWindow {
     /// pages opening in front of it is what they did not ask for. The status
     /// on disk decides: a task no longer suspended (a second report of the
     /// same tab while the resume is in flight) is left as it is.
-    // [impl->dsn~browser-tab-selects-task~8]
+    // [impl->dsn~browser-tab-selects-task~9]
     public void resumeTaskFromTab(Task staleTask) {
         Task task = freshTask(staleTask);
         if (task.status() != TaskStatus.SUSPENDED) {
@@ -5703,7 +5732,7 @@ public class MainWindow {
         }
         // Play on a local task with no session running starts (or resumes)
         // it, rather than leaving the user at the placeholder's button.
-        // [impl->dsn~terminal-owned-session~6]
+        // [impl->dsn~terminal-owned-session~7]
         if (com.contextswitcher.terminal.LocalClaudeLauncher.ownsSession(task)
                 && !terminal.isOwnedRunning(task.id())) {
             terminal.requestOwnedStart(task.id());
@@ -6504,7 +6533,26 @@ public class MainWindow {
     // [impl->dsn~stream-deck-switch-key~4]
     public void toTaskDesktop(String id, Runnable then) {
         String desktop = groupDesktop(groupOf(id));
+        if (desktop != null && !sameDesktop(desktop, activeDesktop)) {
+            expectArrival(id, desktop);
+        }
         if (desktop == null) {
+            then.run();
+        } else {
+            onFocusDesktop.accept(desktop, then);
+        }
+    }
+
+    /// Goes to the desktop of a Stream Deck target already in view (a task
+    /// or a category), then runs `then`: the user may have moved to another
+    /// desktop since (Oliver, 2026-12-14: a category key pressed again
+    /// changed no desktop). [impl->dsn~stream-deck-switch-key~4]
+    public void toTargetDesktop(String target, Runnable then) {
+        String group = target.startsWith(com.contextswitcher.extension.StreamDeckTarget.TASK_PREFIX)
+                ? groupOf(target.substring(com.contextswitcher.extension.StreamDeckTarget.TASK_PREFIX.length()))
+                : target.substring(com.contextswitcher.extension.StreamDeckTarget.CATEGORY_PREFIX.length());
+        String desktop = groupDesktop(group);
+        if (desktop == null || sameDesktop(desktop, activeDesktop)) {
             then.run();
         } else {
             onFocusDesktop.accept(desktop, then);
@@ -7745,7 +7793,7 @@ public class MainWindow {
     /// Empties every task pane: no previewed task, a blank terminal and queue
     /// (`onPreviewCleared`), and an editor lane with no file open — unsaved
     /// edits of the file being left are saved first, as on a task switch.
-    // [impl->dsn~desktop-last-task-selection~6]
+    // [impl->dsn~desktop-last-task-selection~7]
     private void showNoTask() {
         pendingSelectionId = null;
         previewedTask = null;
@@ -8302,7 +8350,7 @@ public class MainWindow {
         Button forward = iconButton(MDIInterface.ARROW_RIGHT,
                 "Forward again (Alt+\u2192)");
         forward.setOnAction(event -> navigateHistory(1));
-        // [impl->dsn~category-jump~3]
+        // [impl->dsn~category-jump~4]
         Button jump = iconButton(MDIWorld.AIRPLANE, "Jump to category (Ctrl+J)");
         jump.setId("category-jump-open");
         jump.setOnAction(event -> openCategoryJump(true));
@@ -8852,7 +8900,7 @@ public class MainWindow {
 
             @Override
             public void selectTask(String id) {
-                MainWindow.this.selectTask(id);
+                MainWindow.this.revealTask(id);
             }
 
             @Override
@@ -9292,10 +9340,35 @@ public class MainWindow {
     /// desktop's last task. With the filter off the list does not follow the
     /// desktop, so neither does the selection.
     // [impl->dsn~active-desktop-filter~6]
+    /// A switch on its way to `taskId` on `desktop`: the change to that
+    /// desktop selects the task rather than the desktop's last one, and is
+    /// then done with it; any other desktop change, or the user selecting
+    /// another task, drops it (Oliver, 2026-12-14: a state, not a time).
+    private record Arrival(String taskId, String desktop) {
+    }
+
+    private @Nullable Arrival arrival;
+
+    // [impl->dsn~desktop-last-task-selection~7]
+    public void expectArrival(String taskId, String desktop) {
+        arrival = new Arrival(taskId, desktop);
+    }
+
+    /// Windows compares desktop names ignoring case, and a category's
+    /// `desktop:` may spell one differently from the watcher.
+    private static boolean sameDesktop(@Nullable String one, @Nullable String other) {
+        return one == null ? other == null : one.equalsIgnoreCase(other);
+    }
+
     public void updateActiveDesktop(@Nullable String desktop) {
-        if (Objects.equals(desktop, activeDesktop)) {
+        if (sameDesktop(desktop, activeDesktop)) {
+            // Only the spelling changed (`desktop: jabref`, Windows "JabRef"):
+            // no switch, so no re-selection. [impl->dsn~desktop-last-task-selection~7]
+            activeDesktop = desktop;
             return;
         }
+        Arrival expected = arrival;
+        arrival = null;
         activeDesktop = desktop;
         updateActiveDesktopButton();
         if (!activeDesktopOnly) {
@@ -9304,8 +9377,9 @@ public class MainWindow {
         // Read before the rebuild: the rebuild's own selection changes run
         // through the list's listener, which would record them under the
         // desktop just switched to — overwriting what it remembered.
-        // [impl->dsn~desktop-last-task-selection~6]
-        String last = desktop == null ? null : LAST_TASK_BY_DESKTOP.get(desktop, null);
+        // [impl->dsn~desktop-last-task-selection~7]
+        String last = expected != null && sameDesktop(expected.desktop(), desktop) ? expected.taskId()
+                : desktop == null ? null : LAST_TASK_BY_DESKTOP.get(desktop, null);
         rebuildRows();
         // Re-select the task last selected on the now-active desktop, so the
         // panes follow the desktop switch. Only a row the narrowed list
@@ -9315,7 +9389,7 @@ public class MainWindow {
         // preservation) — a desktop with nothing remembered, or whose
         // remembered task is gone, falls back to its first task, since the
         // previous desktop's task is exactly the foreign view to avoid.
-        // [impl->dsn~desktop-last-task-selection~6]
+        // [impl->dsn~desktop-last-task-selection~7]
         TaskEntry.@Nullable Loaded target = visibleRows.stream()
                 .filter(TaskEntry.Loaded.class::isInstance)
                 .map(TaskEntry.Loaded.class::cast)
@@ -9336,7 +9410,7 @@ public class MainWindow {
         // `selectCreatedTask` has kept this guard for the same reason since
         // `dsn~task-from-pr~6`; the desktop switch is the other caller that
         // needed it.
-        // [impl->dsn~desktop-last-task-selection~6]
+        // [impl->dsn~desktop-last-task-selection~7]
         if (!queueFieldFocused()) {
             if (target != null) {
                 selectTask(target.id());
@@ -9344,7 +9418,7 @@ public class MainWindow {
                 // A desktop without tasks shows no task: the panes would
                 // otherwise keep the previous desktop's terminal, queue and
                 // notes beside an empty list (field report 2026-11-20).
-                // [impl->dsn~desktop-last-task-selection~6]
+                // [impl->dsn~desktop-last-task-selection~7]
                 showNoTask();
             }
         }
@@ -9363,7 +9437,7 @@ public class MainWindow {
     /// A desktop that is not known (non-Windows, unnamed, not yet read) has no
     /// key to store under, and an over-long name would blow the preferences
     /// key limit — both simply record nothing.
-    // [impl->dsn~desktop-last-task-selection~6]
+    // [impl->dsn~desktop-last-task-selection~7]
     private void rememberLastTask(@Nullable String desktop, String taskId) {
         if (desktop != null && desktop.length() <= Preferences.MAX_KEY_LENGTH
                 && taskId.length() <= Preferences.MAX_VALUE_LENGTH) {
@@ -9762,7 +9836,7 @@ public class MainWindow {
     /// selection is a header, a corrupt file, or nothing. Survives the
     /// transient clear a row rebuild causes, so it answers "is this task
     /// already the one in view" even while a collapsed category hides its row.
-    // [impl->dsn~browser-tab-selects-task~8]
+    // [impl->dsn~browser-tab-selects-task~9]
     public @Nullable String selectedTaskId() {
         Task previewed = previewedTask;
         return previewed == null ? null : previewed.id();
@@ -9791,7 +9865,7 @@ public class MainWindow {
     /// no typing either; guarding on focus plus text did the same (field
     /// report 2026-11-20).
     // [impl->dsn~task-from-pr~6]
-    // [impl->dsn~desktop-last-task-selection~6]
+    // [impl->dsn~desktop-last-task-selection~7]
     private static boolean within(@Nullable Node node, Node ancestor) {
         for (Node n = node; n != null; n = n.getParent()) {
             if (n == ancestor) {
@@ -9830,7 +9904,7 @@ public class MainWindow {
 
     /// The Stream Deck's *Switch to* keys as the task list's menus place
     /// targets on them ([com.contextswitcher.extension.ExtensionServer]).
-    // [impl->dsn~stream-deck-slots~2]
+    // [impl->dsn~stream-deck-slots~3]
     public interface StreamDeckKeys {
         boolean connected();
 
@@ -9843,7 +9917,7 @@ public class MainWindow {
 
     private @Nullable StreamDeckKeys streamDeckKeys;
 
-    // [impl->dsn~stream-deck-slots~2]
+    // [impl->dsn~stream-deck-slots~3]
     public void setStreamDeckKeys(StreamDeckKeys keys) {
         streamDeckKeys = keys;
     }
@@ -9852,7 +9926,7 @@ public class MainWindow {
     /// the Stream Deck*; hidden while no Stream Deck is connected. Decided
     /// each time its menu opens: a row's menu is built when the row is drawn,
     /// often before the Stream Deck connects.
-    // [impl->dsn~stream-deck-slots~2]
+    // [impl->dsn~stream-deck-slots~3]
     private @Nullable MenuItem streamDeckItem(String target) {
         StreamDeckKeys keys = streamDeckKeys;
         if (keys == null) {
@@ -9905,6 +9979,12 @@ public class MainWindow {
     public void setOnTargets(Consumer<List<com.contextswitcher.extension.StreamDeckTarget>> handler) {
         onTargets = handler;
         publishTargets();
+        // A dot can change without a rebuild of the list or a new set of
+        // statuses (Oliver, 2026-12-14: a Stream Deck started after the app
+        // kept stale colours); the extension server drops an unchanged list.
+        Timeline refresh = new Timeline(new KeyFrame(Duration.seconds(5), event -> publishTargets()));
+        refresh.setCycleCount(Animation.INDEFINITE);
+        refresh.play();
     }
 
     /// The categories, then every task not done, by category and title, each
@@ -9934,6 +10014,114 @@ public class MainWindow {
                     .filter(task -> task.id().equals(shown.id())).findFirst()
                     .ifPresent(task -> onTaskShown.accept(task.id(), keyLabel(task.title())));
         }
+        publishMode();
+    }
+
+    /// Switches a running chat's model or effort: the task, what to send,
+    /// and the outcome (null: done, else why not) back on the FX thread.
+    // [impl->dsn~stream-deck-dials~4]
+    public interface ModeSwitcher {
+        void switchMode(Task task, ClaudeMode mode, Consumer<@Nullable String> done);
+    }
+
+    private Consumer<com.contextswitcher.extension.StreamDeckMode> onMode = mode -> {
+    };
+    private ModeSwitcher modeSwitcher = (task, mode, done) -> done.accept("Not available.");
+    /// The *Add task* dialog's pickers while it is open: the dials follow
+    /// them then, not the task in view (Oliver, 2026-12-14).
+    private @Nullable ComboBox<String> dialogModelBox;
+    private @Nullable ComboBox<String> dialogEffortBox;
+    /// The model and effort the sessions report (`@cs_model`, `@cs_effort`).
+    private Map<String, ClaudeMode> sessionModeByKey = Map.of();
+    /// What a dial last set per task, for a session that reports nothing.
+    private final Map<String, ClaudeMode> setModeByTask = new HashMap<>();
+
+    // [impl->dsn~stream-deck-dials~4]
+    public void setOnMode(Consumer<com.contextswitcher.extension.StreamDeckMode> handler, ModeSwitcher switcher) {
+        onMode = handler;
+        modeSwitcher = switcher;
+        publishMode();
+    }
+
+    /// The poller's model and effort per window. FX thread.
+    // [impl->dsn~stream-deck-dials~4]
+    public void updateSessionModes(Map<String, ClaudeMode> fresh) {
+        if (!fresh.equals(sessionModeByKey)) {
+            sessionModeByKey = Map.copyOf(fresh);
+            publishMode();
+        }
+    }
+
+    // [impl->dsn~stream-deck-dials~4]
+    private void publishMode() {
+        ComboBox<String> modelBox = dialogModelBox;
+        ComboBox<String> effortBox = dialogEffortBox;
+        if (modelBox != null && effortBox != null) {
+            onMode.accept(new com.contextswitcher.extension.StreamDeckMode("Add task",
+                    QueuePane.modeValue(modelBox), modelBox.getItems().subList(1, modelBox.getItems().size()),
+                    QueuePane.modeValue(effortBox), effortBox.getItems().subList(1, effortBox.getItems().size())));
+            return;
+        }
+        Task shown = previewedTask;
+        if (shown == null) {
+            onMode.accept(com.contextswitcher.extension.StreamDeckMode.NONE);
+            return;
+        }
+        Task fresh = entries.stream().filter(TaskEntry.Loaded.class::isInstance)
+                .map(entry -> ((TaskEntry.Loaded) entry).task())
+                .filter(task -> task.id().equals(shown.id())).findFirst().orElse(shown);
+        ClaudeMode known = modeOf(fresh);
+        Agent agent = fresh.agent(groupDefaults(groupOf(fresh.id())));
+        onMode.accept(new com.contextswitcher.extension.StreamDeckMode(keyLabel(fresh.title()),
+                known.model(), agent.models(), known.effort(), agent.efforts()));
+    }
+
+    /// What the session reports, else what a dial last set, per half.
+    private ClaudeMode modeOf(Task task) {
+        ClaudeMode reported = task.remote() == null || task.tmux() == null || task.tmux().window() == null
+                ? null : sessionModeByKey.get(task.remote() + " " + task.tmux().window());
+        ClaudeMode set = setModeByTask.getOrDefault(task.id(), ClaudeMode.DEFAULT);
+        return new ClaudeMode(
+                reported != null && reported.model() != null ? reported.model() : set.model(),
+                reported != null && reported.effort() != null ? reported.effort() : set.effort());
+    }
+
+    /// A push of the *Model* or *Effort* dial (`model:<alias>`,
+    /// `effort:<level>`): with the *Add task* dialog open it picks there;
+    /// else it switches the chat in view, but only while Claude waits — a
+    /// paste into a running turn or a permission prompt would answer it.
+    // [impl->dsn~stream-deck-dials~4]
+    public void applyStreamDeckMode(String what) {
+        boolean model = what.startsWith(com.contextswitcher.extension.StreamDeckMode.MODEL_PREFIX);
+        String value = what.substring(what.indexOf(':') + 1);
+        ComboBox<String> box = model ? dialogModelBox : dialogEffortBox;
+        if (box != null) {
+            QueuePane.selectMode(box, value);
+            return;
+        }
+        Task task = previewedTask;
+        if (task == null) {
+            return;
+        }
+        String status = runningStatusFor(task);
+        if (!"waiting".equals(status) && !"done".equals(status)) {
+            statusBar.message("Not switched to " + value + ": Claude " + (status == null ? "is not running"
+                    : "is " + status) + " in " + keyLabel(task.title()) + "; turn and push again once it waits.");
+            return;
+        }
+        ClaudeMode mode = model ? new ClaudeMode(value, null) : new ClaudeMode(null, value);
+        statusBar.message("Switching " + keyLabel(task.title()) + " to " + value + " …");
+        modeSwitcher.switchMode(task, mode, error -> {
+            if (error != null) {
+                statusBar.message("Not switched to " + value + ": " + error);
+                return;
+            }
+            ClaudeMode before = setModeByTask.getOrDefault(task.id(), ClaudeMode.DEFAULT);
+            setModeByTask.put(task.id(), model ? new ClaudeMode(value, before.effort())
+                    : new ClaudeMode(before.model(), value));
+            statusBar.message("Switched " + keyLabel(task.title()) + " to " + value + ".");
+            publishMode();
+        });
     }
 
     private boolean queueFieldFocused() {
@@ -10072,12 +10260,86 @@ public class MainWindow {
         // see is no selection, and the browser-tab reporter has no other way
         // to say "this task". `rebuildRows` applies the pending selection
         // itself, so each step only has to reveal.
-        // [impl->dsn~browser-tab-selects-task~8]
+        // [impl->dsn~browser-tab-selects-task~9]
         if (collapsedGroups.remove(groupOf(taskId)) | collapsedWhileFinding.remove(groupOf(taskId))) {
             rebuildRows();
         }
         if (pendingSelectionId != null && !searchQuery.strip().isEmpty()) {
             closeFind();
+        }
+    }
+
+    /// Selects a task named from outside the list — a link or a Stream Deck
+    /// key, the switch-by-window hotkey, a browser tab, the terminal, the
+    /// docked window, the search popup — and, when a list filter hides it,
+    /// lifts the filters, so the task selected (and switched to) is the row
+    /// in view. The list's own callers keep the filters ([#selectTask]).
+    // [impl->dsn~outside-selection-lifts-filters~1]
+    public void revealTask(String taskId) {
+        selectTask(taskId);
+        if (!taskId.equals(pendingSelectionId) || entries.stream().noneMatch(entry -> entry.id().equals(taskId))) {
+            // Shown, or not loaded yet (the pending id selects it on arrival).
+            return;
+        }
+        // The desktop filter follows the task's desktop, as a switch goes
+        // there: the watch reports it only later. [impl->dsn~active-desktop-filter~6]
+        String desktop = activeDesktopOnly ? groupDesktop(groupOf(taskId)) : null;
+        if (desktop != null) {
+            // That desktop's change selects this task, not the desktop's last
+            // one (field report 2026-12-14). [impl->dsn~desktop-last-task-selection~7]
+            expectArrival(taskId, desktop);
+            updateActiveDesktop(desktop);
+        }
+        if (taskId.equals(pendingSelectionId)) {
+            liftListFilters();
+            statusBar.message("List filters cleared to show " + taskId + ".");
+        }
+    }
+
+    /// Switches every list filter off: the find scope, the tags, the legend,
+    /// awaits input, running tasks, the active desktop and the project
+    /// context; switched-off hosts stay off. The rebuild applies a pending
+    /// selection.
+    // [impl->dsn~outside-selection-lifts-filters~1]
+    private void liftListFilters() {
+        if (scopeCategory != null) {
+            scopeCategory = null;
+            scopeChipLabel.setText("");
+            scopeChip.setVisible(false);
+            TextField field = searchField;
+            if (field != null) {
+                field.setPromptText(FIND_PROMPT);
+            }
+        }
+        if (!activeTags.isEmpty()) {
+            activeTags.clear();
+            Menu menu = tagFilterMenu;
+            if (menu != null) {
+                menu.getItems().forEach(item -> {
+                    if (item instanceof CheckMenuItem check) {
+                        check.setSelected(false);
+                    }
+                });
+            }
+            storeFilterTags();
+            updateTagFilterButton();
+        }
+        legendFilter.clear();
+        legendEntries.forEach(entry -> entry.pseudoClassStateChanged(LEGEND_SELECTED, false));
+        projectContextFilter = KoppterSync.Selection.EMPTY;
+        // The check items persist and rebuild through their listeners.
+        uncheck(awaitsInputButton, () -> awaitsInputOnly = false);
+        uncheck(runningTasksCheck, () -> runningTasksOnly = false);
+        uncheck(activeDesktopButton, () -> activeDesktopOnly = false);
+        updateFilterButton();
+        rebuildRows();
+    }
+
+    private static void uncheck(@Nullable CheckMenuItem item, Runnable withoutItem) {
+        if (item != null) {
+            item.setSelected(false);
+        } else {
+            withoutItem.run();
         }
     }
 

@@ -26,10 +26,10 @@ import org.jspecify.annotations.Nullable;
 /// and is never resurrected.
 /// `linkId` is the frontmatter `id:`, a cuid2 the app writes once per task
 /// file and never changes: `contextswitcher://task/<linkId>` links survive
-/// every rename and move of the file, which change [#id()] (`dsn~task-link-id~1`).
+/// every rename and move of the file, which change [#id()] (`dsn~task-link-id~2`).
 /// Null only for a file the repository has not backfilled yet.
 // [impl->dsn~task-file-parsing~4]
-// [impl->dsn~task-link-id~1]
+// [impl->dsn~task-link-id~2]
 // [impl->dsn~complete-control-desktop~1]
 // [impl->dsn~pinned-tasks~2]
 // [impl->dsn~auto-pr-category~3]
@@ -56,7 +56,7 @@ public record Task(
 
     /// Convenience constructor without `linkId` (a task file not yet given its
     /// `id:`).
-    // [impl->dsn~task-link-id~1]
+    // [impl->dsn~task-link-id~2]
     public Task(String id, String title, TaskStatus status, @Nullable String remote,
             @Nullable TmuxConfig tmux, @Nullable TerminalConfig terminal, @Nullable IntellijConfig intellij,
             @Nullable BrowserConfig browser, @Nullable ClaudeConfig claude, @Nullable String note,
@@ -69,7 +69,7 @@ public record Task(
 
     /// The identifier a `contextswitcher://task/…` link names: the stable
     /// [#linkId()] when the file has one, else the path id.
-    // [impl->dsn~task-link-id~1]
+    // [impl->dsn~task-link-id~2]
     public String linkTarget() {
         return linkId != null ? linkId : id;
     }
@@ -374,7 +374,7 @@ public record Task(
     /// extension's `isSameOrSubUrl` applies when focusing a tab.
     /// A fragment on the task's URL only points into the page (a PR review
     /// comment), so the page itself and its sub-pages match it too.
-    // [impl->dsn~browser-tab-selects-task~8]
+    // [impl->dsn~browser-tab-selects-task~9]
     public int tabUrlMatch(String tabUrl) {
         if (browser == null) {
             return 0;

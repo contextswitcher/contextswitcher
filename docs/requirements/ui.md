@@ -156,6 +156,18 @@ Covers:
 
 Needs: dsn
 
+### Outside selection lifts the filters
+`req~outside-selection-lifts-filters~1`
+
+A task selected from outside the list — a link, a Stream Deck key, the switch-by-window hotkey, a browser tab — is shown even when a list filter hides it: the filters are switched off, so the task switch that follows really lands on that task (Oliver, 2026-12-14: "wenn von außen task selection kommt und der task weg-gefiltert ist, sollte der Filter geleert werden, sodass ein task switch wirklich passieren kann").
+
+Tags: windows, linux
+
+Covers:
+- feat~task-context-switching~1
+
+Needs: dsn
+
 ### Sort the task list
 `req~task-sort-modes~2`
 
@@ -264,6 +276,18 @@ Needs: dsn
 An Elgato Stream Deck shows the task in view and brings the application to the front, ready to type into the queue or the notes, and switches to a task or category with one key each.
 
 Tags: windows, linux_no
+
+Covers:
+- feat~task-context-switching~1
+
+Needs: dsn
+
+### The task's terminal in IntelliJ
+`req~intellij-task-terminal~1`
+
+A tool window in IntelliJ IDEA shows the terminal of the task in view and follows when another task comes into view, so the task's Claude session can be watched and typed into beside the code (Oliver, 2026-12-14: "Similar to Claude/AIR tab, but the current task of context switcher is shown").
+
+Tags: windows, linux
 
 Covers:
 - feat~task-context-switching~1
@@ -1100,7 +1124,7 @@ A local category — no `remote`, a directory from its `workspacesRoot` (else `w
 A transcript can exceed 100 MB, so it is read in two slices: the title is the last `custom-title` (a `/rename`) in the file's last 512 KiB, else its last `ai-title`, else the first line of the first typed prompt in the first 256 KiB (tool results and `<command-…>` wrappers skipped), cut to 80 characters.
 
 `MainWindow.importLocalSessions` reads them off the FX thread and writes, back on it, one task per session no task claims — a session is claimed by the `claude.sessionId` of any loaded task, in any category, or of a task this window wrote and the watcher has not loaded yet.
-The task is `<category>/<slugged title>.md` (`-2`, … when taken), `status: suspended` with the session's last activity (its transcript's modification time) as the `suspended:` stamp and as the file's modification time — the row's date and the *last update* sort then tell the sessions apart, instead of all reading the import's minute — — no process runs it; on Windows the terminal pane offers to resume it (`dsn~terminal-owned-session~6`) — and a `claude:` section with the directory as `cwd` and the session's id as `sessionId`, so the resume continues exactly that conversation.
+The task is `<category>/<slugged title>.md` (`-2`, … when taken), `status: suspended` with the session's last activity (its transcript's modification time) as the `suspended:` stamp and as the file's modification time — the row's date and the *last update* sort then tell the sessions apart, instead of all reading the import's minute — — no process runs it; on Windows the terminal pane offers to resume it (`dsn~terminal-owned-session~7`) — and a `claude:` section with the directory as `cwd` and the session's id as `sessionId`, so the resume continues exactly that conversation.
 
 It runs at three points:
 - `createConfiguredCategory`, for a category created without a remote (`dsn~category-from-folder~3`, `dsn~category-from-url~5`), reporting the count on the status bar when there was any;
@@ -1266,10 +1290,10 @@ Covers:
 Needs: impl, utest
 
 ### Deep-link URL handling
-`dsn~deep-link-url~1`
+`dsn~deep-link-url~2`
 
 `DeepLink.parse` maps `contextswitcher://<task|switch>/<task id>` onto kind and (percent-decoded) id — the kind parses as the URI host, the id as the path, so grouped ids (`jabref/fix-npe`) need no encoding.
-`Main.handleDeepLink` (FX thread) selects the task, de-iconifies and raises the stage, and for `switch` runs the regular switch orchestration; a malformed link or an unknown task id reports in the status bar — the click happened in another application, so silence would read as a dead link.
+`Main.handleDeepLink` (FX thread) selects the task, de-iconifies and raises the stage, and for `switch` runs the regular switch orchestration — for a suspended task the resume instead (`MainWindow.resumeTask`, as the row's *Resume*: status back to active, then the switch that brings its window and Claude back; Oliver, 2026-12-14: a Stream Deck press on a suspended task did not start it); a malformed link or an unknown task id reports in the status bar — the click happened in another application, so silence would read as a dead link.
 Registration is per-OS and not code: `scripts/register-url-handler.cmd` (HKCU registry, no admin) and `scripts/register-url-handler.sh` (`.desktop` file + `xdg-mime`), shipped in the packageApp zip next to the app image so their default launcher path holds (MADR 0016).
 
 Tags: windows, linux
@@ -1297,7 +1321,7 @@ Needs: impl, utest
 `dsn~task-link-copy~1`
 
 `DeepLink.taskUrl` builds `contextswitcher://task/<id>`, percent-encoding each `/`-separated segment of the id, which `DeepLink.parse` decodes back to the same id.
-The task context menu's "Copy link" puts that URL on the system clipboard; following it is handled like any `task` link (`dsn~deep-link-url~1`).
+The task context menu's "Copy link" puts that URL on the system clipboard; following it is handled like any `task` link (`dsn~deep-link-url~2`).
 
 Tags: windows, linux
 
@@ -1307,13 +1331,14 @@ Covers:
 Needs: impl, utest
 
 ### Task links name a stable id
-`dsn~task-link-id~1`
+`dsn~task-link-id~2`
 
 The file name of a task is its path id, and it changes: a title Claude publishes renames the file (`dsn~claude-title-sync~3`), a drag'n'drop moves it.
 A link naming the path id broke at each such rename (field report 2026-12-11), so every task file carries a frontmatter `id:`, a [cuid2](https://github.com/paralleldrive/cuid2) written once and never changed (`TaskLinkIds`, parsed into `Task.linkId`).
 *Copy link* and the OneNote backlinks (`dsn~onenote-backlinks~1`) hand out `contextswitcher://task/<id>` with it (`Task.linkTarget`); `Main.handleDeepLink` looks a `task`/`switch` link up by `id:` first and by path id second, so links copied before keep working as long as the file is not renamed.
 The desktop app writes the id in two places: every task-file save through `TaskFileAccess.save` adds one when the text lacks it — the id the file on disk already has, else a fresh one, so an editor buffer read before the id was written does not drop it — and `TaskRepository` backfills a file loaded without one (created by hand, by an importer, on the phone, or before ids existed), inserting the line right after the opening fence.
 The phone writes the id into every task it creates (`TaskRepoSync.createTaskFile`); its repository does not backfill, so reading the clone never turns into a commit of its own. Android's crypto providers lack SHA3, so there the cuid2 hash falls back to SHA-512.
+The backfill keeps the file's modification time: the id is bookkeeping, not an edit, and *Last update* (`dsn~task-sort-modes~2`) and the recent-suspended filter (`dsn~running-tasks-filter~2`) read that time — `~1` reset it, so after the upgrade every old task sorted as just updated and every suspended one counted as recent for two weeks.
 The id stays local to the task file; group sync (`dsn~task-sync-groups~1`) does not share it.
 
 Tags: windows, linux
@@ -1408,7 +1433,7 @@ The dot carries a style class per state (`running-dot-working`, `running-dot-nee
 `~7`→`~8` (demo 2026-11-28): the colours were claude-semaphore's orange/red with a finished turn red, which read as an error; green now means done, and the status bar's left end carries a legend of the colours.
 `~8`→`~9` (2026-11-29): with `attention` red, most rows were red ("rot nur bei echten Problemen"); it is cyan now.
 `~9`→`~10` (2026-11-29): the idle notification no longer sets `attention`; the blocked states are dark red ("Dunkelrot für usage limit, /login missing").
-A task whose Claude is **known not to run** shows the dark red too, with the tooltip "Claude is not running — it exited or never started" (`TaskListCell.NOT_RUNNING`, decided by `MainWindow.dotStatusFor`): its tmux window sits at a bare shell (`#{pane_current_command}` from the same poll, the evidence the `Claude` button of `dsn~start-claude-button~2` goes by), or its app-owned session (`dsn~terminal-owned-session~6`) was started in this run and has exited since (`TerminalPane.hasOwnedExited`).
+A task whose Claude is **known not to run** shows the dark red too, with the tooltip "Claude is not running — it exited or never started" (`TaskListCell.NOT_RUNNING`, decided by `MainWindow.dotStatusFor`): its tmux window sits at a bare shell (`#{pane_current_command}` from the same poll, the evidence the `Claude` button of `dsn~start-claude-button~2` goes by), or its app-owned session (`dsn~terminal-owned-session~7`) was started in this run and has exited since (`TerminalPane.hasOwnedExited`).
 It overrides whatever `@cs_status` the gone session left behind, and only an active task that is not being created qualifies — a fresh window runs a shell until Claude is up.
 An owned session not started since the app came up shows no dot: the app ends its owned processes when it closes, so after a restart every local task would otherwise be red at once.
 While an owned session runs, its dot follows the status file its hooks write (`OwnedStatus`): `Main` hands the status map with those entries merged in to `MainWindow.updateRunningStatuses`, and `runningStatusFor` looks an owned task up by `OwnedStatus.key` — so local tasks on Windows get the same dots, counts and awaits-input filter as tmux ones.
@@ -1903,7 +1928,7 @@ Needs: impl, utest
 `dsn~task-create-category-pick~1`
 
 With a few dozen categories the Add-task dialog's flat, alphabetical category combo (`dsn~task-create-ui~15`) makes the one wanted a scroll away, although it is almost always one of the active virtual desktop's (Oliver, 2026-10-22).
-The combo therefore lists its entries like the `Ctrl+J` popup does (`CategoryJump.rows`, `dsn~category-jump~3`): `(no category)` first, then the active desktop's categories under a `This desktop (<name>)` heading, then the rest under `Other desktops` — each group alphabetical; with the active desktop unknown (non-Windows, no desktop watch running) the list is flat.
+The combo therefore lists its entries like the `Ctrl+J` popup does (`CategoryJump.rows`, `dsn~category-jump~4`): `(no category)` first, then the active desktop's categories under a `This desktop (<name>)` heading, then the rest under `Other desktops` — each group alphabetical; with the active desktop unknown (non-Windows, no desktop watch running) the list is flat.
 A heading is a disabled, caption-styled cell; the arrow keys step over it in the direction they were going instead of landing on it.
 A host picker right of the combo (`add-task-host`) narrows the list: `(all hosts)` (the default), `local` for the local categories (a CS config with a directory and no `remote:`, `dsn~task-create-local~5`) and one entry per remote some category resolves to (`CategoryJump.hosts`/`onHost`; a category's host is what `Add remote Claude` would use — its own `remote:`, else the settings fallback).
 A pick that the filter removes falls back to the category the dialog was opened for, which is always listed.
@@ -2083,7 +2108,7 @@ A group carrying a `remote:` suggests no folder (its directories live on the rem
 
 The task file is the **plain** one (`MainWindow.createTitleTask`, `dsn~task-create-ui~15`): the description as title, `directory:` the Claude directory, selected and opened in the editor lane.
 Off Windows the tmux window the session runs in is then written back into it (`Main.writeLocalWindowBack`: `tmux:` with session `0` and the window id, plus `claude.cwd`) — without a `remote:`, which is exactly what marks the session as local and lets the pane mirror it (`dsn~terminal-local-mirror~2`).
-On Windows the same call writes `claude.cwd` alone: there is no tmux window, and the cwd is what finds the transcript again for a later resume (`dsn~terminal-owned-session~6`).
+On Windows the same call writes `claude.cwd` alone: there is no tmux window, and the cwd is what finds the transcript again for a later resume (`dsn~terminal-owned-session~7`).
 Nothing else is: a local session is not polled, so there is no `@cs_title` to sync and none of the live flow's id bookkeeping.
 The description-as-title is shortened by the app itself instead (`dsn~task-create-local-title~4`).
 
@@ -2092,7 +2117,7 @@ A failure names its **reason** in the status bar (the launcher returns the attem
 The argv actually launched is logged at info for the same reason.
 The directory is `Files.createDirectories`d first — a category's workspaces root may not exist yet, and both launchers refuse a missing directory — and the typed description travels as Claude's initial prompt, the model picked in the dialog as `--model <alias>`; the effort has no CLI flag and is not passed (unlike the remote flow, which sends both as slash commands, `dsn~claude-mode-select~3`).
 
-On Windows the session is hosted by the **app itself**, in the terminal pane's ConPTY (`dsn~terminal-owned-session~6`): `cmd /k claude [--model <alias>] [description]` with `claude.cwd` as its working directory, so it can be typed into.
+On Windows the session is hosted by the **app itself**, in the terminal pane's ConPTY (`dsn~terminal-owned-session~7`): `cmd /k claude [--model <alias>] [description]` with `claude.cwd` as its working directory, so it can be typed into.
 
 Elsewhere `wt` does not exist, so the session is created in the **local tmux server** instead — the same place a remote task's Claude lives, and no terminal emulator is opened: `tmux new-window -P -F '#{window_id}' -t 0: -c <dir> -n <last path segment> claude [--model <alias>] [description]`, falling back to `tmux new-session -d -P -F '#{window_id}' -s 0 …` when there is no session `0` yet.
 The prompt is a plain argv element there (no shell re-parses it), so it keeps its quotes, semicolons and newlines.
@@ -2238,7 +2263,7 @@ Needs: impl, utest
 `dsn~local-shell~1`
 
 With `(none)` picked on Windows, *Add task* shows a second picker with the Windows Terminal profiles of the machine (Store, Preview and unpackaged `settings.json`; hidden ones and generated ones without a command line except WSL and PowerShell 7 left out; `%VAR%` expanded), the most picked in ContextSwitcher first, else Windows PowerShell and Command Prompt.
-*Add local shell* runs the picked profile's command line in the app's terminal pane, rooted at the Claude folder, like a local Claude session (`dsn~terminal-owned-session~6`), and records `claude.agent: shell`.
+*Add local shell* runs the picked profile's command line in the app's terminal pane, rooted at the Claude folder, like a local Claude session (`dsn~terminal-owned-session~7`), and records `claude.agent: shell`.
 The profile per task and the pick counts are kept on this machine in `~/.contextswitcher/shell-profiles.properties`; a task whose shell is not running offers *open*, which starts its profile again (or the most picked one, if it is gone).
 
 Tags: windows
@@ -2714,7 +2739,7 @@ Needs: impl, utest
 On the fresh-machine path — the same empty or missing task directory the setup wizard keys on (`dsn~setup-wizard~13`, `dsn~task-git-clone-setup~2`) — `RequiredTools.missing` scans `PATH` for `tmux`, `ssh` and `git`, and a warning alert names those that are not there.
 `tmux` runs local and remote Claude sessions, `ssh` reaches every remote, `git` syncs the task files; a missing one would otherwise only surface at the first click that needs it, as a failure with no obvious cause.
 Once, not on every start: the tools are installed once, and a per-launch check would be a permanent nag for a one-time problem.
-Windows is skipped — `ssh` ships with it and local sessions there are hosted by the app itself (`dsn~terminal-owned-session~6`), so `tmux` is not part of that install.
+Windows is skipped — `ssh` ships with it and local sessions there are hosted by the app itself (`dsn~terminal-owned-session~7`), so `tmux` is not part of that install.
 The scan tests each directory for an executable file of that name, so it costs no child processes; a blank entry — POSIX's "current directory" — is not searched.
 Searched are the `PATH` entries **and** a list of well-known directories (`/usr/bin`, `/bin`, `/usr/local/bin`, `/opt/homebrew/bin`, `/run/current-system/sw/bin`, `~/.nix-profile/bin`, `~/.local/bin`): a GUI-launched app inherits the desktop session's environment rather than the login shell's, so an installed tool can be off the app's own `PATH` — reporting it as missing right after the user installed it is worse than not checking at all.
 `RequiredTools.resolve` returns the absolute path it found (else the bare name), and the local Claude launcher uses it for `tmux` for the same reason: the session must start even when the app's `PATH` is thin.
@@ -2836,7 +2861,7 @@ The stage title is `<category> | <n> waiting | <n> working | ContextSwitcher` fo
 The counts are over that category's tasks: `waiting` is the same "needs the user" set the awaits-input filter uses (`dsn~awaits-input-filter~1`), `working` the orange running dot.
 The app name goes last because a taskbar button or window switcher truncates the end: the category and its counts are what distinguish two ContextSwitcher windows, the app name is not.
 Selecting a category header, a task, or a corrupt row switches the title's category; a label header leaves it alone (it sits inside the category already shown).
-A virtual-desktop switch under the active-desktop filter (`dsn~active-desktop-filter~6`) switches it too, to the category of the task that desktop re-selects (`dsn~desktop-last-task-selection~6`) — even while that selection waits for the queue box to lose the keyboard.
+A virtual-desktop switch under the active-desktop filter (`dsn~active-desktop-filter~6`) switches it too, to the category of the task that desktop re-selects (`dsn~desktop-last-task-selection~7`) — even while that selection waits for the queue box to lose the keyboard.
 A desktop with no task to select names itself: its desktop name stands in for the category, so the title never keeps the previous desktop's category.
 The counts follow the status poller (`dsn~task-running-indicator~11`) and every row rebuild, so the title stays as current as the dots.
 
@@ -2873,7 +2898,7 @@ Clicking into an editor or queue input therefore leaves the list exactly where i
 A row that does have to be revealed is scrolled so it lands about a third of a viewport down (`scrollToTop(index - visibleRows / 3)`) — clear of the pinned header, and with rows above and below it, so the user can scroll in both directions from where they landed instead of being parked against an edge.
 Near the list's end that position can lie beyond the end, which is cut to the end: left to the flow's next layout, the correction by estimated row heights stopped a row short of the last one.
 Before the first layout there is no flow (or no cells) to measure, and the plain `ListView.scrollTo` is used.
-Right after a rebuild (a desktop switch replaces every row, `dsn~desktop-last-task-selection~6`) the flow still holds the previous rows' cells, whose indices say nothing about the new rows: the list is laid out first, and a flow still out of step with the items falls back to `ListView.scrollTo` too.
+Right after a rebuild (a desktop switch replaces every row, `dsn~desktop-last-task-selection~7`) the flow still holds the previous rows' cells, whose indices say nothing about the new rows: the list is laid out first, and a flow still out of step with the items falls back to `ListView.scrollTo` too.
 
 Tags: windows, linux
 
@@ -2962,7 +2987,7 @@ Needs: impl
 `dsn~task-list-toolbar~3`
 
 `MainWindow.toolBar` builds a `ToolBar` placed at the top of the left `VBox`, above the find bar and the list (it was previously the whole window's top bar) — so every list-wide action sits over the list it acts on.
-The controls, left to right: the back/forward history `Button`s (`ARROW_LEFT`/`ARROW_RIGHT`, `dsn~task-history-navigation~3`); the `Add task…` `Button` (`PLUS`, `dsn~task-create-ui~15`) and the `Add category…` `Button` (`FOLDER_PLUS`, the setup wizard, `dsn~category-create-ui~3`), two buttons rather than one menu so adding a task takes a single click; the filter `MenuButton` (`FILTER_VARIANT`) holding the three narrowing filters as `CheckMenuItem`s (`dsn~awaits-input-filter~1`, `dsn~active-desktop-filter~6`, `dsn~running-tasks-filter~2`) plus, after a separator, the tag filter as a `Tags` submenu (`Menu`, `dsn~task-tag-filter~2`) and the `Hosts` submenu that switches hosts on and off (`dsn~host-on-off~2`); the sort `MenuButton` (`SORT_VARIANT`, `dsn~task-sort-modes~2`); the group `MenuButton` (`FORMAT_LIST_GROUP`, one `CheckMenuItem` per grouping, `dsn~task-label-grouping~3`, `dsn~pr-status-grouping~1`, `dsn~activity-grouping~1`, `dsn~nested-grouping~2`); the energy-saver `ToggleButton` (`LEAF`, `dsn~energy-saver~1`); the restart-to-update `Button` (`UPDATE`, always shown, blue once an update exists, with a badge counting the pending changes, its tooltip listing the pending news of `dsn~whats-new-upstream~8`, `dsn~restart-to-update~13`); a "more" `MenuButton` (`DOTS_VERTICAL`) whose items — each a `CustomMenuItem` label carrying a tooltip that explains the action, since a plain `MenuItem` takes none — are open-tasks-directory, sync-tmux-windows (`dsn~tmux-sync~8`), restart-running-tasks (`dsn~tmux-restart-running~1`), and refresh-now (`dsn~energy-saver~1`); and the settings gear (`COG`, `settingsButton`, `dsn~settings-editor~5`) at the right end.
+The controls, left to right: the back/forward history `Button`s (`ARROW_LEFT`/`ARROW_RIGHT`, `dsn~task-history-navigation~3`); the `Add task…` `Button` (`PLUS`, `dsn~task-create-ui~15`) and the `Add category…` `Button` (`FOLDER_PLUS`, the setup wizard, `dsn~category-create-ui~3`), two buttons rather than one menu so adding a task takes a single click; the filter `MenuButton` (`FILTER_VARIANT`) holding the three narrowing filters as `CheckMenuItem`s (`dsn~awaits-input-filter~1`, `dsn~active-desktop-filter~6`, `dsn~running-tasks-filter~2`) plus, after a separator, the tag filter as a `Tags` submenu (`Menu`, `dsn~task-tag-filter~2`) and the `Hosts` submenu that switches hosts on and off (`dsn~host-on-off~2`); the sort `MenuButton` (`SORT_VARIANT`, `dsn~task-sort-modes~2`); the group `MenuButton` (`FORMAT_LIST_GROUP`, one `CheckMenuItem` per grouping, `dsn~task-label-grouping~3`, `dsn~pr-status-grouping~1`, `dsn~activity-grouping~1`, `dsn~nested-grouping~2`); the energy-saver `ToggleButton` (`LEAF`, `dsn~energy-saver~1`); the restart-to-update `Button` (`UPDATE`, always shown, blue once an update exists, with a badge counting the pending changes, its tooltip listing the pending news of `dsn~whats-new-upstream~9`, `dsn~restart-to-update~13`); a "more" `MenuButton` (`DOTS_VERTICAL`) whose items — each a `CustomMenuItem` label carrying a tooltip that explains the action, since a plain `MenuItem` takes none — are open-tasks-directory, sync-tmux-windows (`dsn~tmux-sync~8`), restart-running-tasks (`dsn~tmux-restart-running~1`), and refresh-now (`dsn~energy-saver~1`); and the settings gear (`COG`, `settingsButton`, `dsn~settings-editor~5`) at the right end.
 The four occasional actions used to be icon buttons of their own; with a fifteenth control on the way the bar outgrew the narrow list pane, so they share one menu (a ribbon library was considered and dropped: unmaintained since 2018, and a tabbed band costs more list height than it saves width).
 Every control is icon-only via the shared `iconButton`/`iconMenuButton`/`iconToggle` helpers (`SvgNode`, MADR 0010 — `Styles.SMALL`/`BUTTON_ICON`/`FLAT`, muted fill, a tooltip naming it), so the whole bar stays narrow over a list that can be squeezed to `minWidth`.
 The filter button's text badges the count of active narrowing dimensions — each of the three toggles plus a non-empty tag selection — blank when none, since an icon alone cannot show that a filter is on.
@@ -3117,14 +3142,15 @@ Covers:
 Needs: impl, utest
 
 ### Jump to category
-`dsn~category-jump~3`
+`dsn~category-jump~4`
 
 `Ctrl+J` (a capture-phase scene filter like `Ctrl+T`'s, `dsn~task-create-ui~15`) or the list toolbar's airplane button opens a popup over the task list: a field, the category names containing its text, case-insensitive, and *Jump* / *Cancel*.
 The last five categories jumped to (newest first, kept across restarts in Java Preferences, gone ones left out) come first under "Recent", like Android's `dsn~android-recent-categories~2`; they stay at their usual place below as well.
 Then the categories on the active virtual desktop (`desktop:`, or the fallback desktop, `dsn~fallback-desktop~2`) under "This desktop (<name>)", the rest under "Other desktops"; while the active desktop is unknown (non-Windows, unnamed) those names come without headings ("All categories" below "Recent").
 The popup reads the active desktop afresh in the background and regroups when the read arrives, since the window only keeps it current while a desktop watch runs.
-Up/Down move over the names (headings are skipped); a click only picks a name. Enter, *Jump* or a double click jumps: the category's virtual desktop is focused (as the header's desktop button does, `dsn~category-desktop-focus~4`), the active desktop is read again, and only then the category's header row is selected, expanding it (`MainWindow.selectCategory`) and lifting a find scope to another category (`dsn~category-search~4`) — reading first keeps the desktop's last-task selection (`dsn~desktop-last-task-selection~6`) from taking the selection away afterwards.
+Up/Down move over the names (headings are skipped); a click only picks a name. Enter, *Jump* or a double click jumps: the category's virtual desktop is focused (as the header's desktop button does, `dsn~category-desktop-focus~4`), the active desktop is read again, and only then the category's top task is selected — its first task row below the header, or the header when it shows none — expanding the category (`MainWindow.selectCategory`) and lifting a find scope to another category (`dsn~category-search~4`) — reading first keeps the desktop's last-task selection (`dsn~desktop-last-task-selection~7`) from taking the selection away afterwards.
 Then the category itself is switched to, as the header's switch button does (`dsn~category-switch~1`): the category's own switch actions run.
+`~3` selected the header itself (Oliver, 2026-12-14: "Also select the top task for the Ctrl+J jump").
 `~2` stopped at the selection (Oliver, 2026-11-22: "und dann wechselt man in die kategorie").
 Escape, *Cancel* or a click outside closes it.
 `~1` had neither the button, the recent list nor the desktop switch (Oliver, 2026-11-20: "jump-to-category … evtl. ein Flieger … die top 5 oben … Jump und nicht Cancel … sprint man dann zu dem Desktop").
@@ -3140,7 +3166,7 @@ Needs: impl, utest
 ### Go to category from the header name
 `dsn~category-go-to~3`
 
-Pressing a category header's **name** (`TaskListCell` label `group-name-label`, hand cursor, tooltip "Go to category… (recent first)") opens the `Ctrl+J` popup (`dsn~category-jump~3`) in a light form, like Android's *Go to category* (`dsn~android-recent-categories~2`): prompt "Go to category…", the same rows with the recent five on top, a single click or Enter (or *Go*) goes.
+Pressing a category header's **name** (`TaskListCell` label `group-name-label`, hand cursor, tooltip "Go to category… (recent first)") opens the `Ctrl+J` popup (`dsn~category-jump~4`) in a light form, like Android's *Go to category* (`dsn~android-recent-categories~2`): prompt "Go to category…", the same rows with the recent five on top, a single click or Enter (or *Go*) goes.
 Going selects the category's top task — its first task row below the header, or the header when it shows none — expanding the category and lifting a find scope to another category, and records the pick as recent — no switch actions, so a quick look or a message to another task does not leave the current context (Oliver, 2026-12-01: the airplane's jump is "too strong … dauert zu lange … nur kurz was an einen anderen Task senden").
 `~2` selected the header itself (Oliver, 2026-12-13: "the top task of the category should be selected, not the category itself").
 A category on another virtual desktop (one under "Other desktops") focuses that desktop first, as the full jump does; one on the active desktop, or with none, stays put. `~1` never switched the desktop (Oliver, 2026-12-01: "If I click on a category of another desktop, desktop needs to be switched, too").
@@ -3157,7 +3183,7 @@ Needs: impl, utest
 ### Search popup
 `dsn~quick-search~1`
 
-`Ctrl+E` (a capture-phase scene filter like `Ctrl+J`'s, `dsn~category-jump~3`; the terminal loses `^E`, and with `readlineKeys` on a text input keeps it as end-of-line) opens a popup at the top of the window, like OneNote's `Ctrl+E`: a field searched as you type and, under the headings "Categories (n)", "Tasks (n)" and "Messages (n)", the category names containing the text, the tasks matching it on their own fields (`TaskSearch`, as the find bar does) with their category on the right, and per task whose queued or sent chat messages contain it the first such line (cut around the match) with the task's title on the right; empty sections are left out.
+`Ctrl+E` (a capture-phase scene filter like `Ctrl+J`'s, `dsn~category-jump~4`; the terminal loses `^E`, and with `readlineKeys` on a text input keeps it as end-of-line) opens a popup at the top of the window, like OneNote's `Ctrl+E`: a field searched as you type and, under the headings "Categories (n)", "Tasks (n)" and "Messages (n)", the category names containing the text, the tasks matching it on their own fields (`TaskSearch`, as the find bar does) with their category on the right, and per task whose queued or sent chat messages contain it the first such line (cut around the match) with the task's title on the right; empty sections are left out.
 The rows are computed on the find bar's search worker, the messages being read from disk; a newer keystroke drops an older result.
 Up/Down move over the rows (headings are skipped), Enter or a click goes: a category as the header name's *Go to* does (`dsn~category-go-to~3`), a task or a message selects its task and gives the list the keyboard. Escape or a click outside closes it.
 The find bar (`dsn~task-find~9`) stays as it is, so both can be tried (Oliver, 2026-12-10: "the search at the right side could stay as is as current alternative. to try out which UX is better").
@@ -3208,10 +3234,10 @@ The task-list selection listener calls `recordHistory(id)` for every loaded task
 `navigateHistory(±1)` first drops every entry whose task no longer exists in `entries` (deleted or renamed since the visit), adjusting the cursor for each removal below it, then moves the cursor one step and hands the id to `selectTask` — which already reveals a row a collapsed group or a find query hides.
 Back is therefore never a no-op that looks like a dead button; `updateHistoryButtons` disables each arrow at its end of the trail.
 The trail spans desktops, but the list under "Show active desktop only" (`dsn~active-desktop-filter~6`) does not: a step onto a task whose category lives on another desktop goes to that desktop first, the way a search hit off the desktop does (`dsn~search-hits-off-desktop~2`) — `onFocusDesktop`, then `updateActiveDesktop` at once so the row exists.
-Before the switch the task is stored as that desktop's last task (`dsn~desktop-last-task-selection~6`) and handed to `selectTask`, whose pending id the rebuild applies directly: no other task is selected in between, so nothing is recorded and the forward branch survives.
+Before the switch the task is stored as that desktop's last task (`dsn~desktop-last-task-selection~7`) and handed to `selectTask`, whose pending id the rebuild applies directly: no other task is selected in between, so nothing is recorded and the forward branch survives.
 Without this the task stayed pending, the click changed nothing on screen while the cursor walked on, and the arrows looked dead (field report 2026-12-10).
 A visit replaced within `TRANSIENT_VISIT_NANOS` (1 s) of being appended is no visit: the next task takes its entry instead of being appended after it.
-A desktop switch re-selects that desktop's last task (`dsn~desktop-last-task-selection~6`) and the browser window it activates reports its tab a moment later (`dsn~browser-tab-selects-task~8`); Back then landed on the task that had only flashed, not on the one worked on before (field report 2026-09-13).
+A desktop switch re-selects that desktop's last task (`dsn~desktop-last-task-selection~7`) and the browser window it activates reports its tab a moment later (`dsn~browser-tab-selects-task~9`); Back then landed on the task that had only flashed, not on the one worked on before (field report 2026-09-13).
 Only an append stamps the time and `navigateHistory` clears it, so the replaced entry is always the newest one and a step taken with the arrows is never overwritten.
 
 The two icon buttons (`ARROW_LEFT`, `ARROW_RIGHT`) sit at the **left** end of the list toolbar (`dsn~task-list-toolbar~3`), before the add buttons, where a browser puts them.
@@ -3348,10 +3374,13 @@ Covers:
 Needs: impl, utest
 
 ### Last selected task per desktop
-`dsn~desktop-last-task-selection~6`
+`dsn~desktop-last-task-selection~7`
 
 `MainWindow` maps desktop name → last selected task id in a preferences child node (`lastTaskByDesktop`, so the memory outlives a restart): the task list's selection listener records every selected `TaskEntry.Loaded` under the currently active desktop (nothing is recorded while the active desktop is unknown — non-Windows, unnamed, or not yet read).
 `updateActiveDesktop` — only while the filter is on — reads the remembered id *before* its rebuild, whose own selection changes would otherwise be recorded under the desktop just switched to and overwrite it, and re-selects the task afterwards via `selectTask`, which also scrolls the row into view; the selection change then drives the terminal, editor, and queue panes as any click would.
+A switch to a task on another desktop sets a state, the *arrival* (`MainWindow.expectArrival`: that task, that desktop): the change to that desktop re-selects that task instead of the remembered one and uses the arrival up; any other desktop change, or the user selecting another task, drops it.
+Both a Stream Deck press, which goes to the task's desktop first (`dsn~stream-deck-switch-key~4`), and `revealTask`, which moves the desktop filter to the task's desktop ahead of the watcher, set it (field report 2026-12-14: a press on *open-java-format PR + ADR* ended with *Reference checker* selected, the desktop's last task; Oliver: a state, not a time window).
+Desktop names compare ignoring case, as Windows does: a category's `desktop: jabref` and the watcher's "JabRef" are one desktop, and the watcher reporting it after `revealTask` is no switch (the same report then ended on *Move stable*).
 Only an id the narrowed rows actually show is handed to `selectTask` — a deleted or otherwise filtered-out id would sit in `pendingSelectionId` forever and block the selection preservation of every later rebuild — and a desktop with no usable remembered id falls back to the first task of the narrowed list.
 A desktop whose narrowed list holds no task at all empties the task panes instead (`MainWindow.showNoTask`): no previewed task, the terminal's "Select a task" placeholder, an empty queue, and no file in the editor lane (unsaved edits of the file being left are saved first) — the panes never keep the previous desktop's task beside an empty list (field report 2026-11-20).
 
@@ -3363,6 +3392,8 @@ The desktop hotkey itself (`Win+Ctrl+→`) types no character, so it never stamp
 A selection change swaps the queue pane to the new task, and `QueuePane.showTask` **commits the half-typed message as the previous task's draft** before clearing the box — so a desktop switch arriving mid-sentence reads as "I typed something in the queue field, focus was stolen to the task list - and my typed letters lost" (field report 2026-09-12; the letters were not lost, they were filed under the task the user had left).
 The list still follows the desktop — only the selection waits, and the next switch or a click applies it.
 A desktop switch is an *ambient* event, unlike the click or keypress that every other selection comes from, so it is the one that must yield to someone typing.
+A press on a target already in view goes to its category's desktop too, then raises the app, since the user may have moved to another desktop since (Oliver, 2026-12-14: a category key pressed again changed no desktop); on that desktop already, it only raises.
+
 Tags: windows
 
 Covers:
@@ -3403,6 +3434,24 @@ Tags: windows, linux
 
 Covers:
 - req~filter-persistence~1
+
+Needs: impl, utest
+
+### Outside selection lifts the filters
+`dsn~outside-selection-lifts-filters~1`
+
+`MainWindow.revealTask` is the selection of a task named from outside the list: the deep link (`contextswitcher://task|switch/…`, and with it the Stream Deck's switch keys and note links), the switch-by-window hotkey (`dsn~switch-by-window-title~1`), the browser tab report (`dsn~browser-tab-selects-task~9`), the terminal's "which task is this window", the docked window's task menu and a task row of the `Ctrl+E` search popup.
+It runs `selectTask`, which already expands a collapsed category and closes a find query; when the task is loaded but still has no row, a list filter hides it.
+Then, with the active-desktop filter on and the task's category naming a `desktop:`, the list first follows that desktop (`updateActiveDesktop`, as `goToHitOffDesktop` does), since the switch goes there while the desktop watch reports it only later.
+If the task is still hidden, every list filter is switched off — the find scope, the tags, the legend, *Awaits input only*, *Show running tasks only*, *Show active desktop only* and the koppter project and context — the filter menu's items unticked through their own listeners, so the change is stored as a click would store it, and the status bar says "List filters cleared to show <task>.".
+Switched-off hosts (`dsn~host-on-off~2`) stay off: they are a setting, not a view.
+A task not loaded yet stays pending as before and lifts nothing.
+The list's own callers (history, desktop switch, moves, creations) keep `selectTask` and their filters: the desktop switch selects a task before the active desktop catches up, and lifting the desktop filter there would undo the view it is setting up.
+
+Tags: windows, linux
+
+Covers:
+- req~outside-selection-lifts-filters~1
 
 Needs: impl, utest
 
@@ -3874,7 +3923,7 @@ Needs: impl, utest
 ### A filter never costs a task its selection
 `dsn~selection-survives-a-filter~2`
 
-Every row rebuild replaces the list's items, which clears the `ListView` selection, so `MainWindow.rebuildRows` turns the task on screen into the pending selection first and re-applies it afterwards (`dsn~browser-tab-selects-task~8`).
+Every row rebuild replaces the list's items, which clears the `ListView` selection, so `MainWindow.rebuildRows` turns the task on screen into the pending selection first and re-applies it afterwards (`dsn~browser-tab-selects-task~9`).
 That preservation skipped a task the rebuilt rows do not contain, and the reason given was a **search**: a query that hides the selected task must not leave its id pending, or clearing the query would jump back to the pre-search task instead of the one the user just found.
 The guard, however, read `narrowed` — search *and* the tag, awaits-input, running and active-desktop filters.
 So a filter that hid the selected task for a moment dropped its selection for good: the row came back, the highlight did not, and no later rebuild had anything left to restore.
@@ -3980,7 +4029,7 @@ Needs: impl, utest
 `dsn~restart-to-update~13`
 
 `AppUpdate` (a process-wide holder like `EnergySaver` — one window, one exit, so no callback threaded through the 30-parameter `MainWindow` constructor) carries the whole feature.
-`Main.scheduleUpdateCheck` ticks every 5 minutes (first tick after 5 minutes, so a launch never competes with a `fetch`; was 30 in `~1`, shortened so the upstream news of `dsn~whats-new-upstream~8` arrives while it is fresh), skips while the energy saver is on, and hands the work to the action pool — the shared single-thread scheduler must not wait on the network.
+`Main.scheduleUpdateCheck` ticks every 5 minutes (first tick after 5 minutes, so a launch never competes with a `fetch`; was 30 in `~1`, shortened so the upstream news of `dsn~whats-new-upstream~9` arrives while it is fresh), skips while the energy saver is on, and hands the work to the action pool — the shared single-thread scheduler must not wait on the network.
 The check itself is system `git` through `LocalCommandRunner` (MADR 0003's spirit, the `TaskGitBackup` route): `git -C <repo> fetch --quiet`, then `git -C <repo> rev-list --count HEAD..@{u}`.
 The repository is the nearest ancestor of the working directory holding a `.git` (a directory in a clone, a file in a worktree); an app unzipped somewhere has none and the check never runs.
 Every failure — no network, no upstream, no git, unparseable output — counts as *up to date*: the check is an offer, not an error the user must dismiss.
@@ -3988,13 +4037,13 @@ Every failure — no network, no upstream, no git, unparseable output — counts
 The toolbar's `UPDATE` button is always there (it was hidden until an update existed, through `~4`: revealing it shifted every icon beside it, and a toolbar that hops is worse than one gray glyph too many).
 A positive count only recolours it (`MainWindow.showUpdateAvailable`) and says so once in the status bar.
 The commit count in its tooltip tracks the current poll: every positive check replaces it, while the recolour and the status-bar message happen once (through `~5` the count stayed at whatever the first positive poll had reported, drifting from the pending bullets refreshed on every poll).
-A small red badge over the glyph's lower right corner, like a phone's notification count (`99+` past 99; the badge overflows the glyph's fixed 16-pixel box, so no toolbar icon moves when it appears), counts the **pending changes** of `dsn~whats-new-upstream~8` — the number the click's window carries in its title — not the commits.
+A small red badge over the glyph's lower right corner, like a phone's notification count (`99+` past 99; the badge overflows the glyph's fixed 16-pixel box, so no toolbar icon moves when it appears), counts the **pending changes** of `dsn~whats-new-upstream~9` — the number the click's window carries in its title — not the commits.
 This reverses `~7`/`~8`, which put the commit count there on purpose: the two diverge for good (a merge commit carries no changelog bullet) and for a while (a local changelog edit is a pending change without a commit), so a badge of 7 opened "1 pending change" and read as a bug.
 Commits are what a restart is about, and code without a bullet is still code, so the commit count stays labelled in the tooltip's restart sentence.
 The tooltip stays until the mouse leaves the button (`Duration.INDEFINITE`): JavaFX's default of 5 seconds closed a long list of news while it was being read (field report 2026-11-29).
 With nothing pending but commits behind — a merge-only update — the badge is hidden (never a `0`), while the glyph stays blue and the tooltip still offers the restart with the commit count; while an update waits, the badge stays until the restart.
 The glyph is painted in the app's own blue (the `update-available` class, `-cs-brand-blue` in `main.css`, the mark's `#0077BB`) — the muted icon gray of its neighbours means nothing is waiting.
-Clicking it is **not** the restart (it was, in `~2`): the count behind it is up to five minutes old, so the click opens the "What's new" window of `dsn~whats-new-upstream~8` on a fresh look — a `ProgressBar` and "Checking remote …" in its button row while `Main.checkRemoteNow` runs `AppUpdate.commitsBehind` (the same `fetch` plus `rev-list`) and re-projects the news on the action pool.
+Clicking it is **not** the restart (it was, in `~2`): the count behind it is up to five minutes old, so the click opens the "What's new" window of `dsn~whats-new-upstream~9` on a fresh look — a `ProgressBar` and "Checking remote …" in its button row while `Main.checkRemoteNow` runs `AppUpdate.commitsBehind` (the same `fetch` plus `rev-list`) and re-projects the news on the action pool.
 The count starts at the commit the app **runs**, not the checkout's current `HEAD`: `Main.scheduleUpdateCheck` records it once at startup (`AppUpdate.rememberRunningCommit`, `git rev-parse HEAD`), and `commitsBehind` counts `<running commit>..@{u}` (`HEAD..@{u}` only while none is recorded).
 Through `~9` it counted from `HEAD`, so a `git pull` outside the app — or another session fast-forwarding the checkout — made the old build read as up to date and took *Restart to update* away while that build kept running (field report 2026-09-13).
 `MainWindow.newsChecked` then replaces the body with what the fetch found, retitles the window to the new range and hides the bar.
@@ -4051,15 +4100,16 @@ Covers:
 Needs: impl, utest
 
 ### What's new while the app runs
-`dsn~whats-new-upstream~8`
+`dsn~whats-new-upstream~9`
 
-Pending news is a projection that needs no commit: `WhatsNew.pending` diffs changelog *text* against the **last announced copy** of `CHANGELOG.md`, kept on disk as `~/.contextswitcher/whats-new-announced.md` — a bullet (its text: first line and continuation lines) present in a source but not in the copy is pending; `WhatsNew.announce` adds the bullets of every source seen to the copy, each once — a bullet announced once stays old whatever is checked out later, so stepping back to an older commit and forward again shows nothing twice (as in the JabRef prototype, JabRef/jabref#17104).
+Pending news is a projection that needs no commit: `WhatsNew.pending` diffs changelog *text* against the **last announced copy** of `CHANGELOG.md`, kept on disk as `whats-new-announced.tsv` in the checkout's git directory (`WhatsNew.announcedFile`), the file [changelog-news](https://github.com/koppor/changelog-news) keeps: one bullet per line, release, heading and text separated by tabs — a bullet (its text: first line and continuation lines, joined by a space) present in a source but not in the file is pending; `WhatsNew.announce` adds the bullets of every source seen to the copy, each once — a bullet announced once stays old whatever is checked out later, so stepping back to an older commit and forward again shows nothing twice (as in the JabRef prototype, JabRef/jabref#17104).
 Was, through `~7`, a replacement of the copy by the sources' text, so a bullet missing from an older checkout was news again on the way forward.
 A bullet's identity is its text alone, not its day or heading: the morning release renames `## [Unreleased]` to that day's version, and a bullet still under *Unreleased* locally is the same one upstream carries under the release.
 Was, through `~7`, day and heading as well, so after each release every bullet of it showed up again as pending — on `experimental`, where they had long been seen.
 The copy on disk is what makes "nothing missed, nothing twice" hold across restarts: three changes landing while the app is closed are three bullets in the update tooltip at the next start, and a bullet announced once is old for both triggers.
 Without a copy yet (first run) the current changelog becomes it silently — the app must not greet a fresh install with the whole changelog.
-Started by a `just` recipe (`run`, `run-debug`, `loop`; they set `CONTEXTSWITCHER_NEWS_SHOWN=1`), the app announces the local changelog at start as well: the recipes' "What's new" gate ([changelog-news](https://github.com/koppor/changelog-news)) has just shown those bullets and keeps its own record, which the app cannot read.
+The `just` recipes' "What's new" gate (changelog-news) and the app share that file, so a bullet read in one is old in the other: shown by the gate before the start, it does not wait in the update button, and marked read in the app, it does not open the gate's window after the next pull.
+Was, through `~8`, a copy of its own in `~/.contextswitcher/whats-new-announced.md`, synced one way only: the recipes set `CONTEXTSWITCHER_NEWS_SHOWN=1` and the app announced the local changelog at start, so a bullet marked read in the app showed up in the gate again.
 Two triggers feed it and share the copy, so whichever sees a bullet first shows it and the other stays quiet:
 the local `CHANGELOG.md` of the checkout the app runs out of (`AppUpdate.repositoryRoot`) is watched — its parent directory through a `WatchService` filtered to the file, `TaskRepository`'s pattern, `ENTRY_CREATE` as well as `ENTRY_MODIFY` since an editor may write through a temp file and a rename, settled for two seconds because a session writes several times in a row — which sees a parallel session's edit seconds after the write, minutes before its commit, and a landing `git pull`; and the five-minute fetch tick of `dsn~restart-to-update~13`, which once behind reads `git blame --line-porcelain @{u} -- CHANGELOG.md` — the case where nobody edits locally and a plain push from elsewhere still surfaces.
 Both sources stay in the projection (`Main.newsSources`, the latest text per trigger), so upstream bullets arriving while a local edit is still pending neither hide it nor get hidden by it; a bullet in both counts once.
@@ -4180,7 +4230,7 @@ Its settings page (`switch.html`, the Stream Deck's property inspector) asks the
 The page shows them in a list box of twelve rows under a search field that keeps the entries holding every typed word, in the title or the category: a drop-down's list opens across the whole screen in the Stream Deck software (Oliver, 2026-12-11: "hard to find something").
 A task's title on the key and in the list leaves out the `[image: <path>]` markers of a title taken from a first prompt (`MainWindow.keyLabel`).
 `MainWindow` hands that list over at every rebuild of the rows and every change of the running statuses; the extension server passes it on only when it changed.
-The key shows the target's title, broken into lines, on a face in the colour of the task's dot (the `-cs-*` colours of `main.css`), grey for a suspended task and for one without a dot (no session started; Oliver, 2026-12-12: blue there read as a status), dark grey for a category, as the plain face and the *Notes* key: blue is the dot of a session that asks (Oliver, 2026-12-12: "blau ist doch was anderes"); *Free* without a target and *Gone* for one that no longer exists, whose press only shows the Stream Deck's alert.
+The key shows the target's title, broken into at most four lines of 11 characters — between words, after a hyphen, inside a word too long for a line, the last line ending in `…` when more is left (Oliver, 2026-12-14: "Zeilenumbruch?!", a long compound ran off the key) — on a face in the colour of the task's dot (the `-cs-*` colours of `main.css`), grey for a suspended task and for one without a dot (no session started; Oliver, 2026-12-12: blue there read as a status), dark grey for a category, as the plain face and the *Notes* key: blue is the dot of a session that asks (Oliver, 2026-12-12: "blau ist doch was anderes"); *Free* without a target and *Gone* for one that no longer exists, whose press only shows the Stream Deck's alert.
 A press runs the target's switch deep link (`contextswitcher://switch/<id>`, `contextswitcher://switch-category/<name>`), as a click on that link in a note does.
 The press counts when the key is released; held for two seconds (`StreamDeck.LONG_PRESS`), a *Switch to* key with a target is free again instead and shows the check mark (Oliver, 2026-12-11: "long press auf -> entfernt es da einfach").
 For a task it first goes to the virtual desktop of the task's category (its `desktop:`, else the fallback desktop), as a category switch does (`MainWindow.toTaskDesktop`); a task switch from the list stays on the desktop in view (Oliver, 2026-12-11: "move stable to black forest doesn't change desktops", then "bau das für Stream-Deck-Wechsel").
@@ -4195,16 +4245,59 @@ Covers:
 Needs: impl, utest
 
 ### Putting a task or category on the Stream Deck
-`dsn~stream-deck-slots~2`
+`dsn~stream-deck-slots~3`
 
 The Stream Deck's interface lets a plugin change the keys it has, not lay out new ones; so a free *Switch to* key is a slot, and the task list fills it.
 The context menu of a task row and of a category header has *Put on the Stream Deck* while a Stream Deck is connected, and *Take off the Stream Deck* instead while a *Switch to* key on view goes there.
 *Put* gives the target to the first free *Switch to* key on view, in reading order (device, row, column of the key's `coordinates`), and stores it in that key's settings (`setSettings`), as a pick on the key's page would.
 The plugin hears of a key only while its page is in view, and cannot turn pages (Oliver, 2026-12-11: free keys on the next page).
-So `StreamDeck` remembers the *Switch to* keys of pages seen before; with no free key on view, the target goes to the first free one of those, in the order seen: its settings are sent at once, and again when the key comes back into view without them.
-With no free key known at all, the target waits, and the first free *Switch to* key that comes into view takes it.
-The status bar says which of the three happened.
+So with no free key on view the target waits, and the first free *Switch to* key that comes into view takes it; the status bar says which of the two happened.
+`StreamDeck` remembers the *Switch to* keys of pages seen before, with their targets, so that the menu knows a target on another page and *Take off* reaches it.
+Revision `~2` put a target on a free key remembered from another page; a key deleted since looks just the same to the plugin, and the target went there unseen (Oliver, 2026-12-14: the check mark, "aber nix zu Buttons hinzu").
 *Take off* frees every key that goes there, seen or remembered, and ends the wait.
+
+Tags: windows
+
+Covers:
+- req~stream-deck~2
+
+Needs: impl, utest
+
+### Stream Deck key of a category
+`dsn~stream-deck-category-key~1`
+
+A *Switch to* key that goes to a category shows its name and, below it, `done/working/asks you + blocked`: how many of the category's tasks show each kind of dot, as the list's legend groups them (green: done and waiting; yellow: working; blue, red and pink: asks you, blocked, interrupted).
+Its face takes the colour of the most pressing of the dots that need the user — blocked, then interrupted, then asks you — and is dark grey while none does (Oliver, 2026-12-14: "Farben für eine Kategorie", "evtl. doch Farbübernahme falls asks you / blocked").
+A press switches to the category as `dsn~stream-deck-switch-key~4` says, which goes to its desktop and selects its top task.
+
+Tags: windows
+
+Covers:
+- req~stream-deck~2
+
+Needs: impl, utest
+
+### Stream Deck dials
+`dsn~stream-deck-dials~4`
+
+Four dial actions for the Stream Deck+, each with its field on the touch strip (the plugin's layout `dial.json`: a background in a status colour, a title, a value line):
+
+- *Category dial* shows the category of the task in view with its counts and colour as a category key has them (`dsn~stream-deck-category-key~1`).
+- *Task dial* steps through the tasks whose dot its settings tick: *working*, *asks you*, *blocked* (limit, not running, interrupted), *done* (done, waiting); *asks you* and *blocked* are ticked by default, and with none ticked it steps through all four, the tasks a category's counts count; suspended tasks and those without a dot never (Oliver, 2026-12-14: the step-through and the waiting dial "könnten doch kombiniert werden").
+  It shows the task in view when that is among them, else the first, in the colour of its dot; the value line says which of how many, and the category.
+  It goes in the order the *Switch to* list has them (by category, then title), not the order of the task list.
+  With a *Category dial* on view it steps only through the tasks of the category that dial shows, turned to or following the task in view, and turning the category dial starts it over there (Oliver, 2026-12-14: "der Kategorie-Regler sollte die Tasks beim Task-Regler filtern"; "wenn links 1/0/3 steht, erwarte ich rechts 4 Aufgaben").
+  Both dials follow every switch: the category dial to the category of the task in view, the task dial to that task when it is among its ticks.
+  The *Waiting dial* of earlier versions is hidden from the action list and works as a task dial; dials already placed keep working.
+- *Model dial* and *Effort dial* show the model and effort of the task in view (Oliver, 2026-12-14: "bei aktuellem Task → aktuelles Modell und Effort wird angezeigt und kann auf Dreh+Klick dann geändert werden"), the value line saying which and for what (`Model · <task>`).
+  The value is what the session reports (`@cs_model`, `@cs_effort`, `dsn~claude-mode-report~2`), else what such a dial last set for the task, else *as is*; a reported model name ("Opus 5.5") is shown as is, while turning steps through the agent's aliases (`Agent.models()`, `Agent.efforts()`).
+  Pushing a turned dial sends `/model <alias>` or `/effort <level>` to the chat (`MessageSender.switchMode` for a tmux window, `OwnedSession.sendCommands` for a session the app hosts, each with the second `Enter` for `/effort`'s modal, `dsn~claude-mode-select~3`) — only while Claude waits: a paste into a running turn would queue as a message, one into a permission prompt would answer it; otherwise the status bar says so and nothing is sent. Pushing an unturned dial does nothing.
+  While the *Add task* dialog is open, both dials show and set its model and effort pickers instead, and a pick there shows on the dials (`MainWindow.publishMode`; Oliver: "bei Add task in CS ist es mit dem Drop-down für Model und Effort synchronisiert").
+  This is the one place a running chat's model is switched from outside the chat (`dsn~claude-mode-select~3` offers the pick only when creating).
+
+A title takes two lines of 18 characters, the second ending in `…` when more is left: the strip's text items do not wrap (Oliver, 2026-12-14: "we should have line wrap?"); the `›` sticks to the first word.
+Turning only previews: the field shows the category or task that many steps on, marked with `›` as is any field not showing what is in view, and nothing switches (the plan Oliver agreed to, 2026-12-11).
+Pushing the dial or tapping its field switches to what the field shows, as a *Switch to* key does (`dsn~stream-deck-switch-key~4`); the dial then follows what is in view again, as it does after any switch.
 
 Tags: windows
 
@@ -4241,7 +4334,7 @@ It keeps them in `recent-tasks.txt` in the configuration directory, one task id 
 The *Previous task* keys on view, in reading order, show them in turn: the first the task shown before the one in view, the second the one before that, and so on (Oliver, 2026-12-11: four in a row, "the stack" of the last tasks).
 Each shows the task's title on the face of its dot as *Switch to* does (`dsn~stream-deck-switch-key~4`), skipping tasks that are done or gone; a task with its own *Switch to* key stays in the row (Oliver, 2026-12-11, after trying it the other way: a key emptying on a click "ist seltsam", "lieber erstmal keep"); a key beyond the list is grey and empty, and its press shows the Stream Deck's alert.
 A press switches to the task as *Switch to* does, so the task in view moves to the first key.
-The switch comes when the key is released (`keyUp`): held for two seconds (`StreamDeck.LONG_PRESS`), the key instead puts its task on a free *Switch to* key as *Put on the Stream Deck* does (`dsn~stream-deck-slots~2`) shows the Stream Deck's check mark, also when the task only waits for a free key; it does not switch, and the release then does nothing (Oliver, 2026-12-11: "bei long press von previous task diesen in das nächste freie switch to übernehmen", two seconds so that it does not happen by mistake; "long press only the checkmark + add, NOT switch in addition").
+The switch comes when the key is released (`keyUp`): held for two seconds (`StreamDeck.LONG_PRESS`), the key instead puts its task on a free *Switch to* key as *Put on the Stream Deck* does (`dsn~stream-deck-slots~3`) shows the Stream Deck's check mark, also when the task only waits for a free key; it does not switch, and the release then does nothing (Oliver, 2026-12-11: "bei long press von previous task diesen in das nächste freie switch to übernehmen", two seconds so that it does not happen by mistake; "long press only the checkmark + add, NOT switch in addition").
 The Stream Deck reports only `keyDown` and `keyUp`, so the plugin times the hold itself.
 
 Tags: windows
@@ -4260,6 +4353,22 @@ Tags: windows
 
 Covers:
 - req~stream-deck~2
+
+Needs: impl, utest
+
+### IntelliJ tool window of the task in view
+`dsn~intellij-task-terminal~1`
+
+The plugin in `intellij/` reads `wsPort` and `wsToken` from `~/.contextswitcher/settings.yaml`, connects to the application's WebSocket and says `{"type": "ide", "token": …}`; it tries again every 3 s while the application is not running.
+The application then sends `{"type": "task", "title": …, "command": […]}` at once and whenever the title or the command changes: the title of the task in view and the argv with which the terminal pane attached its mirror (`TmuxMirrorCommands.attachCommand`, `dsn~terminal-pane~14`), empty when the pane shows no mirror.
+The tool window *ContextSwitcher* runs that argv in a terminal of its own and names its tab after the task; a new command ends the old process first, an empty one shows a line saying the task has no terminal.
+It attaches the very mirror session of the pane, so within one tmux session it follows the pane's `select-window` without being sent anything, and its keys reach the task's window.
+Choosing a task from IntelliJ is not offered: the selection stays ContextSwitcher's.
+
+Tags: windows, linux
+
+Covers:
+- req~intellij-task-terminal~1
 
 Needs: impl, utest
 
@@ -4286,7 +4395,7 @@ Needs: impl, utest
 `dsn~docked-window-unassigned~1`
 
 Below a divider the docked window lists, scrollable, what is open and belongs to no task.
-Browser tabs come from the extension's tab list (`BrowserTabs.list`), under *Browser* and the title of their browser window: `DockThings.unassignedTabs` keeps the `http(s)` and `file` pages no task matches by `Task.tabUrlMatch`, the rule a loaded page selects its task by (`dsn~browser-tab-selects-task~8`).
+Browser tabs come from the extension's tab list (`BrowserTabs.list`), under *Browser* and the title of their browser window: `DockThings.unassignedTabs` keeps the `http(s)` and `file` pages no task matches by `Task.tabUrlMatch`, the rule a loaded page selects its task by (`dsn~browser-tab-selects-task~9`).
 A click on a tab's row brings that tab up, one on a window's row that window, as a click on an *Other windows* entry does.
 The other windows come from `OpenWindows.list`, one `powershell` round with `EnumWindows` and the window filter of `dsn~environment-profile-gather-windows~4` — visible, titled top-level windows, minimized ones and those on other virtual desktops included, without tool windows, owned dialogs, the shell's and the app's own — grouped under their process name.
 `DockThings.unassignedWindows` drops those whose title contains a `windowTitle:` entry of any task or category, compared as the switch-by-window hotkey does (`dsn~switch-by-window-title~1`); while the extension answers, the browsers' own windows are left out, their tabs standing for them.

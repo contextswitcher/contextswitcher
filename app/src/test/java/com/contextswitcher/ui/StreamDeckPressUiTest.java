@@ -32,6 +32,7 @@ import static io.gitlab.fxlabs.testfx.util.FxRobotService.FX_ROBOT;
 ///
 /// Needs a display: `gradlew :app:uiTest` on a desktop, `just uitest` headless.
 // [utest->dsn~stream-deck-task-key~4]
+// [utest->dsn~deep-link-url~2]
 @Tag("ui")
 @TestFxApplication(StreamDeckPressUiTest.TestApp.class)
 class StreamDeckPressUiTest {
@@ -55,7 +56,18 @@ class StreamDeckPressUiTest {
 
                     # Notes A
                     """);
+            Files.writeString(category.resolve("b.md"), """
+                    ---
+                    title: Deck task B
+                    status: suspended
+                    ---
+
+                    # Notes B
+                    """);
+            bFile = category.resolve("b.md");
+            // No desktop: a test must not move the machine's desktops.
             Files.writeString(configDir.resolve("settings.yaml"), """
+                    fallbackDesktop: ""
                     tasksDir: %s
                     wsPort: %d
                     wsToken: uitest
@@ -67,6 +79,30 @@ class StreamDeckPressUiTest {
 
         void press() {
             Platform.runLater(() -> streamDeckPressed(""));
+        }
+
+        void press(String target) {
+            Platform.runLater(() -> streamDeckPressed(target));
+        }
+    }
+
+    private static volatile Path bFile;
+
+    @Test
+    void aPressOnASuspendedTaskResumesIt() throws Exception {
+        open("A");
+        // The keyboard already in the add box: focusing it again resumes
+        // nothing, which hid the missing resume.
+        app.press();
+        awaitFocus(node -> node instanceof TextArea area
+                && String.valueOf(area.getPromptText()).startsWith("Queue a message"), "the queue's add box");
+        app.press("task:cat/b");
+        long deadline = System.currentTimeMillis() + 10_000;
+        while (!Files.readString(bFile).contains("status: active")) {
+            if (System.currentTimeMillis() > deadline) {
+                throw new AssertionError("Not resumed:\n" + Files.readString(bFile));
+            }
+            sleep();
         }
     }
 

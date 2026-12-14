@@ -2,6 +2,8 @@ package com.contextswitcher.tasks;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Set;
@@ -12,7 +14,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-// [utest->dsn~task-link-id~1]
+// [utest->dsn~task-link-id~2]
 class TaskLinkIdsTest {
 
     @Test
@@ -87,6 +89,27 @@ class TaskLinkIdsTest {
             assertThat(repository.entries()).allSatisfy(entry ->
                     assertThat(((TaskEntry.Loaded) entry).task().linkId()).isNotNull());
         }
+    }
+
+    /// The id is bookkeeping, not an edit: the backfilled file keeps its
+    /// modification time, which *Last update* sorts by and the recent-suspended
+    /// filter reads.
+    // [utest->dsn~task-link-id~2]
+    @Test
+    void theBackfillKeepsTheModificationTime(@TempDir Path dir) throws Exception {
+        Path alpha = dir.resolve("alpha.md");
+        Files.writeString(alpha, "---\ntitle: Alpha\n---\n");
+        FileTime old = FileTime.from(Instant.parse("2026-01-02T03:04:05Z"));
+        Files.setLastModifiedTime(alpha, old);
+
+        try (TaskRepository repository = new TaskRepository(dir, new TaskFileParser(), Runnable::run,
+                new ArrayList<>(), new HashSet<>())) {
+            repository.backfillLinkIds();
+            repository.scan();
+        }
+
+        assertThat(TaskLinkIds.of(Files.readString(alpha))).isNotNull();
+        assertThat(Files.getLastModifiedTime(alpha)).isEqualTo(old);
     }
 
     /// The phone reads a git clone and must not write into it.

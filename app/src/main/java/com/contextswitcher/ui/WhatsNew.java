@@ -3,6 +3,7 @@ package com.contextswitcher.ui;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -30,11 +31,11 @@ import org.tinylog.Logger;
 
 /// The personalized "What's new" of the running app: the `CHANGELOG.md`
 /// bullets of any blamed changelog — the working tree, a fetched `@{u}` —
-/// that the last announced copy on disk lacks ([#pending]), grouped by who
+/// that the announced file in the git directory lacks ([#pending]), grouped by who
 /// wrote them — *changes by* each other author by name, then *changes by me*
 /// (`git config user.email`) — each keeping its day and
-/// `### Added/Changed/Fixed` heading (`dsn~whats-new-upstream~8`).
-// [impl->dsn~whats-new-upstream~8]
+/// `### Added/Changed/Fixed` heading (`dsn~whats-new-upstream~9`).
+// [impl->dsn~whats-new-upstream~9]
 public final class WhatsNew {
 
     /// Who wrote a bullet in this checkout: uncommitted, or committed under `user.email`.
@@ -149,18 +150,29 @@ public final class WhatsNew {
         return items;
     }
 
+    /// The announced bullets of the checkout `repo`: `whats-new-announced.tsv`
+    /// in its git directory, the file [changelog-news](https://github.com/koppor/changelog-news)
+    /// keeps — so a bullet read in its window is old here, and one marked read
+    /// here does not show up in its window again. One bullet per line: release,
+    /// heading and text, separated by tabs; the text (continuation lines joined
+    /// by a space) comes last and is what identifies the bullet.
+    public static Path announcedFile(Path repo) {
+        List<String> gitDir = lines(new LocalCommandRunner()::run, repo, "rev-parse", "--absolute-git-dir");
+        return (gitDir == null || gitDir.isEmpty() ? repo.resolve(".git") : Path.of(gitDir.getFirst().strip()))
+                .resolve("whats-new-announced.tsv");
+    }
+
     /// The bullets of `sources` (the local working tree under `true`, a
-    /// fetched upstream under `false`) that the last announced `copy` does not
+    /// fetched upstream under `false`) that the announced file `copy` does not
     /// hold — set-wise, so a bullet in two sources counts once and a bullet is
-    /// never news twice. No copy yet (first run) means everything is old: the
+    /// never news twice. No file yet (first run) means everything is old: the
     /// app must not greet a fresh install with the whole changelog.
     public static List<Item> pending(Path copy, Map<Boolean, Source> sources) {
         List<String> announced = read(copy);
         if (announced == null) {
             return List.of();
         }
-        Set<Item> old = new HashSet<>();
-        bullets(announced, n -> "").forEach(it -> old.add(it.key()));
+        Set<String> old = new HashSet<>(announced.stream().map(WhatsNew::announcedText).toList());
         Map<Item, Item> fresh = new LinkedHashMap<>();
         for (boolean local : new boolean[] {true, false}) { // local first: a pulled bullet is not "remotely"
             Source source = sources.get(local);
@@ -168,29 +180,46 @@ public final class WhatsNew {
                 bullets(source.lines(), source.by()::get).forEach(it -> fresh.putIfAbsent(it.key(), it));
             }
         }
-        return fresh.entrySet().stream().filter(e -> !old.contains(e.getKey())).map(Map.Entry::getValue).toList();
+        return fresh.values().stream().filter(it -> !old.contains(text(it))).toList();
     }
 
-    /// Adds every bullet of `sources` to the announced copy: they are old from
-    /// now on, whichever trigger sees them next — and stay old whatever is
-    /// checked out later, so going back to an older commit and forward again
-    /// shows nothing twice. The copy holds bullets only, each once by
-    /// [Item#key]; a copy from before, a whole changelog, reads the same.
-    /// Written on the first run too, so the copy exists to diff against.
+    /// Adds every bullet of `sources` to the announced file: they are old from
+    /// now on, whichever trigger — or changelog-news — sees them next, and stay
+    /// old whatever is checked out later, so going back to an older commit and
+    /// forward again shows nothing twice. Lines already there are kept as they
+    /// are. Written on the first run too, so the file exists to diff against;
+    /// replaced in one step, as changelog-news does, so neither ever reads half
+    /// a file.
     public static void announce(Path copy, Map<Boolean, Source> sources) throws IOException {
-        Files.createDirectories(copy.getParent());
-        Set<Item> all = new java.util.LinkedHashSet<>();
+        List<String> out = new ArrayList<>();
         List<String> announced = read(copy);
         if (announced != null) {
-            bullets(announced, n -> "").forEach(it -> all.add(it.key()));
+            out.addAll(announced);
         }
-        sources.values().forEach(s -> bullets(s.lines(), n -> "").forEach(it -> all.add(it.key())));
-        List<String> out = new ArrayList<>();
-        for (Item it : all) {
-            out.add("- " + it.lines().getFirst());
-            it.lines().stream().skip(1).forEach(l -> out.add("  " + l));
+        Set<String> known = new HashSet<>(out.stream().map(WhatsNew::announcedText).toList());
+        for (Source s : sources.values()) {
+            for (Item it : bullets(s.lines(), n -> "")) {
+                if (known.add(text(it))) {
+                    out.add(String.join("\t", it.day(), it.heading(), text(it)));
+                }
+            }
         }
-        Files.write(copy, out);
+        Path directory = copy.toAbsolutePath().getParent();
+        Files.createDirectories(directory);
+        Path fresh = Files.createTempFile(directory, copy.getFileName().toString(), ".tmp");
+        Files.write(fresh, out);
+        Files.move(fresh, copy, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+    }
+
+    /// A bullet's identity in the announced file: its lines joined by a space.
+    private static String text(Item item) {
+        return String.join(" ", item.lines().stream().map(String::strip).toList());
+    }
+
+    /// The text field of an announced line; the text itself may hold tabs.
+    private static String announcedText(String line) {
+        String[] fields = line.split("\t", 3);
+        return fields.length == 3 ? fields[2] : line;
     }
 
     private static @Nullable List<String> read(Path file) {

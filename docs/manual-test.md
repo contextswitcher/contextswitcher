@@ -481,7 +481,7 @@ Load per [extension/firefox/README.md](https://github.com/contextswitcher/contex
 - [ ] A long description renamed right away, before the title arrives, keeps your rename.
 - [ ] **Linux** with `claude` off `PATH` and out of `~/.local/bin`: the title becomes the description's first words.
 
-### Windows: the app owns the local Claude session (`dsn~terminal-owned-session~6`)
+### Windows: the app owns the local Claude session (`dsn~terminal-owned-session~7`)
 
 Windows only — ConPTY exists nowhere else, so none of this can be checked on Linux.
 
@@ -1080,7 +1080,7 @@ Precondition: a mirrored task whose `claude:` workspace/cwd is a git worktree.
       root, no published `@cs_workspace`) → one line `Not a git repository:
       <path>` and the Enter prompt — not git's multi-screen usage dump.
 
-## Deep links (dsn~deep-link-url~1, dsn~deep-link-forward~1, MADR 0016)
+## Deep links (dsn~deep-link-url~2, dsn~deep-link-forward~1, MADR 0016)
 
 Precondition: protocol registered once via `scripts/register-url-handler.cmd` (Windows) or `.sh` (Linux), pointing at an unzipped app image.
 
@@ -1306,7 +1306,7 @@ The pane is now sized to its content (`Alerts.withContent`) and the dialog is re
 - [ ] The same with a long working-directory path → the label wraps onto a second line and the dialog grows to show it.
 - [ ] Delete a category with tasks in it → both lines of its confirmation are readable.
 
-## Browser tab selects task (`dsn~browser-tab-selects-task~8`)
+## Browser tab selects task (`dsn~browser-tab-selects-task~9`)
 
 Needs a real Firefox with the extension loaded — the reporting side lives in the browser.
 
@@ -1552,6 +1552,7 @@ Needs a checkout whose upstream has a commit the local branch does not (push one
 - [ ] Cut the network, click it and press **Restart to update** while "Checking remote …" still runs → the app restarts.
 - [ ] Press **Later** instead → the window closes and nothing restarts; the update button is still there and opens it again.
 - [ ] Press **Mark as read and later** instead → the window closes, the badge goes away; the next click lists only changes that landed since.
+- [ ] Quit, then `just loop` → its *What's new* window does not list the changes marked read.
 - [ ] With the app up to date, click it → after the check the window has no **Restart to update**, and the other button reads **Close**.
 - [ ] Press **Restart to update** → the app closes, the script pulls and rebuilds, and the app comes up again on the new commit; the window is where it was left.
 - [ ] Quit that new instance normally → the script's loop ends, the terminal is back at the prompt.

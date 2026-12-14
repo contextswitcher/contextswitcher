@@ -22,7 +22,7 @@ import org.jspecify.annotations.Nullable;
 /// buffer loaded before the backfill), when the phone creates a task, and by
 /// the desktop repository's backfill of files created elsewhere — by hand,
 /// by an importer, or before ids existed.
-// [impl->dsn~task-link-id~1]
+// [impl->dsn~task-link-id~2]
 public final class TaskLinkIds {
 
     /// The frontmatter key.

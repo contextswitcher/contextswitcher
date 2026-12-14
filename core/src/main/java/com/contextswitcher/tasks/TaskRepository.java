@@ -11,6 +11,7 @@ import java.nio.file.StandardWatchEventKinds;
 import java.nio.file.WatchEvent;
 import java.nio.file.WatchKey;
 import java.nio.file.WatchService;
+import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -441,7 +442,7 @@ public class TaskRepository implements AutoCloseable {
 
     /// Makes every later load give a task file without `id:` one
     /// ([TaskLinkIds]) — the desktop app's repository, before it scans.
-    // [impl->dsn~task-link-id~1]
+    // [impl->dsn~task-link-id~2]
     public void backfillLinkIds() {
         backfillLinkIds = true;
     }
@@ -460,11 +461,12 @@ public class TaskRepository implements AutoCloseable {
 
     /// Backfills the `id:` of a task file that has none — written by hand, on
     /// the phone, by an importer, or before ids existed — so every task has
-    /// the stable link target ([TaskLinkIds]). The write makes the watcher
+    /// the stable link target ([TaskLinkIds]), keeping the file's modification
+    /// time. The write makes the watcher
     /// deliver the file once more, which then finds the id. A file that
     /// cannot be written keeps loading without one; its links fall back to
     /// the path id.
-    // [impl->dsn~task-link-id~1]
+    // [impl->dsn~task-link-id~2]
     private Task withLinkId(Path file, Task task) {
         try {
             String content = TextFiles.read(file);
@@ -472,7 +474,11 @@ public class TaskRepository implements AutoCloseable {
             if (updated.equals(content)) {
                 return task;
             }
+            // The id is no edit: *Last update* and the recent-suspended
+            // filter read the modification time, which the write would reset.
+            FileTime modified = Files.getLastModifiedTime(file);
             TextFiles.write(file, updated);
+            Files.setLastModifiedTime(file, modified);
             Logger.info("Gave {} the link id {}", relativePath(file), TaskLinkIds.of(updated));
             return parser.parse(relativeId(file), updated);
         } catch (IOException | TaskParseException | RuntimeException e) {

@@ -38,7 +38,7 @@ import org.jspecify.annotations.Nullable;
 /// `Main` owns the git calls and feeds the answers in; `MainWindow` only places
 /// the button.
 // [impl->dsn~restart-to-update~13]
-// [impl->dsn~whats-new-upstream~8]
+// [impl->dsn~whats-new-upstream~9]
 final class UpdateNews {
 
     private final Button button;

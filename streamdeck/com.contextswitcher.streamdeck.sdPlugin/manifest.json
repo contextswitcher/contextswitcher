@@ -4,7 +4,7 @@
   "Name": "ContextSwitcher",
   "Version": "0.1.0.0",
   "Author": "ContextSwitcher",
-  "Description": "ContextSwitcher on keys: the current task, switching to a task or category, the notes",
+  "Description": "ContextSwitcher on keys and dials: the current task, switching to a task or category, the tasks before, the ones that need you, the notes",
   "URL": "https://github.com/contextswitcher/contextswitcher",
   "Category": "ContextSwitcher",
   "CategoryIcon": "action",
@@ -39,6 +39,69 @@
       "Tooltip": "The task shown before the one in view; the next such key the one before that, and so on",
       "Controllers": ["Keypad"],
       "States": [{ "Image": "key", "TitleAlignment": "middle", "FontSize": 10 }]
+    },
+    {
+      "UUID": "com.contextswitcher.streamdeck.category-dial",
+      "Name": "Category dial",
+      "Icon": "category-dial",
+      "Tooltip": "Turn through the categories, press to switch to one",
+      "Controllers": ["Encoder"],
+      "Encoder": {
+        "layout": "dial.json",
+        "TriggerDescription": { "Rotate": "Preview a category", "Push": "Switch to it", "Touch": "Switch to it" }
+      },
+      "States": [{ "Image": "key" }]
+    },
+    {
+      "UUID": "com.contextswitcher.streamdeck.task-dial",
+      "Name": "Task dial",
+      "Icon": "task-dial",
+      "Tooltip": "Turn through the tasks that ask you or are blocked (the settings tick which), press to switch",
+      "Controllers": ["Encoder"],
+      "PropertyInspectorPath": "dial.html",
+      "Encoder": {
+        "layout": "dial.json",
+        "TriggerDescription": { "Rotate": "Preview a task", "Push": "Switch to it", "Touch": "Switch to it" }
+      },
+      "States": [{ "Image": "key" }]
+    },
+    {
+      "UUID": "com.contextswitcher.streamdeck.waiting-dial",
+      "Name": "Waiting dial",
+      "Icon": "waiting-dial",
+      "Tooltip": "Replaced by the Task dial",
+      "VisibleInActionsList": false,
+      "Controllers": ["Encoder"],
+      "PropertyInspectorPath": "dial.html",
+      "Encoder": {
+        "layout": "dial.json",
+        "TriggerDescription": { "Rotate": "Preview a task", "Push": "Switch to it", "Touch": "Switch to it" }
+      },
+      "States": [{ "Image": "key" }]
+    },
+    {
+      "UUID": "com.contextswitcher.streamdeck.model-dial",
+      "Name": "Model dial",
+      "Icon": "model-dial",
+      "Tooltip": "The model of the task in view, or the Add task dialog's pick; turn to another, press to switch to it",
+      "Controllers": ["Encoder"],
+      "Encoder": {
+        "layout": "dial.json",
+        "TriggerDescription": { "Rotate": "Preview a model", "Push": "Switch to it", "Touch": "Switch to it" }
+      },
+      "States": [{ "Image": "key" }]
+    },
+    {
+      "UUID": "com.contextswitcher.streamdeck.effort-dial",
+      "Name": "Effort dial",
+      "Icon": "effort-dial",
+      "Tooltip": "The effort of the task in view, or the Add task dialog's pick; turn to another, press to switch to it",
+      "Controllers": ["Encoder"],
+      "Encoder": {
+        "layout": "dial.json",
+        "TriggerDescription": { "Rotate": "Preview an effort", "Push": "Switch to it", "Touch": "Switch to it" }
+      },
+      "States": [{ "Image": "key" }]
     },
     {
       "UUID": "com.contextswitcher.streamdeck.notes",

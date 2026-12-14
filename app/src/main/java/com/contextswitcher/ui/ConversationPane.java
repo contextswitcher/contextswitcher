@@ -470,7 +470,7 @@ final class ConversationPane {
     /// The most of the command line a folded bubble shows: a long one wraps
     /// over many lines and the fold would hide nothing.
     // ponytail: a fixed count, not the bubble's width; measure the text if narrow panes still wrap.
-    static final int FOLDED_CHARS = 50;
+    static final int FOLDED_CHARS = 10;
 
     /// `text` folded to its first command line, cut at [#FOLDED_CHARS], and a `…` linking
     /// to [#EXPAND]`key` — when it is only fenced blocks, the first a command (`sh`), and

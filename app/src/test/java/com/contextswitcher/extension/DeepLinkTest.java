@@ -7,7 +7,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-// [utest->dsn~deep-link-url~1]
+// [utest->dsn~deep-link-url~2]
 class DeepLinkTest {
 
     @Test

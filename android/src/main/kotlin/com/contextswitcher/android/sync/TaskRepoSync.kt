@@ -121,7 +121,7 @@ class TaskRepoSync(private val beforePush: () -> Unit = {}) {
         var taskId = ""
         val error = pushChange(dir, username, token) { git ->
             // The task is born with its stable link id, like on the desktop.
-            // [impl->dsn~task-link-id~1]
+            // [impl->dsn~task-link-id~2]
             taskId = commitNewTask(dir, git, category, name) { prefix -> TaskLinkIds.ensure(content(prefix), null) }
             true
         }

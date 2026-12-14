@@ -22,6 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 // [utest->dsn~extension-origin-check~3]
 // [utest->dsn~deep-link-forward~1]
 // [utest->dsn~drive-the-connected-browser~1]
+// [utest->dsn~intellij-task-terminal~1]
 class ExtensionServerIntegrationTest {
 
     private static final String TOKEN = "secret";
@@ -113,6 +114,42 @@ class ExtensionServerIntegrationTest {
         assertThat(result.ok()).isTrue();
         assertThat(result.detail()).isEqualTo("focused existing tab");
         extension.closeBlocking();
+    }
+
+    /// The IntelliJ plugin gets the task in view on `ide`, then each change.
+    // [utest->dsn~intellij-task-terminal~1]
+    @Test
+    void ideReceivesTaskAndMirrorCommand() throws Exception {
+        server.showTask("t1", "Fix dates");
+        server.showIdeTerminal(List.of("ssh", "-t", "devbox", "tmux"));
+        java.util.concurrent.BlockingQueue<String> received = new java.util.concurrent.LinkedBlockingQueue<>();
+        WebSocketClient ide = new WebSocketClient(URI.create("ws://127.0.0.1:" + server.getPort())) {
+            @Override
+            public void onOpen(ServerHandshake handshake) {
+                send("{\"type\":\"ide\",\"token\":\"" + TOKEN + "\"}");
+            }
+
+            @Override
+            public void onMessage(String message) {
+                received.add(message);
+            }
+
+            @Override
+            public void onClose(int code, String reason, boolean remote) {
+            }
+
+            @Override
+            public void onError(Exception e) {
+            }
+        };
+        assertThat(ide.connectBlocking(5, TimeUnit.SECONDS)).isTrue();
+        assertThat(received.poll(5, TimeUnit.SECONDS)).isEqualTo(
+                "{\"type\":\"task\",\"title\":\"Fix dates\",\"command\":[\"ssh\",\"-t\",\"devbox\",\"tmux\"]}");
+
+        server.showIdeTerminal(List.of());
+        assertThat(received.poll(5, TimeUnit.SECONDS)).isEqualTo(
+                "{\"type\":\"task\",\"title\":\"Fix dates\",\"command\":[]}");
+        ide.closeBlocking();
     }
 
     @Test

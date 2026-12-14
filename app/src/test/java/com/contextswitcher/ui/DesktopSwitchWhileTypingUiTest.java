@@ -30,7 +30,7 @@ import static io.gitlab.fxlabs.testfx.util.FxRobotService.FX_ROBOT;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /// A virtual-desktop switch must not move the selection while the user is
-/// typing in the queue pane's message box (`dsn~desktop-last-task-selection~6`).
+/// typing in the queue pane's message box (`dsn~desktop-last-task-selection~7`).
 ///
 /// The switch is the one *ambient* source of a selection change — every other
 /// one is a click or a keypress — and a selection change swaps the queue pane
@@ -44,7 +44,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /// tasks directory between its methods and several of its assertions are exact
 /// row sets, so two extra categories here turned one pre-existing failure into
 /// five.
-// [utest->dsn~desktop-last-task-selection~6]
+// [utest->dsn~desktop-last-task-selection~7]
 @Tag("ui")
 @TestFxApplication(UiTestSupport.TestApp.class)
 class DesktopSwitchWhileTypingUiTest {
@@ -147,6 +147,49 @@ class DesktopSwitchWhileTypingUiTest {
                 .filter(area -> area.getPromptText() != null
                         && area.getPromptText().startsWith("Queue a message"))
                 .findFirst().orElseThrow();
+    }
+
+    /// A switch that goes to its task's desktop names the task first; the
+    /// desktop change it causes then keeps that task, not the desktop's last
+    /// or first one (field report 2026-12-14, a Stream Deck press).
+    @Test
+    void aDesktopChangeASwitchCausesKeepsTheTaskItGoesTo() throws Exception {
+        Path dir = UiTestSupport.tasksDir;
+        Files.createDirectories(dir.resolve("sigma2"));
+        Files.createDirectories(dir.resolve("tau2"));
+        Files.writeString(dir.resolve("sigma2/CONTEXTSWITCHER.md"), "---\ndesktop: Sigma2\n---\n");
+        Files.writeString(dir.resolve("tau2/CONTEXTSWITCHER.md"), "---\ndesktop: Tau2\n---\n");
+        Files.writeString(dir.resolve("sigma2/first.md"), "---\ntitle: a first\nstatus: active\n---\nnotes\n");
+        Files.writeString(dir.resolve("sigma2/second.md"), "---\ntitle: b second\nstatus: active\n---\nnotes\n");
+        Files.writeString(dir.resolve("tau2/here.md"), "---\ntitle: here\nstatus: active\n---\nnotes\n");
+
+        awaitListView();
+        resetFilters();
+        awaitVisible("sigma2/second", true);
+        runFx(() -> mainWindow().updateActiveDesktop("Tau2"));
+        runFx(() -> filterItem("Show active desktop only").setSelected(true));
+        awaitVisible("sigma2/second", false);
+        // Sigma2 remembers the other task.
+        runFx(() -> mainWindow().updateActiveDesktop("Sigma2"));
+        runFx(() -> mainWindow().selectTask("sigma2/first"));
+        awaitSelected("sigma2/first");
+        runFx(() -> mainWindow().updateActiveDesktop("Tau2"));
+        awaitSelected("tau2/here");
+
+        runFx(() -> mainWindow().expectArrival("sigma2/second", "sigma2"));
+        runFx(() -> mainWindow().updateActiveDesktop("Sigma2"));
+        awaitSelected("sigma2/second");
+        // The watcher's own spelling of the same desktop is no switch.
+        runFx(() -> mainWindow().updateActiveDesktop("SIGMA2"));
+        UiTestSupport.sleep();
+        awaitSelected("sigma2/second");
+        // The arrival was used up: the next change to Sigma2 is a plain one.
+        runFx(() -> mainWindow().updateActiveDesktop("Tau2"));
+        awaitSelected("tau2/here");
+        runFx(() -> mainWindow().selectTask("tau2/here"));
+        runFx(() -> mainWindow().updateActiveDesktop("Sigma2"));
+        awaitSelected("sigma2/second");
+        runFx(() -> filterItem("Show active desktop only").setSelected(false));
     }
 
     private static void awaitVisible(String id, boolean present) {

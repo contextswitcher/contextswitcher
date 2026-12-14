@@ -10,6 +10,9 @@
   select { padding: 2px; }
   optgroup { color: #969696; font-style: normal; }
   option { color: #d8d8d8; padding: 1px 2px; }
+  /* The picked row stays readable, focused or not (Oliver, 2026-12-14:
+     "Kontrast nicht so gut?"). */
+  select option:checked { background: linear-gradient(#3a6ea5, #3a6ea5); color: #ffffff; }
   p { color: #969696; }
 </style>
 </head>

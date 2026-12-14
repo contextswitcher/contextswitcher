@@ -23,12 +23,12 @@ import javafx.scene.control.Button;
 import org.jspecify.annotations.Nullable;
 
 /// A Claude session the **app** owns, in a ConPTY on this machine — on
-/// Windows, where there is no tmux to mirror (`dsn~terminal-owned-session~6`).
+/// Windows, where there is no tmux to mirror (`dsn~terminal-owned-session~7`).
 /// No tmux is involved, so none of the mirror machinery is: no window to
 /// select, no mirror to repair, and no reconnect — closing the app ends the
 /// process, and the way back is a resume. The pane keeps one per task across
 /// selections: [#detach] only stops showing it, [#close] ends it.
-// [impl->dsn~terminal-owned-session~6]
+// [impl->dsn~terminal-owned-session~7]
 final class OwnedSession implements TerminalSession {
 
     /// The pause between a pasted message and its `Enter` — the tmux route's
@@ -114,6 +114,34 @@ final class OwnedSession implements TerminalSession {
             return new SendResult.Failed("Interrupted before the message was submitted.");
         }
         starter.sendString("\r", true);
+        return new SendResult.Sent();
+    }
+
+    /// Submits Claude slash `commands` one by one, each followed by a second
+    /// `Enter` that takes the preselected *Yes* of `/effort`'s "Change effort
+    /// level?" modal and lands on an empty input box elsewhere, as the tmux
+    /// route's `pasteCommand(target, true)` does. Blocking.
+    // [impl->dsn~stream-deck-dials~4]
+    SendResult sendCommands(List<String> commands) {
+        for (String command : commands) {
+            SendResult sent = send(command);
+            if (sent instanceof SendResult.Failed) {
+                return sent;
+            }
+            try {
+                Thread.sleep(SUBMIT_PAUSE_MS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return new SendResult.Failed("Interrupted while switching the model or effort.");
+            }
+            widget.getTerminalStarter().sendString("\r", true);
+            try {
+                Thread.sleep(SUBMIT_PAUSE_MS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return new SendResult.Failed("Interrupted while switching the model or effort.");
+            }
+        }
         return new SendResult.Sent();
     }
 

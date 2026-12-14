@@ -6,6 +6,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions are release dates ([CalVer](https://calver.org/), `YYYY-MM-DD`), tagged `v<date>` on GitHub.
 Changes collect under *Unreleased* until the next morning's automatic release turns them into that day's version.
 
+## [2026-12-14] - 2026-12-14
+
+### Added
+
+- An IntelliJ IDEA plugin (`intellij/`) with a tool window that shows the terminal of the task in view and follows when you select another task.
+
+### Changed
+
+- A task selected from outside the list — a link, a Stream Deck key, the switch-by-window hotkey, a browser tab — that a list filter hides switches the filters off, so the switch lands on a task you can see.
+- The `Ctrl+J` jump to a category selects the category's top task instead of its header, as going to a category by its header's name already does.
+- In the *Conversation* lane, a folded command shows only its first 10 characters; the `…` below still unfolds it.
+
+### Fixed
+
+- A change marked read in the *What's new* window no longer pops up again in the `just` recipes' *What's new* window after the next pull: both keep one record of what you have seen.
+- Giving old task files their link id no longer makes them look just updated: the *Last update* sort and the recently suspended tasks under *Show running tasks only* are right again.
+
 ## [2026-12-13] - 2026-12-13
 
 ### Changed
@@ -28,6 +45,12 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
   Further keys switch to a task or category picked in the key's settings, coloured like the task's dot, or bring up the notes; a switch key of the task already in view only brings up the queue, and a task switch from the Stream Deck goes to the category's desktop first.
   *Previous task* keys show the last tasks you had, one per key and kept across restarts, to switch back with a press; held for two seconds, one puts its task on a free switch key instead, as a held current-task key does; a held switch key is free again.
   The Stream Deck plugin stays up while ContextSwitcher is closed, so Stream Deck no longer disables it.
+  Three dials for the Stream Deck+ step through the categories, the tasks and the tasks that need you, previewed on the touch strip, and switch on a push.
+  A switch key of a category counts its tasks that are done, working and need you, coloured when one needs you.
+  A switch link or Stream Deck key of a suspended task resumes it.
+  Stream Deck *Model dial* and *Effort dial*: they show and switch the model and effort of the task in view, and pick them in the open *Add task* dialog.
+  The dot of a session ContextSwitcher hosts itself turns yellow as soon as Claude works, also when its hook did not report it.
+  The Stream Deck *Task dial* ticks which tasks it steps through (by default those that ask you or are blocked); it replaces the *Waiting dial*. The *Switch to* picker shows each task's dot.
   *Put on the Stream Deck* in the menu of a task or category puts it on the first free switch key.
 - In the settings, *Tasks directory* and *todo.txt file* have a browse button.
 - A bar above the task list tells when Claude reports no status on a host because the status hooks are missing there; its *Set up…* opens the setup wizard for that host.
@@ -776,6 +799,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 - *Restart to update* in the "What's new" window works while "Checking remote …" is still running.
 - "Review comments sync" no longer queues qodo findings with a stack of repeated "The issue below was found during a code review…" lines: the preamble is stripped again now that qodo writes its headings without `##`.
 
+[2026-12-14]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-13...v2026-12-14
 [2026-12-13]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-12...v2026-12-13
 [2026-12-12]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-11...v2026-12-12
 [2026-12-11]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-10...v2026-12-11

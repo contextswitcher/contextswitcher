@@ -10,7 +10,7 @@ plugins {
 }
 
 requirementTracing {
-    inputDirectories = files("docs/requirements", "app/src", "core/src", "extension", "android/src")
+    inputDirectories = files("docs/requirements", "app/src", "core/src", "intellij/src", "extension", "android/src")
 }
 
 // Platform targets of the requirement tags (docs/requirements/README.md,

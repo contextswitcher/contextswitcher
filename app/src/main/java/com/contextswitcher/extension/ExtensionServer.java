@@ -108,10 +108,17 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
     /// What *Switch to* keys can go to, for the Stream Deck.
     private volatile List<StreamDeckTarget> streamDeckTargets = List.of();
     private volatile List<String> streamDeckPrevious = List.of();
+    private volatile StreamDeckMode streamDeckMode = StreamDeckMode.NONE;
 
     /// The title of the task in view, for the Stream Deck; empty for none.
     private volatile String taskTitle = "";
     private volatile String taskId = "";
+
+    /// The IntelliJ plugins' sockets, and the argv attaching the terminal of
+    /// the task in view (empty for none) they are sent with the title.
+    // [impl->dsn~intellij-task-terminal~1]
+    private final Set<WebSocket> ides = ConcurrentHashMap.newKeySet();
+    private volatile List<String> ideCommand = List.of();
 
     public ExtensionServer(int port, String expectedToken) {
         super(new InetSocketAddress(InetAddress.getLoopbackAddress(), port));
@@ -180,7 +187,29 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
             taskId = id;
             taskTitle = title;
             streamDecks.values().forEach(deck -> deck.showTask(id, title));
+            sendToIdes();
         }
+    }
+
+    /// The argv attaching the terminal of the task in view, for the IntelliJ
+    /// plugin; empty when that task has no terminal to mirror.
+    // [impl->dsn~intellij-task-terminal~1]
+    public void showIdeTerminal(List<String> command) {
+        if (!command.equals(ideCommand)) {
+            ideCommand = List.copyOf(command);
+            sendToIdes();
+        }
+    }
+
+    private void sendToIdes() {
+        String message = ExtensionProtocol.encodeIdeTask(taskTitle, ideCommand);
+        ides.forEach(ide -> {
+            try {
+                ide.send(message);
+            } catch (RuntimeException e) {
+                Logger.debug("Could not reach an IntelliJ plugin: {}", e.toString());
+            }
+        });
     }
 
     /// Takes the plugin's socket `conn` as the Stream Deck's: the plugin
@@ -198,6 +227,7 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
             }
         }, conn::send);
         deck.showPrevious(streamDeckPrevious);
+        deck.showMode(streamDeckMode);
         streamDecks.put(conn, deck);
         Logger.info("Stream Deck plugin connected");
     }
@@ -222,21 +252,30 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
         }
     }
 
+    /// The model and effort for the *Model* and *Effort* dials.
+    // [impl->dsn~stream-deck-dials~4]
+    public void showMode(StreamDeckMode mode) {
+        if (!mode.equals(streamDeckMode)) {
+            streamDeckMode = mode;
+            streamDecks.values().forEach(deck -> deck.showMode(mode));
+        }
+    }
+
     /// Whether a Stream Deck is connected.
-    // [impl->dsn~stream-deck-slots~2]
+    // [impl->dsn~stream-deck-slots~3]
     public boolean streamDeckConnected() {
         return !streamDecks.isEmpty();
     }
 
     /// Whether a *Switch to* key on view goes to `target`.
-    // [impl->dsn~stream-deck-slots~2]
+    // [impl->dsn~stream-deck-slots~3]
     public boolean onStreamDeck(String target) {
         return streamDecks.values().stream().anyMatch(deck -> deck.shows(target));
     }
 
     /// Puts `target` on the first free *Switch to* key; a line for the status bar.
-    // [impl->dsn~stream-deck-slots~2]
-    // [impl->dsn~stream-deck-slots~2]
+    // [impl->dsn~stream-deck-slots~3]
+    // [impl->dsn~stream-deck-slots~3]
     public String putOnStreamDeck(String target, String label) {
         StreamDeck deck = streamDecks.values().stream().findFirst().orElse(null);
         if (deck == null) {
@@ -244,14 +283,13 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
         }
         return switch (deck.putOnFreeKey(target)) {
             case IN_VIEW -> "\"" + label + "\" is on the Stream Deck";
-            case OTHER_PAGE -> "\"" + label + "\" is on a free key on another page of the Stream Deck";
             case WAITING -> "\"" + label + "\" goes on the next free Switch to key the Stream Deck shows:"
                     + " turn the page, or drag one there";
         };
     }
 
     /// Frees the *Switch to* keys going to `target`; a line for the status bar.
-    // [impl->dsn~stream-deck-slots~2]
+    // [impl->dsn~stream-deck-slots~3]
     public String takeOffStreamDeck(String target, String label) {
         int freed = streamDecks.values().stream().mapToInt(deck -> deck.takeOff(target)).sum();
         return freed == 0 ? "\"" + label + "\" is not on the Stream Deck"
@@ -275,7 +313,7 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
 
     /// Receives the URL of a tab the user activated in the browser; set by the
     /// app once its window exists.
-    // [impl->dsn~browser-tab-selects-task~8]
+    // [impl->dsn~browser-tab-selects-task~9]
     /// Who creates the task the popup asks for (`create-task`).
     // [impl->dsn~browser-quick-task~2]
     public void setCreateTaskHandler(Consumer<String> handler) {
@@ -568,6 +606,17 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
                 }
                 connectStreamDeck(conn);
             }
+            case ExtensionProtocol.IdeHello hello -> {
+                if (!tokenAccepted(hello.token())) {
+                    Logger.warn("Rejecting IntelliJ plugin: token mismatch");
+                    conn.close(4001, "token mismatch");
+                    return;
+                }
+                // [impl->dsn~intellij-task-terminal~1]
+                ides.add(conn);
+                Logger.info("IntelliJ plugin connected");
+                conn.send(ExtensionProtocol.encodeIdeTask(taskTitle, ideCommand));
+            }
             case ExtensionProtocol.TabActivated activated -> {
                 // Unauthenticated connections never get here: only the socket
                 // that passed `hello` is the client, and a report from any
@@ -684,6 +733,7 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
     @Override
     public void onClose(WebSocket conn, int code, String reason, boolean remote) {
         clients.remove(conn);
+        ides.remove(conn);
         if (streamDecks.remove(conn) != null) {
             Logger.info("Stream Deck plugin disconnected ({} {})", code, reason);
         }
