@@ -8,7 +8,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 
+import com.contextswitcher.extension.IdeTerminal;
 import com.contextswitcher.queue.SendResult;
 import com.contextswitcher.tasks.Task;
 import com.contextswitcher.terminal.OwnedStatus;
@@ -21,6 +23,7 @@ import com.pty4j.PtyProcessBuilder;
 import com.techsenger.jeditermfx.ui.JediTermFxWidget;
 import javafx.scene.control.Button;
 import org.jspecify.annotations.Nullable;
+import org.tinylog.Logger;
 
 /// A Claude session the **app** owns, in a ConPTY on this machine — on
 /// Windows, where there is no tmux to mirror (`dsn~terminal-owned-session~7`).
@@ -44,10 +47,12 @@ final class OwnedSession implements TerminalSession {
     private final View view;
     private final String cwd;
     private final @Nullable String sessionId;
+    private final PtyTtyConnector connector;
 
-    private OwnedSession(String taskId, PtyProcess process, JediTermFxWidget widget, View view,
-            String cwd, @Nullable String sessionId) {
+    private OwnedSession(String taskId, PtyProcess process, PtyTtyConnector connector, JediTermFxWidget widget,
+            View view, String cwd, @Nullable String sessionId) {
         this.taskId = taskId;
+        this.connector = connector;
         this.process = process;
         this.widget = widget;
         this.view = view;
@@ -84,9 +89,38 @@ final class OwnedSession implements TerminalSession {
                 .setConsole(false)
                 .setUseWinConPty(true)
                 .start();
-        JediTermFxWidget widget = view.liveWidget(new PtyTtyConnector(process, command), false);
-        return new OwnedSession(taskId, process, widget, view, cwd, sessionIdOf(command));
+        PtyTtyConnector connector = new PtyTtyConnector(process, command);
+        JediTermFxWidget widget = view.liveWidget(connector, false);
+        return new OwnedSession(taskId, process, connector, widget, view, cwd, sessionIdOf(command));
     }
+
+    /// The session as the IntelliJ plugin sees it.
+    // [impl->dsn~intellij-local-terminal~1]
+    final IdeTerminal guest = new IdeTerminal() {
+        @Override
+        public String taskId() {
+            return taskId;
+        }
+
+        @Override
+        public void forward(@Nullable Consumer<String> output) {
+            connector.copyOutput(output);
+        }
+
+        @Override
+        public void input(String data) {
+            try {
+                connector.guestWrite(data);
+            } catch (IOException e) {
+                Logger.debug("Guest input lost: {}", e.toString());
+            }
+        }
+
+        @Override
+        public void resize(int columns, int rows) {
+            connector.guestResize(columns, rows);
+        }
+    };
 
     boolean isAlive() {
         return process.isAlive();

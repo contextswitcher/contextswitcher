@@ -22,6 +22,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 // [utest->dsn~extension-origin-check~3]
 // [utest->dsn~deep-link-forward~1]
 // [utest->dsn~drive-the-connected-browser~1]
+// [utest->dsn~intellij-task-terminal~1]
+// [utest->dsn~intellij-local-terminal~1]
+// [utest->dsn~intellij-notes~1]
 class ExtensionServerIntegrationTest {
 
     private static final String TOKEN = "secret";
@@ -113,6 +116,116 @@ class ExtensionServerIntegrationTest {
         assertThat(result.ok()).isTrue();
         assertThat(result.detail()).isEqualTo("focused existing tab");
         extension.closeBlocking();
+    }
+
+    /// The IntelliJ plugin gets the task in view on `ide`, then each change.
+    // [utest->dsn~intellij-task-terminal~1]
+    @Test
+    void ideReceivesTaskAndMirrorCommand() throws Exception {
+        server.showTask("t1", "Fix dates");
+        server.showIdeTerminal(List.of("ssh", "-t", "devbox", "tmux"));
+        java.util.concurrent.BlockingQueue<String> received = new java.util.concurrent.LinkedBlockingQueue<>();
+        WebSocketClient ide = new WebSocketClient(URI.create("ws://127.0.0.1:" + server.getPort())) {
+            @Override
+            public void onOpen(ServerHandshake handshake) {
+                send("{\"type\":\"ide\",\"token\":\"" + TOKEN + "\"}");
+            }
+
+            @Override
+            public void onMessage(String message) {
+                received.add(message);
+            }
+
+            @Override
+            public void onClose(int code, String reason, boolean remote) {
+            }
+
+            @Override
+            public void onError(Exception e) {
+            }
+        };
+        assertThat(ide.connectBlocking(5, TimeUnit.SECONDS)).isTrue();
+        assertThat(received.poll(5, TimeUnit.SECONDS)).isEqualTo(
+                "{\"type\":\"task\",\"title\":\"Fix dates\",\"command\":[\"ssh\",\"-t\",\"devbox\",\"tmux\"],"
+                        + "\"file\":\"\",\"local\":\"\"}");
+
+        server.showIdeTerminal(List.of());
+        assertThat(received.poll(5, TimeUnit.SECONDS)).isEqualTo(
+                "{\"type\":\"task\",\"title\":\"Fix dates\",\"command\":[],\"file\":\"\",\"local\":\"\"}");
+        ide.closeBlocking();
+    }
+
+    /// A session the app runs itself: its output reaches the plugin, the
+    /// plugin's input and size reach the session, and the task's file is
+    /// named for the notes.
+    // [utest->dsn~intellij-local-terminal~1]
+    // [utest->dsn~intellij-notes~1]
+    @Test
+    void ideSharesTheAppOwnedSessionAndNamesTheNotesFile() throws Exception {
+        java.nio.file.Path tasks = java.nio.file.Path.of("tasks");
+        server.setTasksDir(tasks);
+        server.showTask("misc/t1", "Local");
+        java.util.concurrent.BlockingQueue<String> typed = new java.util.concurrent.LinkedBlockingQueue<>();
+        java.util.concurrent.atomic.AtomicReference<java.util.function.Consumer<String>> output =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        server.showIdeLocal(new IdeTerminal() {
+            @Override
+            public String taskId() {
+                return "misc/t1";
+            }
+
+            @Override
+            public void forward(java.util.function.Consumer<String> to) {
+                output.set(to);
+            }
+
+            @Override
+            public void input(String data) {
+                typed.add("input " + data);
+            }
+
+            @Override
+            public void resize(int columns, int rows) {
+                typed.add("resize " + columns + "x" + rows);
+            }
+        });
+        java.util.concurrent.BlockingQueue<String> received = new java.util.concurrent.LinkedBlockingQueue<>();
+        WebSocketClient ide = new WebSocketClient(URI.create("ws://127.0.0.1:" + server.getPort())) {
+            @Override
+            public void onOpen(ServerHandshake handshake) {
+                send("{\"type\":\"ide\",\"token\":\"" + TOKEN + "\"}");
+            }
+
+            @Override
+            public void onMessage(String message) {
+                received.add(message);
+            }
+
+            @Override
+            public void onClose(int code, String reason, boolean remote) {
+            }
+
+            @Override
+            public void onError(Exception e) {
+            }
+        };
+        assertThat(ide.connectBlocking(5, TimeUnit.SECONDS)).isTrue();
+        assertThat(received.poll(5, TimeUnit.SECONDS))
+                .contains("\"local\":\"misc/t1\"")
+                .contains(new String(com.fasterxml.jackson.core.io.JsonStringEncoder.getInstance()
+                        .quoteAsString(tasks.resolve("misc/t1.md").toString())));
+
+        ide.send("{\"type\":\"resize\",\"columns\":80,\"rows\":20}");
+        ide.send("{\"type\":\"input\",\"data\":\"hi\"}");
+        assertThat(typed.poll(5, TimeUnit.SECONDS)).isEqualTo("resize 80x20");
+        assertThat(typed.poll(5, TimeUnit.SECONDS)).isEqualTo("input hi");
+
+        output.get().accept("screen");
+        assertThat(received.poll(5, TimeUnit.SECONDS)).isEqualTo("{\"type\":\"output\",\"data\":\"screen\"}");
+
+        server.showIdeLocal(null);
+        assertThat(output.get()).as("forwarding stopped").isNull();
+        ide.closeBlocking();
     }
 
     @Test

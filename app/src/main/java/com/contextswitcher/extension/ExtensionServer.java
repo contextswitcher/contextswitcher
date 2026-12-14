@@ -3,6 +3,7 @@ package com.contextswitcher.extension;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.util.EnumSet;
 import java.util.List;
@@ -114,6 +115,20 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
     private volatile String taskTitle = "";
     private volatile String taskId = "";
 
+    /// The IntelliJ plugins' sockets, and the argv attaching the terminal of
+    /// the task in view (empty for none) they are sent with the title.
+    // [impl->dsn~intellij-task-terminal~1]
+    private final Set<WebSocket> ides = ConcurrentHashMap.newKeySet();
+    private volatile List<String> ideCommand = List.of();
+
+    /// Where task files live, for the notes file the plugin opens.
+    // [impl->dsn~intellij-notes~1]
+    private volatile @Nullable Path tasksDir;
+
+    /// The app-owned session in view, which the plugin shows as a guest.
+    // [impl->dsn~intellij-local-terminal~1]
+    private volatile @Nullable IdeTerminal ideLocal;
+
     public ExtensionServer(int port, String expectedToken) {
         super(new InetSocketAddress(InetAddress.getLoopbackAddress(), port));
         this.expectedToken = expectedToken;
@@ -181,7 +196,68 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
             taskId = id;
             taskTitle = title;
             streamDecks.values().forEach(deck -> deck.showTask(id, title));
+            sendToIdes();
         }
+    }
+
+    /// The argv attaching the terminal of the task in view, for the IntelliJ
+    /// plugin; empty when that task has no terminal to mirror.
+    // [impl->dsn~intellij-task-terminal~1]
+    public void showIdeTerminal(List<String> command) {
+        if (!command.equals(ideCommand)) {
+            ideCommand = List.copyOf(command);
+            sendToIdes();
+        }
+    }
+
+    // [impl->dsn~intellij-notes~1]
+    public void setTasksDir(Path tasksDir) {
+        this.tasksDir = tasksDir;
+    }
+
+    /// The app-owned session in view (null: none), shown in the plugin.
+    // [impl->dsn~intellij-local-terminal~1]
+    public void showIdeLocal(@Nullable IdeTerminal local) {
+        IdeTerminal old = ideLocal;
+        if (old == local) {
+            return;
+        }
+        if (old != null) {
+            old.forward(null);
+        }
+        ideLocal = local;
+        if (local != null) {
+            local.forward(this::sendOutputToIdes);
+        }
+        sendToIdes();
+    }
+
+    private void sendOutputToIdes(String data) {
+        if (!ides.isEmpty()) {
+            broadcastToIdes(ExtensionProtocol.encodeIdeOutput(data));
+        }
+    }
+
+    private String ideTaskMessage() {
+        Path dir = tasksDir;
+        IdeTerminal local = ideLocal;
+        return ExtensionProtocol.encodeIdeTask(taskTitle, ideCommand,
+                dir == null || taskId.isEmpty() ? "" : dir.resolve(taskId + ".md").toString(),
+                local == null ? "" : local.taskId());
+    }
+
+    private void sendToIdes() {
+        broadcastToIdes(ideTaskMessage());
+    }
+
+    private void broadcastToIdes(String message) {
+        ides.forEach(ide -> {
+            try {
+                ide.send(message);
+            } catch (RuntimeException e) {
+                Logger.debug("Could not reach an IntelliJ plugin: {}", e.toString());
+            }
+        });
     }
 
     /// Takes the plugin's socket `conn` as the Stream Deck's: the plugin
@@ -578,6 +654,29 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
                 }
                 connectStreamDeck(conn);
             }
+            case ExtensionProtocol.IdeHello hello -> {
+                if (!tokenAccepted(hello.token())) {
+                    Logger.warn("Rejecting IntelliJ plugin: token mismatch");
+                    conn.close(4001, "token mismatch");
+                    return;
+                }
+                // [impl->dsn~intellij-task-terminal~1]
+                ides.add(conn);
+                Logger.info("IntelliJ plugin connected");
+                conn.send(ideTaskMessage());
+            }
+            case ExtensionProtocol.IdeInput input -> {
+                IdeTerminal local = ideLocal;
+                if (ides.contains(conn) && local != null) {
+                    local.input(input.data());
+                }
+            }
+            case ExtensionProtocol.IdeResize resize -> {
+                IdeTerminal local = ideLocal;
+                if (ides.contains(conn) && local != null && resize.columns() > 0 && resize.rows() > 0) {
+                    local.resize(resize.columns(), resize.rows());
+                }
+            }
             case ExtensionProtocol.TabActivated activated -> {
                 // Unauthenticated connections never get here: only the socket
                 // that passed `hello` is the client, and a report from any
@@ -694,6 +793,7 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
     @Override
     public void onClose(WebSocket conn, int code, String reason, boolean remote) {
         clients.remove(conn);
+        ides.remove(conn);
         if (streamDecks.remove(conn) != null) {
             Logger.info("Stream Deck plugin disconnected ({} {})", code, reason);
         }

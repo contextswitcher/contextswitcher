@@ -147,6 +147,7 @@ import com.contextswitcher.terminal.HostCommandRunner;
 import com.contextswitcher.terminal.LocalTmuxRunner;
 import com.contextswitcher.terminal.WslTmuxRunner;
 import com.contextswitcher.terminal.TmuxHost;
+import com.contextswitcher.terminal.TmuxMirrorCommands;
 import com.contextswitcher.tasks.IdleRemoval;
 import com.contextswitcher.tasks.MergedCleanup;
 import com.contextswitcher.tasks.TaskEntry;
@@ -643,6 +644,7 @@ public class Main extends Application {
         // [impl->dsn~extension-server-protocol~4]
         ExtensionServer extensionServer = new ExtensionServer(settings.wsPort(), settings.wsToken());
         this.extensionServer = extensionServer;
+        extensionServer.setTasksDir(settings.tasksDir());
         extensionServer.start();
         // Per-task message queues (+ the qodo-sourced sidecar) live inside the
         // task directory under a dot-prefixed `.queues/` the repository scanner
@@ -806,6 +808,8 @@ public class Main extends Application {
         TerminalPane terminalPane = new TerminalPane(actionExecutor, ssh);
         this.terminalPane = terminalPane;
         terminalPane.setAttachmentsDir(configDir().resolve("attachments"));
+        // [impl->dsn~intellij-local-terminal~1]
+        terminalPane.setOnGuest(extensionServer::showIdeLocal);
         // [impl->dsn~terminal-diff-window~2]
         terminalPane.setDiffOpener((remote, tmux) ->
                 showDiffWindow(repository, files, ssh, terminalPane, remote, tmux));
@@ -971,6 +975,7 @@ public class Main extends Application {
                     terminalPane.blankThen(() ->
                             terminalPane.showMessage("Select a task to show its terminal."));
                     terminalPane.setTaskSource(null, null);
+                    showIdeTerminal(List.of());
                     queuePane.showTask(null);
                 },
                 terminalPane::focusTerminal,
@@ -1639,7 +1644,7 @@ public class Main extends Application {
     /// Asks git every five minutes whether the checkout the app runs out of is
     /// behind its upstream, offers the restart once it is, and feeds the
     /// fetched changelog to the pending-news projection
-    /// (`dsn~whats-new-upstream~8`); the local `CHANGELOG.md` is watched for
+    /// (`dsn~whats-new-upstream~9`); the local `CHANGELOG.md` is watched for
     /// the same projection, so a parallel session's edit shows up seconds
     /// after the write, committed or not. Started from a zip rather than a
     /// checkout there is no repository above the working directory and none
@@ -1649,7 +1654,7 @@ public class Main extends Application {
     /// and this scheduler is the single thread the memory log, the reconcile
     /// and the desktop watch tick on.
     // [impl->dsn~restart-to-update~13]
-    // [impl->dsn~whats-new-upstream~8]
+    // [impl->dsn~whats-new-upstream~9]
     private void scheduleUpdateCheck(MainWindow window) {
         ScheduledExecutorService scheduler = this.scheduler;
         Path repo = AppUpdate.repositoryRoot(Path.of(""));
@@ -1671,14 +1676,8 @@ public class Main extends Application {
         });
         window.setOnCheckRemote(() -> checkRemoteNow(window, repo));
         scheduler.execute(() -> {
+            announcedNews = WhatsNew.announcedFile(repo);
             WhatsNew.Source local = WhatsNew.blame(repo, null, WhatsNew.ME);
-            // The `just` recipes' changelog-news gate has just shown this
-            // checkout's news, so it is seen: without this the same bullets
-            // would wait as pending dots. [impl->dsn~whats-new-upstream~8]
-            if (local != null && "1".equals(System.getenv("CONTEXTSWITCHER_NEWS_SHOWN"))) {
-                newsSources.put(true, local);
-                announceNews(announcedChangelog());
-            }
             refreshNews(window, repo, true, local);
             watchChangelog(repo, window);
         });
@@ -1699,12 +1698,12 @@ public class Main extends Application {
         }, UPDATE_CHECK_MINUTES, UPDATE_CHECK_MINUTES, TimeUnit.MINUTES);
     }
 
-    /// The last announced copy of `CHANGELOG.md`: the pending news is what the
-    /// current changelog holds beyond it. On disk, so news that lands while the app is closed
-    /// waits for the next start — nothing is missed, nothing shown twice.
-    private static Path announcedChangelog() {
-        return configDir().resolve("whats-new-announced.md");
-    }
+    /// The announced bullets, shared with changelog-news
+    /// (`WhatsNew.announcedFile`): the pending news is what the current
+    /// changelog holds beyond them. On disk, so news that lands while the app
+    /// is closed waits for the next start — nothing is missed, nothing shown
+    /// twice. Set before the first projection.
+    private volatile @Nullable Path announcedNews;
 
     /// The blamed changelogs seen last, by trigger: `true` the local working
     /// tree, `false` the fetched upstream.
@@ -1713,16 +1712,19 @@ public class Main extends Application {
     private final Map<Boolean, WhatsNew.Source> newsSources = new ConcurrentHashMap<>();
 
     /// Records `text` as the latest changelog of its trigger and shows the
-    /// bullets no announced copy holds in the update button's tooltip. Without a copy
+    /// bullets the announced file lacks in the update button's tooltip. Without a file
     /// yet (first run) the current local changelog becomes it silently. Any
     /// thread but FX.
-    // [impl->dsn~whats-new-upstream~8]
+    // [impl->dsn~whats-new-upstream~9]
     private void refreshNews(MainWindow window, Path repo, boolean local, WhatsNew.@Nullable Source text) {
         if (text == null) {
             return;
         }
         newsSources.put(local, text);
-        Path copy = announcedChangelog();
+        Path copy = announcedNews;
+        if (copy == null) {
+            return;
+        }
         if (!Files.exists(copy)) {
             announceNews(copy);
             return;
@@ -1731,7 +1733,7 @@ public class Main extends Application {
         String upstream = newsUpstream(repo);
         // Announcing is one small file write, done right away: it now runs from
         // the *Restart to update* button too, just before the app leaves, and
-        // stop() cuts the action pool short. [impl->dsn~whats-new-upstream~8]
+        // stop() cuts the action pool short. [impl->dsn~whats-new-upstream~9]
         Platform.runLater(() -> window.showPendingNews(items, upstream, () -> announceNews(copy)));
     }
 
@@ -1760,20 +1762,20 @@ public class Main extends Application {
         });
     }
 
-    /// The bullets the current sources hold beyond the announced copy, empty
-    /// while there is no copy yet (first run).
-    // [impl->dsn~whats-new-upstream~8]
+    /// The bullets the current sources hold beyond the announced file, empty
+    /// while there is none yet (first run).
+    // [impl->dsn~whats-new-upstream~9]
     private List<WhatsNew.Item> pendingNews() {
-        Path copy = announcedChangelog();
-        return Files.exists(copy) ? WhatsNew.pending(copy, newsSources) : List.of();
+        Path copy = announcedNews;
+        return copy != null && Files.exists(copy) ? WhatsNew.pending(copy, newsSources) : List.of();
     }
 
     /// `<upstream commit>`, what a restart would bring, or null when it is the
     /// running commit (the news is a local edit nobody pushed) or git cannot
     /// say. Not a start for the pending count: that is measured against the
-    /// announced copy, which has no commit. Any thread but FX \u2014 two
+    /// announced file, which has no commit. Any thread but FX \u2014 two
     /// `git show` calls.
-    // [impl->dsn~whats-new-upstream~8]
+    // [impl->dsn~whats-new-upstream~9]
     private static @Nullable String newsUpstream(Path repo) {
         String head = AppUpdate.describe(repo, AppUpdate.runningCommitOrHead());
         String upstream = AppUpdate.describe(repo, "@{u}");
@@ -1801,7 +1803,7 @@ public class Main extends Application {
     /// file; a rename lands as CREATE, a plain save as MODIFY. Only this
     /// checkout: a worktree writes another file, and a remote session's
     /// bullet arrives through the fetch tick once pushed.
-    // [impl->dsn~whats-new-upstream~8]
+    // [impl->dsn~whats-new-upstream~9]
     private void watchChangelog(Path repo, MainWindow window) {
         WatchService service;
         try {
@@ -5992,7 +5994,26 @@ public class Main extends Application {
     /// the session's current window: that window belongs to whichever task was
     /// mirrored last, so the pane would silently show *another* task's session.
     // [impl->dsn~terminal-pane~14]
+    /// The argv [#previewTerminal] attached the pane's mirror with, for the
+    /// IntelliJ plugin; empty when the task shows no mirror. FX thread.
+    // [impl->dsn~intellij-task-terminal~1]
+    private List<String> mirrorCommand = List.of();
+
     private void previewTask(MainWindow.TaskFileAccess files, TerminalPane terminal, Task task) {
+        mirrorCommand = List.of();
+        previewTerminal(files, terminal, task);
+        showIdeTerminal(mirrorCommand);
+    }
+
+    // [impl->dsn~intellij-task-terminal~1]
+    private void showIdeTerminal(List<String> command) {
+        ExtensionServer server = extensionServer;
+        if (server != null) {
+            server.showIdeTerminal(command);
+        }
+    }
+
+    private void previewTerminal(MainWindow.TaskFileAccess files, TerminalPane terminal, Task task) {
         // Which task the mirror is being pointed at, next to the
         // `select-window` the pane then issues: without it a pane that shows
         // another task's session is undiagnosable from the log alone — the ssh
@@ -6071,6 +6092,7 @@ public class Main extends Application {
                     + "own window back.").formatted(tmux.window(), owner));
             return;
         }
+        mirrorCommand = TmuxMirrorCommands.attachCommand(host, tmux);
         terminal.show(host, tmux);
     }
 

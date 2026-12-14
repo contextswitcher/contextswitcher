@@ -31,3 +31,6 @@ replay_pid*.log
 site/
 .vale/styles/*
 !.vale/styles/config/
+
+# IntelliJ plugin sandbox and downloaded platform
+.intellijPlatform/

@@ -63,7 +63,7 @@ public final class ExtensionProtocol {
     /// A message a client sends to the app.
     public sealed interface Incoming
             permits Hello, Result, Deeplink, TabActivated, RaiseWindow, DuplicateTab, OpenLink, AddWindowUrls, CreateTask,
-            StreamDeckHello {
+            StreamDeckHello, IdeHello, IdeInput, IdeResize {
     }
 
     /// The extension closed a duplicate tab and activated the older one in
@@ -104,6 +104,49 @@ public final class ExtensionProtocol {
     // [impl->dsn~stream-deck-task-key~4]
     public record StreamDeckHello(String token, int port, String pluginUuid, String registerEvent)
             implements Incoming {
+    }
+
+    /// The IntelliJ plugin's first message: from then on the socket receives
+    /// the task in view and the command attaching its terminal.
+    // [impl->dsn~intellij-task-terminal~1]
+    public record IdeHello(String token) implements Incoming {
+    }
+
+    /// The task in view for the IntelliJ plugin: its title (empty for none),
+    /// the argv attaching its terminal mirror (empty when it has none), the
+    /// task's file (empty for none) and the id of the task whose app-owned
+    /// session the plugin is to show as a guest (empty for none).
+    // [impl->dsn~intellij-task-terminal~1]
+    // [impl->dsn~intellij-local-terminal~1]
+    // [impl->dsn~intellij-notes~1]
+    public static String encodeIdeTask(String title, List<String> command, String file, String local) {
+        ObjectNode node = MAPPER.createObjectNode();
+        node.put("type", "task");
+        node.put("title", title);
+        var array = node.putArray("command");
+        command.forEach(array::add);
+        node.put("file", file);
+        node.put("local", local);
+        return node.toString();
+    }
+
+    /// Output of the app-owned session in view, for the IntelliJ plugin.
+    // [impl->dsn~intellij-local-terminal~1]
+    public static String encodeIdeOutput(String data) {
+        ObjectNode node = MAPPER.createObjectNode();
+        node.put("type", "output");
+        node.put("data", data);
+        return node.toString();
+    }
+
+    /// The plugin typed `data` into the app-owned session in view.
+    // [impl->dsn~intellij-local-terminal~1]
+    public record IdeInput(String data) implements Incoming {
+    }
+
+    /// The plugin's terminal of the app-owned session is `columns`×`rows`.
+    // [impl->dsn~intellij-local-terminal~1]
+    public record IdeResize(int columns, int rows) implements Incoming {
     }
 
     /// The user activated a browser tab; the app selects the task owning the
@@ -427,6 +470,9 @@ public final class ExtensionProtocol {
                     node.path("port").asInt(),
                     requiredText(node, "stream-deck", "pluginUuid"),
                     requiredText(node, "stream-deck", "registerEvent"));
+            case "ide" -> new IdeHello(requiredText(node, "ide", "token"));
+            case "input" -> new IdeInput(node.path("data").asText(""));
+            case "resize" -> new IdeResize(node.path("columns").asInt(), node.path("rows").asInt());
             case "tab-activated" -> new TabActivated(requiredText(node, "tab-activated", "url"));
             case "raise-window" -> new RaiseWindow(requiredText(node, "raise-window", "title"));
             case "duplicate-tab" -> new DuplicateTab(

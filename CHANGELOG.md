@@ -8,6 +8,16 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 ## [Unreleased]
 
+### Added
+
+- The IntelliJ plugin also shows a local task's terminal on Windows, whose session runs inside ContextSwitcher, and opens the task's notes in an editor.
+
+## [2026-12-14] - 2026-12-14
+
+### Added
+
+- An IntelliJ IDEA plugin (`intellij/`) with a tool window that shows the terminal of the task in view and follows when you select another task.
+
 ### Changed
 
 - A task selected from outside the list — a link, a Stream Deck key, the switch-by-window hotkey, a browser tab — that a list filter hides switches the filters off, so the switch lands on a task you can see.
@@ -16,6 +26,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 ### Fixed
 
+- A change marked read in the *What's new* window no longer pops up again in the `just` recipes' *What's new* window after the next pull: both keep one record of what you have seen.
 - Giving old task files their link id no longer makes them look just updated: the *Last update* sort and the recently suspended tasks under *Show running tasks only* are right again.
 
 ## [2026-12-13] - 2026-12-13
@@ -794,7 +805,8 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 - *Restart to update* in the "What's new" window works while "Checking remote …" is still running.
 - "Review comments sync" no longer queues qodo findings with a stack of repeated "The issue below was found during a code review…" lines: the preamble is stripped again now that qodo writes its headings without `##`.
 
-[Unreleased]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-13...main
+[Unreleased]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-14...main
+[2026-12-14]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-13...v2026-12-14
 [2026-12-13]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-12...v2026-12-13
 [2026-12-12]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-11...v2026-12-12
 [2026-12-11]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-10...v2026-12-11

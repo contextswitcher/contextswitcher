@@ -29,15 +29,15 @@ jpackage:
 # Build the app image and launch the packaged executable.
 [unix]
 run: jpackage whats-new
-    CONTEXTSWITCHER_NEWS_SHOWN=1 app/build/jpackage/image/ContextSwitcher/bin/ContextSwitcher
+    app/build/jpackage/image/ContextSwitcher/bin/ContextSwitcher
 
 [windows]
 run: jpackage whats-new
-    set CONTEXTSWITCHER_NEWS_SHOWN=1&& app\build\jpackage\image\ContextSwitcher\ContextSwitcher.exe
+    app\build\jpackage\image\ContextSwitcher\ContextSwitcher.exe
 
 # The first run only records the changelog; `--stdout` prints instead of opening
-# a window. The run recipes set CONTEXTSWITCHER_NEWS_SHOWN so the app counts the
-# bullets shown here as seen.
+# a window. The app reads the same record of what was shown, so a bullet read
+# here or in the app is not shown again by the other.
 #
 # Pop up the CHANGELOG bullets new since the previous run, by others and by me.
 whats-new *ARGS:
@@ -63,7 +63,7 @@ pull-run: && run
 # Run from source via Gradle — fast, no packaging (development).
 [unix]
 run-debug: whats-new
-    CONTEXTSWITCHER_NEWS_SHOWN=1 ./gradlew run
+    ./gradlew run
 
 # Run the TestFX UI tests (MADR 0014) on JavaFX's headless glass platform — no
 # display, no Xvfb, nothing on the real desktop is touched.
@@ -86,4 +86,4 @@ uitest-xvfb:
 
 [windows]
 run-debug: whats-new
-    set CONTEXTSWITCHER_NEWS_SHOWN=1&& gradlew.bat run
+    gradlew.bat run
