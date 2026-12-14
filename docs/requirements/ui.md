@@ -1278,10 +1278,10 @@ Covers:
 Needs: impl, utest
 
 ### Deep-link URL handling
-`dsn~deep-link-url~2`
+`dsn~deep-link-url~3`
 
 `DeepLink.parse` maps `contextswitcher://<task|switch>/<task id>` onto kind and (percent-decoded) id — the kind parses as the URI host, the id as the path, so grouped ids (`jabref/fix-npe`) need no encoding.
-`Main.handleDeepLink` (FX thread) selects the task, de-iconifies and raises the stage, and for `switch` runs the regular switch orchestration — for a suspended task the resume instead (`MainWindow.resumeTask`, as the row's *Resume*: status back to active, then the switch that brings its window and Claude back; Oliver, 2026-12-14: a Stream Deck press on a suspended task did not start it); a malformed link or an unknown task id reports in the status bar — the click happened in another application, so silence would read as a dead link.
+`Main.handleDeepLink` (FX thread) selects the task, de-iconifies and raises the stage, and for `switch` runs what the row's play button runs (`MainWindow.playTask`): a suspended task goes back to active and its window and Claude come back, a session known stopped starts or resumes (`dsn~terminal-owned-session~7`), then the regular switch orchestration runs (Oliver, 2026-12-14: a Stream Deck press on a suspended task, and then on a local task whose session was not running, started nothing); a malformed link or an unknown task id reports in the status bar — the click happened in another application, so silence would read as a dead link.
 Registration is per-OS and not code: `scripts/register-url-handler.cmd` (HKCU registry, no admin) and `scripts/register-url-handler.sh` (`.desktop` file + `xdg-mime`), shipped in the packageApp zip next to the app image so their default launcher path holds (MADR 0016).
 
 Tags: windows, linux
@@ -1309,7 +1309,7 @@ Needs: impl, utest
 `dsn~task-link-copy~1`
 
 `DeepLink.taskUrl` builds `contextswitcher://task/<id>`, percent-encoding each `/`-separated segment of the id, which `DeepLink.parse` decodes back to the same id.
-The task context menu's "Copy link" puts that URL on the system clipboard; following it is handled like any `task` link (`dsn~deep-link-url~2`).
+The task context menu's "Copy link" puts that URL on the system clipboard; following it is handled like any `task` link (`dsn~deep-link-url~3`).
 
 Tags: windows, linux
 
@@ -3367,7 +3367,7 @@ Needs: impl, utest
 `MainWindow` maps desktop name → last selected task id in a preferences child node (`lastTaskByDesktop`, so the memory outlives a restart): the task list's selection listener records every selected `TaskEntry.Loaded` under the currently active desktop (nothing is recorded while the active desktop is unknown — non-Windows, unnamed, or not yet read).
 `updateActiveDesktop` — only while the filter is on — reads the remembered id *before* its rebuild, whose own selection changes would otherwise be recorded under the desktop just switched to and overwrite it, and re-selects the task afterwards via `selectTask`, which also scrolls the row into view; the selection change then drives the terminal, editor, and queue panes as any click would.
 A switch to a task on another desktop sets a state, the *arrival* (`MainWindow.expectArrival`: that task, that desktop): the change to that desktop re-selects that task instead of the remembered one and uses the arrival up; any other desktop change, or the user selecting another task, drops it.
-Both a Stream Deck press, which goes to the task's desktop first (`dsn~stream-deck-switch-key~4`), and `revealTask`, which moves the desktop filter to the task's desktop ahead of the watcher, set it (field report 2026-12-14: a press on *open-java-format PR + ADR* ended with *Reference checker* selected, the desktop's last task; Oliver: a state, not a time window).
+Both a Stream Deck press, which goes to the task's desktop first (`dsn~stream-deck-switch-key~5`), and `revealTask`, which moves the desktop filter to the task's desktop ahead of the watcher, set it (field report 2026-12-14: a press on *open-java-format PR + ADR* ended with *Reference checker* selected, the desktop's last task; Oliver: a state, not a time window).
 Desktop names compare ignoring case, as Windows does: a category's `desktop: jabref` and the watcher's "JabRef" are one desktop, and the watcher reporting it after `revealTask` is no switch (the same report then ended on *Move stable*).
 Only an id the narrowed rows actually show is handed to `selectTask` — a deleted or otherwise filtered-out id would sit in `pendingSelectionId` forever and block the selection preservation of every later rebuild — and a desktop with no usable remembered id falls back to the first task of the narrowed list.
 A desktop whose narrowed list holds no task at all empties the task panes instead (`MainWindow.showNoTask`): no previewed task, the terminal's "Select a task" placeholder, an empty queue, and no file in the editor lane (unsaved edits of the file being left are saved first) — the panes never keep the previous desktop's task beside an empty list (field report 2026-11-20).
@@ -4196,7 +4196,7 @@ Needs: impl, utest
 
 The Stream Deck software starts `plugin.js` of `streamdeck/com.contextswitcher.streamdeck.sdPlugin`, which relays between it and the application (`dsn~stream-deck-relay~1`), so the logic is in the application and the plugin has none.
 
-The key *Current task* shows the title of the task in view, broken into lines, on a face in the colour of its dot as *Switch to* draws it (`dsn~stream-deck-switch-key~4`), and nothing on the plain dark grey face when none is.
+The key *Current task* shows the title of the task in view, broken into lines, on a face in the colour of its dot as *Switch to* draws it (`dsn~stream-deck-switch-key~5`), and nothing on the plain dark grey face when none is.
 The title is the list's: a rename reaches the key with the list's next rebuild, not with the next switch (Oliver, 2026-12-12: "der Rename kam im Stream Deck erst nach ca. 30 Sekunden an").
 A press raises the main window with the keyboard where the user writes: in the notes editor when that had it after the queue did, else in the queue's add box — which resumes a suspended task, as a click there does (Oliver, 2026-12-11).
 The press is no input to ContextSwitcher, so Windows' foreground lock would show the window and leave the keyboard with the window in front before: `WindowsWindowMove.frontSelf` gets past it (`CsMv.FrontProcess`), for a window on the desktop in view only.
@@ -4210,7 +4210,7 @@ Covers:
 Needs: impl, utest
 
 ### Stream Deck key switching to a task or category
-`dsn~stream-deck-switch-key~4`
+`dsn~stream-deck-switch-key~5`
 
 The action *Switch to* keeps its target in the key's settings, `task:<id>` or `category:<name>` (`StreamDeckTarget`).
 Its settings page (`switch.html`, the Stream Deck's property inspector) asks the plugin for the list with `sendToPlugin`; `StreamDeck` answers with `sendToPropertyInspector`: the categories, then every task not done, under its category.
@@ -4223,6 +4223,7 @@ The press counts when the key is released; held for two seconds (`StreamDeck.LON
 For a task it first goes to the virtual desktop of the task's category (its `desktop:`, else the fallback desktop), as a category switch does (`MainWindow.toTaskDesktop`); a task switch from the list stays on the desktop in view (Oliver, 2026-12-11: "move stable to black forest doesn't change desktops", then "bau das für Stream-Deck-Wechsel").
 The task's windows then come to that desktop (`req~app-window-on-current-desktop~2`); once the switch's actions are done (within 30 s), the keyboard goes where *Current task* puts it.
 A press on the task already in view, or on the category whose header is selected, switches nothing again and is a press of *Current task* (Oliver, 2026-12-11: a second press opened a second Windows Terminal tab).
+If the row of the task in view shows play instead — suspended, or its session known stopped (`MainWindow.stoppedInView`) — the press plays it, as a press from another task would (Oliver, 2026-12-14: "I just clicked on the task - and it was nt started?").
 
 Tags: windows
 
@@ -4255,7 +4256,7 @@ Needs: impl, utest
 
 A *Switch to* key that goes to a category shows its name and, below it, `done/working/asks you + blocked`: how many of the category's tasks show each kind of dot, as the list's legend groups them (green: done and waiting; yellow: working; blue, red and pink: asks you, blocked, interrupted).
 Its face takes the colour of the most pressing of the dots that need the user — blocked, then interrupted, then asks you — and is dark grey while none does (Oliver, 2026-12-14: "Farben für eine Kategorie", "evtl. doch Farbübernahme falls asks you / blocked").
-A press switches to the category as `dsn~stream-deck-switch-key~4` says, which goes to its desktop and selects its top task.
+A press switches to the category as `dsn~stream-deck-switch-key~5` says, which goes to its desktop and selects its top task.
 
 Tags: windows
 
@@ -4284,7 +4285,7 @@ Four dial actions for the Stream Deck+, each with its field on the touch strip (
 
 A title takes two lines of 18 characters, the second ending in `…` when more is left: the strip's text items do not wrap (Oliver, 2026-12-14: "we should have line wrap?"); the `›` sticks to the first word.
 Turning only previews: the field shows the category or task that many steps on, marked with `›` as is any field not showing what is in view, and nothing switches (the plan Oliver agreed to, 2026-12-11).
-Pushing the dial or tapping its field switches to what the field shows, as a *Switch to* key does (`dsn~stream-deck-switch-key~4`); the dial then follows what is in view again, as it does after any switch.
+Pushing the dial or tapping its field switches to what the field shows, as a *Switch to* key does (`dsn~stream-deck-switch-key~5`); the dial then follows what is in view again, as it does after any switch.
 
 Tags: windows
 
@@ -4319,7 +4320,7 @@ Needs: impl, utest
 `MainWindow` keeps the tasks shown, most recent first (each once, at most 30), and hands them to the extension server without the one in view whenever that changes.
 It keeps them in `recent-tasks.txt` in the configuration directory, one task id a line, written on every change, so the row is full again after a restart (Oliver, 2026-12-11: "session-übergreifend die last tasks merken").
 The *Previous task* keys on view, in reading order, show them in turn: the first the task shown before the one in view, the second the one before that, and so on (Oliver, 2026-12-11: four in a row, "the stack" of the last tasks).
-Each shows the task's title on the face of its dot as *Switch to* does (`dsn~stream-deck-switch-key~4`), skipping tasks that are done or gone; a task with its own *Switch to* key stays in the row (Oliver, 2026-12-11, after trying it the other way: a key emptying on a click "ist seltsam", "lieber erstmal keep"); a key beyond the list is grey and empty, and its press shows the Stream Deck's alert.
+Each shows the task's title on the face of its dot as *Switch to* does (`dsn~stream-deck-switch-key~5`), skipping tasks that are done or gone; a task with its own *Switch to* key stays in the row (Oliver, 2026-12-11, after trying it the other way: a key emptying on a click "ist seltsam", "lieber erstmal keep"); a key beyond the list is grey and empty, and its press shows the Stream Deck's alert.
 A press switches to the task as *Switch to* does, so the task in view moves to the first key.
 The switch comes when the key is released (`keyUp`): held for two seconds (`StreamDeck.LONG_PRESS`), the key instead puts its task on a free *Switch to* key as *Put on the Stream Deck* does (`dsn~stream-deck-slots~3`) shows the Stream Deck's check mark, also when the task only waits for a free key; it does not switch, and the release then does nothing (Oliver, 2026-12-11: "bei long press von previous task diesen in das nächste freie switch to übernehmen", two seconds so that it does not happen by mistake; "long press only the checkmark + add, NOT switch in addition").
 The Stream Deck reports only `keyDown` and `keyUp`, so the plugin times the hold itself.

@@ -1533,7 +1533,7 @@ public class MainWindow {
             updateWindowTitle();
             updateAwaitsInputButton();
             list.refresh();
-            // The keys show the dots too. [impl->dsn~stream-deck-switch-key~4]
+            // The keys show the dots too. [impl->dsn~stream-deck-switch-key~5]
             publishTargets();
         });
         list.setPlaceholder(emptyStatePlaceholder());
@@ -6530,7 +6530,7 @@ public class MainWindow {
     /// Goes to the virtual desktop of task `id`'s category, as a category
     /// switch does, then runs `then` on the FX thread; runs it at once when
     /// the category has no desktop. For a Stream Deck key's task switch.
-    // [impl->dsn~stream-deck-switch-key~4]
+    // [impl->dsn~stream-deck-switch-key~5]
     public void toTaskDesktop(String id, Runnable then) {
         String desktop = groupDesktop(groupOf(id));
         if (desktop != null && !sameDesktop(desktop, activeDesktop)) {
@@ -6543,10 +6543,32 @@ public class MainWindow {
         }
     }
 
+    /// Play on a task, as its row's play button: resumes a suspended task,
+    /// starts (or resumes) a stopped session, then switches. For a Stream
+    /// Deck press and a deep link's switch.
+    // [impl->dsn~deep-link-url~3]
+    public void playTask(Task task) {
+        switchTask(task);
+    }
+
+    /// Whether the Stream Deck target `target` is the task in view and its
+    /// row shows play: suspended, or its session known stopped. A press on it
+    /// then plays it instead of only raising the window (Oliver, 2026-12-14:
+    /// a press on a local task whose session was not running started nothing).
+    // [impl->dsn~stream-deck-switch-key~5]
+    public boolean stoppedInView(String target) {
+        Task shown = previewedTask;
+        if (shown == null || !inView(target)) {
+            return false;
+        }
+        Task task = freshTask(shown);
+        return task.status() == TaskStatus.SUSPENDED || sessionStopped(task);
+    }
+
     /// Goes to the desktop of a Stream Deck target already in view (a task
     /// or a category), then runs `then`: the user may have moved to another
     /// desktop since (Oliver, 2026-12-14: a category key pressed again
-    /// changed no desktop). [impl->dsn~stream-deck-switch-key~4]
+    /// changed no desktop). [impl->dsn~stream-deck-switch-key~5]
     public void toTargetDesktop(String target, Runnable then) {
         String group = target.startsWith(com.contextswitcher.extension.StreamDeckTarget.TASK_PREFIX)
                 ? groupOf(target.substring(com.contextswitcher.extension.StreamDeckTarget.TASK_PREFIX.length()))
@@ -8737,7 +8759,7 @@ public class MainWindow {
     /// Whether a Stream Deck target ([com.contextswitcher.extension.StreamDeckTarget#key])
     /// is already what the window shows: the task in view, or the category
     /// whose header is selected.
-    // [impl->dsn~stream-deck-switch-key~4]
+    // [impl->dsn~stream-deck-switch-key~5]
     public boolean inView(String target) {
         Task shown = previewedTask;
         if (target.startsWith(com.contextswitcher.extension.StreamDeckTarget.TASK_PREFIX)) {
@@ -9964,7 +9986,7 @@ public class MainWindow {
 
     /// A task title as a key shows it: without the `[image: <path>]`
     /// markers a title taken from a first prompt starts with.
-    // [impl->dsn~stream-deck-switch-key~4]
+    // [impl->dsn~stream-deck-switch-key~5]
     static String keyLabel(String title) {
         String text = title.replaceAll("\\[image: [^\\]]*\\]", " ").strip().replaceAll("\\s+", " ");
         return text.isEmpty() ? title : text;
@@ -9972,10 +9994,10 @@ public class MainWindow {
 
     /// Told what a Stream Deck *Switch to* key can go to whenever the list
     /// or a status may have changed.
-    // [impl->dsn~stream-deck-switch-key~4]
+    // [impl->dsn~stream-deck-switch-key~5]
     private Consumer<List<com.contextswitcher.extension.StreamDeckTarget>> onTargets = targets -> { };
 
-    // [impl->dsn~stream-deck-switch-key~4]
+    // [impl->dsn~stream-deck-switch-key~5]
     public void setOnTargets(Consumer<List<com.contextswitcher.extension.StreamDeckTarget>> handler) {
         onTargets = handler;
         publishTargets();
@@ -9989,7 +10011,7 @@ public class MainWindow {
 
     /// The categories, then every task not done, by category and title, each
     /// with the status its dot shows (FX thread).
-    // [impl->dsn~stream-deck-switch-key~4]
+    // [impl->dsn~stream-deck-switch-key~5]
     private void publishTargets() {
         List<com.contextswitcher.extension.StreamDeckTarget> targets = new ArrayList<>();
         new TreeSet<>(folders).stream().filter(folder -> !folder.isEmpty())

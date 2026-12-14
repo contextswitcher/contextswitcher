@@ -1080,7 +1080,7 @@ Precondition: a mirrored task whose `claude:` workspace/cwd is a git worktree.
       root, no published `@cs_workspace`) → one line `Not a git repository:
       <path>` and the Enter prompt — not git's multi-screen usage dump.
 
-## Deep links (dsn~deep-link-url~2, dsn~deep-link-forward~1, MADR 0016)
+## Deep links (dsn~deep-link-url~3, dsn~deep-link-forward~1, MADR 0016)
 
 Precondition: protocol registered once via `scripts/register-url-handler.cmd` (Windows) or `.sh` (Linux), pointing at an unzipped app image.
 

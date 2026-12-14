@@ -42,7 +42,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
   The Stream Deck plugin stays up while ContextSwitcher is closed, so Stream Deck no longer disables it.
   Three dials for the Stream Deck+ step through the categories, the tasks and the tasks that need you, previewed on the touch strip, and switch on a push.
   A switch key of a category counts its tasks that are done, working and need you, coloured when one needs you.
-  A switch link or Stream Deck key of a suspended task resumes it.
+  A switch link or Stream Deck key of a suspended task resumes it, and starts the session of a local task whose session is not running, as play on its row does — also when the task is already in view.
   Stream Deck *Model dial* and *Effort dial*: they show and switch the model and effort of the task in view, and pick them in the open *Add task* dialog.
   The dot of a session ContextSwitcher hosts itself turns yellow as soon as Claude works, also when its hook did not report it.
   The Stream Deck *Task dial* ticks which tasks it steps through (by default those that ask you or are blocked); it replaces the *Waiting dial*. The *Switch to* picker shows each task's dot.

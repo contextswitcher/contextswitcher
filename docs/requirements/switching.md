@@ -875,7 +875,7 @@ A candidate scores the length of its longest matching entry; the highest score w
 Tasks are matched first (only those not `done`); categories count only when no task matches, which is their fallback: a category-wide `Thesis` catches every Thesis meeting no task claims.
 
 `Main.switchByWindow` (FX thread) acts on the outcome and logs it at INFO with the window's process, pid and title:
-one task → it is selected, the app raised, and the regular switch runs, as `contextswitcher://switch/<id>` does (`dsn~deep-link-url~2`);
+one task → it is selected, the app raised, and the regular switch runs, as `contextswitcher://switch/<id>` does (`dsn~deep-link-url~3`);
 several tasks → the first is selected and the app raised, the status bar naming them all (`Window '…' matches 2 tasks: A, B — selected the first, ▶ switches`), so the choice is one click instead of a dialog in the way;
 one category → its header is selected and the category switch runs (`dsn~category-switch~1`); several → the first selected and all named;
 none → the app comes up and the status bar says `No task for window '<title>' — add it as windowTitle: to a task or category`.

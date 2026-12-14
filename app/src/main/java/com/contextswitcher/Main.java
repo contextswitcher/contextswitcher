@@ -263,7 +263,7 @@ public class Main extends Application {
     private @Nullable Consumer<String> streamDeckPress;
     /// Runs once the next switch's actions are done, if that is before
     /// [#afterSwitchDeadline]: a Stream Deck switch hands the keyboard back.
-    // [impl->dsn~stream-deck-switch-key~4]
+    // [impl->dsn~stream-deck-switch-key~5]
     private @Nullable Runnable afterSwitch;
     private long afterSwitchDeadline;
     private static final long AFTER_SWITCH_NANOS = 30_000_000_000L;
@@ -1235,11 +1235,11 @@ public class Main extends Application {
         // Deep links (https://github.com/contextswitcher/contextswitcher-private/issues/47): forwarded from a second instance over the
         // extension server, or passed as program argument when this launch
         // was itself the protocol handler and no instance was running yet.
-        // [impl->dsn~deep-link-url~2]
+        // [impl->dsn~deep-link-url~3]
         extensionServer.setDeepLinkHandler(url -> Platform.runLater(
                 () -> handleDeepLink(orchestrator, repository, files, stage, url)));
         // [impl->dsn~stream-deck-task-key~4]
-        // [impl->dsn~stream-deck-switch-key~4]
+        // [impl->dsn~stream-deck-switch-key~5]
         window.setOnTargets(extensionServer::showTargets);
         // [impl->dsn~stream-deck-previous-keys~4]
         window.setOnPrevious(extensionServer::showPrevious);
@@ -1266,12 +1266,12 @@ public class Main extends Application {
                 return extensionServer.takeOffStreamDeck(target, label);
             }
         });
-        // [impl->dsn~stream-deck-switch-key~4]
+        // [impl->dsn~stream-deck-switch-key~5]
         Runnable typing = () -> {
             window.focusForTyping(queuePane::focusAddBox);
             keyboardToThisApp(stage);
         };
-        // [impl->dsn~stream-deck-switch-key~4]
+        // [impl->dsn~stream-deck-switch-key~5]
         // [impl->dsn~stream-deck-notes-key~1]
         streamDeckPress = what -> {
             // The Model and Effort dials: no switch, no raise.
@@ -1283,7 +1283,9 @@ public class Main extends Application {
             }
             boolean target = what.startsWith(StreamDeckTarget.TASK_PREFIX)
                     || what.startsWith(StreamDeckTarget.CATEGORY_PREFIX);
-            if (target && !window.inView(what)) {
+            // A task in view whose session is stopped plays, as from afar.
+            // [impl->dsn~stream-deck-switch-key~5]
+            if (target && (!window.inView(what) || window.stoppedInView(what))) {
                 // As a click on a switch link in a note; the keyboard comes
                 // back once the switch's actions are done.
                 afterSwitch = typing;
@@ -1291,7 +1293,7 @@ public class Main extends Application {
                 Runnable go = () -> handleDeepLink(orchestrator, repository, files, stage, switchUrl(what));
                 if (what.startsWith(StreamDeckTarget.TASK_PREFIX)) {
                     // To the category's desktop first, as a category switch
-                    // goes. [impl->dsn~stream-deck-switch-key~4]
+                    // goes. [impl->dsn~stream-deck-switch-key~5]
                     window.toTaskDesktop(what.substring(StreamDeckTarget.TASK_PREFIX.length()), go);
                 } else {
                     go.run();
@@ -1309,7 +1311,7 @@ public class Main extends Application {
             };
             if (target) {
                 // In view, but maybe not on its desktop any more.
-                // [impl->dsn~stream-deck-switch-key~4]
+                // [impl->dsn~stream-deck-switch-key~5]
                 window.toTargetDesktop(what, here);
             } else {
                 here.run();
@@ -2956,7 +2958,7 @@ public class Main extends Application {
     /// the app; a `switch` link additionally runs the full switch. Unknown
     /// links and unknown targets surface in the status bar — the click
     /// happened in another application, so silence would read as a dead link.
-    // [impl->dsn~deep-link-url~2]
+    // [impl->dsn~deep-link-url~3]
     // [impl->dsn~category-link-copy~1]
     private void handleDeepLink(SwitchOrchestrator orchestrator, TaskRepository repository,
             MainWindow.TaskFileAccess files, Stage stage, String url) {
@@ -3019,14 +3021,11 @@ public class Main extends Application {
         stage.setIconified(false);
         stage.toFront();
         stage.requestFocus();
-        if (link.kind() == DeepLink.Kind.SWITCH && loaded != null
-                && loaded.task().status() == TaskStatus.SUSPENDED) {
-            // A switch to a suspended task resumes it, as the row's Resume
-            // does: status back to active, its window and Claude brought back
-            // (Oliver, 2026-12-14, a Stream Deck press). [impl->dsn~deep-link-url~2]
-            window.resumeTask(loaded.task());
-        } else if (link.kind() == DeepLink.Kind.SWITCH && loaded != null) {
-            switchTo(orchestrator, files, loaded.task());
+        if (link.kind() == DeepLink.Kind.SWITCH && loaded != null) {
+            // A switch is the row's play: a suspended task resumes, a stopped
+            // session starts (or resumes) — Oliver, 2026-12-14, Stream Deck
+            // presses. [impl->dsn~deep-link-url~3]
+            window.playTask(loaded.task());
         } else if (link.kind() == DeepLink.Kind.SWITCH_CATEGORY) {
             window.switchCategory(link.target());
         }
@@ -3180,7 +3179,7 @@ public class Main extends Application {
         }
     }
 
-    // [impl->dsn~stream-deck-switch-key~4]
+    // [impl->dsn~stream-deck-switch-key~5]
     private void runAfterSwitch() {
         Runnable after = afterSwitch;
         afterSwitch = null;
@@ -3190,7 +3189,7 @@ public class Main extends Application {
     }
 
     /// The `switch` deep link to a *Switch to* key's target.
-    // [impl->dsn~stream-deck-switch-key~4]
+    // [impl->dsn~stream-deck-switch-key~5]
     static String switchUrl(String target) {
         if (target.startsWith(StreamDeckTarget.TASK_PREFIX)) {
             return DeepLink.taskUrl(target.substring(StreamDeckTarget.TASK_PREFIX.length()))

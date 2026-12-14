@@ -32,7 +32,7 @@ import static io.gitlab.fxlabs.testfx.util.FxRobotService.FX_ROBOT;
 ///
 /// Needs a display: `gradlew :app:uiTest` on a desktop, `just uitest` headless.
 // [utest->dsn~stream-deck-task-key~4]
-// [utest->dsn~deep-link-url~2]
+// [utest->dsn~deep-link-url~3]
 @Tag("ui")
 @TestFxApplication(StreamDeckPressUiTest.TestApp.class)
 class StreamDeckPressUiTest {
@@ -65,6 +65,19 @@ class StreamDeckPressUiTest {
                     # Notes B
                     """);
             bFile = category.resolve("b.md");
+            // A local shell task whose shell is not running: its row shows
+            // play, its terminal lane the "open" offer.
+            Files.writeString(category.resolve("d.md"), """
+                    ---
+                    title: Deck task D
+                    status: active
+                    claude:
+                      cwd: %s
+                      agent: shell
+                    ---
+
+                    # Notes D
+                    """.formatted(configDir.toString().replace('\\', '/')));
             // No desktop: a test must not move the machine's desktops.
             Files.writeString(configDir.resolve("settings.yaml"), """
                     fallbackDesktop: ""
@@ -97,10 +110,36 @@ class StreamDeckPressUiTest {
         awaitFocus(node -> node instanceof TextArea area
                 && String.valueOf(area.getPromptText()).startsWith("Queue a message"), "the queue's add box");
         app.press("task:cat/b");
+        awaitResumed(bFile);
+    }
+
+    /// The task in view, but its session is not running: the press starts
+    /// it, as play on its row does, instead of only raising the window.
+    // [utest->dsn~stream-deck-switch-key~5]
+    @Test
+    void aPressOnTheTaskInViewStartsItsStoppedSession() {
+        RichTextArea notes = open("D");
+        // Off the row: its hover play button is not what is tested.
+        FX_ROBOT.mouse().moveTo(notes);
+        awaitPresent(() -> FX_ROBOT.selectNodes(javafx.scene.control.Button.class).fromAll()
+                .filter(button -> "owned-session-button".equals(button.getId())).findFirst(), "the open offer");
+        app.press("task:cat/d");
         long deadline = System.currentTimeMillis() + 10_000;
-        while (!Files.readString(bFile).contains("status: active")) {
+        while (onFx(() -> FX_ROBOT.selectNodes(javafx.scene.control.Button.class).fromAll()
+                .anyMatch(button -> "owned-session-button".equals(button.getId())
+                        && button.getScene() != null && !button.isDisabled()))) {
             if (System.currentTimeMillis() > deadline) {
-                throw new AssertionError("Not resumed:\n" + Files.readString(bFile));
+                throw new AssertionError("The press left the session stopped");
+            }
+            sleep();
+        }
+    }
+
+    private static void awaitResumed(Path file) throws IOException {
+        long deadline = System.currentTimeMillis() + 10_000;
+        while (!Files.readString(file).contains("status: active")) {
+            if (System.currentTimeMillis() > deadline) {
+                throw new AssertionError("Not resumed:\n" + Files.readString(file));
             }
             sleep();
         }
