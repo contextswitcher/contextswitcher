@@ -10,6 +10,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 ### Changed
 
+- A task selected from outside the list — a link, a Stream Deck key, the switch-by-window hotkey, a browser tab — that a list filter hides switches the filters off, so the switch lands on a task you can see.
 - The `Ctrl+J` jump to a category selects the category's top task instead of its header, as going to a category by its header's name already does.
 
 ## [2026-12-13] - 2026-12-13

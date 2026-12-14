@@ -274,7 +274,7 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
 
     /// Receives the URL of a tab the user activated in the browser; set by the
     /// app once its window exists.
-    // [impl->dsn~browser-tab-selects-task~8]
+    // [impl->dsn~browser-tab-selects-task~9]
     /// Who creates the task the popup asks for (`create-task`).
     // [impl->dsn~browser-quick-task~2]
     public void setCreateTaskHandler(Consumer<String> handler) {

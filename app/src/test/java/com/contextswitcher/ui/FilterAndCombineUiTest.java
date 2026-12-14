@@ -110,6 +110,32 @@ class FilterAndCombineUiTest {
         resetFilters();
     }
 
+    /// A task selected from outside the list (a link, the Stream Deck, a
+    /// browser tab) that a filter hides lifts the filters, so the selection —
+    /// and the switch after it — lands on a row in view.
+    // [utest->dsn~outside-selection-lifts-filters~1]
+    @Test
+    void outsideSelectionOfAFilteredTaskLiftsTheFilters() throws Exception {
+        Path dir = UiTestSupport.tasksDir;
+        Files.createDirectories(dir.resolve("kappa"));
+        Files.writeString(dir.resolve("kappa/awake.md"), "---\ntitle: awake\nstatus: active\n---\nnotes\n");
+        Files.writeString(dir.resolve("kappa/asleep.md"), "---\ntitle: asleep\nstatus: suspended\n---\nnotes\n");
+
+        ListView<Object> list = awaitListView();
+        resetFilters();
+        awaitTasks(list, List.of("kappa/asleep", "kappa/awake"));
+        Platform.runLater(() -> filterItem("Show running tasks only").setSelected(true));
+        awaitTasks(list, List.of("kappa/awake"));
+
+        Platform.runLater(() -> mainWindow().revealTask("kappa/asleep"));
+
+        awaitPresent(() -> list.getSelectionModel().getSelectedItem() instanceof TaskEntry.Loaded loaded
+                && loaded.id().equals("kappa/asleep") ? Optional.of(true) : Optional.empty(),
+                "the suspended task to be selected");
+        assertTrue(!filterItem("Show running tasks only").isSelected(), "the running filter is lifted");
+        resetFilters();
+    }
+
     /// Clicking a status-bar legend entry narrows the list to the tasks whose
     /// dot has that colour; a second entry adds its colour (OR), a second
     /// click on an entry removes it again.

@@ -502,7 +502,7 @@ Covers:
 Needs: impl, utest
 
 ### Browser tab selection
-`dsn~browser-tab-selects-task~8`
+`dsn~browser-tab-selects-task~9`
 
 The extension listens on `tabs.onActivated`, `tabs.onUpdated` (a URL change in the active tab) and `windows.onFocusChanged` (switching windows fires no `onActivated`) and sends an unsolicited `{"type":"tab-activated","url":…}` — no correlation id, no reply — deduplicated against the last reported URL, since `onUpdated` fires repeatedly per navigation.
 `ExtensionServer` honours the message only on the connection that passed `hello` and hands the URL to `Main.selectTaskForTab`, which picks the task with the best `Task.tabUrlMatch` (2 exact `browser.urls` hit, 1 page under one of them — same `/`, `#`, `?` boundary rule as the extension's `isSameOrSubUrl`, 0 no match) and selects its row.
@@ -521,7 +521,8 @@ A match that is already the selected task (`MainWindow.selectedTaskId`) is not s
 The suspended resume is not part of that skip: a selected but suspended task activated from its tab still resumes.
 `MainWindow.selectTask` reveals a row the current view hides before giving up: a collapsed category is expanded and an active find query is cleared (`closeFind`), each followed by the rebuild that applies the pending selection.
 A selection nobody can see is no selection — the reporter has no status message or raise to fall back on — and the same reveal serves every other `selectTask` caller (deep link, pane click).
-The narrowing filters are left alone: they are a deliberate working set, and a background browser event must not silently widen it; such a task stays pending and is selected once the filter lets it through.
+The selection goes through `MainWindow.revealTask` (`dsn~outside-selection-lifts-filters~1`): a task a narrowing filter hides lifts the filters, so it is selected at once.
+`~8` left the filters alone ("a background browser event must not silently widen" the working set); Oliver, 2026-12-14, wants the task in view instead.
 A pending selection no row carries — a filtered-out task, but equally a rename in flight or a created task the watcher has not delivered — no longer costs the user the highlight they can see: `rebuildRows` falls back to re-selecting the task that was on screen, since a row rebuild clears the `ListView` selection and the pending id used to suppress the preservation that puts it back (field report 2026-09-10: leaving the app and coming back left the list with nothing selected until the next click).
 The id stays pending regardless and wins as soon as it has a row.
 
@@ -541,7 +542,7 @@ The field shows while it has the focus or is blank, so the trailing add row stay
 Enter moves to the next field that shows, which is the add row when the rows between read as links.
 Removing a row moves the focus into the add row, since the form only saves when the focus leaves it.
 
-`Main.selectTaskForTab` hands every reported tab URL (`dsn~browser-tab-selects-task~8`, and the re-sync of `dsn~browser-teardown-quiet-tabs~1`) to `MainWindow.showBrowserTab`, down to the form, which keeps it for the forms it builds later; a lost extension connection clears it.
+`Main.selectTaskForTab` hands every reported tab URL (`dsn~browser-tab-selects-task~9`, and the re-sync of `dsn~browser-teardown-quiet-tabs~1`) to `MainWindow.showBrowserTab`, down to the form, which keeps it for the forms it builds later; a lost extension connection clears it.
 A row is marked with the `:browser-tab` pseudo-class when `Task.urlMatch` — the per-URL rule behind `Task.tabUrlMatch` — calls it an exact hit or, failing any, when it is the longest URL the tab is under, so on a PR's `/files` page the PR's row wins over its repository's row.
 The link's tooltip is the entry's title, else the pull request's title the poller knows, else the title of the tab showing it (`list-tabs` carries `titles` parallel to `urls`, asked when the tooltip shows), else the address.
 Ceiling: a page with no open tab and no known pull request shows its address; nothing fetches pages from the web.

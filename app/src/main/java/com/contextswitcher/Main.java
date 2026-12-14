@@ -1052,7 +1052,7 @@ public class Main extends Application {
             return new com.contextswitcher.ui.SwitchMenu.Targets(effective, orchestrator.configuredActions(effective));
         }, (task, only) -> switchTo(orchestrator, files, task, only));
         // A resume the browser triggered: everything but the browser action.
-        // [impl->dsn~browser-tab-selects-task~8]
+        // [impl->dsn~browser-tab-selects-task~9]
         window.setOnTabResume(task -> switchToExceptBrowser(orchestrator, files, task));
         window.setBrowserTabs(new com.contextswitcher.ui.BrowserTabs() {
             @Override
@@ -1302,7 +1302,7 @@ public class Main extends Application {
         window.setOnTaskShown(extensionServer::showTask);
         // Clicking a task's tab in the browser selects that task: the
         // extension reports the activated tab, the app follows.
-        // [impl->dsn~browser-tab-selects-task~8]
+        // [impl->dsn~browser-tab-selects-task~9]
         extensionServer.setTabActivatedHandler(url -> Platform.runLater(() -> {
             // Closing a tab activates its neighbour: during a teardown that is
             // the app's own doing, not the user's, and would resume the task
@@ -2956,7 +2956,7 @@ public class Main extends Application {
                 window.statusBar().message("No task '" + link.target() + "' for link " + url);
                 return;
             }
-            window.selectTask(loaded.id());
+            window.revealTask(loaded.id());
         }
         stage.setIconified(false);
         stage.toFront();
@@ -3073,12 +3073,12 @@ public class Main extends Application {
         List<String> ids = outcome.ids();
         switch (outcome.kind()) {
             case TASK -> {
-                window.selectTask(ids.getFirst());
+                window.revealTask(ids.getFirst());
                 raise(stage);
                 switchTo(orchestrator, files, byId.get(ids.getFirst()));
             }
             case TASKS -> {
-                window.selectTask(ids.getFirst());
+                window.revealTask(ids.getFirst());
                 raise(stage);
                 window.statusBar().message("Window '%s' matches %d tasks: %s — selected the first, ▶ switches"
                         .formatted(title, ids.size(),
@@ -3247,11 +3247,11 @@ public class Main extends Application {
     /// (or no window yet) does nothing — the user is working in the browser,
     /// and neither a status message nor a raise of the app is wanted there.
     /// A **suspended** match is resumed on top of the selection
-    /// (`dsn~browser-tab-selects-task~8`): its row alone shows nothing to work
+    /// (`dsn~browser-tab-selects-task~9`): its row alone shows nothing to work
     /// with, so the tab opens the same live context a running task's row
     /// already has — minus the browser action, since the user is already on
     /// the page they chose.
-    // [impl->dsn~browser-tab-selects-task~8]
+    // [impl->dsn~browser-tab-selects-task~9]
     // [impl->dsn~browser-tab-context-count~2]
     private void selectTaskForTab(TaskRepository repository, String url, boolean resume) {
         MainWindow window = this.window;
@@ -3303,7 +3303,7 @@ public class Main extends Application {
             // the task already in view only scrolls, repaints and re-reveals
             // its row — visible flicker for a selection that never changed.
             if (!task.id().equals(window.selectedTaskId())) {
-                window.selectTask(task.id());
+                window.revealTask(task.id());
             }
             // The resume (status back to `active`, then the switch that
             // resurrects the tmux window and resumes Claude) — the row's play
@@ -6153,7 +6153,7 @@ public class Main extends Application {
         Task task = windowTask(repository.entries(), remote, window);
         if (task != null) {
             main.statusBar().message("The terminal shows " + task.title() + ".");
-            main.selectTask(task.id());
+            main.revealTask(task.id());
             return;
         }
         main.statusBar().message("Window %s on %s belongs to no task — \"Sync tmux windows…\" "
@@ -6169,7 +6169,7 @@ public class Main extends Application {
     /// task won, so opening the PR tab of the task you just selected switched
     /// the app (and the terminal mirror) to the *other* one, which reads as
     /// the app switching tasks by itself (field report 2026-09-09).
-    // [impl->dsn~browser-tab-selects-task~8]
+    // [impl->dsn~browser-tab-selects-task~9]
     static java.util.List<Task> rankTabMatches(java.util.List<Task> matches, String url,
             @Nullable String selectedId) {
         return matches.stream()
@@ -6315,7 +6315,7 @@ public class Main extends Application {
     /// task that then resumes in turn — is not what the click meant. A task
     /// whose only configured action is the browser has nothing to resurrect,
     /// and the status flip alone is its resume.
-    // [impl->dsn~browser-tab-selects-task~8]
+    // [impl->dsn~browser-tab-selects-task~9]
     private void switchToExceptBrowser(SwitchOrchestrator orchestrator,
             MainWindow.TaskFileAccess files, Task task) {
         Set<String> only = new java.util.HashSet<>(
