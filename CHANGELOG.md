@@ -13,6 +13,10 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 - A task selected from outside the list — a link, a Stream Deck key, the switch-by-window hotkey, a browser tab — that a list filter hides switches the filters off, so the switch lands on a task you can see.
 - The `Ctrl+J` jump to a category selects the category's top task instead of its header, as going to a category by its header's name already does.
 
+### Fixed
+
+- Giving old task files their link id no longer makes them look just updated: the *Last update* sort and the recently suspended tasks under *Show running tasks only* are right again.
+
 ## [2026-12-13] - 2026-12-13
 
 ### Changed

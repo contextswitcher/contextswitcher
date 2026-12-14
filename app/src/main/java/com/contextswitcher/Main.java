@@ -614,7 +614,7 @@ public class Main extends Application {
         ObservableSet<String> taskFolders = FXCollections.observableSet();
         TaskRepository repository = new TaskRepository(
                 settings.tasksDir(), new TaskFileParser(), Platform::runLater, taskEntries, taskFolders);
-        // [impl->dsn~task-link-id~1]
+        // [impl->dsn~task-link-id~2]
         repository.backfillLinkIds();
         this.repository = repository;
 
@@ -2945,7 +2945,7 @@ public class Main extends Application {
                     .map(entry -> (TaskEntry.Loaded) entry)
                     .findFirst()
                     // A link copied before the stable id names the path id.
-                    // [impl->dsn~task-link-id~1]
+                    // [impl->dsn~task-link-id~2]
                     .or(() -> repository.entries().stream()
                             .filter(entry -> entry instanceof TaskEntry.Loaded l
                                     && l.id().equals(link.target()))
@@ -4196,7 +4196,7 @@ public class Main extends Application {
 
     /// Whether `fileName` (relative to the tasks directory) names a task file —
     /// not the `TEMPLATE.md` reference, not a category's `CONTEXTSWITCHER.md`.
-    // [impl->dsn~task-link-id~1]
+    // [impl->dsn~task-link-id~2]
     private static boolean isTaskFileName(String fileName) {
         String name = fileName.substring(fileName.lastIndexOf('/') + 1);
         return name.endsWith(".md") && !name.equals(TaskRepository.TEMPLATE_FILE_NAME)
@@ -4240,7 +4240,7 @@ public class Main extends Application {
                     // new one gets a fresh id, a rewrite keeps the file's
                     // even when the text saved lost it (an editor buffer
                     // read before the backfill wrote it).
-                    // [impl->dsn~task-link-id~1]
+                    // [impl->dsn~task-link-id~2]
                     writeAtomically(file, isTaskFileName(fileName)
                             ? TaskLinkIds.ensure(content, Files.exists(file) ? Files.readString(file) : null)
                             : content);
