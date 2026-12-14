@@ -56,8 +56,9 @@
       "UUID": "com.contextswitcher.streamdeck.task-dial",
       "Name": "Task dial",
       "Icon": "task-dial",
-      "Tooltip": "Shows the task in view; turn to the previous or next task, press to switch",
+      "Tooltip": "Turn through the tasks that ask you or are blocked (the settings tick which), press to switch",
       "Controllers": ["Encoder"],
+      "PropertyInspectorPath": "dial.html",
       "Encoder": {
         "layout": "dial.json",
         "TriggerDescription": { "Rotate": "Preview a task", "Push": "Switch to it", "Touch": "Switch to it" }
@@ -68,11 +69,13 @@
       "UUID": "com.contextswitcher.streamdeck.waiting-dial",
       "Name": "Waiting dial",
       "Icon": "waiting-dial",
-      "Tooltip": "How many tasks need you; turn through them, press to go to one",
+      "Tooltip": "Replaced by the Task dial",
+      "VisibleInActionsList": false,
       "Controllers": ["Encoder"],
+      "PropertyInspectorPath": "dial.html",
       "Encoder": {
         "layout": "dial.json",
-        "TriggerDescription": { "Rotate": "Step through them", "Push": "Go to it", "Touch": "Go to it" }
+        "TriggerDescription": { "Rotate": "Preview a task", "Push": "Switch to it", "Touch": "Switch to it" }
       },
       "States": [{ "Image": "key" }]
     },

@@ -10,6 +10,10 @@ let uuid;
 let action;
 let current = "";
 let all = [];
+const DOTS = {
+  working: "🟡", attention: "🔵", limit: "🔴", "not-running": "🔴",
+  interrupted: "🟣", waiting: "🟢", done: "🟢", suspended: "⚪",
+};
 const filter = document.getElementById("filter");
 const select = document.getElementById("target");
 
@@ -50,7 +54,8 @@ function show() {
       groups.set(target.group, group);
       select.append(group);
     }
-    const option = new Option(target.label, target.key);
+    // The task's dot before its title, as in ContextSwitcher's list.
+    const option = new Option(`${DOTS[target.status] ?? "\u2003"} ${target.label}`, target.key);
     option.title = target.label;
     groups.get(target.group).append(option);
   }

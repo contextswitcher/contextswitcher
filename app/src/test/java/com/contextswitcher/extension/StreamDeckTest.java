@@ -28,7 +28,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 // [utest->dsn~stream-deck-previous-keys~4]
 // [utest->dsn~stream-deck-relay~1]
 // [utest->dsn~stream-deck-category-key~1]
-// [utest->dsn~stream-deck-dials~2]
+// [utest->dsn~stream-deck-dials~3]
 class StreamDeckTest {
 
     private final BlockingQueue<String> links = new LinkedBlockingQueue<>();
@@ -415,10 +415,10 @@ class StreamDeckTest {
         new Plugin().handOver("secret");
         next();
 
-        deck.send("willAppear", "task-dial", "d1", "{\"settings\":{}}");
-        assertThat(next()).contains("setFeedback", "d1", "\"title\":\"Task A\"", "%23CCBB44");
+        deck.send("willAppear", "task-dial", "d1", "{\"settings\":{\"shows\":[]}}");
+        assertThat(next()).contains("setFeedback", "d1", "\"title\":\"Task A\"", "%23CCBB44", "1 of 2 · c1");
         deck.send("dialRotate", "task-dial", "d1", "{\"ticks\":1}");
-        assertThat(next()).contains("setFeedback", "\"title\":\"› Task B\"", "%2333BBEE");
+        assertThat(next()).contains("setFeedback", "\"title\":\"›\u00a0Task B\"", "%2333BBEE");
         deck.send("dialDown", "task-dial", "d1", "{}");
         assertThat(presses.poll(5, TimeUnit.SECONDS)).isEqualTo("task:b");
         next();
@@ -426,15 +426,36 @@ class StreamDeckTest {
         deck.send("willAppear", "category-dial", "c", "{\"settings\":{}}");
         assertThat(next()).contains("setFeedback", "\"title\":\"c1\"", "0/1/0");
         deck.send("dialRotate", "category-dial", "c", "{\"ticks\":-1}");
-        assertThat(next()).contains("\"title\":\"› c2\"");
+        assertThat(next()).contains("\"title\":\"›\u00a0c2\"");
         // The task dial narrows to the category dial's category.
-        assertThat(next()).contains("setFeedback", "d1", "\"title\":\"› Task B\"");
+        assertThat(next()).contains("setFeedback", "d1", "\"title\":\"›\u00a0Task B\"");
         deck.send("touchTap", "category-dial", "c", "{}");
         assertThat(presses.poll(5, TimeUnit.SECONDS)).isEqualTo("category:c2");
         next();
 
+        // Untouched, the category dial narrows nothing.
         deck.send("willAppear", "waiting-dial", "w", "{\"settings\":{}}");
-        assertThat(next()).contains("\"title\":\"Task B\"", "1 needs you");
+        assertThat(next()).contains("\"title\":\"›\u00a0Task B\"", "1 of 1 · c2");
+    }
+
+    @Test
+    void aTaskDialStepsThroughTheTickedStatuses() throws Exception {
+        app.showTargets(List.of(StreamDeckTarget.task("a", "Task A", "c1", "working"),
+                StreamDeckTarget.task("b", "Task B", "c2", "attention"),
+                StreamDeckTarget.task("c", "Task C", "c2", "not-running"),
+                StreamDeckTarget.task("d", "Task D", "c2", null)));
+        app.showTask("a", "Task A");
+        new Plugin().handOver("secret");
+        next();
+        // Asks you and blocked by default.
+        deck.send("willAppear", "task-dial", "d1", "{\"settings\":{}}");
+        assertThat(next()).contains("\"title\":\"›\u00a0Task B\"", "1 of 2");
+        deck.send("dialRotate", "task-dial", "d1", "{\"ticks\":1}");
+        assertThat(next()).contains("\"title\":\"›\u00a0Task C\"", "2 of 2");
+        deck.send("didReceiveSettings", "task-dial", "d1", "{\"settings\":{\"shows\":[\"working\"]}}");
+        assertThat(next()).contains("\"title\":\"Task A\"", "1 of 1");
+        deck.send("didReceiveSettings", "task-dial", "d1", "{\"settings\":{\"shows\":[\"done\"]}}");
+        assertThat(next()).contains("\"title\":\"No task\"");
     }
 
     @Test
@@ -443,7 +464,7 @@ class StreamDeckTest {
         app.showTask("a", "x");
         new Plugin().handOver("secret");
         next();
-        deck.send("willAppear", "task-dial", "d1", "{\"settings\":{}}");
+        deck.send("willAppear", "task-dial", "d1", "{\"settings\":{\"shows\":[]}}");
         assertThat(next()).contains("\"title\":\"Stream Deck\"", "\"title2\":\"Testtaste Context…\"");
     }
 
