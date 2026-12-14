@@ -1298,12 +1298,21 @@ public class Main extends Application {
                 }
                 return;
             }
-            raise(stage);
-            if (what.equals("notes")) {
-                window.focusNotes();
-                keyboardToThisApp(stage);
+            Runnable here = () -> {
+                raise(stage);
+                if (what.equals("notes")) {
+                    window.focusNotes();
+                    keyboardToThisApp(stage);
+                } else {
+                    typing.run();
+                }
+            };
+            if (target) {
+                // In view, but maybe not on its desktop any more.
+                // [impl->dsn~stream-deck-switch-key~4]
+                window.toTargetDesktop(what, here);
             } else {
-                typing.run();
+                here.run();
             }
         };
         extensionServer.setStreamDeckPressHandler(what -> Platform.runLater(() -> streamDeckPressed(what)));

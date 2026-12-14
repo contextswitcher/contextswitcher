@@ -6543,6 +6543,22 @@ public class MainWindow {
         }
     }
 
+    /// Goes to the desktop of a Stream Deck target already in view (a task
+    /// or a category), then runs `then`: the user may have moved to another
+    /// desktop since (Oliver, 2026-12-14: a category key pressed again
+    /// changed no desktop). [impl->dsn~stream-deck-switch-key~4]
+    public void toTargetDesktop(String target, Runnable then) {
+        String group = target.startsWith(com.contextswitcher.extension.StreamDeckTarget.TASK_PREFIX)
+                ? groupOf(target.substring(com.contextswitcher.extension.StreamDeckTarget.TASK_PREFIX.length()))
+                : target.substring(com.contextswitcher.extension.StreamDeckTarget.CATEGORY_PREFIX.length());
+        String desktop = groupDesktop(group);
+        if (desktop == null || sameDesktop(desktop, activeDesktop)) {
+            then.run();
+        } else {
+            onFocusDesktop.accept(desktop, then);
+        }
+    }
+
     public void switchCategory(String group) {
         saveEditorIfDirty();
         Task task = Task.forCategory(group, groupDefaults(group).remote());

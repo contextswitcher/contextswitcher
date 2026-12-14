@@ -3380,6 +3380,8 @@ The desktop hotkey itself (`Win+Ctrl+→`) types no character, so it never stamp
 A selection change swaps the queue pane to the new task, and `QueuePane.showTask` **commits the half-typed message as the previous task's draft** before clearing the box — so a desktop switch arriving mid-sentence reads as "I typed something in the queue field, focus was stolen to the task list - and my typed letters lost" (field report 2026-09-12; the letters were not lost, they were filed under the task the user had left).
 The list still follows the desktop — only the selection waits, and the next switch or a click applies it.
 A desktop switch is an *ambient* event, unlike the click or keypress that every other selection comes from, so it is the one that must yield to someone typing.
+A press on a target already in view goes to its category's desktop too, then raises the app, since the user may have moved to another desktop since (Oliver, 2026-12-14: a category key pressed again changed no desktop); on that desktop already, it only raises.
+
 Tags: windows
 
 Covers:
