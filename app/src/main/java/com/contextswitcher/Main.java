@@ -1111,7 +1111,7 @@ public class Main extends Application {
         window.setOnSetUpHooks(this::rerunSetupWizard);
         // [impl->dsn~todo-txt-line~1]
         window.setTodoLines(todoTxt::linesFor);
-        // [impl->dsn~task-field-form~9]
+        // [impl->dsn~task-field-form~10]
         window.setDesktopNamesReader(() -> {
             ExecutorService executor = this.actionExecutor;
             return executor == null
@@ -4690,7 +4690,7 @@ public class Main extends Application {
         // Any URL inside the description also becomes a browser tab.
         // [impl->dsn~task-url-collect~2]
         // [impl->dsn~idle-task-removal~3]
-        // The Add-task dialog's context fields. [impl->dsn~task-create-context-fields~2]
+        // The Add-task dialog's context fields. [impl->dsn~task-create-context-fields~3]
         String withPrs = context.apply(TaskFileParser.withFlag(TaskFileParser.addUrlsFrom(content, title),
                 IdleRemoval.KEY, autoRemove));
         // Dated like the per-task worktrees; the description slug is

@@ -27,7 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /// The go-to buttons of *OneNote*, *Local folders* and *Claude directory*
 /// open what a switch would (a directory in the file manager), and their
 /// go-to and copy buttons stand in the same columns.
-// [utest->dsn~task-field-form~9]
+// [utest->dsn~task-field-form~10]
 @Tag("ui")
 @TestFxApplication(GoToButtonsUiTest.TestApp.class)
 class GoToButtonsUiTest {

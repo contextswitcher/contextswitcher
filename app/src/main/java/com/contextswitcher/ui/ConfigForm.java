@@ -51,7 +51,7 @@ import tools.maran.svgnode.SvgNode;
 /// only the keys the user actually changed are patched back into it
 /// ([Frontmatter#set]), so comments, key order, machine-suffixed variants and
 /// keys the app does not know about survive an edit.
-// [impl->dsn~task-field-form~9]
+// [impl->dsn~task-field-form~10]
 final class ConfigForm {
 
     private final List<Field> fields;
@@ -375,7 +375,7 @@ final class ConfigForm {
     }
 
     /// The go-to button: does what a switch does with the field's value.
-    // [impl->dsn~task-field-form~9]
+    // [impl->dsn~task-field-form~10]
     static Button goToButton(Region field, String tooltip) {
         Button button = iconButton(MDIInterface.ARROW_RIGHT_CIRCLE_OUTLINE.path(), tooltip);
         if (field.getId() != null) {
@@ -427,7 +427,7 @@ final class ConfigForm {
     /// suggestions with them. Disabled for the round-trip.
     /// Copies the field's text to the clipboard — a session id or a path is
     /// wanted elsewhere more often than it is edited.
-    // [impl->dsn~task-field-form~9]
+    // [impl->dsn~task-field-form~10]
     static Button copyButton(Region field) {
         Button copy = iconButton(MDITechnology.CONTENT_COPY.path(), "Copy");
         if (field.getId() != null) {

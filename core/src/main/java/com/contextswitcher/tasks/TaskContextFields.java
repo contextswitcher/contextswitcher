@@ -13,8 +13,8 @@ import org.jspecify.annotations.Nullable;
 
 /// The Add-task dialog's optional context fields — local folders, a note
 /// link and a chat link — read from what the user typed or pasted, and
-/// written into a new task file's frontmatter (`dsn~task-create-context-fields~2`).
-// [impl->dsn~task-create-context-fields~2]
+/// written into a new task file's frontmatter (`dsn~task-create-context-fields~3`).
+// [impl->dsn~task-create-context-fields~3]
 public final class TaskContextFields {
 
     private TaskContextFields() {
@@ -142,12 +142,12 @@ public final class TaskContextFields {
     }
 
     /// The Claude folder the dialog suggests for a local session
-    /// (`dsn~task-create-claude-folder~5`), or null when the category names
+    /// (`dsn~task-create-claude-folder~6`), or null when the category names
     /// none on this machine: a category with a `remote` has its directories
     /// there, not here. A fixed `workdir`, else the `workspacesRoot`, as is:
     /// the description names no folder (a subfolder named after it was an
     /// empty directory, no clone or worktree in it).
-    // [impl->dsn~task-create-claude-folder~5]
+    // [impl->dsn~task-create-claude-folder~6]
     public static @Nullable String claudeFolder(GroupConfig defaults) {
         if (defaults.remote() != null) {
             return null;
@@ -160,7 +160,7 @@ public final class TaskContextFields {
     /// field), else the first of the category's own folders; null when there
     /// is none of them either, and for a category with a `remote`, whose
     /// sessions run there, not in a folder of this machine.
-    // [impl->dsn~task-create-claude-folder~5]
+    // [impl->dsn~task-create-claude-folder~6]
     public static @Nullable String claudeFolder(GroupConfig defaults, List<String> taskFolders) {
         if (defaults.remote() != null) {
             return null;
@@ -216,7 +216,8 @@ public final class TaskContextFields {
         return text.lines().map(String::strip).filter(line -> !line.isEmpty()).findFirst().orElse("");
     }
 
-    private static String unquote(String text) {
+    /// `text` without the double quotes Windows' *Copy as path* adds.
+    public static String unquote(String text) {
         if (text.length() >= 2 && text.startsWith("\"") && text.endsWith("\"")) {
             return text.substring(1, text.length() - 1).strip();
         }

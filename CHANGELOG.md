@@ -12,6 +12,11 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 - The IntelliJ plugin also shows a local task's terminal on Windows, whose session runs inside ContextSwitcher, and opens the task's notes in an editor.
 
+### Changed
+
+- *Directories* and *Claude directory* in the *Add task* dialog have the buttons of the *Switch actions* pane's *Local directories*: open, copy, browse and remove.
+- Several directories copied with Windows' *Copy as path* paste as one entry each into *Local directories*, without the quotes.
+
 ## [2026-12-14] - 2026-12-14
 
 ### Added
