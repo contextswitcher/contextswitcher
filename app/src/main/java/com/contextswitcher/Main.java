@@ -82,6 +82,7 @@ import com.contextswitcher.local.OneNoteBacklinkSync;
 import com.contextswitcher.local.WindowGather;
 import com.contextswitcher.local.WindowsEnvironment;
 import com.contextswitcher.local.WindowsVirtualDesktopFocus;
+import com.contextswitcher.local.DesktopPlaces;
 import com.contextswitcher.local.WindowsHotkey;
 import com.contextswitcher.config.WindowHotkey;
 import com.contextswitcher.tasks.WindowTitleMatch;
@@ -307,6 +308,9 @@ public class Main extends Application {
     private final AtomicBoolean desktopWatchAttempted = new AtomicBoolean();
     private volatile WindowsVirtualDesktopFocus.@Nullable Watch desktopWatch;
     private volatile boolean desktopWatchLive;
+    /// Where the watcher's desktops go: the Stream Deck.
+    // [impl->dsn~stream-deck-desktops~1]
+    private volatile Consumer<DesktopPlaces> onDesktopPlaces = places -> { };
     /// The *switch by window* hotkey's listener process; null while off,
     /// not running, or being closed by [#stop].
     // [impl->dsn~switch-by-window-hotkey~1]
@@ -1286,6 +1290,15 @@ public class Main extends Application {
                 window.applyStreamDeckMode(what);
                 return;
             }
+            // The Desktop key and dial: Windows goes there, this window
+            // stays where it is. [impl->dsn~stream-deck-desktops~1]
+            if (what.startsWith(StreamDeckTarget.DESKTOP_PREFIX)) {
+                WindowsVirtualDesktopFocus.Watch watch = desktopWatch;
+                if (watch == null || !watch.go(what.substring(StreamDeckTarget.DESKTOP_PREFIX.length()))) {
+                    window.statusBar().message("Cannot switch the desktop: its watcher does not run");
+                }
+                return;
+            }
             boolean target = what.startsWith(StreamDeckTarget.TASK_PREFIX)
                     || what.startsWith(StreamDeckTarget.CATEGORY_PREFIX);
             // A task in view whose session is stopped plays, as from afar.
@@ -1322,6 +1335,9 @@ public class Main extends Application {
                 here.run();
             }
         };
+        // [impl->dsn~stream-deck-desktops~1]
+        onDesktopPlaces = extensionServer::showDesktops;
+        extensionServer.setOnDesktopWanted(() -> actionExecutor.execute(this::startDesktopWatch));
         extensionServer.setStreamDeckPressHandler(what -> Platform.runLater(() -> streamDeckPressed(what)));
         // [impl->dsn~stream-deck-task-key~4]
         window.setOnTaskShown(extensionServer::showTask);
@@ -5787,7 +5803,10 @@ public class Main extends Application {
         }
         WindowsVirtualDesktopFocus.Watch watch =
                 WindowsVirtualDesktopFocus.watch(this::pushDesktop, this::pushDesktopNames,
-                        () -> desktopWatchLive = false);
+                        places -> onDesktopPlaces.accept(places), () -> {
+                            desktopWatchLive = false;
+                            onDesktopPlaces.accept(DesktopPlaces.NONE);
+                        });
         this.desktopWatch = watch;
         this.desktopWatchLive = watch != null;
     }

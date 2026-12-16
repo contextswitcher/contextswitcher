@@ -28,6 +28,7 @@ import org.jspecify.annotations.Nullable;
 import org.tinylog.Logger;
 
 import com.contextswitcher.config.Browser;
+import com.contextswitcher.local.DesktopPlaces;
 
 /// WebSocket server on `127.0.0.1:<wsPort>` the Firefox extension connects
 /// to. A connection becomes the active client only when its `Origin` is a
@@ -110,6 +111,10 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
     private volatile List<StreamDeckTarget> streamDeckTargets = List.of();
     private volatile List<String> streamDeckPrevious = List.of();
     private volatile StreamDeckMode streamDeckMode = StreamDeckMode.NONE;
+    // [impl->dsn~stream-deck-desktops~1]
+    private volatile DesktopPlaces desktops = DesktopPlaces.NONE;
+    private volatile boolean desktopWanted;
+    private volatile Runnable onDesktopWanted = () -> { };
 
     /// The title of the task in view, for the Stream Deck; empty for none.
     private volatile String taskTitle = "";
@@ -273,7 +278,11 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
             } else if (handler != null && what.isEmpty()) {
                 handler.accept(DeepLink.SHOW_URL);
             }
-        }, conn::send);
+        }, conn::send, () -> {
+            desktopWanted = true;
+            onDesktopWanted.run();
+        });
+        deck.showDesktops(desktops);
         deck.showPrevious(streamDeckPrevious);
         deck.showMode(streamDeckMode);
         streamDecks.put(conn, deck);
@@ -306,6 +315,25 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
         if (!mode.equals(streamDeckMode)) {
             streamDeckMode = mode;
             streamDecks.values().forEach(deck -> deck.showMode(mode));
+        }
+    }
+
+    /// The virtual desktops for the *Desktop* key and dial.
+    // [impl->dsn~stream-deck-desktops~1]
+    public void showDesktops(DesktopPlaces fresh) {
+        if (!fresh.equals(desktops)) {
+            desktops = fresh;
+            streamDecks.values().forEach(deck -> deck.showDesktops(fresh));
+        }
+    }
+
+    /// Runs each time a *Desktop* key or dial comes into view, and at once
+    /// when one did already: only then need the desktops be watched for it.
+    // [impl->dsn~stream-deck-desktops~1]
+    public void setOnDesktopWanted(Runnable handler) {
+        onDesktopWanted = handler;
+        if (desktopWanted) {
+            handler.run();
         }
     }
 

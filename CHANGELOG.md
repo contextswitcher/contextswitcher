@@ -11,6 +11,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 ### Added
 
 - The settings of the Stream Deck *Task dial* have two more checkboxes: *filtered by category selection* (on by default; off, it steps through the tasks of all categories) and *show pinned tasks only*.
+- Stream Deck *Desktop* key and *Desktop dial*: they show number and name of the Windows virtual desktop in view, and a press goes back to the desktop before. Turning the dial picks another desktop to go to.
 
 ## [2026-12-16] - 2026-12-16
 

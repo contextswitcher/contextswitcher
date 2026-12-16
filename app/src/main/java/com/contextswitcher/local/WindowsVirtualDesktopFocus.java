@@ -351,6 +351,15 @@ public class WindowsVirtualDesktopFocus {
                 var desktop = (ICsVdesk)Marshal.GetObjectForIUnknown(manager.GetCurrentDesktop());
                 return desktop.GetID();
               }
+              public static void Go(Guid id) {
+                var shell = (ICsShell)Activator.CreateInstance(Type.GetTypeFromCLSID(ImmersiveShell));
+                Guid service = VdmInternal;
+                Guid iid = typeof(ICsVdmInternal).GUID;
+                var manager = (ICsVdmInternal)shell.QueryService(ref service, ref iid);
+                IntPtr desktop = manager.FindDesktop(ref id);
+                if (desktop == IntPtr.Zero) { throw new Exception("desktop not found"); }
+                manager.SwitchDesktop(desktop);
+              }
             }
             """;
 
@@ -416,8 +425,17 @@ public class WindowsVirtualDesktopFocus {
     /// switch — and the one in front on the tick before, tab-separated
     /// (`dsn~desktop-change-foreground-log~1`). Its own `Add-Type`, so a
     /// failure there costs only this line, never the desktop reads.
+    ///
+    /// It also takes orders on stdin: `go:<guid>` switches to that desktop
+    /// right away ([Watch#go]), without the second or two a fresh
+    /// `powershell` needs to start and compile, and gives the keyboard to the
+    /// window last in front there. A window counts as that once it was in
+    /// front on two ticks on the same desktop: on a click in the taskbar, the
+    /// window of the other desktop is in front a moment before Windows goes
+    /// there. The end of stdin, the app being gone, ends the watcher.
     // [impl->dsn~active-desktop-filter~6]
     // [impl->dsn~desktop-change-foreground-log~1]
+    // [impl->dsn~stream-deck-desktops~1]
     private static final String WATCH_SCRIPT = """
             $ErrorActionPreference = 'Stop'
             [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
@@ -434,7 +452,13 @@ public class WindowsVirtualDesktopFocus {
             __FOREGROUND_TYPES__
             "@
             } catch { $fgOk = $false }
-            function Get-CurrentName {
+            $jumpOk = $true
+            try {
+              Add-Type -TypeDefinition @"
+            __JUMP_TYPES__
+            "@
+            } catch { $jumpOk = $false }
+            function Get-CurrentId {
               $cur = $null
               if ($comOk) { try { $cur = [CsVdCur]::Current() } catch { $cur = $null } }
               if (-not $cur) {
@@ -445,16 +469,37 @@ public class WindowsVirtualDesktopFocus {
                 }
                 $cur = [Guid]::new([byte[]]$curBytes)
               }
-              $key = $base + '\\Desktops\\{' + $cur.ToString() + '}'
-              return (Get-ItemProperty -Path $key -Name Name -ErrorAction SilentlyContinue).Name
+              return $cur.ToString()
             }
+            $front = @{}
+            function Switch-To([string]$id) {
+              $direct = $false
+              if ($comOk) { try { [CsVdCur]::Go([Guid]$id); $direct = $true } catch { } }
+              if (-not $direct) {
+                $ids = @(Get-Places | ForEach-Object { $_.Substring(0, 36) })
+                $delta = [Array]::IndexOf($ids, $id) - [Array]::IndexOf($ids, (Get-CurrentId))
+                if ([Array]::IndexOf($ids, $id) -lt 0 -or -not $jumpOk) { return }
+                $vk = if ($delta -ge 0) { 0x27 } else { 0x25 }
+                for ($i = 0; $i -lt [Math]::Abs($delta); $i++) { Send-Switch $vk }
+              }
+              if ($jumpOk -and $front[$id]) {
+                Start-Sleep -Milliseconds 50
+                [CsVd]::Front($front[$id])
+              }
+            }
+            $in = [IO.StreamReader]::new([Console]::OpenStandardInput())
+            $order = $in.ReadLineAsync()
+            $lastId = $null
+            $lastPlaces = $null
             $last = $null
             $lastNames = $null
             $lastFg = [IntPtr]::Zero
             while ($true) {
               $fg = [IntPtr]::Zero
               try {
-                $line = 'desktop:' + (Get-CurrentName)
+                $id = Get-CurrentId
+                $key = $base + '\\Desktops\\{' + $id + '}'
+                $line = 'desktop:' + (Get-ItemProperty -Path $key -Name Name -ErrorAction SilentlyContinue).Name
                 if ($fgOk) { try { $fg = [CsFgWin]::Current() } catch { } }
                 if ($line -ne $last) {
                   [Console]::Out.WriteLine($line)
@@ -465,13 +510,23 @@ public class WindowsVirtualDesktopFocus {
                   }
                   $last = $line
                 }
+                if ($id -eq $lastId -and $jumpOk -and [CsVd]::IsApp($lastFg)) { $front[$id] = $lastFg }
+                $lastId = $id
               } catch { }
               $lastFg = $fg
               try {
-                $names = 'desktops:' + (@(Get-DesktopNames) -join "`t")
+                $all = @(Get-Places)
+                $names = 'desktops:' + (@(Get-DesktopNames $all) -join "`t")
                 if ($names -ne $lastNames) { [Console]::Out.WriteLine($names); $lastNames = $names }
+                $places = 'places:' + $lastId + "`t" + ($all -join "`t")
+                if ($lastId -and $places -ne $lastPlaces) { [Console]::Out.WriteLine($places); $lastPlaces = $places }
               } catch { }
-              Start-Sleep -Milliseconds 250
+              if ($order.Wait(250)) {
+                $text = $order.Result
+                if ($null -eq $text) { exit 0 }
+                $order = $in.ReadLineAsync()
+                if ($text.StartsWith('go:')) { try { Switch-To $text.Substring(3) } catch { } }
+              }
             }
             """;
 
@@ -479,15 +534,20 @@ public class WindowsVirtualDesktopFocus {
     /// unnamed ones are skipped, since a `desktop:` can only name a named one.
     /// `$base` is the caller's (PowerShell scopes are dynamic), so the watcher
     /// and the one-shot [#NAMES_SCRIPT] share it.
+    /// `Get-Places` lists every desktop as its 36-character GUID followed by
+    /// its name, if any; one read serves both lines of a watcher's tick.
     private static final String NAMES_FUNCTION = """
-            function Get-DesktopNames {
+            function Get-Places {
               $ids = (Get-ItemProperty -Path $base -Name VirtualDesktopIDs).VirtualDesktopIDs
               for ($i = 0; $i -lt [int]($ids.Length / 16); $i++) {
                 $guid = [Guid]::new([byte[]]($ids[($i * 16)..($i * 16 + 15)]))
                 $key = $base + '\\Desktops\\{' + $guid.ToString() + '}'
                 $name = (Get-ItemProperty -Path $key -Name Name -ErrorAction SilentlyContinue).Name
-                if ($name) { $name }
+                $guid.ToString() + $name
               }
+            }
+            function Get-DesktopNames($places = @(Get-Places)) {
+              $places | ForEach-Object { $_.Substring(36) } | Where-Object { $_ }
             }
             """;
 
@@ -524,6 +584,56 @@ public class WindowsVirtualDesktopFocus {
     /// Marks a watcher stdout line listing the named desktops, tab-separated.
     // [impl->dsn~fallback-desktop~2]
     static final String DESKTOPS_PREFIX = "desktops:";
+
+    /// Marks a watcher stdout line with the desktop in view and all desktops,
+    /// tab-separated: a GUID, then each desktop's GUID and name in one.
+    // [impl->dsn~stream-deck-desktops~1]
+    static final String PLACES_PREFIX = "places:";
+
+    /// The `CsVd` of [#SWITCH_FUNCTION]'s hotkey walk, plus what gives the
+    /// keyboard back to the window last in front on a desktop. Only a window
+    /// on the desktop in view is raised: raising another one would make
+    /// Windows leave again. Explorer's taskbar and Task View are no window to
+    /// come back to; `Alt` is tapped because Windows lets only a process that
+    /// got input itself change the foreground window.
+    // [impl->dsn~stream-deck-desktops~1]
+    private static final String JUMP_TYPES = """
+            using System;
+            using System.Text;
+            using System.Runtime.InteropServices;
+            [ComImport, Guid("aa509086-5ca9-4c25-8f95-589d3c07b48a")]
+            public class CsJumpVdmClass { }
+            [ComImport, InterfaceType(ComInterfaceType.InterfaceIsIUnknown), Guid("a5cd92ff-29be-454c-8d04-d82879fb3f1b")]
+            public interface ICsJumpVdm {
+              [PreserveSig] int IsWindowOnCurrentVirtualDesktop(IntPtr window, [MarshalAs(UnmanagedType.Bool)] out bool onCurrent);
+            }
+            public class CsVd {
+              [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, IntPtr e);
+              [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+              [DllImport("user32.dll")] static extern int GetWindowTextLength(IntPtr h);
+              [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+              [DllImport("user32.dll")] static extern bool IsWindow(IntPtr h);
+              [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+              [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+              public static bool IsApp(IntPtr h) {
+                if (h == IntPtr.Zero || GetWindowTextLength(h) == 0) { return false; }
+                var cls = new StringBuilder(256);
+                GetClassName(h, cls, 256);
+                string name = cls.ToString();
+                return name != "Shell_TrayWnd" && name != "Shell_SecondaryTrayWnd" && name != "Progman"
+                    && name != "WorkerW" && name != "XamlExplorerHostIslandWindow";
+              }
+              public static void Front(IntPtr h) {
+                bool here;
+                if (!IsWindow(h) || IsIconic(h) || GetForegroundWindow() == h) { return; }
+                var vdm = (ICsJumpVdm)new CsJumpVdmClass();
+                if (vdm.IsWindowOnCurrentVirtualDesktop(h, out here) != 0 || !here) { return; }
+                keybd_event(0x12, 0, 0, IntPtr.Zero);
+                keybd_event(0x12, 0, 2, IntPtr.Zero);
+                SetForegroundWindow(h);
+              }
+            }
+            """;
 
     /// The watcher's in-process check interval — the new worst-case latency for
     /// noticing an externally triggered desktop switch.
@@ -565,10 +675,29 @@ public class WindowsVirtualDesktopFocus {
     /// The watcher script: registry helper first (functions before use), then
     /// the compile-once + check-loop body.
     static String watchScript() {
-        return REGISTRY_CURRENT_FUNCTION + "\n" + NAMES_FUNCTION + "\n"
+        return REGISTRY_CURRENT_FUNCTION + "\n" + NAMES_FUNCTION + "\n" + SWITCH_FUNCTION + "\n"
                 + WATCH_SCRIPT.replace("__TYPES__", CURRENT_COM_TYPES.strip())
-                        .replace("__FOREGROUND_TYPES__", FOREGROUND_TYPES.strip());
+                        .replace("__FOREGROUND_TYPES__", FOREGROUND_TYPES.strip())
+                        .replace("__JUMP_TYPES__", JUMP_TYPES.strip());
     }
+
+    /// One watcher stdout line → `before` moved on to the desktops it lists,
+    /// or null for any other line.
+    // [impl->dsn~stream-deck-desktops~1]
+    static @Nullable DesktopPlaces parsePlacesLine(String line, DesktopPlaces before) {
+        if (!line.startsWith(PLACES_PREFIX)) {
+            return null;
+        }
+        String[] parts = line.substring(PLACES_PREFIX.length()).split("\t");
+        List<DesktopPlaces.Place> all = java.util.Arrays.stream(parts).skip(1)
+                .filter(part -> part.length() >= GUID_LENGTH)
+                .map(part -> new DesktopPlaces.Place(part.substring(0, GUID_LENGTH),
+                        part.substring(GUID_LENGTH).strip()))
+                .toList();
+        return before.next(all, parts[0].strip());
+    }
+
+    private static final int GUID_LENGTH = 36;
 
     /// One watcher stdout line → the log message naming the windows in front
     /// after and before a desktop change, or null for any other line.
@@ -618,6 +747,21 @@ public class WindowsVirtualDesktopFocus {
     /// A running watcher; closing destroys the `powershell` process (which ends
     /// the reader thread through end-of-stream).
     public record Watch(Process process) implements AutoCloseable {
+
+        /// Switches to the desktop `id` (its GUID); false when the watcher
+        /// is gone. [impl->dsn~stream-deck-desktops~1]
+        public boolean go(String id) {
+            try {
+                var orders = process.getOutputStream();
+                orders.write(("go:" + id + "\n").getBytes(StandardCharsets.US_ASCII));
+                orders.flush();
+                return true;
+            } catch (java.io.IOException e) {
+                org.tinylog.Logger.warn("Cannot switch the desktop: {}", e.getMessage());
+                return false;
+            }
+        }
+
         @Override
         public void close() {
             process.destroy();
@@ -626,12 +770,14 @@ public class WindowsVirtualDesktopFocus {
 
     /// Starts the persistent watcher, feeding every successful read to `onRead`
     /// (from a daemon reader thread — the callback marshals to the UI thread
-    /// itself), every changed set of named desktops to `onDesktops`, and calling `onExit` once when the process ends for any reason,
-    /// so the caller can fall back to one-shot polling. Returns null where the
+    /// itself), every changed set of named desktops to `onDesktops`, every
+    /// change of the desktops or of the one in view to `onPlaces`, and calling
+    /// `onExit` once when the process ends for any reason, so the caller can fall back to one-shot polling. Returns null where the
     /// process cannot start at all (no `powershell`, non-Windows).
     // [impl->dsn~active-desktop-filter~6]
     public static @Nullable Watch watch(java.util.function.Consumer<ActiveDesktop> onRead,
-            java.util.function.Consumer<SortedSet<String>> onDesktops, Runnable onExit) {
+            java.util.function.Consumer<SortedSet<String>> onDesktops,
+            java.util.function.Consumer<DesktopPlaces> onPlaces, Runnable onExit) {
         if (!System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("win")) {
             return null;
         }
@@ -653,7 +799,7 @@ public class WindowsVirtualDesktopFocus {
         }
         Thread reader = new Thread(() -> {
             try (var lines = process.inputReader(StandardCharsets.UTF_8)) {
-                process.getOutputStream().close();
+                DesktopPlaces places = DesktopPlaces.NONE;
                 String line;
                 @Nullable String desktop = null;
                 while ((line = lines.readLine()) != null) {
@@ -670,6 +816,11 @@ public class WindowsVirtualDesktopFocus {
                     SortedSet<String> desktops = parseDesktopsLine(line);
                     if (desktops != null) {
                         onDesktops.accept(desktops);
+                    }
+                    DesktopPlaces moved = parsePlacesLine(line, places);
+                    if (moved != null) {
+                        places = moved;
+                        onPlaces.accept(places);
                     }
                 }
             } catch (java.io.IOException e) {

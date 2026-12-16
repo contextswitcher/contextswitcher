@@ -8,6 +8,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
+import com.contextswitcher.local.DesktopPlaces;
 import org.java_websocket.WebSocket;
 import org.java_websocket.client.WebSocketClient;
 import org.java_websocket.handshake.ClientHandshake;
@@ -29,6 +30,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 // [utest->dsn~stream-deck-relay~1]
 // [utest->dsn~stream-deck-category-key~1]
 // [utest->dsn~stream-deck-dials~5]
+// [utest->dsn~stream-deck-desktops~1]
 class StreamDeckTest {
 
     private final BlockingQueue<String> links = new LinkedBlockingQueue<>();
@@ -487,6 +489,56 @@ class StreamDeckTest {
         assertThat(next()).contains("\"title\":\"›\u00a0Task B\"", "1 of 1");
         deck.send("didReceiveSettings", "task-dial", "d1", "{\"settings\":{\"pinnedOnly\":true}}");
         assertThat(next()).contains("\"title\":\"No task\"");
+    }
+
+    @Test
+    void theDesktopKeyAndDialGoBackAndTheDialToAnother() throws Exception {
+        BlockingQueue<String> presses = new LinkedBlockingQueue<>();
+        BlockingQueue<String> wanted = new LinkedBlockingQueue<>();
+        app.setStreamDeckPressHandler(presses::add);
+        app.setOnDesktopWanted(() -> wanted.add("watch"));
+        List<DesktopPlaces.Place> all = List.of(new DesktopPlaces.Place("g1", "JabRef"),
+                new DesktopPlaces.Place("g2", ""), new DesktopPlaces.Place("g3", "a & b"));
+        app.showDesktops(new DesktopPlaces(all, "g1", null));
+        new Plugin().handOver("secret");
+        next();
+
+        deck.send("willAppear", "desktop-dial", "d", "{\"settings\":{}}");
+        assertThat(next()).contains("\"title\":\"1 JabRef\"", "\"value\":\"\"");
+        assertThat(wanted.poll(5, TimeUnit.SECONDS)).isEqualTo("watch");
+        // No desktop before this one yet.
+        deck.send("dialDown", "desktop-dial", "d", "{}");
+        assertThat(next()).contains("showAlert");
+
+        app.showDesktops(new DesktopPlaces(all, "g3", "g1"));
+        assertThat(next()).contains("\"title\":\"3 a & b\"", "\"value\":\"← 1 JabRef\"");
+        deck.send("dialDown", "desktop-dial", "d", "{}");
+        assertThat(presses.poll(5, TimeUnit.SECONDS)).isEqualTo("desktop:g1");
+
+        deck.send("dialRotate", "desktop-dial", "d", "{\"ticks\":-1}");
+        assertThat(next()).contains("\"title\":\"›\u00a0Desktop 2\"", "of 3 desktops");
+        deck.send("dialDown", "desktop-dial", "d", "{}");
+        assertThat(presses.poll(5, TimeUnit.SECONDS)).isEqualTo("desktop:g2");
+        next();
+        // Turned away and back again: a push goes back.
+        deck.send("dialRotate", "desktop-dial", "d", "{\"ticks\":1}");
+        assertThat(next()).contains("›");
+        deck.send("dialRotate", "desktop-dial", "d", "{\"ticks\":-1}");
+        assertThat(next()).doesNotContain("›");
+        deck.send("dialDown", "desktop-dial", "d", "{}");
+        assertThat(presses.poll(5, TimeUnit.SECONDS)).isEqualTo("desktop:g1");
+        // A change while turned ends the preview.
+        deck.send("dialRotate", "desktop-dial", "d", "{\"ticks\":1}");
+        next();
+        app.showDesktops(new DesktopPlaces(all, "g2", "g3"));
+        assertThat(next()).contains("\"title\":\"Desktop 2\"", "← 3 a & b");
+
+        deck.send("willAppear", "desktop", "k", "{\"settings\":{}}");
+        assertThat(next()).contains("setTitle");
+        assertThat(next()).contains("setImage", "%3E2%3C");
+        deck.send("keyDown", "desktop", "k", "{}");
+        assertThat(presses.poll(5, TimeUnit.SECONDS)).isEqualTo("desktop:g3");
+        assertThat(StreamDeck.desktopFace(new DesktopPlaces(all, "g3", null))).contains("%26amp%3B");
     }
 
     @Test

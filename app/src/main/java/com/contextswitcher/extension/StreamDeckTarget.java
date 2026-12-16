@@ -16,6 +16,9 @@ public record StreamDeckTarget(String key, String label, String group, @Nullable
 
     public static final String CATEGORY_PREFIX = "category:";
     public static final String TASK_PREFIX = "task:";
+    /// A virtual desktop, by its GUID: what the *Desktop* key and dial go to.
+    /// [impl->dsn~stream-deck-desktops~1]
+    public static final String DESKTOP_PREFIX = "desktop:";
     public static final String CATEGORIES = "Categories";
 
     public static StreamDeckTarget category(String name) {

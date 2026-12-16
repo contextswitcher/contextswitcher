@@ -104,6 +104,26 @@
       "States": [{ "Image": "key" }]
     },
     {
+      "UUID": "com.contextswitcher.streamdeck.desktop-dial",
+      "Name": "Desktop dial",
+      "Icon": "desktop-dial",
+      "Tooltip": "The virtual desktop in view; press to go back to the one before, or turn to another and press to go there",
+      "Controllers": ["Encoder"],
+      "Encoder": {
+        "layout": "dial.json",
+        "TriggerDescription": { "Rotate": "Preview a desktop", "Push": "Go back, or to the preview", "Touch": "Go back, or to the preview" }
+      },
+      "States": [{ "Image": "key" }]
+    },
+    {
+      "UUID": "com.contextswitcher.streamdeck.desktop",
+      "Name": "Desktop",
+      "Icon": "desktop",
+      "Tooltip": "Number and name of the virtual desktop in view; a press goes back to the one before",
+      "Controllers": ["Keypad"],
+      "States": [{ "Image": "key" }]
+    },
+    {
       "UUID": "com.contextswitcher.streamdeck.notes",
       "Name": "Notes",
       "Icon": "notes",

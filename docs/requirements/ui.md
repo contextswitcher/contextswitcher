@@ -4350,6 +4350,30 @@ Covers:
 
 Needs: impl, utest
 
+### Stream Deck key and dial of the virtual desktops
+`dsn~stream-deck-desktops~1`
+
+A click on a window in the taskbar takes Windows to that window's desktop; one press brings the user back (Oliver, 2026-12-16: "ich will einfach zurück wieder und das schnell").
+The key *Desktop* shows the number of the virtual desktop in view, counted from 1 as in Task View, large, with its name below; a press goes back to the desktop in view before.
+The *Desktop dial* shows number and name, and below them where a push goes back to (`← 2 misc`); turning previews the other desktops, marked with `›` as on the other dials, and a push or a tap goes to the previewed one.
+Not turned, or turned back to the desktop in view, a push goes back.
+A change of the desktop, from wherever, updates both and ends a preview.
+
+"Before" is a state (`DesktopPlaces`): the desktop last left, however it was left, until the desktop changes again; so pressing twice goes there and back.
+A desktop removed since is nothing to go back to, and the Stream Deck shows its alert, as after a start without any change yet.
+
+The persistent watcher (`dsn~active-desktop-filter~6`) reports the desktops with their GUIDs (`places:` line) and takes the order to switch on its stdin (`go:<guid>`, `WindowsVirtualDesktopFocus.Watch.go`): the `powershell` of `dsn~category-desktop-focus~4` starts and compiles anew for every switch, which takes a second or more.
+It switches by the same COM call, with the same walk by hotkey where that call does not exist, and by GUID, so unnamed desktops work too.
+Then it gives the keyboard to the window last in front on that desktop, if it is still there; the window must have been in front on two ticks on the same desktop, since after a click in the taskbar the other desktop's window is in front a moment before Windows goes there, and raising that one would lead away again.
+The watcher starts with the first such key or dial in view when nothing else needed it, and ends when its stdin does.
+
+Tags: windows
+
+Covers:
+- req~stream-deck~2
+
+Needs: impl, utest
+
 ### Stream Deck key for the notes
 `dsn~stream-deck-notes-key~1`
 
