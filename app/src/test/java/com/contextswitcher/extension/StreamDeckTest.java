@@ -22,7 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /// The Stream Deck plugin's hand-over, against a stand-in for the Stream Deck
 /// software.
-// [utest->dsn~stream-deck-task-key~4]
+// [utest->dsn~stream-deck-task-key~5]
 // [utest->dsn~stream-deck-switch-key~5]
 // [utest->dsn~stream-deck-notes-key~1]
 // [utest->dsn~stream-deck-slots~3]
@@ -175,7 +175,7 @@ class StreamDeckTest {
 
         assertThat(next()).isEqualTo("{\"event\":\"registerPlugin\",\"uuid\":\"u1\"}");
         deck.key("willAppear");
-        assertThat(next()).contains("setTitle", "k1", "Fix it");
+        assertThat(next()).contains("setTitle", "k1", "Fix it\\n● current");
         assertThat(next()).contains("setImage", "k1", "%23333333");
         app.showTask("t2", "Next one");
         assertThat(next()).contains("setTitle", "Next one");

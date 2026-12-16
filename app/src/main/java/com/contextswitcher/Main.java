@@ -1255,7 +1255,7 @@ public class Main extends Application {
         // [impl->dsn~deep-link-url~3]
         extensionServer.setDeepLinkHandler(url -> Platform.runLater(
                 () -> handleDeepLink(orchestrator, repository, files, stage, url)));
-        // [impl->dsn~stream-deck-task-key~4]
+        // [impl->dsn~stream-deck-task-key~5]
         // [impl->dsn~stream-deck-switch-key~5]
         window.setOnTargets(extensionServer::showTargets);
         // [impl->dsn~stream-deck-previous-keys~5]
@@ -1347,7 +1347,7 @@ public class Main extends Application {
         onDesktopPlaces = extensionServer::showDesktops;
         extensionServer.setOnDesktopWanted(() -> actionExecutor.execute(this::startDesktopWatch));
         extensionServer.setStreamDeckPressHandler(what -> Platform.runLater(() -> streamDeckPressed(what)));
-        // [impl->dsn~stream-deck-task-key~4]
+        // [impl->dsn~stream-deck-task-key~5]
         window.setOnTaskShown(extensionServer::showTask);
         // [impl->dsn~stream-deck-dials~5]
         window.setOnMode(extensionServer::showMode, (task, mode, done) -> actionExecutor.execute(() -> {
@@ -3244,7 +3244,7 @@ public class Main extends Application {
     /// A press of a Stream Deck key ([ExtensionServer#setStreamDeckPressHandler]):
     /// *Current task* and *Notes* bring the window up with the keyboard where
     /// the user writes, *Switch to* switches (FX thread).
-    // [impl->dsn~stream-deck-task-key~4]
+    // [impl->dsn~stream-deck-task-key~5]
     protected void streamDeckPressed(String what) {
         Consumer<String> press = streamDeckPress;
         if (press != null) {
@@ -3276,7 +3276,7 @@ public class Main extends Application {
     /// window but leaves the keyboard where it was; [WindowsWindowMove#frontSelf]
     /// gets past that. Once in front, the process may pick the main window
     /// over a popped-out pane.
-    // [impl->dsn~stream-deck-task-key~4]
+    // [impl->dsn~stream-deck-task-key~5]
     private static void keyboardToThisApp(Stage stage) {
         if (!System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("windows")) {
             return;

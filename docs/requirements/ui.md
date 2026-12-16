@@ -4261,11 +4261,12 @@ Covers:
 Needs: impl, utest
 
 ### Stream Deck key of the current task
-`dsn~stream-deck-task-key~4`
+`dsn~stream-deck-task-key~5`
 
 The Stream Deck software starts `plugin.js` of `streamdeck/com.contextswitcher.streamdeck.sdPlugin`, which relays between it and the application (`dsn~stream-deck-relay~1`), so the logic is in the application and the plugin has none.
 
-The key *Current task* shows the title of the task in view, broken into lines, on a face in the colour of its dot as *Switch to* draws it (`dsn~stream-deck-switch-key~5`), and nothing on the plain dark grey face when none is.
+The key *Current task* shows the title of the task in view, broken into lines, on a face in the colour of its dot as *Switch to* draws it (`dsn~stream-deck-switch-key~5`), and no title on the plain dark grey face when none is.
+The title takes three lines; the last line always says `● current`, which tells the key from a *Switch to* key of the same task (Oliver, 2026-12-16).
 The title is the list's: a rename reaches the key with the list's next rebuild, not with the next switch (Oliver, 2026-12-12: "der Rename kam im Stream Deck erst nach ca. 30 Sekunden an").
 A press raises the main window with the keyboard where the user writes: in the notes editor when that had it after the queue did, else in the queue's add box — which resumes a suspended task, as a click there does (Oliver, 2026-12-11).
 The press is no input to ContextSwitcher, so Windows' foreground lock would show the window and leave the keyboard with the window in front before: `WindowsWindowMove.frontSelf` gets past it (`CsMv.FrontProcess`), for a window on the desktop in view only.
@@ -4431,7 +4432,7 @@ Needs: impl, utest
 ### Stream Deck key for the notes
 `dsn~stream-deck-notes-key~1`
 
-The action *Notes* raises the main window as *Current task* does (`dsn~stream-deck-task-key~4`), but always with the Notes tab in front and the keyboard in the notes editor.
+The action *Notes* raises the main window as *Current task* does (`dsn~stream-deck-task-key~5`), but always with the Notes tab in front and the keyboard in the notes editor.
 
 Tags: windows
 

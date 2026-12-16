@@ -703,7 +703,7 @@ public class QueuePane {
     }
 
     /// Puts the caret into the add box, as a click there would.
-    // [impl->dsn~stream-deck-task-key~4]
+    // [impl->dsn~stream-deck-task-key~5]
     public void focusAddBox() {
         addBox.requestFocus();
     }

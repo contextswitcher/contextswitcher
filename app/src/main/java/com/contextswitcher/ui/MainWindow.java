@@ -329,7 +329,7 @@ public class MainWindow {
     private long lastQueueKeystrokeNanos;
     /// Whether the notes editor, not the queue, was the last of the two to
     /// have the keyboard ([#focusForTyping]).
-    // [impl->dsn~stream-deck-task-key~4]
+    // [impl->dsn~stream-deck-task-key~5]
     private boolean notesFocusedLast;
     /// How long after the last keystroke in the queue pane a desktop switch
     /// still counts as arriving mid-sentence.
@@ -1739,7 +1739,7 @@ public class MainWindow {
                 listToolbar.appControls(), contextsOnly));
         shell = hosted;
         Scene scene = hosted.scene();
-        // [impl->dsn~stream-deck-task-key~4]
+        // [impl->dsn~stream-deck-task-key~5]
         scene.focusOwnerProperty().addListener((obs, old, owner) -> {
             if (within(owner, notesEditor)) {
                 notesFocusedLast = true;
@@ -8836,10 +8836,10 @@ public class MainWindow {
 
     /// Told the id and title of the task in view, both empty for none, at
     /// least whenever it changes.
-    // [impl->dsn~stream-deck-task-key~4]
+    // [impl->dsn~stream-deck-task-key~5]
     private java.util.function.BiConsumer<String, String> onTaskShown = (id, title) -> { };
 
-    // [impl->dsn~stream-deck-task-key~4]
+    // [impl->dsn~stream-deck-task-key~5]
     public void setOnTaskShown(java.util.function.BiConsumer<String, String> handler) {
         onTaskShown = handler;
         refreshDock();
@@ -9989,7 +9989,7 @@ public class MainWindow {
     /// Puts the keyboard where the user writes: the notes editor when it had
     /// the keyboard after the queue did, else the queue's add box
     /// (`focusAddBox`); that pane's tab comes to the front.
-    // [impl->dsn~stream-deck-task-key~4]
+    // [impl->dsn~stream-deck-task-key~5]
     public void focusForTyping(Runnable focusAddBox) {
         if (notesFocusedLast) {
             focusNotes();
@@ -10117,7 +10117,7 @@ public class MainWindow {
         onTargets.accept(targets);
         // The task in view as the list has it now: a rename replaces the
         // entry, not the task the preview holds (Oliver, 2026-12-12: the
-        // Current task key took ~30 s). [impl->dsn~stream-deck-task-key~4]
+        // Current task key took ~30 s). [impl->dsn~stream-deck-task-key~5]
         Task shown = previewedTask;
         if (shown != null) {
             entries.stream().filter(TaskEntry.Loaded.class::isInstance)

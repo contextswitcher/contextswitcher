@@ -23,7 +23,7 @@ import org.tinylog.Logger;
 /// shows the task in view, *Switch to* a task or category picked in the key's
 /// settings, *Notes* has no face of its own. A press runs `onPress` with
 /// [#PRESS_CURRENT], [#PRESS_NOTES] or the picked target's key.
-// [impl->dsn~stream-deck-task-key~4]
+// [impl->dsn~stream-deck-task-key~5]
 // [impl->dsn~stream-deck-switch-key~5]
 // [impl->dsn~stream-deck-notes-key~1]
 // [impl->dsn~stream-deck-relay~1]
@@ -70,6 +70,8 @@ final class StreamDeck {
             "blocked", java.util.Set.of("limit", "not-running", "interrupted"),
             "done", java.util.Set.of("done", "waiting"));
 
+    // [impl->dsn~stream-deck-task-key~5]
+    private static final String CURRENT_MARK = "● current";
     static final String PRESS_CURRENT = "";
     static final String PRESS_NOTES = "notes";
 
@@ -338,7 +340,7 @@ final class StreamDeck {
                         }
                     });
                 } else if (action.equals(TASK_ACTION)) {
-                    // [impl->dsn~stream-deck-task-key~4]
+                    // [impl->dsn~stream-deck-task-key~5]
                     hold(context, putting(context, taskId.isEmpty() ? null : StreamDeckTarget.TASK_PREFIX + taskId),
                             () -> onPress.accept(PRESS_CURRENT));
                 } else if (action.equals(SWITCH_ACTION)) {
@@ -438,7 +440,7 @@ final class StreamDeck {
     /// A *Previous task* key goes down: held for [#LONG_PRESS], its task
     /// goes on a free *Switch to* key; released before, [#release] switches.
     // [impl->dsn~stream-deck-previous-keys~5]
-    // [impl->dsn~stream-deck-task-key~4]
+    // [impl->dsn~stream-deck-task-key~5]
     /// What a held key that puts `target` on a free *Switch to* key does;
     /// null without a target.
     private @Nullable Runnable putting(String context, @Nullable String target) {
@@ -714,7 +716,8 @@ final class StreamDeck {
         }
         switch (key.action()) {
             case TASK_ACTION -> {
-                sendTitle(context, wrapped(title));
+                // The last line tells it from a Switch to key of the same task.
+                sendTitle(context, title.isBlank() ? CURRENT_MARK : wrapped(title, 11, 3) + "\n" + CURRENT_MARK);
                 StreamDeckTarget shown = find(StreamDeckTarget.TASK_PREFIX + taskId);
                 ObjectNode message = event("setImage", context);
                 message.putObject("payload").put("image", shown == null ? plainFace() : face(shown));

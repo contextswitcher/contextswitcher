@@ -101,7 +101,7 @@ public final class ExtensionProtocol {
     /// The Stream Deck plugin's only message: how to register with the Stream
     /// Deck software, which listens on the loopback `port`. Not a `hello` —
     /// that would make the plugin the browser the tab commands go to.
-    // [impl->dsn~stream-deck-task-key~4]
+    // [impl->dsn~stream-deck-task-key~5]
     public record StreamDeckHello(String token, int port, String pluginUuid, String registerEvent)
             implements Incoming {
     }
