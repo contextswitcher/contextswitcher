@@ -1280,7 +1280,7 @@ public class Main extends Application {
         // [impl->dsn~stream-deck-notes-key~1]
         streamDeckPress = what -> {
             // The Model and Effort dials: no switch, no raise.
-            // [impl->dsn~stream-deck-dials~4]
+            // [impl->dsn~stream-deck-dials~5]
             if (what.startsWith(com.contextswitcher.extension.StreamDeckMode.MODEL_PREFIX)
                     || what.startsWith(com.contextswitcher.extension.StreamDeckMode.EFFORT_PREFIX)) {
                 window.applyStreamDeckMode(what);
@@ -1325,7 +1325,7 @@ public class Main extends Application {
         extensionServer.setStreamDeckPressHandler(what -> Platform.runLater(() -> streamDeckPressed(what)));
         // [impl->dsn~stream-deck-task-key~4]
         window.setOnTaskShown(extensionServer::showTask);
-        // [impl->dsn~stream-deck-dials~4]
+        // [impl->dsn~stream-deck-dials~5]
         window.setOnMode(extensionServer::showMode, (task, mode, done) -> actionExecutor.execute(() -> {
             String error = switch (ChatRoute.of(task)) {
                 case ChatRoute.Tmux(String host, Task.TmuxConfig tmux) ->
@@ -1489,7 +1489,7 @@ public class Main extends Application {
                 // [impl->dsn~claude-mode-report~2]
                 modes -> Platform.runLater(() -> {
                     terminalPane.showSessionModes(modes);
-                    // [impl->dsn~stream-deck-dials~4]
+                    // [impl->dsn~stream-deck-dials~5]
                     window.updateSessionModes(modes);
                 }),
                 // [impl->dsn~tmux-window-ownership~4]

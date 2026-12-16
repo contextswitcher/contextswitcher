@@ -28,7 +28,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 // [utest->dsn~stream-deck-previous-keys~4]
 // [utest->dsn~stream-deck-relay~1]
 // [utest->dsn~stream-deck-category-key~1]
-// [utest->dsn~stream-deck-dials~4]
+// [utest->dsn~stream-deck-dials~5]
 class StreamDeckTest {
 
     private final BlockingQueue<String> links = new LinkedBlockingQueue<>();
@@ -463,6 +463,30 @@ class StreamDeckTest {
         // None ticked: every task with a dot, not the one without (Task D).
         deck.send("didReceiveSettings", "task-dial", "d1", "{\"settings\":{\"shows\":[]}}");
         assertThat(next()).contains("\"title\":\"Task B\"", "2 of 3");
+    }
+
+    @Test
+    void aTaskDialNarrowsToTheCategoryAndToPinnedTasksAsTicked() throws Exception {
+        app.showTargets(List.of(StreamDeckTarget.category("c1"), StreamDeckTarget.category("c2"),
+                StreamDeckTarget.task("a", "Task A", "c1", "attention"),
+                StreamDeckTarget.task("b", "Task B", "c2", "attention", true),
+                StreamDeckTarget.task("c", "Task C", "c2", "working", true)));
+        app.showTask("a", "Task A");
+        new Plugin().handOver("secret");
+        next();
+        deck.send("willAppear", "category-dial", "c", "{\"settings\":{}}");
+        assertThat(next()).contains("\"title\":\"c1\"");
+        // By category unless unticked.
+        deck.send("willAppear", "task-dial", "d1", "{\"settings\":{}}");
+        assertThat(next()).contains("\"title\":\"Task A\"", "1 of 1");
+        deck.send("didReceiveSettings", "task-dial", "d1", "{\"settings\":{\"byCategory\":false}}");
+        assertThat(next()).contains("\"title\":\"Task A\"", "1 of 2");
+        // Pinned only, on top of the ticked dots: not Task C, which works.
+        deck.send("didReceiveSettings", "task-dial", "d1",
+                "{\"settings\":{\"byCategory\":false,\"pinnedOnly\":true}}");
+        assertThat(next()).contains("\"title\":\"›\u00a0Task B\"", "1 of 1");
+        deck.send("didReceiveSettings", "task-dial", "d1", "{\"settings\":{\"pinnedOnly\":true}}");
+        assertThat(next()).contains("\"title\":\"No task\"");
     }
 
     @Test

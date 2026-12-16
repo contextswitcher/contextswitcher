@@ -4473,7 +4473,7 @@ public class MainWindow {
         QueuePane.selectMode(modelBox, remembered.model());
         QueuePane.selectMode(effortBox, remembered.effort());
         // The Model and Effort dials pick here while the dialog is open, and
-        // show what is picked. [impl->dsn~stream-deck-dials~4]
+        // show what is picked. [impl->dsn~stream-deck-dials~5]
         javafx.beans.InvalidationListener dialsFollow = observable -> publishMode();
         for (ComboBox<String> box : List.of(modelBox, effortBox)) {
             box.valueProperty().addListener(dialsFollow);
@@ -10026,7 +10026,7 @@ public class MainWindow {
                         .thenComparing(task -> task.title().toLowerCase(Locale.ROOT)))
                 .forEach(task -> targets.add(com.contextswitcher.extension.StreamDeckTarget.task(task.id(),
                         keyLabel(task.title()), groupOf(task.id()).isEmpty() ? "Tasks" : groupOf(task.id()),
-                        task.status() == TaskStatus.SUSPENDED ? "suspended" : dotStatusFor(task))));
+                        task.status() == TaskStatus.SUSPENDED ? "suspended" : dotStatusFor(task), task.pinned())));
         onTargets.accept(targets);
         // The task in view as the list has it now: a rename replaces the
         // entry, not the task the preview holds (Oliver, 2026-12-12: the
@@ -10043,7 +10043,7 @@ public class MainWindow {
 
     /// Switches a running chat's model or effort: the task, what to send,
     /// and the outcome (null: done, else why not) back on the FX thread.
-    // [impl->dsn~stream-deck-dials~4]
+    // [impl->dsn~stream-deck-dials~5]
     public interface ModeSwitcher {
         void switchMode(Task task, ClaudeMode mode, Consumer<@Nullable String> done);
     }
@@ -10060,7 +10060,7 @@ public class MainWindow {
     /// What a dial last set per task, for a session that reports nothing.
     private final Map<String, ClaudeMode> setModeByTask = new HashMap<>();
 
-    // [impl->dsn~stream-deck-dials~4]
+    // [impl->dsn~stream-deck-dials~5]
     public void setOnMode(Consumer<com.contextswitcher.extension.StreamDeckMode> handler, ModeSwitcher switcher) {
         onMode = handler;
         modeSwitcher = switcher;
@@ -10068,7 +10068,7 @@ public class MainWindow {
     }
 
     /// The poller's model and effort per window. FX thread.
-    // [impl->dsn~stream-deck-dials~4]
+    // [impl->dsn~stream-deck-dials~5]
     public void updateSessionModes(Map<String, ClaudeMode> fresh) {
         if (!fresh.equals(sessionModeByKey)) {
             sessionModeByKey = Map.copyOf(fresh);
@@ -10076,7 +10076,7 @@ public class MainWindow {
         }
     }
 
-    // [impl->dsn~stream-deck-dials~4]
+    // [impl->dsn~stream-deck-dials~5]
     private void publishMode() {
         ComboBox<String> modelBox = dialogModelBox;
         ComboBox<String> effortBox = dialogEffortBox;
@@ -10114,7 +10114,7 @@ public class MainWindow {
     /// `effort:<level>`): with the *Add task* dialog open it picks there;
     /// else it switches the chat in view, but only while Claude waits — a
     /// paste into a running turn or a permission prompt would answer it.
-    // [impl->dsn~stream-deck-dials~4]
+    // [impl->dsn~stream-deck-dials~5]
     public void applyStreamDeckMode(String what) {
         boolean model = what.startsWith(com.contextswitcher.extension.StreamDeckMode.MODEL_PREFIX);
         String value = what.substring(what.indexOf(':') + 1);

@@ -1644,7 +1644,7 @@ public class TerminalPane {
     /// holds. Blocking, for the background executor.
     // [impl->dsn~terminal-owned-session~7]
     /// Submits `mode`'s slash commands to the owned session `key`. Blocking.
-    // [impl->dsn~stream-deck-dials~4]
+    // [impl->dsn~stream-deck-dials~5]
     public SendResult switchOwnedMode(String key, ClaudeMode mode) {
         OwnedSession target = owned.get(key);
         if (target == null || !target.isAlive()) {

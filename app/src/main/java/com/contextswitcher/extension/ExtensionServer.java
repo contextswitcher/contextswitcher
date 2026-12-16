@@ -301,7 +301,7 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
     }
 
     /// The model and effort for the *Model* and *Effort* dials.
-    // [impl->dsn~stream-deck-dials~4]
+    // [impl->dsn~stream-deck-dials~5]
     public void showMode(StreamDeckMode mode) {
         if (!mode.equals(streamDeckMode)) {
             streamDeckMode = mode;

@@ -4283,7 +4283,7 @@ Covers:
 Needs: impl, utest
 
 ### Stream Deck dials
-`dsn~stream-deck-dials~4`
+`dsn~stream-deck-dials~5`
 
 Four dial actions for the Stream Deck+, each with its field on the touch strip (the plugin's layout `dial.json`: a background in a status colour, a title, a value line):
 
@@ -4291,7 +4291,8 @@ Four dial actions for the Stream Deck+, each with its field on the touch strip (
 - *Task dial* steps through the tasks whose dot its settings tick: *working*, *asks you*, *blocked* (limit, not running, interrupted), *done* (done, waiting); *asks you* and *blocked* are ticked by default, and with none ticked it steps through all four, the tasks a category's counts count; suspended tasks and those without a dot never (Oliver, 2026-12-14: the step-through and the waiting dial "könnten doch kombiniert werden").
   It shows the task in view when that is among them, else the first, in the colour of its dot; the value line says which of how many, and the category.
   It goes in the order the *Switch to* list has them (by category, then title), not the order of the task list.
-  With a *Category dial* on view it steps only through the tasks of the category that dial shows, turned to or following the task in view, and turning the category dial starts it over there (Oliver, 2026-12-14: "der Kategorie-Regler sollte die Tasks beim Task-Regler filtern"; "wenn links 1/0/3 steht, erwarte ich rechts 4 Aufgaben").
+  Two more ticks narrow that list, so that each task dial can have its own filter (Oliver, 2026-12-16: "damit kann man sich dann schöne Filter bauen"): *filtered by category selection* (`byCategory`, ticked by default) and *show pinned tasks only* (`pinnedOnly`, off by default; the task's own pin, `dsn~pinned-tasks~2`, not its category's).
+  *Filtered by category selection*: with a *Category dial* on view it steps only through the tasks of the category that dial shows, turned to or following the task in view, and turning the category dial starts it over there (Oliver, 2026-12-14: "der Kategorie-Regler sollte die Tasks beim Task-Regler filtern"; "wenn links 1/0/3 steht, erwarte ich rechts 4 Aufgaben").
   Both dials follow every switch: the category dial to the category of the task in view, the task dial to that task when it is among its ticks.
   The *Waiting dial* of earlier versions is hidden from the action list and works as a task dial; dials already placed keep working.
 - *Model dial* and *Effort dial* show the model and effort of the task in view (Oliver, 2026-12-14: "bei aktuellem Task → aktuelles Modell und Effort wird angezeigt und kann auf Dreh+Klick dann geändert werden"), the value line saying which and for what (`Model · <task>`).
