@@ -121,6 +121,20 @@ public class ClaudeConversation {
         return known.getOrDefault(host + "\n" + sessionId, EMPTY).messages();
     }
 
+    /// The size in bytes of the session's transcript on this machine; -1 for a
+    /// remote's, which takes a round-trip to learn, and for a missing one.
+    // [impl->dsn~conversation-follows-transcript~1]
+    public static long size(String host, String cwd, String sessionId) {
+        if (!TmuxHost.isLocal(host)) {
+            return -1;
+        }
+        try {
+            return java.nio.file.Files.size(LocalTranscript.file(cwd, sessionId));
+        } catch (java.io.IOException e) {
+            return -1;
+        }
+    }
+
     static List<Message> parse(String jsonl) {
         return read(jsonl, 0).messages();
     }

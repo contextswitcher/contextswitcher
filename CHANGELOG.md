@@ -22,6 +22,10 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 - The question before closing or restarting the app shows each listed task's status dot (done, working, asks you, …), kept up to date while it is open, so you see which sessions can be ended safely.
 
+### Fixed
+
+- The *Conversation* lane no longer misses Claude's last answer until you switch tasks. For a session on this machine, it also shows messages while Claude still works.
+
 ## [2026-12-16] - 2026-12-16
 
 ### Added

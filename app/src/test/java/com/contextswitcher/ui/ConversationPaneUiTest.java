@@ -89,6 +89,53 @@ class ConversationPaneUiTest {
         assertThat(COMPOSED).containsExactly("> I've saved the plan in `notes/chapter-plan.md`.\n\n");
     }
 
+    // [utest->dsn~conversation-follows-transcript~1]
+    @Test
+    void aReplyWrittenAfterTheTurnsEndIsStillShown() throws Exception {
+        for (boolean local : List.of(true, false)) {
+            List<Message> transcript = new ArrayList<>(TRANSCRIPT.subList(0, 1));
+            int[] reads = {0};
+            var from = new TerminalSession.ReplySource("devbox", new Task.ClaudeConfig("/r", "late", null, null), "late");
+            ConversationPane[] late = new ConversationPane[1];
+            onFx(() -> {
+                late[0] = new ConversationPane(Runnable::run, new ConversationPane.Source() {
+                    @Override
+                    public List<Message> fetch(String host, String cwd, String sessionId) {
+                        reads[0]++;
+                        return List.copyOf(transcript);
+                    }
+
+                    @Override
+                    public long size(String host, String cwd, String sessionId) {
+                        return local ? transcript.size() : -1;
+                    }
+                });
+                new Scene(new StackPane(late[0].getRoot()), 700, 500);
+                late[0].show(from, "working");
+                late[0].show(from, "waiting");
+            });
+            onFx(() -> { });
+            ChatPane chat = (ChatPane) late[0].getRoot().lookup(".chat-pane");
+            assertThat(chat.getMessages()).hasSize(1);
+
+            // Claude Code writes the reply only now; the status stays as it is.
+            transcript.add(TRANSCRIPT.getLast());
+            Runnable tick = local ? late[0]::readIfGrown : () -> late[0].show(from, "waiting");
+            onFx(tick);
+            onFx(() -> { });
+            onFx(() -> { });
+            assertThat(chat.getMessages()).as("local: " + local).hasSize(2);
+
+            // Nothing new: no further read.
+            int before = reads[0];
+            onFx(tick);
+            onFx(() -> { });
+            onFx(() -> { });
+            assertThat(reads[0]).isEqualTo(before);
+            onFx(() -> ((StackPane) late[0].getRoot().getParent()).getChildren().clear());
+        }
+    }
+
     @Test
     void anotherSessionShowsWhatIsKnownOfItAtOnce() throws Exception {
         List<Runnable> reads = new ArrayList<>();

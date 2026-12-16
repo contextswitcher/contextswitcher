@@ -623,6 +623,22 @@ Covers:
 
 Needs: impl, utest
 
+### Conversation follows the transcript
+`dsn~conversation-follows-transcript~1`
+
+Claude Code writes its transcript with a delay (0.1 to 2.8 s measured, 2026-12-16), so the status change that ends a turn can arrive before the reply is in the file; read only then, the lane missed the last answer until another task was selected (field report 2026-12-16).
+
+* On this machine the lane, while on screen, compares the transcript's size once a second with the size just before its last read, and reads again when they differ (`ConversationPane.readIfGrown`).
+  So it also shows messages while Claude works.
+* A remote transcript's size takes an ssh round-trip, so there the first status report after the one that said `waiting` or `done` reads once more.
+
+Tags: windows, linux
+
+Covers:
+- req~conversation-view~1
+
+Needs: impl, utest
+
 ### Conversation suggestion
 `dsn~conversation-suggestion~1`
 

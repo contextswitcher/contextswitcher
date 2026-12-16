@@ -333,6 +333,11 @@ public class TerminalPane {
             public List<ClaudeConversation.Message> known(String host, String sessionId) {
                 return chats.known(host, sessionId);
             }
+
+            @Override
+            public long size(String host, String cwd, String sessionId) {
+                return ClaudeConversation.size(host, cwd, sessionId);
+            }
         });
         conversation.setScreen(this::screenTail);
         conversation.setSuggestion(this::screenSuggestion, () -> withSession(TerminalSession::acceptSuggestion));
