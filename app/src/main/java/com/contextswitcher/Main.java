@@ -1222,7 +1222,7 @@ public class Main extends Application {
         window.show(stage, this);
         // Leaving ends the Claude sessions the app hosts on Windows, so the
         // window's close asks first while one runs.
-        // [impl->dsn~owned-session-close-confirm~1]
+        // [impl->dsn~owned-session-close-confirm~2]
         CloseConfirmation.guard(stage, () -> window.confirmLeave("Closing ContextSwitcher"));
         // The wizard's first project, created once the window is up: the
         // category and its setup session need the repository and the live-task

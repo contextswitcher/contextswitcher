@@ -1906,7 +1906,7 @@ public class TaskListCell extends ListCell<Object> {
     // [impl->dsn~task-running-indicator~11]
     // [impl->dsn~claude-limit-detection~4]
     // [impl->dsn~claude-interrupt-detection~1]
-    private static Label runningDot(@Nullable String status) {
+    static Label runningDot(@Nullable String status) {
         Label dot = new Label("●");
         dot.setMinWidth(10);
         String normalized = status == null ? "" : status.toLowerCase(Locale.ROOT);

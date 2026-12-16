@@ -16,6 +16,10 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 - The settings of the Stream Deck *Task dial* have two more checkboxes: *filtered by category selection* (on by default; off, it steps through the tasks of all categories) and *show pinned tasks only*.
 - Stream Deck *Desktop* key and *Desktop dial*: they show number and name of the Windows virtual desktop in view, and a press goes back to the desktop before. Turning the dial picks another desktop to go to.
 
+### Changed
+
+- The question before closing or restarting the app shows each listed task's status dot (done, working, asks you, …), kept up to date while it is open, so you see which sessions can be ended safely.
+
 ## [2026-12-16] - 2026-12-16
 
 ### Added

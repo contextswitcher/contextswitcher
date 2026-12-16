@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-// [utest->dsn~owned-session-close-confirm~1]
+// [utest->dsn~owned-session-close-confirm~2]
 class CloseConfirmationTest {
 
     @Test

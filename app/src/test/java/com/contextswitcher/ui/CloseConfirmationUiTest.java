@@ -1,8 +1,10 @@
 package com.contextswitcher.ui;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -24,14 +26,14 @@ import org.junit.jupiter.api.Test;
 import static io.gitlab.fxlabs.testfx.util.FxRobotService.FX_ROBOT;
 import static org.assertj.core.api.Assertions.assertThat;
 
-/// The leave confirmation (`dsn~owned-session-close-confirm~1`): it lists the
+/// The leave confirmation (`dsn~owned-session-close-confirm~2`): it lists the
 /// running tasks under their categories, a click on a task stays (answers
 /// false) and hands that task over to be shown, and only "Close and end them"
 /// answers true. The guard on the main window really keeps it open on a
 /// "stay" answer, also beside ShellFX's own close handler.
 ///
 /// Needs a display: `gradlew :app:uiTest` on a desktop, `just uitest` headless.
-// [utest->dsn~owned-session-close-confirm~1]
+// [utest->dsn~owned-session-close-confirm~2]
 @Tag("ui")
 @TestFxApplication(CloseConfirmationUiTest.TestApp.class)
 class CloseConfirmationUiTest {
@@ -41,6 +43,8 @@ class CloseConfirmationUiTest {
     private static final List<CloseConfirmation.Row> ROWS = List.of(
             new CloseConfirmation.Row("2026-sofen/plate", "Tomorrow's plate, session 08"),
             new CloseConfirmation.Row("2026-prog1/karel", "WIF Karel solutions"));
+
+    private static final Map<String, String> STATUS = new ConcurrentHashMap<>();
 
     public static class TestApp extends Application {
 
@@ -65,6 +69,31 @@ class CloseConfirmationUiTest {
 
         assertThat(answer.get(10, TimeUnit.SECONDS)).isFalse();
         assertThat(picked.get()).isEqualTo("2026-sofen/plate");
+    }
+
+    @Test
+    void eachTaskHasItsStatusDotWhichFollowsTheStatus() throws Exception {
+        STATUS.put("2026-prog1/karel", "done");
+        STATUS.put("2026-sofen/plate", "working");
+        CompletableFuture<Boolean> answer = open(new AtomicReference<>());
+
+        awaitDot("2026-prog1/karel", "running-dot-done");
+        awaitDot("2026-sofen/plate", "running-dot-working");
+        STATUS.put("2026-sofen/plate", "done");
+        awaitDot("2026-sofen/plate", "running-dot-done");
+
+        Button cancel = UiTestSupport.awaitButton("Cancel");
+        Platform.runLater(cancel::fire);
+        assertThat(answer.get(10, TimeUnit.SECONDS)).isFalse();
+    }
+
+    /// Waits until the node left of the task's link is a dot of that colour.
+    private static void awaitDot(String taskId, String dotClass) {
+        await(() -> FX_ROBOT.selectNodes(Hyperlink.class).fromAll()
+                .filter(link -> taskId.equals(link.getUserData()))
+                .filter(link -> link.getParent().getChildrenUnmodifiable().getFirst()
+                        .getStyleClass().contains(dotClass))
+                .findFirst(), dotClass + " at " + taskId);
     }
 
     @Test
@@ -123,13 +152,13 @@ class CloseConfirmationUiTest {
 
     @Test
     void nothingRunningLeavesWithoutAsking() {
-        assertThat(CloseConfirmation.confirm(null, "Closing", List.of(), id -> { })).isTrue();
+        assertThat(CloseConfirmation.confirm(null, "Closing", List.of(), id -> null, id -> { })).isTrue();
     }
 
     private static CompletableFuture<Boolean> open(AtomicReference<String> picked) {
         CompletableFuture<Boolean> answer = new CompletableFuture<>();
         Platform.runLater(() -> answer.complete(
-                CloseConfirmation.confirm(STAGE.get(), "Closing ContextSwitcher", ROWS, picked::set)));
+                CloseConfirmation.confirm(STAGE.get(), "Closing ContextSwitcher", ROWS, STATUS::get, picked::set)));
         await(() -> FX_ROBOT.selectNodes(Hyperlink.class).fromAll().findFirst(), "the dialog");
         return answer;
     }

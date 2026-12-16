@@ -1469,9 +1469,9 @@ public class MainWindow {
 
     /// Whether to leave the app — closing it or restarting it for an update —
     /// with its owned Claude sessions running: asks with the list of their
-    /// tasks by category, and a task clicked there is selected (its terminal
+    /// tasks by category and with their status dots, and a task clicked there is selected (its terminal
     /// comes into view) instead. True at once when none runs.
-    // [impl->dsn~owned-session-close-confirm~1]
+    // [impl->dsn~owned-session-close-confirm~2]
     public boolean confirmLeave(String action) {
         Map<String, String> titles = new HashMap<>();
         for (TaskEntry entry : entries) {
@@ -1481,7 +1481,19 @@ public class MainWindow {
         }
         List<CloseConfirmation.Row> rows = terminal.runningOwnedKeys().stream()
                 .map(id -> new CloseConfirmation.Row(id, titles.getOrDefault(id, id))).toList();
-        return CloseConfirmation.confirm(dialogOwner(), action, rows, this::selectTask);
+        return CloseConfirmation.confirm(dialogOwner(), action, rows, this::dotStatusOf, this::selectTask);
+    }
+
+    /// [#dotStatusFor] the task with this id as the list has it now; null when
+    /// it has none.
+    // [impl->dsn~owned-session-close-confirm~2]
+    private @Nullable String dotStatusOf(String taskId) {
+        for (TaskEntry entry : entries) {
+            if (entry instanceof TaskEntry.Loaded loaded && loaded.id().equals(taskId)) {
+                return dotStatusFor(loaded.task());
+            }
+        }
+        return null;
     }
 
     /// Switches the mode without Claude on or off; call before [#show].
