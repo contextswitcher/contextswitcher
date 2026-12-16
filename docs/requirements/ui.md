@@ -1701,7 +1701,24 @@ AnchorHub's *Copy Link* in classic Outlook puts an `anchor://outlook/folder/…`
 `AnchorLink` (core, pure) recognizes it and reads the folder's name or the mail's subject from its `title` parameter; `UrlEntry.label` falls back to that name, and `UrlEntry.display` shows it without the address, which is a few hundred characters of EntryID.
 `Add link…` takes the link from the clipboard and names it in its live label, and a drop on the window of switch actions files it under *Browser URLs*.
 A click opens it through `Main.openUrl`: the operating system hands it to AnchorHub, which shows the folder or mail in Outlook; the browser extension is not asked.
-Switching to a task neither opens nor closes it (`BrowserConfig.pages` leaves it out): activating Outlook's window would pull the user to the desktop it sits on.
+The browser actions neither open nor close it (`BrowserConfig.pages` leaves it out); on a switch, `dsn~outlook-folder-action~1` shows a folder.
+
+Tags: windows
+
+Covers:
+- req~task-link-icons~2
+
+Needs: impl, utest
+
+### Switching shows the Outlook folder
+`dsn~outlook-folder-action~1`
+
+`OutlookFolderAction` (chip `outlook`) opens the first `anchor://outlook/folder/…` link among the `browser.urls` of the task, or of its category when the task has no `browser:` section (`dsn~category-action-defaults~2`), through `Main.openUrl`.
+Only the first, since a second folder would replace it in the same Outlook window; a mail link opens on a click only.
+The row's `Switch` menu and the play tooltip name it *Outlook folder*, apart from the *Browser URLs*.
+A resume caused by a browser tab (`dsn~browser-tab-selects-task~9`) leaves it out, as it does the browser action: Outlook would come up over the page the user chose.
+An experiment (Oliver, 2026-12-16).
+Ceiling: Outlook's window is activated where it is, so Windows may follow it to another virtual desktop.
 
 Tags: windows
 

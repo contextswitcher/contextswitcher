@@ -255,7 +255,7 @@ public record Task(
         }
 
         /// The entries a browser can show: all but the AnchorHub links, which
-        /// open in Outlook on a click and have no tab to focus or close.
+        /// open in Outlook and have no tab to focus or close.
         // [impl->dsn~outlook-links~1]
         public List<UrlEntry> pages() {
             return entries.stream().filter(entry -> !AnchorLink.isAnchor(entry.url())).toList();

@@ -33,5 +33,5 @@ A click reaches the running instance; with none running, the app starts and hand
 With [AnchorHub](https://github.com/contextswitcher/anchorhub) installed (Windows), every OneNote page a task's or category's `note:` points to shows these links back at its top, a done task's struck through ([`req~onenote-backlinks~1`](requirements/switching.md)); `oneNoteBacklinks: false` in `settings.yaml` turns that off.
 
 **Outlook folders.** With AnchorHub installed (Windows, classic Outlook), **Copy Link** in the context menu of an Outlook folder or mail copies an `anchor://outlook/…` link.
-**Add link…** on a task's row files it with the task's browser URLs, and a click on it there shows the folder or mail in Outlook; ▶ leaves Outlook alone.
+**Add link…** on a task's row files it with the task's browser URLs, and a click on it there shows the folder or mail in Outlook; ▶ shows the first linked folder, too.
 The context menu of a folder names the task or category that has its link, and a click on that entry selects it in ContextSwitcher.

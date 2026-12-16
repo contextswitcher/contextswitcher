@@ -107,6 +107,7 @@ import com.contextswitcher.switching.ActionResult;
 import com.contextswitcher.switching.ActionStatus;
 import com.contextswitcher.switching.BrowserCloseAction;
 import com.contextswitcher.switching.ChatFocusAction;
+import com.contextswitcher.switching.OutlookFolderAction;
 import com.contextswitcher.switching.ClaudeWindowLauncher;
 import com.contextswitcher.switching.BrowserFocusAction;
 import com.contextswitcher.switching.EnvironmentProfileAction;
@@ -783,6 +784,8 @@ public class Main extends Application {
                                 new WindowsWindowMove(new LocalCommandRunner())::oneNoteHere),
                         new ChatFocusAction(this::openUrl,
                                 group -> groupLink(files, group, TaskFileParser::groupChat)),
+                        // [impl->dsn~outlook-folder-action~1]
+                        new OutlookFolderAction(this::openUrl),
                         environmentProfile),
                 actionExecutor, Platform::runLater);
         // Suspend teardown reuses the orchestrator machinery (concurrent
@@ -6414,6 +6417,9 @@ public class Main extends Application {
         Set<String> only = new java.util.HashSet<>(
                 orchestrator.configuredActions(withCategoryDefaults(files, task)));
         only.remove("browser");
+        // Outlook would come up over the page the user chose.
+        // [impl->dsn~outlook-folder-action~1]
+        only.remove("outlook");
         if (only.isEmpty()) {
             Logger.debug("Tab resume of {}: only the browser is configured, nothing to resurrect", task.id());
             return;

@@ -15,6 +15,7 @@ import org.jspecify.annotations.Nullable;
 public final class AnchorLink {
 
     private static final String SCHEME = "anchor://";
+    private static final String FOLDER = "anchor://outlook/folder/";
     private static final Pattern TITLE = Pattern.compile("[?&]title=([^&#]+)");
 
     private AnchorLink() {
@@ -22,6 +23,12 @@ public final class AnchorLink {
 
     public static boolean isAnchor(String url) {
         return url.regionMatches(true, 0, SCHEME, 0, SCHEME.length());
+    }
+
+    /// Whether `url` names an Outlook folder (not a mail).
+    // [impl->dsn~outlook-folder-action~1]
+    public static boolean isFolder(String url) {
+        return url.regionMatches(true, 0, FOLDER, 0, FOLDER.length());
     }
 
     /// The name of the folder or the subject of the mail the link carries, or
