@@ -1699,7 +1699,7 @@ Needs: impl, utest
 
 AnchorHub's *Copy Link* in classic Outlook puts an `anchor://outlook/folder/…` (or `…/message/…`) link on the clipboard, which a task or category holds among its `browser.urls` like any other address.
 `AnchorLink` (core, pure) recognizes it and reads the folder's name or the mail's subject from its `title` parameter; `UrlEntry.label` falls back to that name, and `UrlEntry.display` shows it without the address, which is a few hundred characters of EntryID.
-`Add link…` takes the link from the clipboard and names it in its live label, and a drop on the window of switch actions files it under *Browser URLs*.
+`Add link…` takes the link — or several, one per line, as *Copy Link* on several selected appointments copies them — from the clipboard and names it in its live label, and a drop on the window of switch actions files it under *Browser URLs*.
 A click opens it through `Main.openUrl`: the operating system hands it to AnchorHub, which shows the folder or mail in Outlook; the browser extension is not asked.
 The browser actions neither open nor close it (`BrowserConfig.pages` leaves it out); on a switch, `dsn~outlook-folder-action~1` shows a folder.
 
@@ -1801,6 +1801,25 @@ Covers:
 - req~task-delete~2
 
 Needs: impl
+
+### Delete a task's Outlook appointments with it
+`dsn~task-delete-appointments~1`
+
+Finding a date leaves blockers in the calendar, which the user links to the task and wants gone with it (Oliver, 2026-12-16).
+When the task's own `browser.urls` hold Outlook item links (`AnchorLink.isItem`; never the category's, whose appointments outlive the task) and AnchorHub is installed, the delete dialog (`dsn~task-delete~6`) asks `ankd outlook-appointments` what they are and lists the appointments with date, time and subject (`AppointmentChoice`), each with a tick, and one tick for all of them when there are several.
+Nothing is ticked at first and no answer is remembered: the date finally agreed on may be linked next to its blockers.
+Meetings with others and recurring series are listed as staying, with the reason; mails and items Outlook no longer has are left out.
+While Outlook has not answered, or cannot (it is not running), the dialog says so and the task can be deleted all the same, its appointments staying.
+After the task file is gone, the ticked ones go to `ankd outlook-appointments-delete` with the start the dialog showed; ankd checks each again right before it moves it to Outlook's *Deleted Items*.
+What was not deleted is named in an alert, since the links went with the task.
+Only this dialog deletes appointments: neither marking a task done nor the automatic removal of idle or merged tasks does, and deleting a whole category asks for its running tasks only.
+
+Tags: windows
+
+Covers:
+- req~task-delete~2
+
+Needs: impl, utest
 
 ### Hover row actions
 `dsn~task-row-hover-actions~7`

@@ -2,6 +2,7 @@ package com.contextswitcher.tasks;
 
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -16,6 +17,7 @@ public final class AnchorLink {
 
     private static final String SCHEME = "anchor://";
     private static final String FOLDER = "anchor://outlook/folder/";
+    private static final String ITEM = "anchor://outlook/message/";
     private static final Pattern TITLE = Pattern.compile("[?&]title=([^&#]+)");
 
     private AnchorLink() {
@@ -29,6 +31,20 @@ public final class AnchorLink {
     // [impl->dsn~outlook-folder-action~1]
     public static boolean isFolder(String url) {
         return url.regionMatches(true, 0, FOLDER, 0, FOLDER.length());
+    }
+
+    /// Whether `url` names an Outlook item: a mail or an appointment.
+    // [impl->dsn~task-delete-appointments~1]
+    public static boolean isItem(String url) {
+        return url.regionMatches(true, 0, ITEM, 0, ITEM.length());
+    }
+
+    /// The links in `text` when it holds nothing else, as *Copy Link* on
+    /// several selected appointments copies them (one per line); else none.
+    // [impl->dsn~outlook-links~1]
+    public static List<String> all(String text) {
+        List<String> links = text.isBlank() ? List.of() : List.of(text.strip().split("\\s+"));
+        return links.stream().allMatch(AnchorLink::isAnchor) ? links : List.of();
     }
 
     /// The name of the folder or the subject of the mail the link carries, or

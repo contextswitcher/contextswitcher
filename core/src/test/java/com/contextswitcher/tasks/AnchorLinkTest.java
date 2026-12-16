@@ -27,6 +27,14 @@ class AnchorLinkTest {
     }
 
     @Test
+    void severalCopiedLinksAreTakenApart() {
+        assertThat(AnchorLink.all("anchor://outlook/message/01\r\nanchor://outlook/message/02\r\n"))
+                .containsExactly("anchor://outlook/message/01", "anchor://outlook/message/02");
+        assertThat(AnchorLink.all("see anchor://outlook/message/01")).isEmpty();
+        assertThat(AnchorLink.all(" ")).isEmpty();
+    }
+
+    @Test
     void theLinkSurvivesTheTaskFile() throws TaskParseException {
         String content = TaskFileParser.addBrowserUrl("---\ntitle: T\nstatus: active\n---\n", FOLDER);
 

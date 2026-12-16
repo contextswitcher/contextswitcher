@@ -35,3 +35,7 @@ With [AnchorHub](https://github.com/contextswitcher/anchorhub) installed (Window
 **Outlook folders.** With AnchorHub installed (Windows, classic Outlook), **Copy Link** in the context menu of an Outlook folder or mail copies an `anchor://outlook/…` link.
 **Add link…** on a task's row files it with the task's browser URLs, and a click on it there shows the folder or mail in Outlook; ▶ shows the first linked folder, too.
 The context menu of a folder names the task or category that has its link, and a click on that entry selects it in ContextSwitcher.
+
+**Outlook appointments.** Finding a date by mail or poll usually leaves blockers in the calendar.
+Select them there, **Copy Link**, and **Add link…** files them all with the task.
+When you delete the task, the dialog lists its appointments, and the ticked ones move to Outlook's *Deleted Items*; nothing is ticked at first, and meetings with others and recurring series always stay.
