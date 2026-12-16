@@ -28,6 +28,7 @@ import org.jspecify.annotations.Nullable;
 import org.tinylog.Logger;
 
 import com.contextswitcher.config.Browser;
+import com.contextswitcher.local.DesktopPlaces;
 
 /// WebSocket server on `127.0.0.1:<wsPort>` the Firefox extension connects
 /// to. A connection becomes the active client only when its `Origin` is a
@@ -103,13 +104,17 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
     private volatile @Nullable Consumer<@Nullable Browser> connectionHandler;
 
     /// The Stream Deck connections, by the plugin socket each was asked for on.
-    // [impl->dsn~stream-deck-task-key~4]
+    // [impl->dsn~stream-deck-task-key~5]
     private final Map<WebSocket, StreamDeck> streamDecks = new ConcurrentHashMap<>();
     private volatile @Nullable Consumer<String> streamDeckPressHandler;
     /// What *Switch to* keys can go to, for the Stream Deck.
     private volatile List<StreamDeckTarget> streamDeckTargets = List.of();
     private volatile List<String> streamDeckPrevious = List.of();
     private volatile StreamDeckMode streamDeckMode = StreamDeckMode.NONE;
+    // [impl->dsn~stream-deck-desktops~1]
+    private volatile DesktopPlaces desktops = DesktopPlaces.NONE;
+    private volatile boolean desktopWanted;
+    private volatile Runnable onDesktopWanted = () -> { };
 
     /// The title of the task in view, for the Stream Deck; empty for none.
     private volatile String taskTitle = "";
@@ -190,7 +195,7 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
 
     /// Shows the task `id` titled `title` (both empty for no task) on the
     /// Stream Deck.
-    // [impl->dsn~stream-deck-task-key~4]
+    // [impl->dsn~stream-deck-task-key~5]
     public void showTask(String id, String title) {
         if (!id.equals(taskId) || !title.equals(taskTitle)) {
             taskId = id;
@@ -262,7 +267,7 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
 
     /// Takes the plugin's socket `conn` as the Stream Deck's: the plugin
     /// relays the Stream Deck's events on it, and what [StreamDeck] sends.
-    // [impl->dsn~stream-deck-task-key~4]
+    // [impl->dsn~stream-deck-task-key~5]
     // [impl->dsn~stream-deck-relay~1]
     private void connectStreamDeck(WebSocket conn) {
         StreamDeck deck = new StreamDeck(taskId, taskTitle, streamDeckTargets, what -> {
@@ -273,7 +278,11 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
             } else if (handler != null && what.isEmpty()) {
                 handler.accept(DeepLink.SHOW_URL);
             }
-        }, conn::send);
+        }, conn::send, () -> {
+            desktopWanted = true;
+            onDesktopWanted.run();
+        });
+        deck.showDesktops(desktops);
         deck.showPrevious(streamDeckPrevious);
         deck.showMode(streamDeckMode);
         streamDecks.put(conn, deck);
@@ -292,7 +301,7 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
 
     /// The tasks shown before the one in view, most recent first, as
     /// [StreamDeckTarget#key]s, for the *Previous task* keys.
-    // [impl->dsn~stream-deck-previous-keys~4]
+    // [impl->dsn~stream-deck-previous-keys~5]
     public void showPrevious(List<String> previous) {
         if (!previous.equals(streamDeckPrevious)) {
             streamDeckPrevious = List.copyOf(previous);
@@ -301,11 +310,30 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
     }
 
     /// The model and effort for the *Model* and *Effort* dials.
-    // [impl->dsn~stream-deck-dials~4]
+    // [impl->dsn~stream-deck-dials~5]
     public void showMode(StreamDeckMode mode) {
         if (!mode.equals(streamDeckMode)) {
             streamDeckMode = mode;
             streamDecks.values().forEach(deck -> deck.showMode(mode));
+        }
+    }
+
+    /// The virtual desktops for the *Desktop* key and dial.
+    // [impl->dsn~stream-deck-desktops~1]
+    public void showDesktops(DesktopPlaces fresh) {
+        if (!fresh.equals(desktops)) {
+            desktops = fresh;
+            streamDecks.values().forEach(deck -> deck.showDesktops(fresh));
+        }
+    }
+
+    /// Runs each time a *Desktop* key or dial comes into view, and at once
+    /// when one did already: only then need the desktops be watched for it.
+    // [impl->dsn~stream-deck-desktops~1]
+    public void setOnDesktopWanted(Runnable handler) {
+        onDesktopWanted = handler;
+        if (desktopWanted) {
+            handler.run();
         }
     }
 
@@ -348,7 +376,7 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
     /// *Current task*, `notes` for *Notes*, else the [StreamDeckTarget#key]
     /// of a *Switch to* key. Without one, *Current task* is a `show` deep
     /// link and the others do nothing.
-    // [impl->dsn~stream-deck-task-key~4]
+    // [impl->dsn~stream-deck-task-key~5]
     // [impl->dsn~stream-deck-switch-key~5]
     // [impl->dsn~stream-deck-notes-key~1]
     public void setStreamDeckPressHandler(Consumer<String> handler) {

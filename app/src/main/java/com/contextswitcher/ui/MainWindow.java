@@ -87,6 +87,8 @@ import com.contextswitcher.switching.PrStatusGroup;
 import com.contextswitcher.switching.PrState;
 import com.contextswitcher.switching.PrTitleLookup;
 import com.contextswitcher.switching.TmuxWindowOwnership;
+import com.contextswitcher.config.OutlookAppointments;
+import com.contextswitcher.tasks.AnchorLink;
 import com.contextswitcher.tasks.OneNoteLink;
 import com.contextswitcher.tasks.QuickTask;
 import com.contextswitcher.tasks.TaskFileParser;
@@ -327,7 +329,7 @@ public class MainWindow {
     private long lastQueueKeystrokeNanos;
     /// Whether the notes editor, not the queue, was the last of the two to
     /// have the keyboard ([#focusForTyping]).
-    // [impl->dsn~stream-deck-task-key~4]
+    // [impl->dsn~stream-deck-task-key~5]
     private boolean notesFocusedLast;
     /// How long after the last keystroke in the queue pane a desktop switch
     /// still counts as arriving mid-sentence.
@@ -666,6 +668,14 @@ public class MainWindow {
 
     public void setBrowserTabs(BrowserTabs browserTabs) {
         this.browserTabs = browserTabs;
+    }
+
+    /// The Outlook calendar the delete dialog asks; set by `Main` where
+    /// AnchorHub is installed. [impl->dsn~task-delete-appointments~1]
+    private AppointmentChoice.@Nullable Calendar outlookCalendar;
+
+    public void setOutlookCalendar(AppointmentChoice.Calendar calendar) {
+        this.outlookCalendar = calendar;
     }
 
     /// Runs the *browser* switch action alone for the task handed in — the
@@ -1459,9 +1469,9 @@ public class MainWindow {
 
     /// Whether to leave the app — closing it or restarting it for an update —
     /// with its owned Claude sessions running: asks with the list of their
-    /// tasks by category, and a task clicked there is selected (its terminal
+    /// tasks by category and with their status dots, and a task clicked there is selected (its terminal
     /// comes into view) instead. True at once when none runs.
-    // [impl->dsn~owned-session-close-confirm~1]
+    // [impl->dsn~owned-session-close-confirm~2]
     public boolean confirmLeave(String action) {
         Map<String, String> titles = new HashMap<>();
         for (TaskEntry entry : entries) {
@@ -1471,7 +1481,19 @@ public class MainWindow {
         }
         List<CloseConfirmation.Row> rows = terminal.runningOwnedKeys().stream()
                 .map(id -> new CloseConfirmation.Row(id, titles.getOrDefault(id, id))).toList();
-        return CloseConfirmation.confirm(dialogOwner(), action, rows, this::selectTask);
+        return CloseConfirmation.confirm(dialogOwner(), action, rows, this::dotStatusOf, this::selectTask);
+    }
+
+    /// [#dotStatusFor] the task with this id as the list has it now; null when
+    /// it has none.
+    // [impl->dsn~owned-session-close-confirm~2]
+    private @Nullable String dotStatusOf(String taskId) {
+        for (TaskEntry entry : entries) {
+            if (entry instanceof TaskEntry.Loaded loaded && loaded.id().equals(taskId)) {
+                return dotStatusFor(loaded.task());
+            }
+        }
+        return null;
     }
 
     /// Switches the mode without Claude on or off; call before [#show].
@@ -1717,7 +1739,7 @@ public class MainWindow {
                 listToolbar.appControls(), contextsOnly));
         shell = hosted;
         Scene scene = hosted.scene();
-        // [impl->dsn~stream-deck-task-key~4]
+        // [impl->dsn~stream-deck-task-key~5]
         scene.focusOwnerProperty().addListener((obs, old, owner) -> {
             if (within(owner, notesEditor)) {
                 notesFocusedLast = true;
@@ -4473,7 +4495,7 @@ public class MainWindow {
         QueuePane.selectMode(modelBox, remembered.model());
         QueuePane.selectMode(effortBox, remembered.effort());
         // The Model and Effort dials pick here while the dialog is open, and
-        // show what is picked. [impl->dsn~stream-deck-dials~4]
+        // show what is picked. [impl->dsn~stream-deck-dials~5]
         javafx.beans.InvalidationListener dialsFollow = observable -> publishMode();
         for (ComboBox<String> box : List.of(modelBox, effortBox)) {
             box.valueProperty().addListener(dialsFollow);
@@ -4816,6 +4838,9 @@ public class MainWindow {
                 linkField.setText(note);
             } else if (clip.strip().matches("https?://\\S+")) {
                 linkField.setText(clip.strip());
+            } else if (!AnchorLink.all(clip).isEmpty()) {
+                // [impl->dsn~outlook-links~1]
+                linkField.setText(String.join(" ", AnchorLink.all(clip)));
             }
         }
         TextField titleField = new TextField();
@@ -4824,7 +4849,8 @@ public class MainWindow {
         Dialog<ButtonType> dialog = Alerts.owned(dialogOwner(), new Dialog<>());
         dialog.setTitle("Add link");
         dialog.setHeaderText("Adds a link to \"" + task.title() + "\":\n"
-                + "an onenote: link becomes the note, an http(s) URL a browser tab.\n"
+                + "an onenote: link becomes the note, an http(s) URL a browser tab,\n"
+                + "an Outlook link (AnchorHub's Copy Link) opens Outlook on a click.\n"
                 + "The optional title labels a browser URL (ignored for notes).");
         dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
 
@@ -4838,6 +4864,11 @@ public class MainWindow {
                 modeLabel.setText("");
             } else if (OneNoteLink.noteLink(link) != null) {
                 modeLabel.setText("→ OneNote note (title ignored)");
+            } else if (AnchorLink.isAnchor(link)) {
+                // [impl->dsn~outlook-links~1]
+                int count = AnchorLink.all(link).size();
+                String name = count > 1 ? count + " links" : AnchorLink.title(link);
+                modeLabel.setText("→ Outlook link" + (name == null ? "" : ": " + name));
             } else {
                 modeLabel.setText("→ browser URL" + (titleField.getText().isBlank() ? "" : " (titled)"));
             }
@@ -4871,9 +4902,18 @@ public class MainWindow {
             Alerts.plain(dialogOwner(), Alert.AlertType.ERROR, "Cannot add link: " + fileName + " unreadable").show();
             return;
         }
-        String updated = note != null
-                ? TaskFileParser.withNote(loaded, note)
-                : TaskFileParser.addBrowserUrl(loaded, link, title);
+        List<String> anchors = AnchorLink.all(link);
+        String updated = loaded;
+        if (note != null) {
+            updated = TaskFileParser.withNote(loaded, note);
+        } else if (anchors.size() > 1) {
+            // Each keeps the name Outlook gave it. [impl->dsn~outlook-links~1]
+            for (String anchor : anchors) {
+                updated = TaskFileParser.addBrowserUrl(updated, anchor, null);
+            }
+        } else {
+            updated = TaskFileParser.addBrowserUrl(loaded, link, title);
+        }
         String error = files.save(fileName, updated);
         if (error != null) {
             Alerts.plain(dialogOwner(), Alert.AlertType.ERROR, "Cannot add link: " + error).show();
@@ -7516,7 +7556,8 @@ public class MainWindow {
         boolean hasTranscript = claude != null && claude.sessionId() != null
                 && (task.remote() != null || claude.cwd() != null);
         String workspace = task.remote() != null && claude != null ? claude.workspace() : null;
-        List<String> browserUrls = task.browser() == null ? List.of() : task.browser().urls();
+        List<String> browserUrls = task.browser() == null ? List.of()
+                : task.browser().pages().stream().map(Task.UrlEntry::url).toList();
         int queued = QueueFile.load(QueueFile.file(queuesDir, task.id())).size();
 
         // A window that meanwhile hosts another task's Claude session must not
@@ -7605,7 +7646,7 @@ public class MainWindow {
         if (liveContext) {
             content.getChildren().add(endWindow);
         }
-        if (task.browser() != null) {
+        if (!browserUrls.isEmpty()) {
             content.getChildren().add(closeBrowserTabs);
         }
         if (hasTranscript) {
@@ -7622,6 +7663,26 @@ public class MainWindow {
                         delete, tidyFirst, ButtonType.CANCEL)
                 : Alerts.withContent(dialogOwner(), Alert.AlertType.CONFIRMATION, content,
                         delete, ButtonType.CANCEL);
+        // Outlook takes a moment to answer; the dialog grows by the list then.
+        // [impl->dsn~task-delete-appointments~1]
+        AppointmentChoice.Calendar calendar = outlookCalendar;
+        List<String> itemLinks = OutlookAppointments.links(task);
+        AppointmentChoice appointments = new AppointmentChoice();
+        if (calendar != null && !itemLinks.isEmpty()) {
+            content.getChildren().add(appointments);
+            Runnable fit = () -> {
+                if (confirm.isShowing()) {
+                    confirm.getDialogPane().getScene().getWindow().sizeToScene();
+                }
+            };
+            calendar.read(itemLinks, found -> {
+                appointments.show(found);
+                fit.run();
+            }, error -> {
+                appointments.showError(error);
+                fit.run();
+            });
+        }
         confirm.setTitle("Delete task");
         confirm.setHeaderText("Delete \"" + task.title() + "\"");
         ButtonType chosen = confirm.showAndWait().orElse(ButtonType.CANCEL);
@@ -7666,7 +7727,33 @@ public class MainWindow {
             editorFileLabel.setText("");
             setEditorText("");
         }
+        if (calendar != null) {
+            deleteAppointments(calendar, appointments.selected());
+        }
         return DeleteChoice.DELETED;
+    }
+
+    /// Moves the appointments ticked in the delete dialog to Outlook's Deleted
+    /// Items. The links went with the task, so whatever stays is named in an
+    /// alert, not only in the status bar.
+    // [impl->dsn~task-delete-appointments~1]
+    private void deleteAppointments(AppointmentChoice.Calendar calendar,
+            List<OutlookAppointments.Appointment> appointments) {
+        if (appointments.isEmpty()) {
+            return;
+        }
+        statusBar().message("Deleting " + appointments.size() + " Outlook appointment(s) …");
+        Consumer<List<String>> stayed = lines -> Alerts.wrapping(dialogOwner(), Alert.AlertType.WARNING,
+                "Not deleted from Outlook's calendar:\n" + String.join("\n", lines)).show();
+        calendar.delete(appointments, deletion -> {
+            statusBar().message("Moved " + deletion.deleted() + " Outlook appointment(s) to Deleted Items");
+            if (!deletion.errors().isEmpty()) {
+                stayed.accept(deletion.errors());
+            }
+        }, error -> {
+            statusBar().message("Outlook appointments not deleted: " + error);
+            stayed.accept(appointments.stream().map(one -> one.label() + ": " + error).toList());
+        });
     }
 
     /// Deletes a corrupt / unparseable task file straight from its red error
@@ -8749,10 +8836,10 @@ public class MainWindow {
 
     /// Told the id and title of the task in view, both empty for none, at
     /// least whenever it changes.
-    // [impl->dsn~stream-deck-task-key~4]
+    // [impl->dsn~stream-deck-task-key~5]
     private java.util.function.BiConsumer<String, String> onTaskShown = (id, title) -> { };
 
-    // [impl->dsn~stream-deck-task-key~4]
+    // [impl->dsn~stream-deck-task-key~5]
     public void setOnTaskShown(java.util.function.BiConsumer<String, String> handler) {
         onTaskShown = handler;
         refreshDock();
@@ -8774,14 +8861,14 @@ public class MainWindow {
 
     /// The tasks shown, most recent first, the one in view included; for the
     /// Stream Deck's *Previous task* keys.
-    // [impl->dsn~stream-deck-previous-keys~4]
+    // [impl->dsn~stream-deck-previous-keys~5]
     private final java.util.LinkedList<String> shownTasks = new java.util.LinkedList<>();
     private Consumer<List<String>> onPrevious = previous -> { };
     /// Where [#shownTasks] lasts from one run to the next, one task id a line.
     private java.nio.file.@Nullable Path shownTasksFile;
 
     /// Reads the tasks shown in earlier runs from `file`, and keeps it up to
-    /// date from now on. [impl->dsn~stream-deck-previous-keys~4]
+    /// date from now on. [impl->dsn~stream-deck-previous-keys~5]
     public void setShownTasksFile(java.nio.file.Path file) {
         shownTasksFile = file;
         try {
@@ -8811,13 +8898,13 @@ public class MainWindow {
         }
     }
 
-    // [impl->dsn~stream-deck-previous-keys~4]
+    // [impl->dsn~stream-deck-previous-keys~5]
     public void setOnPrevious(Consumer<List<String>> handler) {
         onPrevious = handler;
         publishPrevious();
     }
 
-    // [impl->dsn~stream-deck-previous-keys~4]
+    // [impl->dsn~stream-deck-previous-keys~5]
     private void publishPrevious() {
         Task shown = previewedTask;
         onPrevious.accept(shownTasks.stream()
@@ -8828,7 +8915,7 @@ public class MainWindow {
 
     private void refreshDock() {
         Task shown = previewedTask;
-        // [impl->dsn~stream-deck-previous-keys~4]
+        // [impl->dsn~stream-deck-previous-keys~5]
         if (shown == null || shownTasks.isEmpty() || !shownTasks.getFirst().equals(shown.id())) {
             if (shown != null) {
                 shownTasks.remove(shown.id());
@@ -9902,7 +9989,7 @@ public class MainWindow {
     /// Puts the keyboard where the user writes: the notes editor when it had
     /// the keyboard after the queue did, else the queue's add box
     /// (`focusAddBox`); that pane's tab comes to the front.
-    // [impl->dsn~stream-deck-task-key~4]
+    // [impl->dsn~stream-deck-task-key~5]
     public void focusForTyping(Runnable focusAddBox) {
         if (notesFocusedLast) {
             focusNotes();
@@ -10026,11 +10113,11 @@ public class MainWindow {
                         .thenComparing(task -> task.title().toLowerCase(Locale.ROOT)))
                 .forEach(task -> targets.add(com.contextswitcher.extension.StreamDeckTarget.task(task.id(),
                         keyLabel(task.title()), groupOf(task.id()).isEmpty() ? "Tasks" : groupOf(task.id()),
-                        task.status() == TaskStatus.SUSPENDED ? "suspended" : dotStatusFor(task))));
+                        task.status() == TaskStatus.SUSPENDED ? "suspended" : dotStatusFor(task), task.pinned())));
         onTargets.accept(targets);
         // The task in view as the list has it now: a rename replaces the
         // entry, not the task the preview holds (Oliver, 2026-12-12: the
-        // Current task key took ~30 s). [impl->dsn~stream-deck-task-key~4]
+        // Current task key took ~30 s). [impl->dsn~stream-deck-task-key~5]
         Task shown = previewedTask;
         if (shown != null) {
             entries.stream().filter(TaskEntry.Loaded.class::isInstance)
@@ -10043,7 +10130,7 @@ public class MainWindow {
 
     /// Switches a running chat's model or effort: the task, what to send,
     /// and the outcome (null: done, else why not) back on the FX thread.
-    // [impl->dsn~stream-deck-dials~4]
+    // [impl->dsn~stream-deck-dials~5]
     public interface ModeSwitcher {
         void switchMode(Task task, ClaudeMode mode, Consumer<@Nullable String> done);
     }
@@ -10060,7 +10147,7 @@ public class MainWindow {
     /// What a dial last set per task, for a session that reports nothing.
     private final Map<String, ClaudeMode> setModeByTask = new HashMap<>();
 
-    // [impl->dsn~stream-deck-dials~4]
+    // [impl->dsn~stream-deck-dials~5]
     public void setOnMode(Consumer<com.contextswitcher.extension.StreamDeckMode> handler, ModeSwitcher switcher) {
         onMode = handler;
         modeSwitcher = switcher;
@@ -10068,7 +10155,7 @@ public class MainWindow {
     }
 
     /// The poller's model and effort per window. FX thread.
-    // [impl->dsn~stream-deck-dials~4]
+    // [impl->dsn~stream-deck-dials~5]
     public void updateSessionModes(Map<String, ClaudeMode> fresh) {
         if (!fresh.equals(sessionModeByKey)) {
             sessionModeByKey = Map.copyOf(fresh);
@@ -10076,7 +10163,7 @@ public class MainWindow {
         }
     }
 
-    // [impl->dsn~stream-deck-dials~4]
+    // [impl->dsn~stream-deck-dials~5]
     private void publishMode() {
         ComboBox<String> modelBox = dialogModelBox;
         ComboBox<String> effortBox = dialogEffortBox;
@@ -10114,7 +10201,7 @@ public class MainWindow {
     /// `effort:<level>`): with the *Add task* dialog open it picks there;
     /// else it switches the chat in view, but only while Claude waits — a
     /// paste into a running turn or a permission prompt would answer it.
-    // [impl->dsn~stream-deck-dials~4]
+    // [impl->dsn~stream-deck-dials~5]
     public void applyStreamDeckMode(String what) {
         boolean model = what.startsWith(com.contextswitcher.extension.StreamDeckMode.MODEL_PREFIX);
         String value = what.substring(what.indexOf(':') + 1);

@@ -50,7 +50,7 @@ final class UpdateNews {
     /// The main window, the What's new window's owner; null before it is shown.
     private final Supplier<@Nullable Stage> owner;
     /// Asked before the restart leaves the app: false keeps it running
-    /// (`dsn~owned-session-close-confirm~1`).
+    /// (`dsn~owned-session-close-confirm~2`).
     private final java.util.function.BooleanSupplier confirmLeave;
 
     /// The status bar's message line.
@@ -252,7 +252,7 @@ final class UpdateNews {
         // and push), so the window says so first and only then exits — after
         // the frame showing "Closing …" is on its way to the screen.
         restart.setOnAction(event -> {
-            // [impl->dsn~owned-session-close-confirm~1]
+            // [impl->dsn~owned-session-close-confirm~2]
             if (!confirmLeave.getAsBoolean()) {
                 return;
             }

@@ -31,7 +31,7 @@ import static io.gitlab.fxlabs.testfx.util.FxRobotService.FX_ROBOT;
 /// the queue's add box, or the notes editor when that had it last.
 ///
 /// Needs a display: `gradlew :app:uiTest` on a desktop, `just uitest` headless.
-// [utest->dsn~stream-deck-task-key~4]
+// [utest->dsn~stream-deck-task-key~5]
 // [utest->dsn~deep-link-url~3]
 @Tag("ui")
 @TestFxApplication(StreamDeckPressUiTest.TestApp.class)

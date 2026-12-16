@@ -333,6 +333,11 @@ public class TerminalPane {
             public List<ClaudeConversation.Message> known(String host, String sessionId) {
                 return chats.known(host, sessionId);
             }
+
+            @Override
+            public long size(String host, String cwd, String sessionId) {
+                return ClaudeConversation.size(host, cwd, sessionId);
+            }
         });
         conversation.setScreen(this::screenTail);
         conversation.setSuggestion(this::screenSuggestion, () -> withSession(TerminalSession::acceptSuggestion));
@@ -1573,7 +1578,7 @@ public class TerminalPane {
 
     /// The keys (task ids) of every app-owned session whose process is still
     /// running — what leaving the app would end.
-    // [impl->dsn~owned-session-close-confirm~1]
+    // [impl->dsn~owned-session-close-confirm~2]
     public List<String> runningOwnedKeys() {
         return owned.entrySet().stream().filter(entry -> entry.getValue().isAlive())
                 .map(Map.Entry::getKey).sorted().toList();
@@ -1644,7 +1649,7 @@ public class TerminalPane {
     /// holds. Blocking, for the background executor.
     // [impl->dsn~terminal-owned-session~7]
     /// Submits `mode`'s slash commands to the owned session `key`. Blocking.
-    // [impl->dsn~stream-deck-dials~4]
+    // [impl->dsn~stream-deck-dials~5]
     public SendResult switchOwnedMode(String key, ClaudeMode mode) {
         OwnedSession target = owned.get(key);
         if (target == null || !target.isAlive()) {

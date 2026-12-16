@@ -201,10 +201,11 @@ Covers:
 Needs: impl
 
 ### Leaving the app asks while owned sessions run
-`dsn~owned-session-close-confirm~1`
+`dsn~owned-session-close-confirm~2`
 
 Since leaving the app ends the owned sessions (`dsn~terminal-owned-session~7`), closing the main window and the update's restart button (`dsn~restart-to-update~13`) first ask `MainWindow.confirmLeave` — silent when no owned process runs (`TerminalPane.runningOwnedKeys`).
 Otherwise a confirmation (`CloseConfirmation`) says that leaving ends the sessions, that each can be resumed but a turn in progress is cut off, and lists their tasks by category — the task id's folder, categories alphabetically with the root last as "(no category)", tasks by title — each task a link.
+Left of each link stands the status dot of the task's list row (`dsn~task-running-indicator~11`), with the same tooltip, so the user sees which sessions can be ended safely and which are mid-turn (Oliver, 2026-12-16); it is updated every second while the dialog is open, as a turn may start or end meanwhile.
 *Close and end them* leaves; *Cancel* stays; a click on a task stays too and selects that task, which brings its session into the terminal pane, so the user can look whether Claude is mid-turn before deciding (Oliver, 2026-11-12).
 `Main` installs it as a `WINDOW_CLOSE_REQUEST` handler on the main stage that consumes the event unless the answer is to leave.
 
@@ -614,6 +615,22 @@ Needs: impl, utest
 
 New messages, and a last one that grows, move the conversation lane only while the end of the chat is in view: then it follows.
 Scrolled up, the text in view stays where it is and the new messages wait below, so a reply can be read while Claude works; unfolding a command (`dsn~conversation-shell-fold~1`) keeps the place likewise.
+
+Tags: windows, linux
+
+Covers:
+- req~conversation-view~1
+
+Needs: impl, utest
+
+### Conversation follows the transcript
+`dsn~conversation-follows-transcript~1`
+
+Claude Code writes its transcript with a delay (0.1 to 2.8 s measured, 2026-12-16), so the status change that ends a turn can arrive before the reply is in the file; read only then, the lane missed the last answer until another task was selected (field report 2026-12-16).
+
+* On this machine the lane, while on screen, compares the transcript's size once a second with the size just before its last read, and reads again when they differ (`ConversationPane.readIfGrown`).
+  So it also shows messages while Claude works.
+* A remote transcript's size takes an ssh round-trip, so there the first status report after the one that said `waiting` or `done` reads once more.
 
 Tags: windows, linux
 

@@ -64,6 +64,11 @@ final class ConversationPane {
         default List<ClaudeConversation.Message> known(String host, String sessionId) {
             return List.of();
         }
+
+        /// The transcript's size now, -1 when only a read can tell ([ClaudeConversation#size]).
+        default long size(String host, String cwd, String sessionId) {
+            return -1;
+        }
     }
 
     /// Pixels scrolled per pixel of wheel delta: a notch (40) moves about four lines of text.
@@ -96,7 +101,10 @@ final class ConversationPane {
     private Supplier<@Nullable String> suggestionSource = () -> null;
     private Runnable acceptSuggestion = () -> { };
     /// Reads the screen while the pane is on screen: the spinner's counters move every second.
-    private final Timeline activityTicker = new Timeline(new KeyFrame(Duration.seconds(1), event -> refreshActivity()));
+    private final Timeline activityTicker = new Timeline(new KeyFrame(Duration.seconds(1), event -> {
+        refreshActivity();
+        readIfGrown();
+    }));
     private final VBox root;
 
     private TerminalSession.@Nullable ReplySource shown;
@@ -107,6 +115,11 @@ final class ConversationPane {
     private boolean stale;
     /// A read is under way (the hint says so while there is nothing to show yet).
     private boolean loading;
+    /// The transcript's size just before the newest finished read: another size now means there is more to read.
+    private long readSize = -1;
+    /// Claude stopped, but its last lines may not have been in the transcript yet when that
+    /// was read: the next status report reads once more.
+    private boolean confirm;
     private Consumer<String> composer = text -> { };
     private Consumer<String> openUrl = url -> { };
     /// The full text of each folded shell bubble by its key, and the keys unfolded by a click on `…`.
@@ -350,8 +363,14 @@ final class ConversationPane {
     /// a status edge (a message taken, a reply finished), reads it again.
     void show(TerminalSession.@Nullable ReplySource replySource, @Nullable String pollStatus) {
         if (Objects.equals(replySource, shown) && Objects.equals(pollStatus, status)) {
+            // [impl->dsn~conversation-follows-transcript~1]
+            if (confirm) {
+                confirm = false;
+                reload();
+            }
             return;
         }
+        confirm = "waiting".equals(pollStatus) || "done".equals(pollStatus);
         if (!Objects.equals(replySource, shown)) {
             // At once what is known of the new session — never the previous one's chat
             // while the read is under way.
@@ -361,6 +380,24 @@ final class ConversationPane {
         shown = replySource;
         status = pollStatus;
         reload();
+    }
+
+    /// Reads the transcript again when it changed since the last read. Claude Code writes it
+    /// with a delay, so the status edge that ends a turn can come before the reply is in it.
+    // [impl->dsn~conversation-follows-transcript~1]
+    void readIfGrown() {
+        TerminalSession.ReplySource from = shown;
+        if (from == null || loading) {
+            return;
+        }
+        executor.execute(() -> {
+            long size = source.size(from.host(), from.claude().cwd(), from.sessionId());
+            Platform.runLater(() -> {
+                if (size >= 0 && size != readSize && !loading && from.equals(shown)) {
+                    reload();
+                }
+            });
+        });
     }
 
     private void reload() {
@@ -374,11 +411,14 @@ final class ConversationPane {
             return;
         }
         executor.execute(() -> {
+            // Before the read: what is written meanwhile shows as a difference later.
+            long size = source.size(from.host(), from.claude().cwd(), from.sessionId());
             List<ChatMessage> read = chatMessages(source.fetch(from.host(), from.claude().cwd(), from.sessionId()));
             Platform.runLater(() -> {
                 List<ChatMessage> messages = fold(read);
                 loading = loading && mine != load;
                 if (mine == load) {
+                    readSize = size;
                     update(messages);
                 }
                 showHint();

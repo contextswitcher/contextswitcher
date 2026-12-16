@@ -10,18 +10,27 @@ import org.jspecify.annotations.Nullable;
 ///     task's category
 /// @param status the colour of the task's dot (`working`, `attention`,
 ///     `limit`, …, as `TaskListCell.dotClass` reads it), `suspended`, or null
+/// @param pinned whether the task is pinned; never for a category
 // [impl->dsn~stream-deck-switch-key~5]
-public record StreamDeckTarget(String key, String label, String group, @Nullable String status) {
+public record StreamDeckTarget(String key, String label, String group, @Nullable String status, boolean pinned) {
 
     public static final String CATEGORY_PREFIX = "category:";
     public static final String TASK_PREFIX = "task:";
+    /// A virtual desktop, by its GUID: what the *Desktop* key and dial go to.
+    /// [impl->dsn~stream-deck-desktops~1]
+    public static final String DESKTOP_PREFIX = "desktop:";
     public static final String CATEGORIES = "Categories";
 
     public static StreamDeckTarget category(String name) {
-        return new StreamDeckTarget(CATEGORY_PREFIX + name, name, CATEGORIES, null);
+        return new StreamDeckTarget(CATEGORY_PREFIX + name, name, CATEGORIES, null, false);
     }
 
     public static StreamDeckTarget task(String id, String title, String category, @Nullable String status) {
-        return new StreamDeckTarget(TASK_PREFIX + id, title, category, status);
+        return task(id, title, category, status, false);
+    }
+
+    public static StreamDeckTarget task(String id, String title, String category, @Nullable String status,
+            boolean pinned) {
+        return new StreamDeckTarget(TASK_PREFIX + id, title, category, status, pinned);
     }
 }

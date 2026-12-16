@@ -8,6 +8,7 @@ import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 
+import com.contextswitcher.local.DesktopPlaces;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -22,7 +23,7 @@ import org.tinylog.Logger;
 /// shows the task in view, *Switch to* a task or category picked in the key's
 /// settings, *Notes* has no face of its own. A press runs `onPress` with
 /// [#PRESS_CURRENT], [#PRESS_NOTES] or the picked target's key.
-// [impl->dsn~stream-deck-task-key~4]
+// [impl->dsn~stream-deck-task-key~5]
 // [impl->dsn~stream-deck-switch-key~5]
 // [impl->dsn~stream-deck-notes-key~1]
 // [impl->dsn~stream-deck-relay~1]
@@ -35,22 +36,31 @@ final class StreamDeck {
     static final String SWITCH_ACTION = "com.contextswitcher.streamdeck.switch";
     static final String NOTES_ACTION = "com.contextswitcher.streamdeck.notes";
     static final String PREVIOUS_ACTION = "com.contextswitcher.streamdeck.previous";
+    static final String PREVIOUS_DIAL = "com.contextswitcher.streamdeck.previous-dial";
     static final String CATEGORY_DIAL = "com.contextswitcher.streamdeck.category-dial";
     static final String TASK_DIAL = "com.contextswitcher.streamdeck.task-dial";
     static final String WAITING_DIAL = "com.contextswitcher.streamdeck.waiting-dial";
     static final String MODEL_DIAL = "com.contextswitcher.streamdeck.model-dial";
     static final String EFFORT_DIAL = "com.contextswitcher.streamdeck.effort-dial";
+    static final String DESKTOP_ACTION = "com.contextswitcher.streamdeck.desktop";
+    static final String DESKTOP_DIAL = "com.contextswitcher.streamdeck.desktop-dial";
     private static final String MODEL_PREFIX = StreamDeckMode.MODEL_PREFIX;
     private static final String EFFORT_PREFIX = StreamDeckMode.EFFORT_PREFIX;
 
     /// Where each dial's preview stands, by context: an index into its list,
     /// absent while it follows what is in view. Turning moves it, a press
-    /// switches there and lets it follow again. [impl->dsn~stream-deck-dials~4]
+    /// switches there and lets it follow again. [impl->dsn~stream-deck-dials~5]
     private final Map<String, Integer> dialAt = new ConcurrentHashMap<>();
     /// What each *Task dial* steps through, from its settings (`shows`):
     /// `working`, `asks`, `blocked`, `done`; none ticked, every task.
-    // [impl->dsn~stream-deck-dials~4]
+    // [impl->dsn~stream-deck-dials~5]
     private final Map<String, java.util.Set<String>> dialShows = new ConcurrentHashMap<>();
+    /// The *Task dials* that ignore the *Category dial* (`byCategory: false`).
+    // [impl->dsn~stream-deck-dials~5]
+    private final java.util.Set<String> dialsOfAllCategories = ConcurrentHashMap.newKeySet();
+    /// The *Task dials* that step through pinned tasks only (`pinnedOnly: true`).
+    // [impl->dsn~stream-deck-dials~5]
+    private final java.util.Set<String> dialsOfPinned = ConcurrentHashMap.newKeySet();
     /// Ticked unless the settings say otherwise (Oliver, 2026-12-14).
     static final java.util.Set<String> DEFAULT_SHOWS = java.util.Set.of("asks", "blocked");
     /// The dots each tick-box stands for, as the list's legend groups them.
@@ -60,6 +70,8 @@ final class StreamDeck {
             "blocked", java.util.Set.of("limit", "not-running", "interrupted"),
             "done", java.util.Set.of("done", "waiting"));
 
+    // [impl->dsn~stream-deck-task-key~5]
+    private static final String CURRENT_MARK = "● current";
     static final String PRESS_CURRENT = "";
     static final String PRESS_NOTES = "notes";
 
@@ -116,7 +128,7 @@ final class StreamDeck {
     /// How long a *Previous task* key is held to put its task on a free
     /// *Switch to* key rather than switch to it (Oliver, 2026-12-11: two
     /// seconds, "nicht, dass es versehentlich passiert").
-    // [impl->dsn~stream-deck-previous-keys~4]
+    // [impl->dsn~stream-deck-previous-keys~5]
     static final java.time.Duration LONG_PRESS = java.time.Duration.ofSeconds(2);
 
     /// A *Previous task* key held down: the task it showed then, and
@@ -135,14 +147,20 @@ final class StreamDeck {
     /// The tasks shown before, most recent first, as target keys.
     private volatile List<String> previous = List.of();
     private volatile StreamDeckMode mode = StreamDeckMode.NONE;
+    // [impl->dsn~stream-deck-desktops~1]
+    private volatile DesktopPlaces desktops = DesktopPlaces.NONE;
+    /// Runs when a key or dial comes into view that shows the desktop.
+    private final Runnable onDesktopWanted;
 
     StreamDeck(String taskId, String title,
-            List<StreamDeckTarget> targets, Consumer<String> onPress, Consumer<String> sender) {
+            List<StreamDeckTarget> targets, Consumer<String> onPress, Consumer<String> sender,
+            Runnable onDesktopWanted) {
         this.sender = sender;
         this.taskId = taskId;
         this.title = title;
         this.targets = targets;
         this.onPress = onPress;
+        this.onDesktopWanted = onDesktopWanted;
     }
 
     void showTask(String id, String text) {
@@ -153,7 +171,7 @@ final class StreamDeck {
             if (key.action().equals(TASK_ACTION)) {
                 render(context, key);
             } else if (dial(key.action())) {
-                if (switched) {
+                if (switched && !key.action().equals(DESKTOP_DIAL)) {
                     // A switch, from wherever: the dials follow it again.
                     dialAt.remove(context);
                 }
@@ -163,7 +181,8 @@ final class StreamDeck {
     }
 
     private static boolean dial(String action) {
-        return action.equals(CATEGORY_DIAL) || action.equals(TASK_DIAL) || modeDial(action);
+        return action.equals(CATEGORY_DIAL) || action.equals(TASK_DIAL) || action.equals(DESKTOP_DIAL)
+                || action.equals(PREVIOUS_DIAL) || modeDial(action);
     }
 
     private static boolean modeDial(String action) {
@@ -172,7 +191,7 @@ final class StreamDeck {
 
     /// The model and effort of the task in view, or the *Add task* dialog's
     /// picks. Another task or the dialog, or a changed value, ends a
-    /// preview. [impl->dsn~stream-deck-dials~4]
+    /// preview. [impl->dsn~stream-deck-dials~5]
     void showMode(StreamDeckMode fresh) {
         StreamDeckMode before = mode;
         mode = fresh;
@@ -189,10 +208,42 @@ final class StreamDeck {
         });
     }
 
-    // [impl->dsn~stream-deck-previous-keys~4]
+    /// The virtual desktops. Another one in view, from wherever, ends a
+    /// preview: the next push goes back. [impl->dsn~stream-deck-desktops~1]
+    void showDesktops(DesktopPlaces fresh) {
+        boolean moved = !fresh.current().equals(desktops.current());
+        desktops = fresh;
+        keys.forEach((context, key) -> {
+            if (key.action().equals(DESKTOP_DIAL) || key.action().equals(DESKTOP_ACTION)) {
+                if (moved || dialAt.getOrDefault(context, 0) >= fresh.all().size()) {
+                    dialAt.remove(context);
+                }
+                render(context, key);
+            }
+        });
+    }
+
+    /// To the desktop in view before this one. [impl->dsn~stream-deck-desktops~1]
+    private void goBack(String context) {
+        String back = desktops.back();
+        if (back == null) {
+            sendQuietly(event("showAlert", context));
+        } else {
+            onPress.accept(StreamDeckTarget.DESKTOP_PREFIX + back);
+        }
+    }
+
+    // [impl->dsn~stream-deck-previous-keys~5]
     void showPrevious(List<String> fresh) {
         previous = fresh;
         renderPrevious();
+        keys.forEach((context, key) -> {
+            if (key.action().equals(PREVIOUS_DIAL)) {
+                // Another stack: the preview starts over.
+                dialAt.remove(context);
+                render(context, key);
+            }
+        });
     }
 
     void showTargets(List<StreamDeckTarget> fresh) {
@@ -223,7 +274,7 @@ final class StreamDeck {
             case "willAppear", "didReceiveSettings" -> {
                 JsonNode payload = event.path("payload");
                 // The *Waiting dial* is a Task dial ticked for asks you and
-                // blocked, kept for the dials already placed. [impl->dsn~stream-deck-dials~4]
+                // blocked, kept for the dials already placed. [impl->dsn~stream-deck-dials~5]
                 String kind = action.equals(WAITING_DIAL) ? TASK_DIAL : action;
                 JsonNode shows = payload.path("settings").path("shows");
                 if (shows.isArray()) {
@@ -232,6 +283,16 @@ final class StreamDeck {
                     dialShows.put(context, ticked);
                 } else {
                     dialShows.remove(context);
+                }
+                if (payload.path("settings").path("byCategory").asBoolean(true)) {
+                    dialsOfAllCategories.remove(context);
+                } else {
+                    dialsOfAllCategories.add(context);
+                }
+                if (payload.path("settings").path("pinnedOnly").asBoolean(false)) {
+                    dialsOfPinned.add(context);
+                } else {
+                    dialsOfPinned.remove(context);
                 }
                 // Other ticks, another list: the preview starts over.
                 dialAt.remove(context);
@@ -249,6 +310,9 @@ final class StreamDeck {
                     return;
                 }
                 keys.put(context, key);
+                if (action.equals(DESKTOP_ACTION) || action.equals(DESKTOP_DIAL)) {
+                    onDesktopWanted.run();
+                }
                 if (action.equals(PREVIOUS_ACTION)) {
                     // Its place in the row numbers every other one.
                     renderPrevious();
@@ -276,7 +340,7 @@ final class StreamDeck {
                         }
                     });
                 } else if (action.equals(TASK_ACTION)) {
-                    // [impl->dsn~stream-deck-task-key~4]
+                    // [impl->dsn~stream-deck-task-key~5]
                     hold(context, putting(context, taskId.isEmpty() ? null : StreamDeckTarget.TASK_PREFIX + taskId),
                             () -> onPress.accept(PRESS_CURRENT));
                 } else if (action.equals(SWITCH_ACTION)) {
@@ -296,7 +360,7 @@ final class StreamDeck {
                 }
             }
             case "keyUp" -> release(context);
-            // [impl->dsn~stream-deck-dials~4]
+            // [impl->dsn~stream-deck-dials~5]
             case "dialRotate" -> turn(context, event.path("payload").path("ticks").asInt());
             case "dialDown", "touchTap" -> pushDial(context);
             case "sendToPlugin" -> sendTargets(context, action);
@@ -375,8 +439,8 @@ final class StreamDeck {
 
     /// A *Previous task* key goes down: held for [#LONG_PRESS], its task
     /// goes on a free *Switch to* key; released before, [#release] switches.
-    // [impl->dsn~stream-deck-previous-keys~4]
-    // [impl->dsn~stream-deck-task-key~4]
+    // [impl->dsn~stream-deck-previous-keys~5]
+    // [impl->dsn~stream-deck-task-key~5]
     /// What a held key that puts `target` on a free *Switch to* key does;
     /// null without a target.
     private @Nullable Runnable putting(String context, @Nullable String target) {
@@ -409,7 +473,7 @@ final class StreamDeck {
                 });
     }
 
-    // [impl->dsn~stream-deck-previous-keys~4]
+    // [impl->dsn~stream-deck-previous-keys~5]
     private void release(String context) {
         Hold hold = holds.remove(context);
         if (hold == null || hold.spent().getAndSet(true)) {
@@ -421,6 +485,7 @@ final class StreamDeck {
     private void press(String context, String action) {
         switch (action) {
             case NOTES_ACTION -> onPress.accept(PRESS_NOTES);
+            case DESKTOP_ACTION -> goBack(context);
             case SWITCH_ACTION -> {
                 Key key = keys.get(context);
                 if (key == null || find(key.target()) == null) {
@@ -436,14 +501,14 @@ final class StreamDeck {
     }
 
     /// The list a dial steps through, and where it stands when it follows
-    /// what is in view. [impl->dsn~stream-deck-dials~4]
+    /// what is in view. [impl->dsn~stream-deck-dials~5]
     private record DialList(List<StreamDeckTarget> items, int current, boolean inView) {
     }
 
     /// The category the *Category dial* on view stands at, turned to or
     /// following the task in view; null without such a dial (Oliver,
     /// 2026-12-14: "wenn links 1/0/3 steht, erwarte ich rechts 4 Aufgaben").
-    /// [impl->dsn~stream-deck-dials~4]
+    /// [impl->dsn~stream-deck-dials~5]
     private @Nullable String categoryDialAt() {
         for (Map.Entry<String, Key> entry : keys.entrySet()) {
             if (entry.getValue().action().equals(CATEGORY_DIAL)) {
@@ -461,17 +526,28 @@ final class StreamDeck {
         return switch (action) {
             case MODEL_DIAL, EFFORT_DIAL -> {
                 // Not "in view" unless the value is one to step to; the first
-                // tick then lands on the first one. [impl->dsn~stream-deck-dials~4]
+                // tick then lands on the first one. [impl->dsn~stream-deck-dials~5]
                 StreamDeckMode now = mode;
                 boolean model = action.equals(MODEL_DIAL);
                 List<String> values = model ? now.models() : now.efforts();
                 String value = model ? now.model() : now.effort();
                 String prefix = model ? MODEL_PREFIX : EFFORT_PREFIX;
                 List<StreamDeckTarget> items = values.stream()
-                        .map(each -> new StreamDeckTarget(prefix + each, each, now.where(), null)).toList();
+                        .map(each -> new StreamDeckTarget(prefix + each, each, now.where(), null, false)).toList();
                 int at = value == null ? -1 : values.indexOf(value);
                 yield new DialList(items, at, at >= 0);
             }
+            case DESKTOP_DIAL -> {
+                DesktopPlaces now = desktops;
+                int at = now.number(now.current()) - 1;
+                yield new DialList(now.all().stream()
+                        .map(place -> new StreamDeckTarget(StreamDeckTarget.DESKTOP_PREFIX + place.id(),
+                                now.label(place.id()), "", null, false)).toList(), at, at >= 0);
+            }
+            // Not turned, it stands at the task before the one in view, so a
+            // push alone goes back. [impl->dsn~stream-deck-previous-keys~5]
+            case PREVIOUS_DIAL -> new DialList(
+                    previous.stream().map(this::find).filter(Objects::nonNull).toList(), 0, true);
             case CATEGORY_DIAL -> {
                 List<StreamDeckTarget> categories = all.stream()
                         .filter(target -> target.key().startsWith(StreamDeckTarget.CATEGORY_PREFIX)).toList();
@@ -482,17 +558,19 @@ final class StreamDeck {
             }
             default -> {
                 // The ticked statuses, narrowed to the category the category
-                // dial is turned to. [impl->dsn~stream-deck-dials~4]
+                // dial is turned to and to pinned tasks, as ticked. [impl->dsn~stream-deck-dials~5]
                 // None ticked: all four, the tasks a category's counts count;
                 // never the suspended ones or those without a dot.
                 java.util.Set<String> ticked = dialShows.getOrDefault(context, DEFAULT_SHOWS);
                 java.util.Set<String> statuses = new java.util.HashSet<>();
                 (ticked.isEmpty() ? STATUSES_OF.keySet() : ticked)
                         .forEach(box -> statuses.addAll(STATUSES_OF.getOrDefault(box, java.util.Set.of())));
-                String category = categoryDialAt();
+                String category = dialsOfAllCategories.contains(context) ? null : categoryDialAt();
+                boolean pinnedOnly = dialsOfPinned.contains(context);
                 List<StreamDeckTarget> tasks = all.stream()
                         .filter(target -> target.key().startsWith(StreamDeckTarget.TASK_PREFIX))
                         .filter(target -> statuses.contains(String.valueOf(target.status())))
+                        .filter(target -> !pinnedOnly || target.pinned())
                         .filter(target -> category == null || target.group().equals(category)).toList();
                 int at = java.util.stream.IntStream.range(0, tasks.size())
                         .filter(i -> tasks.get(i).key().equals(shownKey)).findFirst().orElse(-1);
@@ -501,7 +579,7 @@ final class StreamDeck {
         };
     }
 
-    // [impl->dsn~stream-deck-dials~4]
+    // [impl->dsn~stream-deck-dials~5]
     private void turn(String context, int ticks) {
         Key key = keys.get(context);
         if (key == null || !dial(key.action())) {
@@ -513,12 +591,18 @@ final class StreamDeck {
         }
         int size = list.items().size();
         int from = dialAt.getOrDefault(context, list.current());
-        dialAt.put(context, Math.floorMod(from + ticks, size));
+        int to = Math.floorMod(from + ticks, size);
+        if ((key.action().equals(DESKTOP_DIAL) || key.action().equals(PREVIOUS_DIAL)) && to == list.current()) {
+            // Turned all the way back: as not turned.
+            dialAt.remove(context);
+        } else {
+            dialAt.put(context, to);
+        }
         render(context, key);
         if (key.action().equals(CATEGORY_DIAL)) {
             // The task dial starts over in the category now shown.
             keys.forEach((other, otherKey) -> {
-                if (otherKey.action().equals(TASK_DIAL)) {
+                if (otherKey.action().equals(TASK_DIAL) && !dialsOfAllCategories.contains(other)) {
                     dialAt.remove(other);
                     render(other, otherKey);
                 }
@@ -526,7 +610,7 @@ final class StreamDeck {
         }
     }
 
-    // [impl->dsn~stream-deck-dials~4]
+    // [impl->dsn~stream-deck-dials~5]
     private void pushDial(String context) {
         Key key = keys.get(context);
         if (key == null || !dial(key.action())) {
@@ -539,6 +623,11 @@ final class StreamDeck {
             render(context, key);
             return;
         }
+        if (key.action().equals(DESKTOP_DIAL) && at == null) {
+            // [impl->dsn~stream-deck-desktops~1]
+            goBack(context);
+            return;
+        }
         int index = at == null ? list.current() : at;
         if (list.items().isEmpty() || index >= list.items().size()) {
             sendQuietly(event("showAlert", context));
@@ -549,7 +638,7 @@ final class StreamDeck {
     }
 
     /// A dial's field on the touch strip: the layout `dial.json` has a
-    /// background, a title and a value line. [impl->dsn~stream-deck-dials~4]
+    /// background, a title and a value line. [impl->dsn~stream-deck-dials~5]
     private void renderDial(String context, String action) {
         DialList list = dialList(context, action);
         Integer at = dialAt.get(context);
@@ -557,7 +646,7 @@ final class StreamDeck {
         StreamDeckTarget item = list.items().isEmpty() || index < 0 || index >= list.items().size()
                 ? null : list.items().get(index);
         boolean preview = item != null && (at != null || !list.inView());
-        // [impl->dsn~stream-deck-dials~4]
+        // [impl->dsn~stream-deck-dials~5]
         String heading;
         String value;
         String colour;
@@ -573,6 +662,20 @@ final class StreamDeck {
                 preview = at != null && item != null;
                 value = (model ? "Model" : "Effort") + (now.where().isEmpty() ? "" : " · " + now.where());
                 colour = FACE_CATEGORY;
+            }
+            // [impl->dsn~stream-deck-desktops~1]
+            case DESKTOP_DIAL -> {
+                DesktopPlaces now = desktops;
+                heading = item == null ? "No desktop" : item.label();
+                value = item == null ? "" : at != null ? "of " + list.items().size() + " desktops"
+                        : now.back() == null ? "" : "← " + now.label(now.back());
+                colour = FACE_CATEGORY;
+            }
+            // [impl->dsn~stream-deck-previous-keys~5]
+            case PREVIOUS_DIAL -> {
+                heading = item == null ? "No previous task" : item.label();
+                value = item == null ? "" : "← " + (index + 1) + " of " + list.items().size() + " · " + item.group();
+                colour = item == null ? FACE_CATEGORY : colourOf(item);
             }
             case CATEGORY_DIAL -> {
                 heading = item == null ? "No category" : item.label();
@@ -591,7 +694,7 @@ final class StreamDeck {
         // A preview is marked, so that a turned dial does not pass for the
         // task in view.
         // Two lines of title: the strip's text items do not wrap (Oliver,
-        // 2026-12-14: "we should have line wrap?"). [impl->dsn~stream-deck-dials~4]
+        // 2026-12-14: "we should have line wrap?"). [impl->dsn~stream-deck-dials~5]
         // The mark sticks to the first word: alone on its line it wasted it
         // (Oliver, 2026-12-14: "man darf ruhig nach › weitere Buchstaben haben").
         String[] lines = wrapped((preview ? "›\u00a0" : "") + heading, 18, 2).split("\n");
@@ -613,7 +716,8 @@ final class StreamDeck {
         }
         switch (key.action()) {
             case TASK_ACTION -> {
-                sendTitle(context, wrapped(title));
+                // The last line tells it from a Switch to key of the same task.
+                sendTitle(context, title.isBlank() ? CURRENT_MARK : wrapped(title, 11, 3) + "\n" + CURRENT_MARK);
                 StreamDeckTarget shown = find(StreamDeckTarget.TASK_PREFIX + taskId);
                 ObjectNode message = event("setImage", context);
                 message.putObject("payload").put("image", shown == null ? plainFace() : face(shown));
@@ -631,10 +735,19 @@ final class StreamDeck {
                         category ? faceOf(categoryColour(target.label())) : face(target));
                 sendQuietly(message);
             }
+            case DESKTOP_ACTION -> {
+                sendTitle(context, "");
+                ObjectNode message = event("setImage", context);
+                message.putObject("payload").put("image", desktopFace(desktops));
+                sendQuietly(message);
+            }
             case PREVIOUS_ACTION -> {
                 String previousKey = previousFor(context);
                 StreamDeckTarget target = previousKey == null ? null : find(previousKey);
-                sendTitle(context, target == null ? "" : wrapped(target.label()));
+                // The last line tells the key from the others and how deep in
+                // the stack it is. [impl->dsn~stream-deck-previous-keys~5]
+                String depth = "← " + (previousRow().indexOf(context) + 1);
+                sendTitle(context, target == null ? depth : wrapped(target.label(), 11, 3) + "\n" + depth);
                 ObjectNode message = event("setImage", context);
                 message.putObject("payload").put("image", target == null ? faceOf(FACE_SUSPENDED) : face(target));
                 sendQuietly(message);
@@ -684,7 +797,7 @@ final class StreamDeck {
 
     /// The *Previous task* keys in reading order each show the next task
     /// back: the first the one before the task in view.
-    // [impl->dsn~stream-deck-previous-keys~4]
+    // [impl->dsn~stream-deck-previous-keys~5]
     private void renderPrevious() {
         keys.forEach((context, key) -> {
             if (key.action().equals(PREVIOUS_ACTION)) {
@@ -695,14 +808,18 @@ final class StreamDeck {
 
     /// The target the *Previous task* key `context` goes to: by its place
     /// among those keys, the task that many steps back that still exists.
-    // [impl->dsn~stream-deck-previous-keys~4]
+    // [impl->dsn~stream-deck-previous-keys~5]
     private @Nullable String previousFor(String context) {
-        List<String> row = keys.entrySet().stream()
+        List<String> back = previous.stream().filter(key -> find(key) != null).toList();
+        int place = previousRow().indexOf(context);
+        return place < 0 || place >= back.size() ? null : back.get(place);
+    }
+
+    /// The *Previous task* keys on view, in reading order.
+    private List<String> previousRow() {
+        return keys.entrySet().stream()
                 .filter(entry -> entry.getValue().action().equals(PREVIOUS_ACTION))
                 .sorted(READING_ORDER).map(Map.Entry::getKey).toList();
-        List<String> back = previous.stream().filter(key -> find(key) != null).toList();
-        int place = row.indexOf(context);
-        return place < 0 || place >= back.size() ? null : back.get(place);
     }
 
     private @Nullable StreamDeckTarget find(String key) {
@@ -739,9 +856,32 @@ final class StreamDeck {
                 : FACE_BY_STATUS.getOrDefault(String.valueOf(target.status()), FACE_SUSPENDED));
     }
 
+    /// The number of the desktop in view, large, and its name below.
+    // [impl->dsn~stream-deck-desktops~1]
+    static String desktopFace(DesktopPlaces desktops) {
+        int number = desktops.number(desktops.current());
+        StringBuilder text = new StringBuilder(svgText(number == 0 ? "–" : String.valueOf(number), 72, 68));
+        int y = 102;
+        for (String line : wrapped(desktops.name(desktops.current()), 11, 2).split("\n")) {
+            text.append(svgText(line, y, 22));
+            y += 26;
+        }
+        return faceOf(FACE_PLAIN, text.toString());
+    }
+
+    private static String svgText(String text, int y, int size) {
+        return "<text x=\"72\" y=\"" + y + "\" font-family=\"Segoe UI\" font-size=\"" + size
+                + "\" font-weight=\"600\" fill=\"#FFFFFF\" text-anchor=\"middle\">"
+                + text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;") + "</text>";
+    }
+
     private static String faceOf(String colour) {
+        return faceOf(colour, "");
+    }
+
+    private static String faceOf(String colour, String content) {
         String svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"144\" height=\"144\">"
-                + "<rect width=\"144\" height=\"144\" fill=\"" + colour + "\"/></svg>";
+                + "<rect width=\"144\" height=\"144\" fill=\"" + colour + "\"/>" + content + "</svg>";
         return "data:image/svg+xml;charset=utf8,"
                 + URLEncoder.encode(svg, StandardCharsets.UTF_8).replace("+", "%20");
     }

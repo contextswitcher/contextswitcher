@@ -216,9 +216,10 @@ class WindowsVirtualDesktopFocusTest {
         // A second Add-Type of the same types throws, so an Add-Type inside
         // the loop would silently demote every tick after the first to the
         // registry read — the stale mirror the watcher exists to avoid.
-        // Two compiles, each once: the COM shim and the foreground-window
-        // helper (`dsn~desktop-change-foreground-log~1`), kept apart so a
-        // failure of the latter never costs the desktop reads.
+        // Three compiles, each once: the COM shim, the foreground-window
+        // helper (`dsn~desktop-change-foreground-log~1`) and the jump's
+        // (`dsn~stream-deck-desktops~1`), kept apart so a failure of the
+        // latter two never costs the desktop reads.
         String script = WindowsVirtualDesktopFocus.watchScript();
         assertThat(script).containsOnlyOnce("public class CsVdCur").containsOnlyOnce("public class CsFgWin");
         assertThat(script.lastIndexOf("Add-Type"))
@@ -259,13 +260,38 @@ class WindowsVirtualDesktopFocusTest {
     // [utest->dsn~fallback-desktop~2]
     @Test
     void watcherReportsTheNamedDesktopsCaseInsensitively() {
-        assertThat(WindowsVirtualDesktopFocus.watchScript()).contains("'desktops:' + (@(Get-DesktopNames) -join \"`t\")");
+        assertThat(WindowsVirtualDesktopFocus.watchScript()).contains("'desktops:' + (@(Get-DesktopNames $all) -join \"`t\")");
         var names = WindowsVirtualDesktopFocus.parseDesktopsLine("desktops:JabRef\tmisc\t");
         assertThat(names).containsExactly("JabRef", "misc");
         assertThat(names).contains("jabref");
         assertThat(WindowsVirtualDesktopFocus.parseDesktopsLine("desktops:")).isEmpty();
         // The active-desktop line is not a list of desktops.
         assertThat(WindowsVirtualDesktopFocus.parseDesktopsLine("desktop:JabRef")).isNull();
+    }
+
+    private static final String ONE = "11111111-1111-1111-1111-111111111111";
+    private static final String TWO = "22222222-2222-2222-2222-222222222222";
+
+    // [utest->dsn~stream-deck-desktops~1]
+    @Test
+    void placesKeepTheDesktopLeftLast() {
+        String all = "\t" + ONE + "JabRef\t" + TWO;
+        DesktopPlaces first = WindowsVirtualDesktopFocus.parsePlacesLine("places:" + ONE + all, DesktopPlaces.NONE);
+        assertThat(first.label(first.current())).isEqualTo("1 JabRef");
+        assertThat(first.back()).isNull();
+
+        DesktopPlaces second = WindowsVirtualDesktopFocus.parsePlacesLine("places:" + TWO + all, first);
+        assertThat(second.label(second.current())).isEqualTo("Desktop 2");
+        assertThat(second.back()).isEqualTo(ONE);
+        // A rename is no move.
+        DesktopPlaces renamed = WindowsVirtualDesktopFocus.parsePlacesLine("places:" + TWO + all + "misc", second);
+        assertThat(renamed.label(TWO)).isEqualTo("2 misc");
+        assertThat(renamed.back()).isEqualTo(ONE);
+        // There and back.
+        assertThat(WindowsVirtualDesktopFocus.parsePlacesLine("places:" + ONE + all, renamed).back()).isEqualTo(TWO);
+        // Removed: nothing to go back to.
+        assertThat(WindowsVirtualDesktopFocus.parsePlacesLine("places:" + TWO + "\t" + TWO, renamed).back()).isNull();
+        assertThat(WindowsVirtualDesktopFocus.parsePlacesLine("desktop:JabRef", second)).isNull();
     }
 
     // [utest->dsn~active-desktop-filter~6]

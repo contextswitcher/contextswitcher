@@ -8,6 +8,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
+import com.contextswitcher.local.DesktopPlaces;
 import org.java_websocket.WebSocket;
 import org.java_websocket.client.WebSocketClient;
 import org.java_websocket.handshake.ClientHandshake;
@@ -21,14 +22,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /// The Stream Deck plugin's hand-over, against a stand-in for the Stream Deck
 /// software.
-// [utest->dsn~stream-deck-task-key~4]
+// [utest->dsn~stream-deck-task-key~5]
 // [utest->dsn~stream-deck-switch-key~5]
 // [utest->dsn~stream-deck-notes-key~1]
 // [utest->dsn~stream-deck-slots~3]
-// [utest->dsn~stream-deck-previous-keys~4]
+// [utest->dsn~stream-deck-previous-keys~5]
 // [utest->dsn~stream-deck-relay~1]
 // [utest->dsn~stream-deck-category-key~1]
-// [utest->dsn~stream-deck-dials~4]
+// [utest->dsn~stream-deck-dials~5]
+// [utest->dsn~stream-deck-desktops~1]
 class StreamDeckTest {
 
     private final BlockingQueue<String> links = new LinkedBlockingQueue<>();
@@ -173,7 +175,7 @@ class StreamDeckTest {
 
         assertThat(next()).isEqualTo("{\"event\":\"registerPlugin\",\"uuid\":\"u1\"}");
         deck.key("willAppear");
-        assertThat(next()).contains("setTitle", "k1", "Fix it");
+        assertThat(next()).contains("setTitle", "k1", "Fix it\\n● current");
         assertThat(next()).contains("setImage", "k1", "%23333333");
         app.showTask("t2", "Next one");
         assertThat(next()).contains("setTitle", "Next one");
@@ -463,6 +465,117 @@ class StreamDeckTest {
         // None ticked: every task with a dot, not the one without (Task D).
         deck.send("didReceiveSettings", "task-dial", "d1", "{\"settings\":{\"shows\":[]}}");
         assertThat(next()).contains("\"title\":\"Task B\"", "2 of 3");
+    }
+
+    @Test
+    void aTaskDialNarrowsToTheCategoryAndToPinnedTasksAsTicked() throws Exception {
+        app.showTargets(List.of(StreamDeckTarget.category("c1"), StreamDeckTarget.category("c2"),
+                StreamDeckTarget.task("a", "Task A", "c1", "attention"),
+                StreamDeckTarget.task("b", "Task B", "c2", "attention", true),
+                StreamDeckTarget.task("c", "Task C", "c2", "working", true)));
+        app.showTask("a", "Task A");
+        new Plugin().handOver("secret");
+        next();
+        deck.send("willAppear", "category-dial", "c", "{\"settings\":{}}");
+        assertThat(next()).contains("\"title\":\"c1\"");
+        // By category unless unticked.
+        deck.send("willAppear", "task-dial", "d1", "{\"settings\":{}}");
+        assertThat(next()).contains("\"title\":\"Task A\"", "1 of 1");
+        deck.send("didReceiveSettings", "task-dial", "d1", "{\"settings\":{\"byCategory\":false}}");
+        assertThat(next()).contains("\"title\":\"Task A\"", "1 of 2");
+        // Pinned only, on top of the ticked dots: not Task C, which works.
+        deck.send("didReceiveSettings", "task-dial", "d1",
+                "{\"settings\":{\"byCategory\":false,\"pinnedOnly\":true}}");
+        assertThat(next()).contains("\"title\":\"›\u00a0Task B\"", "1 of 1");
+        deck.send("didReceiveSettings", "task-dial", "d1", "{\"settings\":{\"pinnedOnly\":true}}");
+        assertThat(next()).contains("\"title\":\"No task\"");
+    }
+
+    @Test
+    void thePreviousDialTurnsThroughTheWholeStack() throws Exception {
+        BlockingQueue<String> presses = new LinkedBlockingQueue<>();
+        app.setStreamDeckPressHandler(presses::add);
+        app.showTargets(List.of(StreamDeckTarget.task("a", "Task A", "c1", "working"),
+                StreamDeckTarget.task("b", "Task B", "c2", "attention"),
+                StreamDeckTarget.task("c", "Task C", "c2", "suspended")));
+        app.showPrevious(List.of("task:b", "task:gone", "task:c"));
+        new Plugin().handOver("secret");
+        next();
+        deck.send("willAppear", "previous-dial", "d", "{\"settings\":{}}");
+        assertThat(next()).contains("\"title\":\"Task B\"", "← 1 of 2 · c2", "%2333BBEE");
+        deck.send("dialDown", "previous-dial", "d", "{}");
+        assertThat(presses.poll(5, TimeUnit.SECONDS)).isEqualTo("task:b");
+        next();
+        deck.send("dialRotate", "previous-dial", "d", "{\"ticks\":1}");
+        assertThat(next()).contains("\"title\":\"›\u00a0Task C\"", "← 2 of 2");
+        deck.send("dialDown", "previous-dial", "d", "{}");
+        assertThat(presses.poll(5, TimeUnit.SECONDS)).isEqualTo("task:c");
+        next();
+        // A switch: another stack, from its top.
+        deck.send("dialRotate", "previous-dial", "d", "{\"ticks\":1}");
+        next();
+        app.showPrevious(List.of("task:a", "task:b"));
+        assertThat(next()).contains("\"title\":\"Task A\"", "← 1 of 2");
+
+        // The keys count too, also one beyond the list.
+        app.showPrevious(List.of("task:a"));
+        next();
+        deck.send("willAppear", "previous", "k1", "{\"coordinates\":{\"row\":0,\"column\":0}}");
+        assertThat(next()).contains("setTitle", "\"Task A\\n← 1\"");
+        next();
+        deck.send("willAppear", "previous", "k2", "{\"coordinates\":{\"row\":0,\"column\":1}}");
+        List<String> sent = List.of(next(), next(), next(), next());
+        assertThat(sent).anyMatch(m -> m.contains("\"k2\"") && m.contains("\"title\":\"← 2\""));
+    }
+
+    @Test
+    void theDesktopKeyAndDialGoBackAndTheDialToAnother() throws Exception {
+        BlockingQueue<String> presses = new LinkedBlockingQueue<>();
+        BlockingQueue<String> wanted = new LinkedBlockingQueue<>();
+        app.setStreamDeckPressHandler(presses::add);
+        app.setOnDesktopWanted(() -> wanted.add("watch"));
+        List<DesktopPlaces.Place> all = List.of(new DesktopPlaces.Place("g1", "JabRef"),
+                new DesktopPlaces.Place("g2", ""), new DesktopPlaces.Place("g3", "a & b"));
+        app.showDesktops(new DesktopPlaces(all, "g1", null));
+        new Plugin().handOver("secret");
+        next();
+
+        deck.send("willAppear", "desktop-dial", "d", "{\"settings\":{}}");
+        assertThat(next()).contains("\"title\":\"1 JabRef\"", "\"value\":\"\"");
+        assertThat(wanted.poll(5, TimeUnit.SECONDS)).isEqualTo("watch");
+        // No desktop before this one yet.
+        deck.send("dialDown", "desktop-dial", "d", "{}");
+        assertThat(next()).contains("showAlert");
+
+        app.showDesktops(new DesktopPlaces(all, "g3", "g1"));
+        assertThat(next()).contains("\"title\":\"3 a & b\"", "\"value\":\"← 1 JabRef\"");
+        deck.send("dialDown", "desktop-dial", "d", "{}");
+        assertThat(presses.poll(5, TimeUnit.SECONDS)).isEqualTo("desktop:g1");
+
+        deck.send("dialRotate", "desktop-dial", "d", "{\"ticks\":-1}");
+        assertThat(next()).contains("\"title\":\"›\u00a0Desktop 2\"", "of 3 desktops");
+        deck.send("dialDown", "desktop-dial", "d", "{}");
+        assertThat(presses.poll(5, TimeUnit.SECONDS)).isEqualTo("desktop:g2");
+        next();
+        // Turned away and back again: a push goes back.
+        deck.send("dialRotate", "desktop-dial", "d", "{\"ticks\":1}");
+        assertThat(next()).contains("›");
+        deck.send("dialRotate", "desktop-dial", "d", "{\"ticks\":-1}");
+        assertThat(next()).doesNotContain("›");
+        deck.send("dialDown", "desktop-dial", "d", "{}");
+        assertThat(presses.poll(5, TimeUnit.SECONDS)).isEqualTo("desktop:g1");
+        // A change while turned ends the preview.
+        deck.send("dialRotate", "desktop-dial", "d", "{\"ticks\":1}");
+        next();
+        app.showDesktops(new DesktopPlaces(all, "g2", "g3"));
+        assertThat(next()).contains("\"title\":\"Desktop 2\"", "← 3 a & b");
+
+        deck.send("willAppear", "desktop", "k", "{\"settings\":{}}");
+        assertThat(next()).contains("setTitle");
+        assertThat(next()).contains("setImage", "%3E2%3C");
+        deck.send("keyDown", "desktop", "k", "{}");
+        assertThat(presses.poll(5, TimeUnit.SECONDS)).isEqualTo("desktop:g3");
+        assertThat(StreamDeck.desktopFace(new DesktopPlaces(all, "g3", null))).contains("%26amp%3B");
     }
 
     @Test

@@ -57,6 +57,20 @@ class SwitchMenuUiTest {
         assertEquals("\n(nothing configured)", SwitchMenu.summary(new SwitchMenu.Targets(task, List.of())));
     }
 
+    // [utest->dsn~outlook-folder-action~1]
+    @Test
+    void anOutlookFolderIsItsOwnLineAndNoBrowserUrl() {
+        Task task = new Task("t", "T", TaskStatus.ACTIVE, null, null, null, null,
+                Task.BrowserConfig.ofUrls("https://a", "anchor://outlook/folder/02?v=1"), null, null, "");
+        SwitchMenu.Targets targets = new SwitchMenu.Targets(task, List.of("browser", "outlook"));
+
+        assertEquals("\n• 1 Browser URLs\n• Outlook folder", SwitchMenu.summary(targets));
+        Menu menu = new Menu("Switch");
+        SwitchMenu.fill(menu, targets, () -> { }, (narrowed, actions) -> { });
+        assertEquals(1, ((Menu) item(menu, "Browser URLs")).getItems().size());
+        assertFalse(item(menu, "Outlook folder").isDisable());
+    }
+
     private static MenuItem item(Menu menu, String text) {
         return menu.getItems().stream().filter(i -> text.equals(i.getText())).findFirst().orElseThrow();
     }

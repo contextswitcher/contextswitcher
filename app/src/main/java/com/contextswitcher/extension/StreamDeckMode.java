@@ -12,7 +12,7 @@ import org.jspecify.annotations.Nullable;
 /// @param models the aliases to step through
 /// @param effort the effort as known, null when unknown
 /// @param efforts the levels to step through
-// [impl->dsn~stream-deck-dials~4]
+// [impl->dsn~stream-deck-dials~5]
 public record StreamDeckMode(String where, @Nullable String model, List<String> models,
         @Nullable String effort, List<String> efforts) {
 

@@ -155,7 +155,7 @@ final class OwnedSession implements TerminalSession {
     /// `Enter` that takes the preselected *Yes* of `/effort`'s "Change effort
     /// level?" modal and lands on an empty input box elsewhere, as the tmux
     /// route's `pasteCommand(target, true)` does. Blocking.
-    // [impl->dsn~stream-deck-dials~4]
+    // [impl->dsn~stream-deck-dials~5]
     SendResult sendCommands(List<String> commands) {
         for (String command : commands) {
             SendResult sent = send(command);

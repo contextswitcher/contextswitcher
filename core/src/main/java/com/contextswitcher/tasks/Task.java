@@ -227,8 +227,18 @@ public record Task(
         /// bare URL when there is no title. The title alone would not do —
         /// the point of showing the URL at all is to see *which* address the
         /// icon stands for.
+        /// An AnchorHub link shows its label only: its address is a few hundred
+        /// characters of EntryID that tell nobody anything.
         public String display() {
-            return title == null || title.isBlank() ? url : title + " — " + url;
+            String label = label();
+            return label == null ? url : AnchorLink.isAnchor(url) ? label : label + " — " + url;
+        }
+
+        /// The entry's title, else the name an AnchorHub link carries itself
+        /// ([AnchorLink#title]), else null.
+        // [impl->dsn~outlook-links~1]
+        public @Nullable String label() {
+            return title == null || title.isBlank() ? AnchorLink.title(url) : title;
         }
     }
 
@@ -242,6 +252,13 @@ public record Task(
         public static BrowserConfig ofUrls(String... urls) {
             return new BrowserConfig(java.util.Arrays.stream(urls)
                     .map(url -> new UrlEntry(url, null)).toList());
+        }
+
+        /// The entries a browser can show: all but the AnchorHub links, which
+        /// open in Outlook and have no tab to focus or close.
+        // [impl->dsn~outlook-links~1]
+        public List<UrlEntry> pages() {
+            return entries.stream().filter(entry -> !AnchorLink.isAnchor(entry.url())).toList();
         }
 
         /// The URLs only — the switch/close actions and the existence check

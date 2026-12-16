@@ -82,6 +82,7 @@ import com.contextswitcher.local.OneNoteBacklinkSync;
 import com.contextswitcher.local.WindowGather;
 import com.contextswitcher.local.WindowsEnvironment;
 import com.contextswitcher.local.WindowsVirtualDesktopFocus;
+import com.contextswitcher.local.DesktopPlaces;
 import com.contextswitcher.local.WindowsHotkey;
 import com.contextswitcher.config.WindowHotkey;
 import com.contextswitcher.tasks.WindowTitleMatch;
@@ -107,6 +108,7 @@ import com.contextswitcher.switching.ActionResult;
 import com.contextswitcher.switching.ActionStatus;
 import com.contextswitcher.switching.BrowserCloseAction;
 import com.contextswitcher.switching.ChatFocusAction;
+import com.contextswitcher.switching.OutlookFolderAction;
 import com.contextswitcher.switching.ClaudeWindowLauncher;
 import com.contextswitcher.switching.BrowserFocusAction;
 import com.contextswitcher.switching.EnvironmentProfileAction;
@@ -134,6 +136,10 @@ import com.contextswitcher.switching.TmuxWindowOwnership;
 import com.contextswitcher.tasks.Gitkeep;
 import com.contextswitcher.tasks.GitRemote;
 import com.contextswitcher.tasks.Agent;
+import com.contextswitcher.config.OutlookAppointments;
+import com.contextswitcher.local.Ankd;
+import com.contextswitcher.ui.AppointmentChoice;
+import com.contextswitcher.tasks.AnchorLink;
 import com.contextswitcher.tasks.GroupConfig;
 import com.contextswitcher.tasks.Task;
 import com.contextswitcher.terminal.PaneSnapshots;
@@ -307,6 +313,9 @@ public class Main extends Application {
     private final AtomicBoolean desktopWatchAttempted = new AtomicBoolean();
     private volatile WindowsVirtualDesktopFocus.@Nullable Watch desktopWatch;
     private volatile boolean desktopWatchLive;
+    /// Where the watcher's desktops go: the Stream Deck.
+    // [impl->dsn~stream-deck-desktops~1]
+    private volatile Consumer<DesktopPlaces> onDesktopPlaces = places -> { };
     /// The *switch by window* hotkey's listener process; null while off,
     /// not running, or being closed by [#stop].
     // [impl->dsn~switch-by-window-hotkey~1]
@@ -782,6 +791,8 @@ public class Main extends Application {
                                 new WindowsWindowMove(new LocalCommandRunner())::oneNoteHere),
                         new ChatFocusAction(this::openUrl,
                                 group -> groupLink(files, group, TaskFileParser::groupChat)),
+                        // [impl->dsn~outlook-folder-action~1]
+                        new OutlookFolderAction(this::openUrl),
                         environmentProfile),
                 actionExecutor, Platform::runLater);
         // Suspend teardown reuses the orchestrator machinery (concurrent
@@ -1051,6 +1062,7 @@ public class Main extends Application {
         window.setOnHostSwitch(this::switchHost);
         // The toolbar globe: the browser action alone, otherwise a plain play.
         // [impl->dsn~extension-connection-indicator~2]
+        setUpOutlookCalendar(window, actionExecutor);
         window.setOnBrowserSwitch(task -> switchTo(orchestrator, files, task, Set.of("browser")));
         // The row menu's Switch submenu: each action, folder and URL alone.
         // [impl->dsn~switch-submenu~1]
@@ -1210,7 +1222,7 @@ public class Main extends Application {
         window.show(stage, this);
         // Leaving ends the Claude sessions the app hosts on Windows, so the
         // window's close asks first while one runs.
-        // [impl->dsn~owned-session-close-confirm~1]
+        // [impl->dsn~owned-session-close-confirm~2]
         CloseConfirmation.guard(stage, () -> window.confirmLeave("Closing ContextSwitcher"));
         // The wizard's first project, created once the window is up: the
         // category and its setup session need the repository and the live-task
@@ -1243,10 +1255,10 @@ public class Main extends Application {
         // [impl->dsn~deep-link-url~3]
         extensionServer.setDeepLinkHandler(url -> Platform.runLater(
                 () -> handleDeepLink(orchestrator, repository, files, stage, url)));
-        // [impl->dsn~stream-deck-task-key~4]
+        // [impl->dsn~stream-deck-task-key~5]
         // [impl->dsn~stream-deck-switch-key~5]
         window.setOnTargets(extensionServer::showTargets);
-        // [impl->dsn~stream-deck-previous-keys~4]
+        // [impl->dsn~stream-deck-previous-keys~5]
         window.setOnPrevious(extensionServer::showPrevious);
         window.setShownTasksFile(configDir().resolve("recent-tasks.txt"));
         // [impl->dsn~stream-deck-slots~3]
@@ -1280,10 +1292,19 @@ public class Main extends Application {
         // [impl->dsn~stream-deck-notes-key~1]
         streamDeckPress = what -> {
             // The Model and Effort dials: no switch, no raise.
-            // [impl->dsn~stream-deck-dials~4]
+            // [impl->dsn~stream-deck-dials~5]
             if (what.startsWith(com.contextswitcher.extension.StreamDeckMode.MODEL_PREFIX)
                     || what.startsWith(com.contextswitcher.extension.StreamDeckMode.EFFORT_PREFIX)) {
                 window.applyStreamDeckMode(what);
+                return;
+            }
+            // The Desktop key and dial: Windows goes there, this window
+            // stays where it is. [impl->dsn~stream-deck-desktops~1]
+            if (what.startsWith(StreamDeckTarget.DESKTOP_PREFIX)) {
+                WindowsVirtualDesktopFocus.Watch watch = desktopWatch;
+                if (watch == null || !watch.go(what.substring(StreamDeckTarget.DESKTOP_PREFIX.length()))) {
+                    window.statusBar().message("Cannot switch the desktop: its watcher does not run");
+                }
                 return;
             }
             boolean target = what.startsWith(StreamDeckTarget.TASK_PREFIX)
@@ -1322,10 +1343,13 @@ public class Main extends Application {
                 here.run();
             }
         };
+        // [impl->dsn~stream-deck-desktops~1]
+        onDesktopPlaces = extensionServer::showDesktops;
+        extensionServer.setOnDesktopWanted(() -> actionExecutor.execute(this::startDesktopWatch));
         extensionServer.setStreamDeckPressHandler(what -> Platform.runLater(() -> streamDeckPressed(what)));
-        // [impl->dsn~stream-deck-task-key~4]
+        // [impl->dsn~stream-deck-task-key~5]
         window.setOnTaskShown(extensionServer::showTask);
-        // [impl->dsn~stream-deck-dials~4]
+        // [impl->dsn~stream-deck-dials~5]
         window.setOnMode(extensionServer::showMode, (task, mode, done) -> actionExecutor.execute(() -> {
             String error = switch (ChatRoute.of(task)) {
                 case ChatRoute.Tmux(String host, Task.TmuxConfig tmux) ->
@@ -1489,7 +1513,7 @@ public class Main extends Application {
                 // [impl->dsn~claude-mode-report~2]
                 modes -> Platform.runLater(() -> {
                     terminalPane.showSessionModes(modes);
-                    // [impl->dsn~stream-deck-dials~4]
+                    // [impl->dsn~stream-deck-dials~5]
                     window.updateSessionModes(modes);
                 }),
                 // [impl->dsn~tmux-window-ownership~4]
@@ -2663,6 +2687,53 @@ public class Main extends Application {
         return files.exists(fileName) ? extract.apply(files.load(fileName)) : null;
     }
 
+    /// Lets the delete dialog ask Outlook for a task's appointments, through
+    /// AnchorHub's `ankd.exe` where that is installed (Windows only).
+    // [impl->dsn~task-delete-appointments~1]
+    private static void setUpOutlookCalendar(MainWindow window, ExecutorService worker) {
+        Path installed = OneNoteBacklinks.installedAnkd(System.getProperty("os.name", ""),
+                System.getenv("LOCALAPPDATA"));
+        if (installed == null) {
+            return;
+        }
+        Ankd ankd = new Ankd(installed, worker);
+        window.setOutlookCalendar(new AppointmentChoice.Calendar() {
+            @Override
+            public void read(List<String> links, Consumer<List<OutlookAppointments.Appointment>> found,
+                    Consumer<String> failed) {
+                ask(OutlookAppointments.READ, OutlookAppointments.readRequest(links),
+                        OutlookAppointments::parseRead, found, failed);
+            }
+
+            @Override
+            public void delete(List<OutlookAppointments.Appointment> appointments,
+                    Consumer<OutlookAppointments.Deletion> done, Consumer<String> failed) {
+                ask(OutlookAppointments.DELETE, OutlookAppointments.deleteRequest(appointments),
+                        output -> OutlookAppointments.parseDeletion(output, appointments), done, failed);
+            }
+
+            private <T> void ask(String command, String request, java.util.function.Function<String, T> parse,
+                    Consumer<T> answered, Consumer<String> failed) {
+                worker.execute(() -> {
+                    Ankd.Answer answer = ankd.run(command, request);
+                    String error = answer.error();
+                    if (error == null) {
+                        try {
+                            T result = parse.apply(answer.output());
+                            Platform.runLater(() -> answered.accept(result));
+                            return;
+                        } catch (IllegalArgumentException e) {
+                            error = String.valueOf(e.getMessage());
+                        }
+                    }
+                    String reason = error;
+                    Logger.warn("ankd {}: {}", command, reason);
+                    Platform.runLater(() -> failed.accept(reason));
+                });
+            }
+        });
+    }
+
     /// Starts the OneNote backlink sync when AnchorHub's `ankd.exe` is
     /// installed (Windows only): every change of the task list, the folder
     /// set or a category config restarts its debounce, and so does the end
@@ -3173,7 +3244,7 @@ public class Main extends Application {
     /// A press of a Stream Deck key ([ExtensionServer#setStreamDeckPressHandler]):
     /// *Current task* and *Notes* bring the window up with the keyboard where
     /// the user writes, *Switch to* switches (FX thread).
-    // [impl->dsn~stream-deck-task-key~4]
+    // [impl->dsn~stream-deck-task-key~5]
     protected void streamDeckPressed(String what) {
         Consumer<String> press = streamDeckPress;
         if (press != null) {
@@ -3205,7 +3276,7 @@ public class Main extends Application {
     /// window but leaves the keyboard where it was; [WindowsWindowMove#frontSelf]
     /// gets past that. Once in front, the process may pick the main window
     /// over a popped-out pane.
-    // [impl->dsn~stream-deck-task-key~4]
+    // [impl->dsn~stream-deck-task-key~5]
     private static void keyboardToThisApp(Stage stage) {
         if (!System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("windows")) {
             return;
@@ -5582,6 +5653,13 @@ public class Main extends Application {
     // [impl->dsn~browser-url-pinned-browser~1]
     private void reportFocusUrl(ExtensionServer extensionServer, String url, @Nullable String desktop,
             @Nullable Browser pinned) {
+        // No browser shows an AnchorHub link; the OS hands it to AnchorHub,
+        // which shows the folder or mail in Outlook.
+        // [impl->dsn~outlook-links~1]
+        if (AnchorLink.isAnchor(url)) {
+            openUrl(url);
+            return;
+        }
         ExtensionProtocol.Result result = pinned != null
                 ? extensionServer.focusUrl(url, true, null, null, false, pinned)
                 : desktop == null
@@ -5787,7 +5865,10 @@ public class Main extends Application {
         }
         WindowsVirtualDesktopFocus.Watch watch =
                 WindowsVirtualDesktopFocus.watch(this::pushDesktop, this::pushDesktopNames,
-                        () -> desktopWatchLive = false);
+                        places -> onDesktopPlaces.accept(places), () -> {
+                            desktopWatchLive = false;
+                            onDesktopPlaces.accept(DesktopPlaces.NONE);
+                        });
         this.desktopWatch = watch;
         this.desktopWatchLive = watch != null;
     }
@@ -6406,6 +6487,9 @@ public class Main extends Application {
         Set<String> only = new java.util.HashSet<>(
                 orchestrator.configuredActions(withCategoryDefaults(files, task)));
         only.remove("browser");
+        // Outlook would come up over the page the user chose.
+        // [impl->dsn~outlook-folder-action~1]
+        only.remove("outlook");
         if (only.isEmpty()) {
             Logger.debug("Tab resume of {}: only the browser is configured, nothing to resurrect", task.id());
             return;

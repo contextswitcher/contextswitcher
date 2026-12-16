@@ -1,18 +1,11 @@
 package com.contextswitcher.local;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
@@ -34,10 +27,7 @@ public final class OneNoteBacklinkSync {
     /// How long a burst of changes (a save, a scan, a group move) settles.
     public static final long DEBOUNCE_SECONDS = 5;
 
-    /// How long ankd may take for one sync (it writes every changed page).
-    private static final long TIMEOUT_SECONDS = 120;
-
-    private final Path ankd;
+    private final Ankd ankd;
     private final ScheduledExecutorService scheduler;
     private final Executor worker;
     private final Supplier<List<Link>> links;
@@ -54,7 +44,7 @@ public final class OneNoteBacklinkSync {
     /// disk), `enabled` reads the setting fresh.
     public OneNoteBacklinkSync(Path ankd, ScheduledExecutorService scheduler, Executor worker,
             Supplier<List<Link>> links, BooleanSupplier enabled) {
-        this.ankd = ankd;
+        this.ankd = new Ankd(ankd, worker);
         this.scheduler = scheduler;
         this.worker = worker;
         this.links = links;
@@ -114,52 +104,11 @@ public final class OneNoteBacklinkSync {
 
     /// ankd's stdout, or null when it failed (logged).
     private @Nullable String run(String request) {
-        Process process;
-        try {
-            process = new ProcessBuilder(ankd.toString(), OneNoteBacklinks.COMMAND).start();
-        } catch (IOException e) {
-            Logger.warn("Cannot start {}: {}", ankd, e.getMessage());
+        Ankd.Answer answer = ankd.run(OneNoteBacklinks.COMMAND, request);
+        if (answer.error() != null) {
+            Logger.warn("ankd {}: {}", OneNoteBacklinks.COMMAND, answer.error());
             return null;
         }
-        CompletableFuture<String> stdout = CompletableFuture.supplyAsync(() -> readAll(process.getInputStream()), worker);
-        CompletableFuture<String> stderr = CompletableFuture.supplyAsync(() -> readAll(process.getErrorStream()), worker);
-        try (OutputStream stdin = process.getOutputStream()) {
-            stdin.write(request.getBytes(StandardCharsets.UTF_8));
-        } catch (IOException e) {
-            Logger.debug("Writing the backlink request to ankd failed: {}", e.getMessage());
-        }
-        try {
-            if (!process.waitFor(TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
-                process.destroyForcibly();
-                Logger.warn("ankd {} took longer than {} s; stopped", OneNoteBacklinks.COMMAND, TIMEOUT_SECONDS);
-                return null;
-            }
-            String output = stdout.get(10, TimeUnit.SECONDS);
-            int exit = process.exitValue();
-            if (exit != 0) {
-                // 1 = invalid request, 2 = unexpected error; either way the
-                // reason is on stderr.
-                Logger.warn("ankd {} exited with {}{}: {} {}", OneNoteBacklinks.COMMAND, exit,
-                        exit == 1 ? " (invalid request)" : "", stderr.get(10, TimeUnit.SECONDS).strip(),
-                        output.strip());
-                return null;
-            }
-            return output;
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            process.destroyForcibly();
-            return null;
-        } catch (ExecutionException | TimeoutException e) {
-            Logger.warn("Cannot read ankd's answer: {}", e.getMessage());
-            return null;
-        }
-    }
-
-    private static String readAll(InputStream in) {
-        try (in) {
-            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            return "";
-        }
+        return answer.output();
     }
 }

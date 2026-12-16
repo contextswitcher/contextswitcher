@@ -6,6 +6,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions are release dates ([CalVer](https://calver.org/), `YYYY-MM-DD`), tagged `v<date>` on GitHub.
 Changes collect under *Unreleased* until the next morning's automatic release turns them into that day's version.
 
+## [Unreleased]
+
+### Added
+
+- A link to an Outlook folder or mail, as AnchorHub's *Copy Link* in classic Outlook copies it, goes into a task with *Add link…* under the folder's name; a click on it opens Outlook instead of a browser tab.
+- ▶ also shows the first Outlook folder linked in the task, or in its category if the task has no browser URLs of its own; the *Switch* menu has it as *Outlook folder*.
+- Deleting a task offers to delete the Outlook appointments linked in it, such as the blockers of a date being found: the dialog lists each with its time, none ticked at first, and moves the ticked ones to Outlook's *Deleted Items*. Meetings with others and recurring series stay. It needs the latest AnchorHub.
+- The settings of the Stream Deck *Task dial* have two more checkboxes: *filtered by category selection* (on by default; off, it steps through the tasks of all categories) and *show pinned tasks only*.
+- Stream Deck *Desktop* key and *Desktop dial*: they show number and name of the Windows virtual desktop in view, and a press goes back to the desktop before. Turning the dial picks another desktop to go to.
+- The last line of a Stream Deck key says what it is: `● current` on *Current task*, `← 1`, `← 2` on *Previous task*.
+- Stream Deck *Previous dial*: turn back through up to 29 of your last tasks, push to switch to one.
+
+### Changed
+
+- The question before closing or restarting the app shows each listed task's status dot (done, working, asks you, …), kept up to date while it is open, so you see which sessions can be ended safely.
+
+### Fixed
+
+- The *Conversation* lane no longer misses Claude's last answer until you switch tasks. For a session on this machine, it also shows messages while Claude still works.
+
 ## [2026-12-16] - 2026-12-16
 
 ### Added
@@ -810,6 +830,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 - *Restart to update* in the "What's new" window works while "Checking remote …" is still running.
 - "Review comments sync" no longer queues qodo findings with a stack of repeated "The issue below was found during a code review…" lines: the preamble is stripped again now that qodo writes its headings without `##`.
 
+[Unreleased]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-16...HEAD
 [2026-12-16]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-14...v2026-12-16
 [2026-12-14]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-13...v2026-12-14
 [2026-12-13]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-12...v2026-12-13

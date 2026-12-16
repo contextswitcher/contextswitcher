@@ -1694,6 +1694,39 @@ Covers:
 
 Needs: impl, utest
 
+### Outlook links among the browser URLs
+`dsn~outlook-links~1`
+
+AnchorHub's *Copy Link* in classic Outlook puts an `anchor://outlook/folder/…` (or `…/message/…`) link on the clipboard, which a task or category holds among its `browser.urls` like any other address.
+`AnchorLink` (core, pure) recognizes it and reads the folder's name or the mail's subject from its `title` parameter; `UrlEntry.label` falls back to that name, and `UrlEntry.display` shows it without the address, which is a few hundred characters of EntryID.
+`Add link…` takes the link — or several, one per line, as *Copy Link* on several selected appointments copies them — from the clipboard and names it in its live label, and a drop on the window of switch actions files it under *Browser URLs*.
+A click opens it through `Main.openUrl`: the operating system hands it to AnchorHub, which shows the folder or mail in Outlook; the browser extension is not asked.
+The browser actions neither open nor close it (`BrowserConfig.pages` leaves it out); on a switch, `dsn~outlook-folder-action~1` shows a folder.
+
+Tags: windows
+
+Covers:
+- req~task-link-icons~2
+
+Needs: impl, utest
+
+### Switching shows the Outlook folder
+`dsn~outlook-folder-action~1`
+
+`OutlookFolderAction` (chip `outlook`) opens the first `anchor://outlook/folder/…` link among the `browser.urls` of the task, or of its category when the task has no `browser:` section (`dsn~category-action-defaults~2`), through `Main.openUrl`.
+Only the first, since a second folder would replace it in the same Outlook window; a mail link opens on a click only.
+The row's `Switch` menu and the play tooltip name it *Outlook folder*, apart from the *Browser URLs*.
+A resume caused by a browser tab (`dsn~browser-tab-selects-task~9`) leaves it out, as it does the browser action: Outlook would come up over the page the user chose.
+An experiment (Oliver, 2026-12-16).
+Ceiling: Outlook's window is activated where it is, so Windows may follow it to another virtual desktop.
+
+Tags: windows
+
+Covers:
+- req~task-link-icons~2
+
+Needs: impl, utest
+
 ### Remove a link from a task
 `dsn~task-remove-link~2`
 
@@ -1768,6 +1801,25 @@ Covers:
 - req~task-delete~2
 
 Needs: impl
+
+### Delete a task's Outlook appointments with it
+`dsn~task-delete-appointments~1`
+
+Finding a date leaves blockers in the calendar, which the user links to the task and wants gone with it (Oliver, 2026-12-16).
+When the task's own `browser.urls` hold Outlook item links (`AnchorLink.isItem`; never the category's, whose appointments outlive the task) and AnchorHub is installed, the delete dialog (`dsn~task-delete~6`) asks `ankd outlook-appointments` what they are and lists the appointments with date, time and subject (`AppointmentChoice`), each with a tick, and one tick for all of them when there are several.
+Nothing is ticked at first and no answer is remembered: the date finally agreed on may be linked next to its blockers.
+Meetings with others and recurring series are listed as staying, with the reason; mails and items Outlook no longer has are left out.
+While Outlook has not answered, or cannot (it is not running), the dialog says so and the task can be deleted all the same, its appointments staying.
+After the task file is gone, the ticked ones go to `ankd outlook-appointments-delete` with the start the dialog showed; ankd checks each again right before it moves it to Outlook's *Deleted Items*.
+What was not deleted is named in an alert, since the links went with the task.
+Only this dialog deletes appointments: neither marking a task done nor the automatic removal of idle or merged tasks does, and deleting a whole category asks for its running tasks only.
+
+Tags: windows
+
+Covers:
+- req~task-delete~2
+
+Needs: impl, utest
 
 ### Hover row actions
 `dsn~task-row-hover-actions~7`
@@ -2813,7 +2865,7 @@ Every pane's own toolbar — the task list's, the Notes and Configuration header
 The Terminal pane has no title line of its own: `TerminalPane` builds its band around the mirrored pane's title (right-click anywhere on the band for *Select the mirrored task*, `dsn~terminal-mirrored-task~2`), and `MainWindow` adds the Claude and IntelliJ buttons at its right end (`addToolbarControls`) and the PR rows below it (`setSubHeader`) (`~1`→`~2`).
 The window's title bar holds the app-wide controls (energy saver, browser status, sync groups, update, settings) and the panes menu, right-aligned before the window buttons, and the window title at its left; the task list toolbar keeps what acts on the list, and the status bar sits below the docks.
 The title bar is ShellFX's own — a JavaFX `HeaderBar` on an `EXTENDED` stage, with ShellFX's minimize, maximize and close buttons instead of the OS frame's — so the six icons no longer cost a toolbar row of their own (`~2`→`~3`: the window had the OS frame and a main toolbar below it).
-Its close button sends a close request like the OS frame's did, so the confirmation of `dsn~owned-session-close-confirm~1` still comes first.
+Its close button sends a close request like the OS frame's did, so the confirmation of `dsn~owned-session-close-confirm~2` still comes first.
 The Switch actions and Configuration panes can each pop out into a window of its own and dock back (**Dock back**, closing the window, or dragging its title over the main window).
 `ShellFxHost.Hosted` hands `MainWindow` the one way the editor brings a pane forward: showing Configuration on request (`dsn~task-field-form~10`).
 The shell needs JavaFX's `HeaderBar` preview API, so `-Djavafx.enablePreview=true` is in the app's, the packaged app's and `uiTest`'s JVM arguments; ShellFX is a pinned `2.0.0-SNAPSHOT`, and `ShellFxHost` works around its known bugs in place.
@@ -4209,15 +4261,16 @@ Covers:
 Needs: impl, utest
 
 ### Stream Deck key of the current task
-`dsn~stream-deck-task-key~4`
+`dsn~stream-deck-task-key~5`
 
 The Stream Deck software starts `plugin.js` of `streamdeck/com.contextswitcher.streamdeck.sdPlugin`, which relays between it and the application (`dsn~stream-deck-relay~1`), so the logic is in the application and the plugin has none.
 
-The key *Current task* shows the title of the task in view, broken into lines, on a face in the colour of its dot as *Switch to* draws it (`dsn~stream-deck-switch-key~5`), and nothing on the plain dark grey face when none is.
+The key *Current task* shows the title of the task in view, broken into lines, on a face in the colour of its dot as *Switch to* draws it (`dsn~stream-deck-switch-key~5`), and no title on the plain dark grey face when none is.
+The title takes three lines; the last line always says `● current`, which tells the key from a *Switch to* key of the same task (Oliver, 2026-12-16).
 The title is the list's: a rename reaches the key with the list's next rebuild, not with the next switch (Oliver, 2026-12-12: "der Rename kam im Stream Deck erst nach ca. 30 Sekunden an").
 A press raises the main window with the keyboard where the user writes: in the notes editor when that had it after the queue did, else in the queue's add box — which resumes a suspended task, as a click there does (Oliver, 2026-12-11).
 The press is no input to ContextSwitcher, so Windows' foreground lock would show the window and leave the keyboard with the window in front before: `WindowsWindowMove.frontSelf` gets past it (`CsMv.FrontProcess`), for a window on the desktop in view only.
-The press counts when the key is released; held for two seconds (`StreamDeck.LONG_PRESS`), the key instead puts the task in view on a free *Switch to* key and shows the check mark, as a held *Previous task* key does (`dsn~stream-deck-previous-keys~4`; Oliver, 2026-12-11: "long press on current task does not offer pinning it?").
+The press counts when the key is released; held for two seconds (`StreamDeck.LONG_PRESS`), the key instead puts the task in view on a free *Switch to* key and shows the check mark, as a held *Previous task* key does (`dsn~stream-deck-previous-keys~5`; Oliver, 2026-12-11: "long press on current task does not offer pinning it?").
 
 Tags: windows
 
@@ -4283,7 +4336,7 @@ Covers:
 Needs: impl, utest
 
 ### Stream Deck dials
-`dsn~stream-deck-dials~4`
+`dsn~stream-deck-dials~5`
 
 Four dial actions for the Stream Deck+, each with its field on the touch strip (the plugin's layout `dial.json`: a background in a status colour, a title, a value line):
 
@@ -4291,7 +4344,8 @@ Four dial actions for the Stream Deck+, each with its field on the touch strip (
 - *Task dial* steps through the tasks whose dot its settings tick: *working*, *asks you*, *blocked* (limit, not running, interrupted), *done* (done, waiting); *asks you* and *blocked* are ticked by default, and with none ticked it steps through all four, the tasks a category's counts count; suspended tasks and those without a dot never (Oliver, 2026-12-14: the step-through and the waiting dial "könnten doch kombiniert werden").
   It shows the task in view when that is among them, else the first, in the colour of its dot; the value line says which of how many, and the category.
   It goes in the order the *Switch to* list has them (by category, then title), not the order of the task list.
-  With a *Category dial* on view it steps only through the tasks of the category that dial shows, turned to or following the task in view, and turning the category dial starts it over there (Oliver, 2026-12-14: "der Kategorie-Regler sollte die Tasks beim Task-Regler filtern"; "wenn links 1/0/3 steht, erwarte ich rechts 4 Aufgaben").
+  Two more ticks narrow that list, so that each task dial can have its own filter (Oliver, 2026-12-16: "damit kann man sich dann schöne Filter bauen"): *filtered by category selection* (`byCategory`, ticked by default) and *show pinned tasks only* (`pinnedOnly`, off by default; the task's own pin, `dsn~pinned-tasks~2`, not its category's).
+  *Filtered by category selection*: with a *Category dial* on view it steps only through the tasks of the category that dial shows, turned to or following the task in view, and turning the category dial starts it over there (Oliver, 2026-12-14: "der Kategorie-Regler sollte die Tasks beim Task-Regler filtern"; "wenn links 1/0/3 steht, erwarte ich rechts 4 Aufgaben").
   Both dials follow every switch: the category dial to the category of the task in view, the task dial to that task when it is among its ticks.
   The *Waiting dial* of earlier versions is hidden from the action list and works as a task dial; dials already placed keep working.
 - *Model dial* and *Effort dial* show the model and effort of the task in view (Oliver, 2026-12-14: "bei aktuellem Task → aktuelles Modell und Effort wird angezeigt und kann auf Dreh+Klick dann geändert werden"), the value line saying which and for what (`Model · <task>`).
@@ -4332,15 +4386,41 @@ Covers:
 Needs: impl, utest
 
 ### Stream Deck keys of the tasks before
-`dsn~stream-deck-previous-keys~4`
+`dsn~stream-deck-previous-keys~5`
 
 `MainWindow` keeps the tasks shown, most recent first (each once, at most 30), and hands them to the extension server without the one in view whenever that changes.
 It keeps them in `recent-tasks.txt` in the configuration directory, one task id a line, written on every change, so the row is full again after a restart (Oliver, 2026-12-11: "session-übergreifend die last tasks merken").
 The *Previous task* keys on view, in reading order, show them in turn: the first the task shown before the one in view, the second the one before that, and so on (Oliver, 2026-12-11: four in a row, "the stack" of the last tasks).
-Each shows the task's title on the face of its dot as *Switch to* does (`dsn~stream-deck-switch-key~5`), skipping tasks that are done or gone; a task with its own *Switch to* key stays in the row (Oliver, 2026-12-11, after trying it the other way: a key emptying on a click "ist seltsam", "lieber erstmal keep"); a key beyond the list is grey and empty, and its press shows the Stream Deck's alert.
+Each shows the task's title on the face of its dot as *Switch to* does (`dsn~stream-deck-switch-key~5`), skipping tasks that are done or gone; a task with its own *Switch to* key stays in the row (Oliver, 2026-12-11, after trying it the other way: a key emptying on a click "ist seltsam", "lieber erstmal keep"); a key beyond the list is grey and without a title, and its press shows the Stream Deck's alert.
+The title takes three lines, and the last line counts the steps back, `← 1`, `← 2`, also on a key beyond the list: it tells these keys from *Switch to* and *Current task* (Oliver, 2026-12-16: "so that one knows what this button means", "how deep in the stack").
 A press switches to the task as *Switch to* does, so the task in view moves to the first key.
+The *Previous dial* steps through the whole stack (Oliver, 2026-12-16: "more than these 4"), on the touch strip as the other dials (`dsn~stream-deck-dials~5`): not turned it shows the task before the one in view, so a push alone goes back; turning goes further back, the value line says how far (`← 3 of 14 · <category>`), and every switch starts it over.
 The switch comes when the key is released (`keyUp`): held for two seconds (`StreamDeck.LONG_PRESS`), the key instead puts its task on a free *Switch to* key as *Put on the Stream Deck* does (`dsn~stream-deck-slots~3`) shows the Stream Deck's check mark, also when the task only waits for a free key; it does not switch, and the release then does nothing (Oliver, 2026-12-11: "bei long press von previous task diesen in das nächste freie switch to übernehmen", two seconds so that it does not happen by mistake; "long press only the checkmark + add, NOT switch in addition").
 The Stream Deck reports only `keyDown` and `keyUp`, so the plugin times the hold itself.
+
+Tags: windows
+
+Covers:
+- req~stream-deck~2
+
+Needs: impl, utest
+
+### Stream Deck key and dial of the virtual desktops
+`dsn~stream-deck-desktops~1`
+
+A click on a window in the taskbar takes Windows to that window's desktop; one press brings the user back (Oliver, 2026-12-16: "ich will einfach zurück wieder und das schnell").
+The key *Desktop* shows the number of the virtual desktop in view, counted from 1 as in Task View, large, with its name below; a press goes back to the desktop in view before.
+The *Desktop dial* shows number and name, and below them where a push goes back to (`← 2 misc`); turning previews the other desktops, marked with `›` as on the other dials, and a push or a tap goes to the previewed one.
+Not turned, or turned back to the desktop in view, a push goes back.
+A change of the desktop, from wherever, updates both and ends a preview.
+
+"Before" is a state (`DesktopPlaces`): the desktop last left, however it was left, until the desktop changes again; so pressing twice goes there and back.
+A desktop removed since is nothing to go back to, and the Stream Deck shows its alert, as after a start without any change yet.
+
+The persistent watcher (`dsn~active-desktop-filter~6`) reports the desktops with their GUIDs (`places:` line) and takes the order to switch on its stdin (`go:<guid>`, `WindowsVirtualDesktopFocus.Watch.go`): the `powershell` of `dsn~category-desktop-focus~4` starts and compiles anew for every switch, which takes a second or more.
+It switches by the same COM call, with the same walk by hotkey where that call does not exist, and by GUID, so unnamed desktops work too.
+Then it gives the keyboard to the window last in front on that desktop, if it is still there; the window must have been in front on two ticks on the same desktop, since after a click in the taskbar the other desktop's window is in front a moment before Windows goes there, and raising that one would lead away again.
+The watcher starts with the first such key or dial in view when nothing else needed it, and ends when its stdin does.
 
 Tags: windows
 
@@ -4352,7 +4432,7 @@ Needs: impl, utest
 ### Stream Deck key for the notes
 `dsn~stream-deck-notes-key~1`
 
-The action *Notes* raises the main window as *Current task* does (`dsn~stream-deck-task-key~4`), but always with the Notes tab in front and the keyboard in the notes editor.
+The action *Notes* raises the main window as *Current task* does (`dsn~stream-deck-task-key~5`), but always with the Notes tab in front and the keyboard in the notes editor.
 
 Tags: windows
 

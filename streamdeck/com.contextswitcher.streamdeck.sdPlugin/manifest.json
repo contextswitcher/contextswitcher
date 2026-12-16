@@ -18,7 +18,7 @@
     {
       "UUID": "com.contextswitcher.streamdeck.task",
       "Name": "Current task",
-      "Icon": "action",
+      "Icon": "current",
       "Tooltip": "Shows the task selected in ContextSwitcher; a press raises its window",
       "Controllers": ["Keypad"],
       "States": [{ "Image": "key", "TitleAlignment": "middle", "FontSize": 10 }]
@@ -39,6 +39,18 @@
       "Tooltip": "The task shown before the one in view; the next such key the one before that, and so on",
       "Controllers": ["Keypad"],
       "States": [{ "Image": "key", "TitleAlignment": "middle", "FontSize": 10 }]
+    },
+    {
+      "UUID": "com.contextswitcher.streamdeck.previous-dial",
+      "Name": "Previous dial",
+      "Icon": "previous-dial",
+      "Tooltip": "The task shown before the one in view; turn to go further back, press to switch to it",
+      "Controllers": ["Encoder"],
+      "Encoder": {
+        "layout": "dial.json",
+        "TriggerDescription": { "Rotate": "Preview an earlier task", "Push": "Switch to it", "Touch": "Switch to it" }
+      },
+      "States": [{ "Image": "key" }]
     },
     {
       "UUID": "com.contextswitcher.streamdeck.category-dial",
@@ -101,6 +113,26 @@
         "layout": "dial.json",
         "TriggerDescription": { "Rotate": "Preview an effort", "Push": "Switch to it", "Touch": "Switch to it" }
       },
+      "States": [{ "Image": "key" }]
+    },
+    {
+      "UUID": "com.contextswitcher.streamdeck.desktop-dial",
+      "Name": "Desktop dial",
+      "Icon": "desktop-dial",
+      "Tooltip": "The virtual desktop in view; press to go back to the one before, or turn to another and press to go there",
+      "Controllers": ["Encoder"],
+      "Encoder": {
+        "layout": "dial.json",
+        "TriggerDescription": { "Rotate": "Preview a desktop", "Push": "Go back, or to the preview", "Touch": "Go back, or to the preview" }
+      },
+      "States": [{ "Image": "key" }]
+    },
+    {
+      "UUID": "com.contextswitcher.streamdeck.desktop",
+      "Name": "Desktop",
+      "Icon": "desktop",
+      "Tooltip": "Number and name of the virtual desktop in view; a press goes back to the one before",
+      "Controllers": ["Keypad"],
       "States": [{ "Image": "key" }]
     },
     {

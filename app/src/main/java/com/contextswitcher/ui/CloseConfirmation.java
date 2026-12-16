@@ -5,30 +5,39 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.TreeMap;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 import atlantafx.base.theme.Styles;
+import javafx.animation.Animation;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
+import javafx.geometry.Pos;
 import javafx.scene.control.Alert;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 import javafx.stage.WindowEvent;
+import javafx.util.Duration;
 import org.jspecify.annotations.Nullable;
 
 /// Asks before the app is left while it still hosts Claude sessions
-/// (`dsn~owned-session-close-confirm~1`): on Windows the app owns a local
+/// (`dsn~owned-session-close-confirm~2`): on Windows the app owns a local
 /// session's process (`dsn~terminal-owned-session~7`), so leaving ends it —
 /// a Claude in the middle of a turn is cut off. The dialog lists the tasks
-/// whose session is running, grouped by category; clicking one cancels the
-/// leaving and brings that task (and its terminal) into view.
-// [impl->dsn~owned-session-close-confirm~1]
+/// whose session is running, grouped by category, each behind the status dot of
+/// its list row, so it shows which turns would be cut off; clicking one cancels
+/// the leaving and brings that task (and its terminal) into view.
+// [impl->dsn~owned-session-close-confirm~2]
 public final class CloseConfirmation {
 
     /// One task whose app-owned session is running.
@@ -75,9 +84,11 @@ public final class CloseConfirmation {
     /// Shows the dialog over `owner` and answers whether to leave: true only
     /// for "Close and end them". A click on a listed task closes the dialog,
     /// answers false and hands the task id to `onPick`. `action` names what
-    /// leaving is ("Closing ContextSwitcher", "Restarting").
+    /// leaving is ("Closing ContextSwitcher", "Restarting"). `status` gives a
+    /// task id's current dot status; it is asked again while the dialog is
+    /// open, as a turn may start or end meanwhile.
     public static boolean confirm(@Nullable Window owner, String action, List<Row> rows,
-            Consumer<String> onPick) {
+            Function<String, @Nullable String> status, Consumer<String> onPick) {
         if (rows.isEmpty()) {
             return true;
         }
@@ -86,6 +97,7 @@ public final class CloseConfirmation {
         alert.setTitle("Claude sessions are running");
         alert.setHeaderText(null);
         String[] picked = {null};
+        List<Runnable> dotUpdates = new ArrayList<>();
         VBox content = new VBox(4);
         Label intro = new Label(("%s ends the Claude session%s it runs for %s. Each can be resumed "
                 + "later, but a turn in progress is cut off. Click a task to look at it first.")
@@ -108,15 +120,37 @@ public final class CloseConfirmation {
                     alert.setResult(ButtonType.CANCEL);
                     alert.close();
                 });
-                content.getChildren().add(link);
+                HBox line = new HBox(8, link);
+                line.setAlignment(Pos.CENTER_LEFT);
+                dotUpdates.add(showDot(line, task.taskId(), status));
+                content.getChildren().add(line);
             }
         });
         alert.getDialogPane().setContent(content);
         alert.getDialogPane().setPrefWidth(520);
+        Timeline refresh = new Timeline(new KeyFrame(Duration.seconds(1),
+                event -> dotUpdates.forEach(Runnable::run)));
+        refresh.setCycleCount(Animation.INDEFINITE);
+        refresh.play();
         boolean leave = alert.showAndWait().filter(END::equals).isPresent();
+        refresh.stop();
         if (picked[0] != null) {
             onPick.accept(picked[0]);
         }
         return leave;
+    }
+
+    /// Puts the task's dot first in `line`; the returned action replaces it
+    /// once the status differs from the one shown.
+    private static Runnable showDot(HBox line, String taskId, Function<String, @Nullable String> status) {
+        @Nullable String[] shown = {status.apply(taskId)};
+        line.getChildren().addFirst(TaskListCell.runningDot(shown[0]));
+        return () -> {
+            String now = status.apply(taskId);
+            if (!Objects.equals(now, shown[0])) {
+                shown[0] = now;
+                line.getChildren().set(0, TaskListCell.runningDot(now));
+            }
+        };
     }
 }

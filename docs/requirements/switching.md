@@ -1219,7 +1219,7 @@ Needs: impl, utest
 
 The task row's right-click menu has a `Switch` submenu instead of a plain `Switch` item (Oliver, 2026-12-01).
 Its first item, `All actions`, is the former item: the full switch, resuming a suspended task.
-Below it, one item per switch action — tmux window, Windows Terminal, Folders, IntelliJ, VS Code, Browser URLs, OneNote, Chat room, Environment profile — each running that action alone through the orchestrator's narrowed run (`dsn~switch-orchestrator~3`); `Folders` and `Browser URLs` are submenus listing each folder and URL, a click opening that one element only (stored tabs left alone).
+Below it, one item per switch action — tmux window, Windows Terminal, Folders, IntelliJ, VS Code, Browser URLs, Outlook folder, OneNote, Chat room, Environment profile — each running that action alone through the orchestrator's narrowed run (`dsn~switch-orchestrator~3`); `Folders` and `Browser URLs` are submenus listing each folder and URL, a click opening that one element only (stored tabs left alone).
 What is offered is the task with its category's defaults (`dsn~category-action-defaults~2`), read when the menu opens; an action without configuration is greyed out.
 A single action does not change the task's status.
 
