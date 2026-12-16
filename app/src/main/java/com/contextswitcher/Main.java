@@ -1258,7 +1258,7 @@ public class Main extends Application {
         // [impl->dsn~stream-deck-task-key~4]
         // [impl->dsn~stream-deck-switch-key~5]
         window.setOnTargets(extensionServer::showTargets);
-        // [impl->dsn~stream-deck-previous-keys~4]
+        // [impl->dsn~stream-deck-previous-keys~5]
         window.setOnPrevious(extensionServer::showPrevious);
         window.setShownTasksFile(configDir().resolve("recent-tasks.txt"));
         // [impl->dsn~stream-deck-slots~3]

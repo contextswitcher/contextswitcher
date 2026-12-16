@@ -26,7 +26,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 // [utest->dsn~stream-deck-switch-key~5]
 // [utest->dsn~stream-deck-notes-key~1]
 // [utest->dsn~stream-deck-slots~3]
-// [utest->dsn~stream-deck-previous-keys~4]
+// [utest->dsn~stream-deck-previous-keys~5]
 // [utest->dsn~stream-deck-relay~1]
 // [utest->dsn~stream-deck-category-key~1]
 // [utest->dsn~stream-deck-dials~5]
@@ -489,6 +489,43 @@ class StreamDeckTest {
         assertThat(next()).contains("\"title\":\"›\u00a0Task B\"", "1 of 1");
         deck.send("didReceiveSettings", "task-dial", "d1", "{\"settings\":{\"pinnedOnly\":true}}");
         assertThat(next()).contains("\"title\":\"No task\"");
+    }
+
+    @Test
+    void thePreviousDialTurnsThroughTheWholeStack() throws Exception {
+        BlockingQueue<String> presses = new LinkedBlockingQueue<>();
+        app.setStreamDeckPressHandler(presses::add);
+        app.showTargets(List.of(StreamDeckTarget.task("a", "Task A", "c1", "working"),
+                StreamDeckTarget.task("b", "Task B", "c2", "attention"),
+                StreamDeckTarget.task("c", "Task C", "c2", "suspended")));
+        app.showPrevious(List.of("task:b", "task:gone", "task:c"));
+        new Plugin().handOver("secret");
+        next();
+        deck.send("willAppear", "previous-dial", "d", "{\"settings\":{}}");
+        assertThat(next()).contains("\"title\":\"Task B\"", "← 1 of 2 · c2", "%2333BBEE");
+        deck.send("dialDown", "previous-dial", "d", "{}");
+        assertThat(presses.poll(5, TimeUnit.SECONDS)).isEqualTo("task:b");
+        next();
+        deck.send("dialRotate", "previous-dial", "d", "{\"ticks\":1}");
+        assertThat(next()).contains("\"title\":\"›\u00a0Task C\"", "← 2 of 2");
+        deck.send("dialDown", "previous-dial", "d", "{}");
+        assertThat(presses.poll(5, TimeUnit.SECONDS)).isEqualTo("task:c");
+        next();
+        // A switch: another stack, from its top.
+        deck.send("dialRotate", "previous-dial", "d", "{\"ticks\":1}");
+        next();
+        app.showPrevious(List.of("task:a", "task:b"));
+        assertThat(next()).contains("\"title\":\"Task A\"", "← 1 of 2");
+
+        // The keys count too, also one beyond the list.
+        app.showPrevious(List.of("task:a"));
+        next();
+        deck.send("willAppear", "previous", "k1", "{\"coordinates\":{\"row\":0,\"column\":0}}");
+        assertThat(next()).contains("setTitle", "\"Task A\\n← 1\"");
+        next();
+        deck.send("willAppear", "previous", "k2", "{\"coordinates\":{\"row\":0,\"column\":1}}");
+        List<String> sent = List.of(next(), next(), next(), next());
+        assertThat(sent).anyMatch(m -> m.contains("\"k2\"") && m.contains("\"title\":\"← 2\""));
     }
 
     @Test

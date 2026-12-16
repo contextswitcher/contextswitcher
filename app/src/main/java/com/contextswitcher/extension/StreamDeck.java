@@ -36,6 +36,7 @@ final class StreamDeck {
     static final String SWITCH_ACTION = "com.contextswitcher.streamdeck.switch";
     static final String NOTES_ACTION = "com.contextswitcher.streamdeck.notes";
     static final String PREVIOUS_ACTION = "com.contextswitcher.streamdeck.previous";
+    static final String PREVIOUS_DIAL = "com.contextswitcher.streamdeck.previous-dial";
     static final String CATEGORY_DIAL = "com.contextswitcher.streamdeck.category-dial";
     static final String TASK_DIAL = "com.contextswitcher.streamdeck.task-dial";
     static final String WAITING_DIAL = "com.contextswitcher.streamdeck.waiting-dial";
@@ -125,7 +126,7 @@ final class StreamDeck {
     /// How long a *Previous task* key is held to put its task on a free
     /// *Switch to* key rather than switch to it (Oliver, 2026-12-11: two
     /// seconds, "nicht, dass es versehentlich passiert").
-    // [impl->dsn~stream-deck-previous-keys~4]
+    // [impl->dsn~stream-deck-previous-keys~5]
     static final java.time.Duration LONG_PRESS = java.time.Duration.ofSeconds(2);
 
     /// A *Previous task* key held down: the task it showed then, and
@@ -179,7 +180,7 @@ final class StreamDeck {
 
     private static boolean dial(String action) {
         return action.equals(CATEGORY_DIAL) || action.equals(TASK_DIAL) || action.equals(DESKTOP_DIAL)
-                || modeDial(action);
+                || action.equals(PREVIOUS_DIAL) || modeDial(action);
     }
 
     private static boolean modeDial(String action) {
@@ -230,10 +231,17 @@ final class StreamDeck {
         }
     }
 
-    // [impl->dsn~stream-deck-previous-keys~4]
+    // [impl->dsn~stream-deck-previous-keys~5]
     void showPrevious(List<String> fresh) {
         previous = fresh;
         renderPrevious();
+        keys.forEach((context, key) -> {
+            if (key.action().equals(PREVIOUS_DIAL)) {
+                // Another stack: the preview starts over.
+                dialAt.remove(context);
+                render(context, key);
+            }
+        });
     }
 
     void showTargets(List<StreamDeckTarget> fresh) {
@@ -429,7 +437,7 @@ final class StreamDeck {
 
     /// A *Previous task* key goes down: held for [#LONG_PRESS], its task
     /// goes on a free *Switch to* key; released before, [#release] switches.
-    // [impl->dsn~stream-deck-previous-keys~4]
+    // [impl->dsn~stream-deck-previous-keys~5]
     // [impl->dsn~stream-deck-task-key~4]
     /// What a held key that puts `target` on a free *Switch to* key does;
     /// null without a target.
@@ -463,7 +471,7 @@ final class StreamDeck {
                 });
     }
 
-    // [impl->dsn~stream-deck-previous-keys~4]
+    // [impl->dsn~stream-deck-previous-keys~5]
     private void release(String context) {
         Hold hold = holds.remove(context);
         if (hold == null || hold.spent().getAndSet(true)) {
@@ -534,6 +542,10 @@ final class StreamDeck {
                         .map(place -> new StreamDeckTarget(StreamDeckTarget.DESKTOP_PREFIX + place.id(),
                                 now.label(place.id()), "", null, false)).toList(), at, at >= 0);
             }
+            // Not turned, it stands at the task before the one in view, so a
+            // push alone goes back. [impl->dsn~stream-deck-previous-keys~5]
+            case PREVIOUS_DIAL -> new DialList(
+                    previous.stream().map(this::find).filter(Objects::nonNull).toList(), 0, true);
             case CATEGORY_DIAL -> {
                 List<StreamDeckTarget> categories = all.stream()
                         .filter(target -> target.key().startsWith(StreamDeckTarget.CATEGORY_PREFIX)).toList();
@@ -578,8 +590,8 @@ final class StreamDeck {
         int size = list.items().size();
         int from = dialAt.getOrDefault(context, list.current());
         int to = Math.floorMod(from + ticks, size);
-        if (key.action().equals(DESKTOP_DIAL) && to == list.current()) {
-            // Turned all the way back: a push goes back again.
+        if ((key.action().equals(DESKTOP_DIAL) || key.action().equals(PREVIOUS_DIAL)) && to == list.current()) {
+            // Turned all the way back: as not turned.
             dialAt.remove(context);
         } else {
             dialAt.put(context, to);
@@ -657,6 +669,12 @@ final class StreamDeck {
                         : now.back() == null ? "" : "← " + now.label(now.back());
                 colour = FACE_CATEGORY;
             }
+            // [impl->dsn~stream-deck-previous-keys~5]
+            case PREVIOUS_DIAL -> {
+                heading = item == null ? "No previous task" : item.label();
+                value = item == null ? "" : "← " + (index + 1) + " of " + list.items().size() + " · " + item.group();
+                colour = item == null ? FACE_CATEGORY : colourOf(item);
+            }
             case CATEGORY_DIAL -> {
                 heading = item == null ? "No category" : item.label();
                 value = item == null ? "" : counts(item.label());
@@ -723,7 +741,10 @@ final class StreamDeck {
             case PREVIOUS_ACTION -> {
                 String previousKey = previousFor(context);
                 StreamDeckTarget target = previousKey == null ? null : find(previousKey);
-                sendTitle(context, target == null ? "" : wrapped(target.label()));
+                // The last line tells the key from the others and how deep in
+                // the stack it is. [impl->dsn~stream-deck-previous-keys~5]
+                String depth = "← " + (previousRow().indexOf(context) + 1);
+                sendTitle(context, target == null ? depth : wrapped(target.label(), 11, 3) + "\n" + depth);
                 ObjectNode message = event("setImage", context);
                 message.putObject("payload").put("image", target == null ? faceOf(FACE_SUSPENDED) : face(target));
                 sendQuietly(message);
@@ -773,7 +794,7 @@ final class StreamDeck {
 
     /// The *Previous task* keys in reading order each show the next task
     /// back: the first the one before the task in view.
-    // [impl->dsn~stream-deck-previous-keys~4]
+    // [impl->dsn~stream-deck-previous-keys~5]
     private void renderPrevious() {
         keys.forEach((context, key) -> {
             if (key.action().equals(PREVIOUS_ACTION)) {
@@ -784,14 +805,18 @@ final class StreamDeck {
 
     /// The target the *Previous task* key `context` goes to: by its place
     /// among those keys, the task that many steps back that still exists.
-    // [impl->dsn~stream-deck-previous-keys~4]
+    // [impl->dsn~stream-deck-previous-keys~5]
     private @Nullable String previousFor(String context) {
-        List<String> row = keys.entrySet().stream()
+        List<String> back = previous.stream().filter(key -> find(key) != null).toList();
+        int place = previousRow().indexOf(context);
+        return place < 0 || place >= back.size() ? null : back.get(place);
+    }
+
+    /// The *Previous task* keys on view, in reading order.
+    private List<String> previousRow() {
+        return keys.entrySet().stream()
                 .filter(entry -> entry.getValue().action().equals(PREVIOUS_ACTION))
                 .sorted(READING_ORDER).map(Map.Entry::getKey).toList();
-        List<String> back = previous.stream().filter(key -> find(key) != null).toList();
-        int place = row.indexOf(context);
-        return place < 0 || place >= back.size() ? null : back.get(place);
     }
 
     private @Nullable StreamDeckTarget find(String key) {

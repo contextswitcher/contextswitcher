@@ -8861,14 +8861,14 @@ public class MainWindow {
 
     /// The tasks shown, most recent first, the one in view included; for the
     /// Stream Deck's *Previous task* keys.
-    // [impl->dsn~stream-deck-previous-keys~4]
+    // [impl->dsn~stream-deck-previous-keys~5]
     private final java.util.LinkedList<String> shownTasks = new java.util.LinkedList<>();
     private Consumer<List<String>> onPrevious = previous -> { };
     /// Where [#shownTasks] lasts from one run to the next, one task id a line.
     private java.nio.file.@Nullable Path shownTasksFile;
 
     /// Reads the tasks shown in earlier runs from `file`, and keeps it up to
-    /// date from now on. [impl->dsn~stream-deck-previous-keys~4]
+    /// date from now on. [impl->dsn~stream-deck-previous-keys~5]
     public void setShownTasksFile(java.nio.file.Path file) {
         shownTasksFile = file;
         try {
@@ -8898,13 +8898,13 @@ public class MainWindow {
         }
     }
 
-    // [impl->dsn~stream-deck-previous-keys~4]
+    // [impl->dsn~stream-deck-previous-keys~5]
     public void setOnPrevious(Consumer<List<String>> handler) {
         onPrevious = handler;
         publishPrevious();
     }
 
-    // [impl->dsn~stream-deck-previous-keys~4]
+    // [impl->dsn~stream-deck-previous-keys~5]
     private void publishPrevious() {
         Task shown = previewedTask;
         onPrevious.accept(shownTasks.stream()
@@ -8915,7 +8915,7 @@ public class MainWindow {
 
     private void refreshDock() {
         Task shown = previewedTask;
-        // [impl->dsn~stream-deck-previous-keys~4]
+        // [impl->dsn~stream-deck-previous-keys~5]
         if (shown == null || shownTasks.isEmpty() || !shownTasks.getFirst().equals(shown.id())) {
             if (shown != null) {
                 shownTasks.remove(shown.id());

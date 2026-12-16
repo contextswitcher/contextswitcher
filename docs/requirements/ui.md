@@ -4269,7 +4269,7 @@ The key *Current task* shows the title of the task in view, broken into lines, o
 The title is the list's: a rename reaches the key with the list's next rebuild, not with the next switch (Oliver, 2026-12-12: "der Rename kam im Stream Deck erst nach ca. 30 Sekunden an").
 A press raises the main window with the keyboard where the user writes: in the notes editor when that had it after the queue did, else in the queue's add box — which resumes a suspended task, as a click there does (Oliver, 2026-12-11).
 The press is no input to ContextSwitcher, so Windows' foreground lock would show the window and leave the keyboard with the window in front before: `WindowsWindowMove.frontSelf` gets past it (`CsMv.FrontProcess`), for a window on the desktop in view only.
-The press counts when the key is released; held for two seconds (`StreamDeck.LONG_PRESS`), the key instead puts the task in view on a free *Switch to* key and shows the check mark, as a held *Previous task* key does (`dsn~stream-deck-previous-keys~4`; Oliver, 2026-12-11: "long press on current task does not offer pinning it?").
+The press counts when the key is released; held for two seconds (`StreamDeck.LONG_PRESS`), the key instead puts the task in view on a free *Switch to* key and shows the check mark, as a held *Previous task* key does (`dsn~stream-deck-previous-keys~5`; Oliver, 2026-12-11: "long press on current task does not offer pinning it?").
 
 Tags: windows
 
@@ -4385,13 +4385,15 @@ Covers:
 Needs: impl, utest
 
 ### Stream Deck keys of the tasks before
-`dsn~stream-deck-previous-keys~4`
+`dsn~stream-deck-previous-keys~5`
 
 `MainWindow` keeps the tasks shown, most recent first (each once, at most 30), and hands them to the extension server without the one in view whenever that changes.
 It keeps them in `recent-tasks.txt` in the configuration directory, one task id a line, written on every change, so the row is full again after a restart (Oliver, 2026-12-11: "session-übergreifend die last tasks merken").
 The *Previous task* keys on view, in reading order, show them in turn: the first the task shown before the one in view, the second the one before that, and so on (Oliver, 2026-12-11: four in a row, "the stack" of the last tasks).
-Each shows the task's title on the face of its dot as *Switch to* does (`dsn~stream-deck-switch-key~5`), skipping tasks that are done or gone; a task with its own *Switch to* key stays in the row (Oliver, 2026-12-11, after trying it the other way: a key emptying on a click "ist seltsam", "lieber erstmal keep"); a key beyond the list is grey and empty, and its press shows the Stream Deck's alert.
+Each shows the task's title on the face of its dot as *Switch to* does (`dsn~stream-deck-switch-key~5`), skipping tasks that are done or gone; a task with its own *Switch to* key stays in the row (Oliver, 2026-12-11, after trying it the other way: a key emptying on a click "ist seltsam", "lieber erstmal keep"); a key beyond the list is grey and without a title, and its press shows the Stream Deck's alert.
+The title takes three lines, and the last line counts the steps back, `← 1`, `← 2`, also on a key beyond the list: it tells these keys from *Switch to* and *Current task* (Oliver, 2026-12-16: "so that one knows what this button means", "how deep in the stack").
 A press switches to the task as *Switch to* does, so the task in view moves to the first key.
+The *Previous dial* steps through the whole stack (Oliver, 2026-12-16: "more than these 4"), on the touch strip as the other dials (`dsn~stream-deck-dials~5`): not turned it shows the task before the one in view, so a push alone goes back; turning goes further back, the value line says how far (`← 3 of 14 · <category>`), and every switch starts it over.
 The switch comes when the key is released (`keyUp`): held for two seconds (`StreamDeck.LONG_PRESS`), the key instead puts its task on a free *Switch to* key as *Put on the Stream Deck* does (`dsn~stream-deck-slots~3`) shows the Stream Deck's check mark, also when the task only waits for a free key; it does not switch, and the release then does nothing (Oliver, 2026-12-11: "bei long press von previous task diesen in das nächste freie switch to übernehmen", two seconds so that it does not happen by mistake; "long press only the checkmark + add, NOT switch in addition").
 The Stream Deck reports only `keyDown` and `keyUp`, so the plugin times the hold itself.
 

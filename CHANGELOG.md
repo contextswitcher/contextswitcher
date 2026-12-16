@@ -15,6 +15,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 - Deleting a task offers to delete the Outlook appointments linked in it, such as the blockers of a date being found: the dialog lists each with its time, none ticked at first, and moves the ticked ones to Outlook's *Deleted Items*. Meetings with others and recurring series stay. It needs the latest AnchorHub.
 - The settings of the Stream Deck *Task dial* have two more checkboxes: *filtered by category selection* (on by default; off, it steps through the tasks of all categories) and *show pinned tasks only*.
 - Stream Deck *Desktop* key and *Desktop dial*: they show number and name of the Windows virtual desktop in view, and a press goes back to the desktop before. Turning the dial picks another desktop to go to.
+- Stream Deck *Previous dial*: turn back through up to 29 of your last tasks, push to switch to one.
 
 ### Changed
 
