@@ -369,8 +369,8 @@ final class ListFieldEditor extends VBox {
         Tooltip hint = new Tooltip();
         hint.setOnShowing(event -> {
             Task.UrlEntry entry = ConfigForm.urlEntry(field.getText());
-            String title = entry.title();
-            if (title != null && !title.isBlank()) {
+            String title = entry.label();
+            if (title != null) {
                 hint.setText(title);
             } else {
                 hint.setText(entry.url());

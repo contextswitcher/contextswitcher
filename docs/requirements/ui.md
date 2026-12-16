@@ -1694,6 +1694,22 @@ Covers:
 
 Needs: impl, utest
 
+### Outlook links among the browser URLs
+`dsn~outlook-links~1`
+
+AnchorHub's *Copy Link* in classic Outlook puts an `anchor://outlook/folder/…` (or `…/message/…`) link on the clipboard, which a task or category holds among its `browser.urls` like any other address.
+`AnchorLink` (core, pure) recognizes it and reads the folder's name or the mail's subject from its `title` parameter; `UrlEntry.label` falls back to that name, and `UrlEntry.display` shows it without the address, which is a few hundred characters of EntryID.
+`Add link…` takes the link from the clipboard and names it in its live label, and a drop on the window of switch actions files it under *Browser URLs*.
+A click opens it through `Main.openUrl`: the operating system hands it to AnchorHub, which shows the folder or mail in Outlook; the browser extension is not asked.
+Switching to a task neither opens nor closes it (`BrowserConfig.pages` leaves it out): activating Outlook's window would pull the user to the desktop it sits on.
+
+Tags: windows
+
+Covers:
+- req~task-link-icons~2
+
+Needs: impl, utest
+
 ### Remove a link from a task
 `dsn~task-remove-link~2`
 

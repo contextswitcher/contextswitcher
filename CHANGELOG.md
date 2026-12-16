@@ -10,6 +10,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 ### Added
 
+- A link to an Outlook folder or mail, as AnchorHub's *Copy Link* in classic Outlook copies it, goes into a task with *Add link…* under the folder's name; a click on it opens Outlook instead of a browser tab.
 - The settings of the Stream Deck *Task dial* have two more checkboxes: *filtered by category selection* (on by default; off, it steps through the tasks of all categories) and *show pinned tasks only*.
 
 ## [2026-12-16] - 2026-12-16

@@ -87,6 +87,7 @@ import com.contextswitcher.switching.PrStatusGroup;
 import com.contextswitcher.switching.PrState;
 import com.contextswitcher.switching.PrTitleLookup;
 import com.contextswitcher.switching.TmuxWindowOwnership;
+import com.contextswitcher.tasks.AnchorLink;
 import com.contextswitcher.tasks.OneNoteLink;
 import com.contextswitcher.tasks.QuickTask;
 import com.contextswitcher.tasks.TaskFileParser;
@@ -4814,7 +4815,7 @@ public class MainWindow {
             String note = OneNoteLink.extract(clip);
             if (note != null) {
                 linkField.setText(note);
-            } else if (clip.strip().matches("https?://\\S+")) {
+            } else if (clip.strip().matches("(https?|anchor)://\\S+")) {
                 linkField.setText(clip.strip());
             }
         }
@@ -4824,7 +4825,8 @@ public class MainWindow {
         Dialog<ButtonType> dialog = Alerts.owned(dialogOwner(), new Dialog<>());
         dialog.setTitle("Add link");
         dialog.setHeaderText("Adds a link to \"" + task.title() + "\":\n"
-                + "an onenote: link becomes the note, an http(s) URL a browser tab.\n"
+                + "an onenote: link becomes the note, an http(s) URL a browser tab,\n"
+                + "an Outlook link (AnchorHub's Copy Link) opens Outlook on a click.\n"
                 + "The optional title labels a browser URL (ignored for notes).");
         dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
 
@@ -4838,6 +4840,10 @@ public class MainWindow {
                 modeLabel.setText("");
             } else if (OneNoteLink.noteLink(link) != null) {
                 modeLabel.setText("→ OneNote note (title ignored)");
+            } else if (AnchorLink.isAnchor(link)) {
+                // [impl->dsn~outlook-links~1]
+                String name = AnchorLink.title(link);
+                modeLabel.setText("→ Outlook link" + (name == null ? "" : ": " + name));
             } else {
                 modeLabel.setText("→ browser URL" + (titleField.getText().isBlank() ? "" : " (titled)"));
             }

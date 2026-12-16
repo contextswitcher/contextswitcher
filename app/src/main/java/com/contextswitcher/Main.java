@@ -134,6 +134,7 @@ import com.contextswitcher.switching.TmuxWindowOwnership;
 import com.contextswitcher.tasks.Gitkeep;
 import com.contextswitcher.tasks.GitRemote;
 import com.contextswitcher.tasks.Agent;
+import com.contextswitcher.tasks.AnchorLink;
 import com.contextswitcher.tasks.GroupConfig;
 import com.contextswitcher.tasks.Task;
 import com.contextswitcher.terminal.PaneSnapshots;
@@ -5582,6 +5583,13 @@ public class Main extends Application {
     // [impl->dsn~browser-url-pinned-browser~1]
     private void reportFocusUrl(ExtensionServer extensionServer, String url, @Nullable String desktop,
             @Nullable Browser pinned) {
+        // No browser shows an AnchorHub link; the OS hands it to AnchorHub,
+        // which shows the folder or mail in Outlook.
+        // [impl->dsn~outlook-links~1]
+        if (AnchorLink.isAnchor(url)) {
+            openUrl(url);
+            return;
+        }
         ExtensionProtocol.Result result = pinned != null
                 ? extensionServer.focusUrl(url, true, null, null, false, pinned)
                 : desktop == null

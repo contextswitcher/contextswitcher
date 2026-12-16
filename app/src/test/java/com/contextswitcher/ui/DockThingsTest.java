@@ -107,6 +107,19 @@ class DockThingsTest {
                 DockThings.OTHER_WINDOWS)).containsExactly("Weekly sync | Teams");
     }
 
+    // [utest->dsn~outlook-links~1]
+    @Test
+    void anOutlookLinkGoesToTheBrowserUrlsUnderItsFoldersName() {
+        String link = "anchor://outlook/folder/AB12?title=Q-ADR-Paper&v=1";
+
+        assertThat(DockThings.route(DockThings.groups(TASK, false), link)).extracting(Group::title)
+                .isEqualTo("Browser URLs");
+        String updated = DockThings.add(TASK, group(TASK, "Browser URLs"), link);
+        assertThat(lines(updated, "Browser URLs")).contains(link);
+        assertThat(group(updated, "Browser URLs").things()).extracting(DockThings.Thing::label)
+                .contains("Q-ADR-Paper");
+    }
+
     @Test
     void aFolderDroppedOnIntellijTurnsTheActionOn() {
         String bare = "---\ntitle: T\nstatus: active\n---\n";

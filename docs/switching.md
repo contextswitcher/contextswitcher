@@ -31,3 +31,7 @@ The key is `switchByWindowHotkey` in `settings.yaml` (`Win`/`Ctrl`/`Alt`/`Shift`
 **Deep links.** `contextswitcher://task/<id>` selects a task and raises the app, `contextswitcher://switch/<id>` runs the full switch, and a category's **Copy link** hands out `contextswitcher://category/<name>` (`contextswitcher://switch-category/<name>` also runs the category's switch, its OneNote note included) — paste them into OneNote pages or READMEs to link back.
 A click reaches the running instance; with none running, the app starts and handles the link itself.
 With [AnchorHub](https://github.com/contextswitcher/anchorhub) installed (Windows), every OneNote page a task's or category's `note:` points to shows these links back at its top, a done task's struck through ([`req~onenote-backlinks~1`](requirements/switching.md)); `oneNoteBacklinks: false` in `settings.yaml` turns that off.
+
+**Outlook folders.** With AnchorHub installed (Windows, classic Outlook), **Copy Link** in the context menu of an Outlook folder or mail copies an `anchor://outlook/…` link.
+**Add link…** on a task's row files it with the task's browser URLs, and a click on it there shows the folder or mail in Outlook; ▶ leaves Outlook alone.
+The context menu of a folder names the task or category that has its link, and a click on that entry selects it in ContextSwitcher.

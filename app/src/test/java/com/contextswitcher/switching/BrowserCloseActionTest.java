@@ -68,6 +68,14 @@ class BrowserCloseActionTest {
         assertThat(tabs.closed).containsExactly("https://a.example/", "https://b.example/");
     }
 
+    // [utest->dsn~outlook-links~1]
+    @Test
+    void anOutlookLinkIsNoTabToClose() {
+        FakeTabs tabs = new FakeTabs();
+        new BrowserCloseAction(tabs).run(task(List.of("anchor://outlook/folder/AB?v=1", "https://a.example/")));
+        assertThat(tabs.closed).containsExactly("https://a.example/");
+    }
+
     @Test
     void oneFailingUrlFailsTheActionButAllUrlsAreAttempted() {
         FakeTabs tabs = new FakeTabs();

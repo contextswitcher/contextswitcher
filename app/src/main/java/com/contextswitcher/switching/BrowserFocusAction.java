@@ -29,6 +29,7 @@ import org.jspecify.annotations.Nullable;
 /// Every focused or opened tab is collected in the task's tab group
 /// ([Task#tabGroup()]), so the task's pages sit together in the tab bar.
 // [impl->dsn~browser-focus-action~4]
+// [impl->dsn~outlook-links~1]
 // [impl->dsn~browser-tab-group~3]
 public class BrowserFocusAction implements SwitchAction {
 
@@ -87,7 +88,7 @@ public class BrowserFocusAction implements SwitchAction {
 
     @Override
     public boolean isConfigured(Task task) {
-        return (task.browser() != null && !task.browser().urls().isEmpty())
+        return (task.browser() != null && !task.browser().pages().isEmpty())
                 || !task.storedTabs().isEmpty();
     }
 
@@ -99,8 +100,8 @@ public class BrowserFocusAction implements SwitchAction {
             reopenStoredTabs(task, failures, details);
         }
         Task.BrowserConfig browser = task.browser();
-        if (browser != null && !browser.urls().isEmpty()) {
-            openConfiguredUrls(browser.entries(), task.tabGroup(), failures, details);
+        if (browser != null && !browser.pages().isEmpty()) {
+            openConfiguredUrls(browser.pages(), task.tabGroup(), failures, details);
         }
         if (details.isEmpty() && failures.isEmpty()) {
             return ActionResult.failure("no browser URL configured");
