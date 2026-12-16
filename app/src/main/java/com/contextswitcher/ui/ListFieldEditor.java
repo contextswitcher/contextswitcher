@@ -25,6 +25,7 @@ import javafx.scene.control.Hyperlink;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TextFormatter;
 import javafx.scene.control.Tooltip;
+import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.Dragboard;
 import javafx.scene.input.KeyCode;
@@ -40,7 +41,7 @@ import tools.maran.svg.materialdesign.MDIInterface;
 import tools.maran.svg.materialdesign.MDITechnology;
 import tools.maran.svgnode.SvgNode;
 
-/// A list field of the configuration forms (`dsn~task-field-form~9`): one
+/// A list field of the configuration forms (`dsn~task-field-form~10`): one
 /// single-line text field per entry, plus one empty field at the end to add
 /// the next entry. Typing into that last field adds a fresh empty one below
 /// it; a row's trash can, shown while the row is hovered, removes the entry —
@@ -53,7 +54,7 @@ import tools.maran.svgnode.SvgNode;
 /// row reads as a link that shows the page in the browser and drags to another
 /// place, its text field only appears for adding an entry or through the row's
 /// edit button.
-// [impl->dsn~task-field-form~9]
+// [impl->dsn~task-field-form~10]
 final class ListFieldEditor extends VBox {
 
     /// A row showing the page of the browser's tab in view (`main.css`).
@@ -71,6 +72,7 @@ final class ListFieldEditor extends VBox {
     /// The row being dragged, so a drag from anywhere else is not accepted.
     private @Nullable HBox dragged;
     private Runnable onReordered = () -> { };
+    private Runnable onChanged = () -> { };
     /// Opens a folder entry as a switch does, then runs the callback.
     private BiConsumer<String, Runnable> onOpenFolder = (path, done) -> done.run();
     /// The first row's hint, shown while the list is empty.
@@ -106,6 +108,11 @@ final class ListFieldEditor extends VBox {
         this.onReordered = onReordered;
     }
 
+    /// Told on every change of the entries, typing included.
+    void setOnChanged(Runnable onChanged) {
+        this.onChanged = onChanged;
+    }
+
     /// The hint the first field shows while the list is empty — for a task's
     /// folders, the category's ones the switch falls back to.
     void setPrompt(@Nullable String prompt) {
@@ -120,6 +127,7 @@ final class ListFieldEditor extends VBox {
         entries.forEach(this::addRow);
         addRow("");
         highlight(browserTab);
+        onChanged.run();
     }
 
     /// Highlights the entry the browser's tab shows: an exact hit, else the
@@ -145,15 +153,18 @@ final class ListFieldEditor extends VBox {
     }
 
     private void addRow(String text) {
-        TextField field = new TextField(text);
+        TextField field = folders ? new TextField(text) {
+            @Override
+            public void paste() {
+                if (!pasteLines(this)) {
+                    super.paste();
+                }
+            }
+        } : new TextField(text);
         field.getStyleClass().add("monospace");
         field.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(field, Priority.ALWAYS);
-        Button delete = new Button(null, new SvgNode(MDIInterface.TRASH_CAN_OUTLINE.path(), 14));
-        delete.getStyleClass().addAll(Styles.BUTTON_ICON, Styles.FLAT, Styles.SMALL);
-        // A click must not pull the focus out of the form: leaving it applies.
-        delete.setFocusTraversable(false);
-        delete.setTooltip(new Tooltip("Remove this entry"));
+        Button delete = trashCan("Remove this entry");
         // Spaced as [FieldForm#row]'s line, so the icon columns of a list
         // and of a text field line up.
         HBox row = new HBox(6, field, delete);
@@ -175,6 +186,7 @@ final class ListFieldEditor extends VBox {
             if (isLast(row) && !now.isEmpty()) {
                 addRow("");
             }
+            onChanged.run();
         });
         field.setOnKeyPressed(event -> {
             if (event.getCode() == KeyCode.ENTER) {
@@ -189,9 +201,22 @@ final class ListFieldEditor extends VBox {
         renumber();
     }
 
+    /// Pastes several copied paths as an entry each — a single-line field
+    /// would glue them together; false when the clipboard holds no such list.
+    // [impl->dsn~task-field-form~10]
+    private boolean pasteLines(TextField field) {
+        List<String> lines = TaskContextFields.folders(Clipboard.getSystemClipboard().getString());
+        if (lines.size() < 2) {
+            return false;
+        }
+        field.replaceSelection(lines.getFirst());
+        lines.stream().skip(1).forEach(line -> field(getChildren().getLast()).replaceSelection(line));
+        return true;
+    }
+
     /// A `/c/…`, `/cygdrive/c/…` or `/mnt/c/…` path as Windows writes it
     /// (`C:\\…`); anything else unchanged.
-    // [impl->dsn~task-field-form~9]
+    // [impl->dsn~task-field-form~10]
     static String windowsPath(String text) {
         Matcher m = POSIX_DRIVE.matcher(text.strip());
         if (!m.matches()) {
@@ -203,14 +228,15 @@ final class ListFieldEditor extends VBox {
 
     private static final Pattern POSIX_DRIVE = Pattern.compile("/(?:cygdrive/|mnt/)?([a-zA-Z])(/.*)?");
 
-    /// A pasted `file://` URL converted to its path, a POSIX drive path to
+    /// A pasted `file://` URL converted to its path, the quotes of Windows'
+    /// *Copy as path* dropped, a POSIX drive path to
     /// the Windows form while `windows` holds (typing goes char by char, so
     /// only an insertion longer than one char — a paste — is touched).
-    // [impl->dsn~task-field-form~9]
+    // [impl->dsn~task-field-form~10]
     static void convertPastedPaths(TextField field, java.util.function.BooleanSupplier windows) {
         field.setTextFormatter(new TextFormatter<String>(change -> {
             if (change.getText().length() > 1) {
-                String path = TaskContextFields.fromFileUrl(change.getText());
+                String path = TaskContextFields.fromFileUrl(TaskContextFields.unquote(change.getText()));
                 change.setText(windows.getAsBoolean() ? windowsPath(path) : path);
             }
             return change;
@@ -222,18 +248,54 @@ final class ListFieldEditor extends VBox {
         this.onOpenFolder = onOpenFolder;
     }
 
-    /// A folder row: go to, copy and browse buttons before the trash can —
-    /// the columns a text field's row has ([ConfigForm]) — and pasted paths
-    /// converted ([#convertPastedPaths]).
-    // [impl->dsn~task-field-form~9]
+    /// A folder row: the directory buttons before the trash can.
+    // [impl->dsn~task-field-form~10]
     private void addBrowse(HBox row, TextField field) {
+        // The button took no focus, so no focus loss will save the pick.
+        row.getChildren().addAll(1, directoryButtons(field,
+                (path, done) -> onOpenFolder.accept(path, done), () -> onReordered.run()));
+    }
+
+    /// One directory field with the buttons of a folder row, its trash can
+    /// emptying the field — the Add-task dialog's *Claude directory*.
+    // [impl->dsn~task-create-claude-folder~6]
+    static HBox directoryRow(TextField field, BiConsumer<String, Runnable> open) {
+        field.getStyleClass().add("monospace");
+        field.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(field, Priority.ALWAYS);
+        Button clear = trashCan("Clear this directory");
+        clear.setOnAction(event -> field.clear());
+        HBox row = new HBox(6, field);
+        row.getStyleClass().add("list-field-row");
+        row.setAlignment(Pos.CENTER_LEFT);
+        row.getChildren().addAll(directoryButtons(field, open, () -> { }));
+        row.getChildren().add(clear);
+        clear.visibleProperty().bind(row.hoverProperty().and(field.textProperty().isNotEmpty()));
+        return row;
+    }
+
+    private static Button trashCan(String tooltip) {
+        Button button = new Button(null, new SvgNode(MDIInterface.TRASH_CAN_OUTLINE.path(), 14));
+        button.getStyleClass().addAll(Styles.BUTTON_ICON, Styles.FLAT, Styles.SMALL);
+        // A click must not pull the focus out of the form: leaving it applies.
+        button.setFocusTraversable(false);
+        button.setTooltip(new Tooltip(tooltip));
+        return button;
+    }
+
+    /// Go to, copy and browse for a directory field — the columns a text
+    /// field's row has ([ConfigForm]) — and pasted paths converted
+    /// ([#convertPastedPaths]).
+    // [impl->dsn~task-field-form~10]
+    private static List<Button> directoryButtons(TextField field, BiConsumer<String, Runnable> open,
+            Runnable onPicked) {
         boolean windows = LocalCommandRunner.onWindows();
         convertPastedPaths(field, () -> windows);
         Button goTo = ConfigForm.goToButton(field, "Open this directory, as a switch does");
         goTo.setOnAction(event -> {
             if (!field.getText().isBlank()) {
                 goTo.setDisable(true);
-                onOpenFolder.accept(field.getText().strip(), () -> goTo.setDisable(false));
+                open.accept(field.getText().strip(), () -> goTo.setDisable(false));
             }
         });
         Button browse = ConfigForm.iconButton(MDITechnology.FOLDER_OPEN_OUTLINE.path(), "Choose a directory");
@@ -244,14 +306,13 @@ final class ListFieldEditor extends VBox {
             if (current.isDirectory()) {
                 chooser.setInitialDirectory(current);
             }
-            File picked = chooser.showDialog(getScene().getWindow());
+            File picked = chooser.showDialog(field.getScene().getWindow());
             if (picked != null) {
                 field.setText(picked.getAbsolutePath());
-                // The button took no focus, so no focus loss will save it.
-                onReordered.run();
+                onPicked.run();
             }
         });
-        row.getChildren().addAll(1, List.of(goTo, ConfigForm.copyButton(field), browse));
+        return List.of(goTo, ConfigForm.copyButton(field), browse);
     }
 
     /// Turns the row into a link with an edit button next to the delete one,
@@ -368,6 +429,7 @@ final class ListFieldEditor extends VBox {
         }
         getChildren().remove(row);
         renumber();
+        onChanged.run();
         // The form saves when the focus leaves it, and a hover button takes no
         // focus: without it inside, a removal would never be written.
         field(getChildren().getLast()).requestFocus();

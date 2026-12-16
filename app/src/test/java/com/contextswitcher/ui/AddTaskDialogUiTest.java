@@ -350,7 +350,7 @@ class AddTaskDialogUiTest {
     /// A category with a workspaces root suggests it as the Claude folder,
     /// whatever the description, and enables `Add local Claude`; a typed
     /// folder wins over the suggestion, and an emptied one falls back to it.
-    // [utest->dsn~task-create-claude-folder~5]
+    // [utest->dsn~task-create-claude-folder~6]
     @Test
     void claudeFolderIsTheWorkspacesRootUntilTyped() throws Exception {
         Path dir = UiTestSupport.tasksDir;
@@ -390,7 +390,7 @@ class AddTaskDialogUiTest {
     /// context fields land in the new file: the folders under this machine's
     /// host-scoped key, note and chat as plain keys; a web link alone shows
     /// the desktop-link hint.
-    // [utest->dsn~task-create-context-fields~2]
+    // [utest->dsn~task-create-context-fields~3]
     @Test
     void contextFieldsPrefillFromTheClipboardAndLandInTheFile() throws Exception {
         String web = "https://onedrive.live.com/view.aspx?resid=D7087D4BC5300FA4%21514904&id=documents&end";
@@ -402,7 +402,7 @@ class AddTaskDialogUiTest {
             openAddTask();
             Button plain = awaitButton("Add plain task");
             TextArea title = (TextArea) plain.getScene().lookup("#add-task-description");
-            TextArea folders = (TextArea) plain.getScene().lookup("#add-task-folders");
+            ListFieldEditor folders = (ListFieldEditor) plain.getScene().lookup("#add-task-folders");
             TextField note = (TextField) plain.getScene().lookup("#add-task-note");
             TextField chat = (TextField) plain.getScene().lookup("#add-task-chat");
             Node hint = plain.getScene().lookup("#add-task-note-hint");
@@ -417,13 +417,14 @@ class AddTaskDialogUiTest {
                     "the note narrowed to its onenote: link");
             awaitPresent(() -> Optional.of(hint).filter(node -> !node.isVisible()), "the hint gone");
             Platform.runLater(() -> {
-                folders.setText(UiTestSupport.tasksDir.toString());
+                ((TextField) plain.getScene().lookup("#add-task-folders-0"))
+                        .setText(UiTestSupport.tasksDir.toString());
                 chat.setText("https://matrix.to/#/!room:matrix.org");
             });
             waitForFx();
             // The folder doubles as the Claude folder of this category-less
             // task, and makes the local Claude the default.
-            // [utest->dsn~task-create-claude-folder~5]
+            // [utest->dsn~task-create-claude-folder~6]
             TextField claudeFolder = (TextField) plain.getScene().lookup("#add-task-claude-folder");
             Button local = awaitButton("Add local Claude");
             assertThat(claudeFolder.getText()).isEqualTo(UiTestSupport.tasksDir.toString());
@@ -450,7 +451,7 @@ class AddTaskDialogUiTest {
 
     /// A folder on the clipboard does not pre-fill Folders for a category
     /// whose Claude runs on a remote, and comes back for one without.
-    // [utest->dsn~task-create-context-fields~2]
+    // [utest->dsn~task-create-context-fields~3]
     @Test
     void clipboardFolderSkipsARemoteCategory() throws Exception {
         Path category = Files.createDirectories(UiTestSupport.tasksDir.resolve("remotefolders"));
@@ -465,19 +466,64 @@ class AddTaskDialogUiTest {
             Button plain = awaitButton("Add plain task");
             @SuppressWarnings("unchecked")
             ComboBox<String> categoryBox = (ComboBox<String>) plain.getScene().lookup("#add-task-category");
-            TextArea folders = (TextArea) plain.getScene().lookup("#add-task-folders");
+            ListFieldEditor folders = (ListFieldEditor) plain.getScene().lookup("#add-task-folders");
             TextField claudeFolder = (TextField) plain.getScene().lookup("#add-task-claude-folder");
             Platform.runLater(() -> categoryBox.setValue("remotefolders"));
             waitForFx();
-            assertThat(folders.getText()).isEmpty();
+            assertThat(folders.values()).containsExactly("");
             assertThat(claudeFolder.getText()).isEmpty();
             Platform.runLater(() -> categoryBox.setValue(""));
             waitForFx();
-            assertThat(folders.getText()).isEqualTo(folder);
+            assertThat(folders.values()).containsExactly(folder, "");
             FX_ROBOT.keyboard().type(KeyCode.ESCAPE);
         } finally {
             setClipboard("");
         }
+    }
+
+    /// *Directories* and *Claude directory* carry the buttons of the form's
+    /// *Local directories* rows; several copied paths paste as a row each, the
+    /// dialog growing with them, and a removed row leaves the suggestion.
+    // [utest->dsn~task-create-context-fields~3]
+    // [utest->dsn~task-create-claude-folder~6]
+    @Test
+    void directoryFieldsHaveTheButtonsOfTheForm() throws Exception {
+        openAddTask();
+        Button plain = awaitButton("Add plain task");
+        ListFieldEditor folders = (ListFieldEditor) plain.getScene().lookup("#add-task-folders");
+        TextField claude = (TextField) plain.getScene().lookup("#add-task-claude-folder");
+        TextArea title = (TextArea) plain.getScene().lookup("#add-task-description");
+        assertThat(tooltips(folders.getChildren().getFirst()))
+                .containsExactly("Open this directory, as a switch does", "Copy", "Choose a directory",
+                        "Remove this entry");
+        assertThat(tooltips(claude.getParent()))
+                .containsExactly("Open this directory, as a switch does", "Copy", "Choose a directory",
+                        "Clear this directory");
+        double titleHeight = title.getHeight();
+        double dialogHeight = plain.getScene().getWindow().getHeight();
+        setClipboard("\"/data/one\"\r\n\"/data/two\"\r\n");
+        try {
+            Platform.runLater(() -> ((TextField) plain.getScene().lookup("#add-task-folders-0")).paste());
+            waitForFx();
+            assertThat(folders.values()).containsExactly("/data/one", "/data/two", "");
+            assertThat(claude.getText()).isEqualTo("/data/one");
+            assertThat(plain.getScene().getWindow().getHeight()).isGreaterThan(dialogHeight);
+            assertThat(title.getHeight()).isGreaterThanOrEqualTo(titleHeight);
+            assertThat(truncatedTexts(plain)).isEmpty();
+            Platform.runLater(() -> ((Button) ((javafx.scene.layout.HBox) folders.getChildren().getFirst())
+                    .getChildren().getLast()).fire());
+            waitForFx();
+            assertThat(folders.values()).containsExactly("/data/two", "");
+            assertThat(claude.getText()).isEqualTo("/data/two");
+            FX_ROBOT.keyboard().type(KeyCode.ESCAPE);
+        } finally {
+            setClipboard("");
+        }
+    }
+
+    private static java.util.List<String> tooltips(Node row) {
+        return ((javafx.scene.layout.HBox) row).getChildren().stream()
+                .filter(Button.class::isInstance).map(node -> ((Button) node).getTooltip().getText()).toList();
     }
 
     private static void setClipboard(String text) throws Exception {

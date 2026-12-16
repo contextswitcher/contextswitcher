@@ -23,7 +23,7 @@ import org.tinylog.Logger;
 /// settings, *Notes* has no face of its own. A press runs `onPress` with
 /// [#PRESS_CURRENT], [#PRESS_NOTES] or the picked target's key.
 // [impl->dsn~stream-deck-task-key~4]
-// [impl->dsn~stream-deck-switch-key~4]
+// [impl->dsn~stream-deck-switch-key~5]
 // [impl->dsn~stream-deck-notes-key~1]
 // [impl->dsn~stream-deck-relay~1]
 final class StreamDeck {
@@ -282,7 +282,7 @@ final class StreamDeck {
                 } else if (action.equals(SWITCH_ACTION)) {
                     // Held, a Switch to key is free again (Oliver, 2026-12-11:
                     // "long press auf -> entfernt es da einfach").
-                    // [impl->dsn~stream-deck-switch-key~4]
+                    // [impl->dsn~stream-deck-switch-key~5]
                     Key key = keys.get(context);
                     hold(context, key == null || key.target().isEmpty() ? null : () -> {
                         Key now = keys.get(context);
@@ -718,7 +718,7 @@ final class StreamDeck {
         for (StreamDeckTarget target : targets) {
             ObjectNode item = list.addObject().put("key", target.key()).put("label", target.label())
                     .put("group", target.group());
-            // The picker marks each task with its dot. [impl->dsn~stream-deck-switch-key~4]
+            // The picker marks each task with its dot. [impl->dsn~stream-deck-switch-key~5]
             if (target.status() != null) {
                 item.put("status", target.status());
             }
@@ -780,7 +780,7 @@ final class StreamDeck {
     /// than a line; what does not fit ends the last line in `…` (Oliver,
     /// 2026-12-14: "Temperatur-Orientierungswerte" ran off the key, and a
     /// long title off its bottom).
-    // [impl->dsn~stream-deck-switch-key~4]
+    // [impl->dsn~stream-deck-switch-key~5]
     static String wrapped(String text, int width, int maxLines) {
         List<String> lines = new java.util.ArrayList<>();
         StringBuilder line = new StringBuilder();

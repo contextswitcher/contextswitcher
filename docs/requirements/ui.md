@@ -286,6 +286,7 @@ Needs: dsn
 `req~intellij-task-terminal~1`
 
 A tool window in IntelliJ IDEA shows the terminal of the task in view and follows when another task comes into view, so the task's Claude session can be watched and typed into beside the code (Oliver, 2026-12-14: "Similar to Claude/AIR tab, but the current task of context switcher is shown").
+That holds for a local task too, whose session the application runs itself, and the task's notes open in an IntelliJ editor (Oliver, 2026-12-14: "especially working should be: local task. / so no tmux - and also the notes").
 
 Tags: windows, linux
 
@@ -1077,7 +1078,7 @@ The session is optional (`~1`→`~2`): someone who does not use Claude for that 
 For the same person the local check on page one is no longer a wall: after *Next* found Claude (or tmux) missing once, the verdict says so, and *Next* once more checks again and moves on either way; the last page then starts with the session unticked.
 For a session on this machine the folder must be an existing, readable directory (`~2`→`~3`): otherwise *Finish* and *Finish and check up* stay disabled and a hint under the field says so; a remote or WSL folder is not checked, that would take a round-trip.
 A folder of this machine on the clipboard as the wizard opens — one line, optionally in the double quotes of Windows' *Copy as path*, an absolute path to an existing directory (`SetupWizard.clipboardFolder`), say `c:\git-repositories\git.overleaf.com\6aad3ebf9a43af8873645708` — is what the wizard was opened for; so is a single folder copied as a file (Explorer's Ctrl+C on the folder, no text): page one preselects *this machine*, and the last page opens on *A local folder* with the path in the folder field.
-On Windows, for a session on this machine, a Cygwin/Git-Bash path (`/c/…`, `/cygdrive/c/…`, `/mnt/c/…`) — on the clipboard as the wizard opens, or pasted into the folder or workspaces-root field — becomes its Windows form (`ListFieldEditor.windowsPath`), as in a task's folder list (`dsn~task-field-form~9`).
+On Windows, for a session on this machine, a Cygwin/Git-Bash path (`/c/…`, `/cygdrive/c/…`, `/mnt/c/…`) — on the clipboard as the wizard opens, or pasted into the folder or workspaces-root field — becomes its Windows form (`ListFieldEditor.windowsPath`), as in a task's folder list (`dsn~task-field-form~10`).
 
 Tags: windows, linux
 
@@ -1193,7 +1194,7 @@ That is decided once, at open, so *Back* never loses a page the user just saw; o
 Page five is the old clone offer as a field: a task-repository URL, empty to start fresh.
 Next to *Next*, it offers *Start right away*, which finishes the wizard there without a first project: a cloned task repository already holds its projects.
 Page six ends with the category's virtual desktop, a text field pre-filled with the current one (`Prefill.desktop`, from `MainWindow.activeDesktop`; empty on the first start) and handed on as `Result.desktop`; emptied, the config names no desktop and the fallback desktop applies (`~12`→`~13`).
-The field suggests the known desktops (`Prefill.desktops`, from `MainWindow.knownDesktops`) with the configuration form's type-ahead (`dsn~task-field-form~9`).
+The field suggests the known desktops (`Prefill.desktops`, from `MainWindow.knownDesktops`) with the configuration form's type-ahead (`dsn~task-field-form~10`).
 Page six is a category from a repository — headed *First category*, or *Add a category* on a re-run when categories already exist (`Prefill.categoriesExist`, from `MainWindow.hasCategories`), the same wording as the toolbar's *Add category* — with the repository URL (clipboard-prefilled like `dsn~category-from-url~5`), the workspaces root following it as `<remote home or user.home>/<name>-workspaces` until edited, and the `RepoType` — all optional.
 A radio pair above the fields switches it to a plain folder instead (*A local folder — no remote, no git*, `dsn~category-from-folder~3`, `~10`→`~11`): the folder's path, with *Browse…* (a `DirectoryChooser`, enabled only for local sessions, since it shows this machine's folders), and the category name following the path's last segment, slugged, until typed into; the `Result` then carries that name as `folderCategory` and the path as `workspacesRoot`, `repoUrl` null.
 Only a session on Windows itself gets Windows path separators there: a WSL root lives on the Linux side of the boundary and is proposed under the probed `$HOME` like a remote one.
@@ -1290,10 +1291,10 @@ Covers:
 Needs: impl, utest
 
 ### Deep-link URL handling
-`dsn~deep-link-url~2`
+`dsn~deep-link-url~3`
 
 `DeepLink.parse` maps `contextswitcher://<task|switch>/<task id>` onto kind and (percent-decoded) id — the kind parses as the URI host, the id as the path, so grouped ids (`jabref/fix-npe`) need no encoding.
-`Main.handleDeepLink` (FX thread) selects the task, de-iconifies and raises the stage, and for `switch` runs the regular switch orchestration — for a suspended task the resume instead (`MainWindow.resumeTask`, as the row's *Resume*: status back to active, then the switch that brings its window and Claude back; Oliver, 2026-12-14: a Stream Deck press on a suspended task did not start it); a malformed link or an unknown task id reports in the status bar — the click happened in another application, so silence would read as a dead link.
+`Main.handleDeepLink` (FX thread) selects the task, de-iconifies and raises the stage, and for `switch` runs what the row's play button runs (`MainWindow.playTask`): a suspended task goes back to active and its window and Claude come back, a session known stopped starts or resumes (`dsn~terminal-owned-session~7`), then the regular switch orchestration runs (Oliver, 2026-12-14: a Stream Deck press on a suspended task, and then on a local task whose session was not running, started nothing); a malformed link or an unknown task id reports in the status bar — the click happened in another application, so silence would read as a dead link.
 Registration is per-OS and not code: `scripts/register-url-handler.cmd` (HKCU registry, no admin) and `scripts/register-url-handler.sh` (`.desktop` file + `xdg-mime`), shipped in the packageApp zip next to the app image so their default launcher path holds (MADR 0016).
 
 Tags: windows, linux
@@ -1321,7 +1322,7 @@ Needs: impl, utest
 `dsn~task-link-copy~1`
 
 `DeepLink.taskUrl` builds `contextswitcher://task/<id>`, percent-encoding each `/`-separated segment of the id, which `DeepLink.parse` decodes back to the same id.
-The task context menu's "Copy link" puts that URL on the system clipboard; following it is handled like any `task` link (`dsn~deep-link-url~2`).
+The task context menu's "Copy link" puts that URL on the system clipboard; following it is handled like any `task` link (`dsn~deep-link-url~3`).
 
 Tags: windows, linux
 
@@ -1886,8 +1887,8 @@ Any http(s) URL **mentioned inside** the description (rather than pasted alone, 
 Under the field sit the model and effort pickers (`dsn~claude-mode-select~3`), pre-selected with the last pick (a fresh install starts on "as is"): they reach the fresh chat as `/model`/`/effort` ahead of the context prompt, for the live-task and the PR flow alike (`Add plain task` starts no chat, so they are ignored).
 The dialog offers an explicit choice of four buttons, in this order: `Add plain task`, `Add remote Claude`, `Add local Claude`, and `Cancel`.
 `Add remote Claude` is enabled whenever a remote resolves: the group's `CONTEXTSWITCHER.md` `remote`, else the app's first configured remote (settings `remotes`), the same fallback `openGroupConfig` uses to pre-fill a new CS config — so a folder without a CS config still offers it.
-`Add local Claude` is enabled whenever the dialog's **Claude directory** is filled (`dsn~task-create-claude-folder~5`) — which a **local category**, a group whose CS config sets a `workspacesRoot`/`workdir` but **no** `remote` (the lightweight, no-tmux half of a local/remote group pair, `dsn~task-create-local~5`), fills by itself.
-The default (Ctrl+Enter) button follows the category the task lands in: a local category defaults to `Add local Claude`, a group with its own `remote:` to `Add remote Claude`, and a group with neither (including the root) to `Add local Claude` while the Claude folder holds one — a Folder given for the task suffices (`dsn~task-create-claude-folder~5`) — else to `Add plain task` — the settings.yaml fallback remote keeps the remote button enabled but no longer makes it the default, since it is a fallback, not a statement about this category.
+`Add local Claude` is enabled whenever the dialog's **Claude directory** is filled (`dsn~task-create-claude-folder~6`) — which a **local category**, a group whose CS config sets a `workspacesRoot`/`workdir` but **no** `remote` (the lightweight, no-tmux half of a local/remote group pair, `dsn~task-create-local~5`), fills by itself.
+The default (Ctrl+Enter) button follows the category the task lands in: a local category defaults to `Add local Claude`, a group with its own `remote:` to `Add remote Claude`, and a group with neither (including the root) to `Add local Claude` while the Claude folder holds one — a Folder given for the task suffices (`dsn~task-create-claude-folder~6`) — else to `Add plain task` — the settings.yaml fallback remote keeps the remote button enabled but no longer makes it the default, since it is a fallback, not a statement about this category.
 A hint under the field states the remote and its source (group default vs configured remote) and where the local session runs, or why either button is disabled. The editor is flushed first, so a `remote:` just typed into an open CS config counts.
 A PR URL always routes to the PR flow (`dsn~task-from-pr~6`) regardless of the button. Otherwise `Add remote Claude` creates a live task (`dsn~task-create-live~8`), `Add local Claude` a file-only title task plus a local Claude session (`dsn~task-create-local~5`), and `Add plain task` a file-only title task in `group` (empty = root): `TaskFileParser.newTaskFileName` slugs `group/title` into the relative file path, `MainWindow` de-duplicates with `-2`/`-3`…, `newTaskContent` renders minimal frontmatter (seeded from the group defaults, `dsn~group-config-apply~2`) plus a Notes body, `TaskFileAccess.save` creates the group subfolder when needed, and the new row is selected once the watcher delivers it and opened in the editor lane.
 Each slug is capped at 60 chars, cut at a `-` word boundary (trailing `-`/`.` stripped): a live task's input is a free-form multi-sentence **description** (`dsn~task-create-live~8` derives the short title from it later), and an uncapped slug blows the Windows 260-char MAX_PATH under `%USERPROFILE%\.contextswitcher\tasks\` — the file name is only the task id, not the displayed title.
@@ -1941,20 +1942,21 @@ Covers:
 Needs: impl, utest
 
 ### The Add-task dialog takes folders, a note and a chat link
-`dsn~task-create-context-fields~2`
+`dsn~task-create-context-fields~3`
 
-Under the description field of the Add-task dialog (`dsn~task-create-ui~15`) sit three optional context fields, general rather than tied to any kind of task: **Folders** (`add-task-folders`, one per line), **Note** (`add-task-note`) and **Chat** (`add-task-chat`).
+Under the description field of the Add-task dialog (`dsn~task-create-ui~15`) sit three optional context fields, general rather than tied to any kind of task: **Folders** (`add-task-folders`, one per row), **Note** (`add-task-note`) and **Chat** (`add-task-chat`).
 Each filled one is written into the new task file's frontmatter by `TaskContextFields.apply` — for the plain, the local and the remote flow alike (a pasted PR URL takes its own path and ignores them); an empty field writes no key, and neither does a value equal to the category's own, which the task falls back to anyway.
 The category's values show as each field's prompt text and follow the category picked.
 
 - **Folders** go under the **host-scoped** key `folders-<host>:` (`TaskContextFields.foldersKey`, `dsn~machine-key-variants~1`) as a block list (`TaskFileParser.withBlockList`): the task directory is synchronised between machines (`req~machine-specific-values~1`), and a path of this machine would open nothing on the other one — where the scoped key is ignored and the category's folders still apply.
   Only an unknown host name falls back to plain `folders:`.
-  Lines are stripped of the quotes Windows' *Copy as path* adds, and a pasted `file://` URL (Explorer's address bar, a browser) becomes its path (`TaskContextFields.fromFileUrl`).
+  The field is the `ListFieldEditor` of the form's *Local directories* (`dsn~task-field-form~10`), with its go-to, copy, browse and remove buttons (`~2`→`~3`); the dialog grows with each row.
+  Entries are stripped of the quotes Windows' *Copy as path* adds, and a pasted `file://` URL (Explorer's address bar, a browser) becomes its path (`TaskContextFields.fromFileUrl`).
 - **Note** stores the `onenote:` desktop link (`OneNoteLink.noteLink`): OneNote's *Copy Link to Page* puts a `https://onedrive.live.com/…` web URL and the `onenote:` URL on the clipboard, and pasted into the one-line field the two arrive glued together, which the field narrows to the `onenote:` link at once.
   A web link alone is kept as it is — neither form can be derived from the other (the web link lacks the notebook's folder path, the `onenote:` link the `resid`) — and a muted hint under the field says that it opens the browser and how to get the desktop link.
 - **Chat** takes any link as is: Matrix permalinks are rewritten when the task is switched to, Teams links pass through.
 
-The Folders are context only — a local Claude session starts in the separate **Claude directory** field below them (`dsn~task-create-claude-folder~5`).
+The Folders are context only — a local Claude session starts in the separate **Claude directory** field below them (`dsn~task-create-claude-folder~6`).
 
 The clipboard pre-fills them like the description: a folder of this machine (one absolute path to an existing directory, optionally quoted, or the folder itself copied in Explorer — `TaskContextFields.clipboardFolder`, shared with the setup wizard, `dsn~category-from-folder~3`) fills Folders, and a clipboard of nothing but links that holds OneNote's (`TaskContextFields.clipboardNote`) fills Note; either one then leaves the description empty instead of making the path or link the title.
 A category whose Claude runs on a remote (its `remote:`) gets no clipboard folder (`~1`→`~2`; Oliver, 2026-12-09: "local folder should not be filled if remote task"): the folder is of this machine, and through the Claude folder's fallback it looked like where the remote session would run.
@@ -1968,9 +1970,9 @@ Covers:
 Needs: impl, utest
 
 ### The Add-task dialog names the folder a local Claude starts in
-`dsn~task-create-claude-folder~5`
+`dsn~task-create-claude-folder~6`
 
-The Folders field (`dsn~task-create-context-fields~2`) looked like the place to say where a local session runs, but it is only the task's context; the session started in the category's directory, and without one `Add local Claude` stayed disabled however many folders were typed (Oliver, 2026-11-28).
+The Folders field (`dsn~task-create-context-fields~3`) looked like the place to say where a local session runs, but it is only the task's context; the session started in the category's directory, and without one `Add local Claude` stayed disabled however many folders were typed (Oliver, 2026-11-28).
 The dialog therefore has its own **Claude directory** field (`add-task-claude-folder`) under the context fields: `Add local Claude` (`dsn~task-create-local~5`) is enabled exactly while it holds a folder, starts the session there and writes it as the new task's `folder:`.
 `Files.createDirectories` makes a folder that does not exist yet, as before.
 
@@ -1982,6 +1984,7 @@ A category that names no directory and has no `remote:` suggests the first of th
 The suggestion follows the Folders field as it is edited, as long as the Claude folder itself is not typed into.
 A remote category takes no such fallback (field report 2026-12-09): a folder of this machine on the clipboard filled the Claude folder of a task whose sessions run on the remote.
 With such a folder the default button is `Add local Claude` too, unless the category has its own `remote:` — before, `Add local Claude` stayed disabled, three Enters made a plain task, and the Claude started later from its placeholder knew nothing of the description (field report 2026-12-04, `dsn~owned-start-sends-description~1`).
+The field has the buttons of a *Directories* row — go to, copy, browse, and a trash can emptying it (`~5`→`~6`, `ListFieldEditor.directoryRow`).
 Remote and plain tasks ignore it; without Claude (`dsn~contexts-only~1`) it is hidden.
 
 Tags: windows, linux
@@ -2103,7 +2106,7 @@ Needs: impl, utest
 
 The `Add task…` dialog's `Add local Claude` button is the local counterpart of `Add remote Claude` (`dsn~task-create-live~8`) for a **local category**: a group whose `CONTEXTSWITCHER.md` sets a `workspacesRoot`/`workdir` but no `remote` — the lightweight, no-tmux half of a local/remote group pair, the shape `TaskFileParser.newTaskContent` already writes as the task's local `folder:` (`dsn~group-config-apply~2`).
 Such a group makes it the dialog's default button.
-The session runs in the dialog's **Claude directory** (`dsn~task-create-claude-folder~5`), which such a group pre-fills — its `workdir`, else its `workspacesRoot` — and which any category takes typed in by hand; the button is enabled exactly while that field holds a folder.
+The session runs in the dialog's **Claude directory** (`dsn~task-create-claude-folder~6`), which such a group pre-fills — its `workdir`, else its `workspacesRoot` — and which any category takes typed in by hand; the button is enabled exactly while that field holds a folder.
 A group carrying a `remote:` suggests no folder (its directories live on the remote, not on this machine).
 
 The task file is the **plain** one (`MainWindow.createTitleTask`, `dsn~task-create-ui~15`): the description as title, `directory:` the Claude directory, selected and opened in the editor lane.
@@ -2622,13 +2625,14 @@ Covers:
 Needs: impl
 
 ### Editor configuration form
-`dsn~task-field-form~9`
+`dsn~task-field-form~10`
 
 A **configure icon button** in the Notes pane header (left of *Revert*, `MDIInterface.TUNE`) puts the **Configuration** pane in front — reopening it when closed, raising its window when popped out — which shows the frontmatter of the open file as a generated key/value form (`ConfigFormPane`, generated and written back by `ConfigForm`), so a task or a category is set up by filling fields instead of hand-writing YAML — the raw YAML stays reachable, as the form's fallback rather than the only way in.
 The form is generated from `FrontmatterCatalog` — one control per key a user hand-edits, grouped into sections — the way the settings dialog is generated from `SettingsCatalog` (`dsn~settings-editor~5`); both render through the shared `FieldForm` (bold section header, label above a full-width control, hover highlight, the field's help as the row tooltip).
 A task file gets the `TASK` catalog, a category's `CONTEXTSWITCHER.md` the `CATEGORY` one.
 The catalog is split over two panes built the same way (`ConfigFormPane`): **Switch actions**, between *Notes* and *Configuration*, holds what a switch opens — `FrontmatterCatalog.SWITCH_ACTION_KEYS`: `intellij`, `intellij.projectPath`, `vscode`, `browser.urls`, `folders`, `pdfs` (`dsn~pdf-viewer-action~1`), `chat`, `note` (labelled *OneNote*), `terminal.tabTitle` (a local Windows Terminal tab, e.g. a shell for `gradlew`), and for a category `desktop`, `completeControl` (local to this machine, like the rest) and `profile` (its environment profile, `dsn~environment-profiles~1`) — and **Configuration** every other field; a form of a single section goes without its section header, the tab names it.
 Each *Local directories* row has a go-to button opening that folder as a switch does (`ExplorerFolderAction`, disabled for the round-trip), a copy button and a browse button (`DirectoryChooser`, saved at once), and a pasted `file://` URL becomes its path (`TaskContextFields.fromFileUrl`) and on Windows a pasted `/c/…`, `/cygdrive/c/…` or `/mnt/c/…` path is converted to `C:\…` (`ListFieldEditor.windowsPath`); only an insertion of more than one character counts as a paste, so typing a path by hand is left alone.
+The quotes of Windows' *Copy as path* are dropped, and several copied paths paste as an entry each (`~9`→`~10`).
 A task's empty *Local directories* field shows the category's folders as its hint, since a switch opens those instead (`Task.withCategoryDefaults`).
 Text fields are strings, each with a copy icon button on its right (`~6`→`~7`; a session id or path is copied more often than edited); *OneNote* and *Chat room* also have a go-to button before it, opening the link as a switch does (`~7`→`~8`) — of OneNote's two *Copy Link to Page* links pasted together, the `onenote:` one (`OneNoteLink.preferDesktop`).
 *Claude directory* and *Windows Terminal starting directory* have one opening the directory in the file manager, like a *Local directories* entry (`~8`→`~9`); a directory that is not on this machine fails with a status-bar message.
@@ -2811,7 +2815,7 @@ The window's title bar holds the app-wide controls (energy saver, browser status
 The title bar is ShellFX's own — a JavaFX `HeaderBar` on an `EXTENDED` stage, with ShellFX's minimize, maximize and close buttons instead of the OS frame's — so the six icons no longer cost a toolbar row of their own (`~2`→`~3`: the window had the OS frame and a main toolbar below it).
 Its close button sends a close request like the OS frame's did, so the confirmation of `dsn~owned-session-close-confirm~1` still comes first.
 The Switch actions and Configuration panes can each pop out into a window of its own and dock back (**Dock back**, closing the window, or dragging its title over the main window).
-`ShellFxHost.Hosted` hands `MainWindow` the one way the editor brings a pane forward: showing Configuration on request (`dsn~task-field-form~9`).
+`ShellFxHost.Hosted` hands `MainWindow` the one way the editor brings a pane forward: showing Configuration on request (`dsn~task-field-form~10`).
 The shell needs JavaFX's `HeaderBar` preview API, so `-Djavafx.enablePreview=true` is in the app's, the packaged app's and `uiTest`'s JVM arguments; ShellFX is a pinned `2.0.0-SNAPSHOT`, and `ShellFxHost` works around its known bugs in place.
 
 Tags: windows, linux
@@ -3379,7 +3383,7 @@ Needs: impl, utest
 `MainWindow` maps desktop name → last selected task id in a preferences child node (`lastTaskByDesktop`, so the memory outlives a restart): the task list's selection listener records every selected `TaskEntry.Loaded` under the currently active desktop (nothing is recorded while the active desktop is unknown — non-Windows, unnamed, or not yet read).
 `updateActiveDesktop` — only while the filter is on — reads the remembered id *before* its rebuild, whose own selection changes would otherwise be recorded under the desktop just switched to and overwrite it, and re-selects the task afterwards via `selectTask`, which also scrolls the row into view; the selection change then drives the terminal, editor, and queue panes as any click would.
 A switch to a task on another desktop sets a state, the *arrival* (`MainWindow.expectArrival`: that task, that desktop): the change to that desktop re-selects that task instead of the remembered one and uses the arrival up; any other desktop change, or the user selecting another task, drops it.
-Both a Stream Deck press, which goes to the task's desktop first (`dsn~stream-deck-switch-key~4`), and `revealTask`, which moves the desktop filter to the task's desktop ahead of the watcher, set it (field report 2026-12-14: a press on *open-java-format PR + ADR* ended with *Reference checker* selected, the desktop's last task; Oliver: a state, not a time window).
+Both a Stream Deck press, which goes to the task's desktop first (`dsn~stream-deck-switch-key~5`), and `revealTask`, which moves the desktop filter to the task's desktop ahead of the watcher, set it (field report 2026-12-14: a press on *open-java-format PR + ADR* ended with *Reference checker* selected, the desktop's last task; Oliver: a state, not a time window).
 Desktop names compare ignoring case, as Windows does: a category's `desktop: jabref` and the watcher's "JabRef" are one desktop, and the watcher reporting it after `revealTask` is no switch (the same report then ended on *Move stable*).
 Only an id the narrowed rows actually show is handed to `selectTask` — a deleted or otherwise filtered-out id would sit in `pendingSelectionId` forever and block the selection preservation of every later rebuild — and a desktop with no usable remembered id falls back to the first task of the narrowed list.
 A desktop whose narrowed list holds no task at all empties the task panes instead (`MainWindow.showNoTask`): no previewed task, the terminal's "Select a task" placeholder, an empty queue, and no file in the editor lane (unsaved edits of the file being left are saved first) — the panes never keep the previous desktop's task beside an empty list (field report 2026-11-20).
@@ -4195,7 +4199,7 @@ A **drop** on a group adds to it when it fits (`DockThings.accepts`): a web addr
 A drop that does not fit the group under it, or lands beside the groups, goes by its shape (`DockThings.route`): a `.pdf` path to *PDFs*, any other path to *Local directories*, a `matrix.to` link to *Chat room*, an `onenote:` link to *OneNote*, any other web address to *Browser URLs*.
 Files are taken as their paths, a `file://` URL as its path, text line by line; a URL already listed is not added twice, and what nothing takes is named in the status bar.
 
-Every edit goes through the configuration form's `ConfigForm.seeds` and `ConfigForm.merge` over the group's catalog fields, so only the changed keys are patched, in the shapes `dsn~task-field-form~9` writes; it is written into the editor buffer and saved when the editor holds the file, else straight to the file.
+Every edit goes through the configuration form's `ConfigForm.seeds` and `ConfigForm.merge` over the group's catalog fields, so only the changed keys are patched, in the shapes `dsn~task-field-form~10` writes; it is written into the editor buffer and saved when the editor holds the file, else straight to the file.
 
 Tags: windows, linux
 
@@ -4209,7 +4213,7 @@ Needs: impl, utest
 
 The Stream Deck software starts `plugin.js` of `streamdeck/com.contextswitcher.streamdeck.sdPlugin`, which relays between it and the application (`dsn~stream-deck-relay~1`), so the logic is in the application and the plugin has none.
 
-The key *Current task* shows the title of the task in view, broken into lines, on a face in the colour of its dot as *Switch to* draws it (`dsn~stream-deck-switch-key~4`), and nothing on the plain dark grey face when none is.
+The key *Current task* shows the title of the task in view, broken into lines, on a face in the colour of its dot as *Switch to* draws it (`dsn~stream-deck-switch-key~5`), and nothing on the plain dark grey face when none is.
 The title is the list's: a rename reaches the key with the list's next rebuild, not with the next switch (Oliver, 2026-12-12: "der Rename kam im Stream Deck erst nach ca. 30 Sekunden an").
 A press raises the main window with the keyboard where the user writes: in the notes editor when that had it after the queue did, else in the queue's add box — which resumes a suspended task, as a click there does (Oliver, 2026-12-11).
 The press is no input to ContextSwitcher, so Windows' foreground lock would show the window and leave the keyboard with the window in front before: `WindowsWindowMove.frontSelf` gets past it (`CsMv.FrontProcess`), for a window on the desktop in view only.
@@ -4223,7 +4227,7 @@ Covers:
 Needs: impl, utest
 
 ### Stream Deck key switching to a task or category
-`dsn~stream-deck-switch-key~4`
+`dsn~stream-deck-switch-key~5`
 
 The action *Switch to* keeps its target in the key's settings, `task:<id>` or `category:<name>` (`StreamDeckTarget`).
 Its settings page (`switch.html`, the Stream Deck's property inspector) asks the plugin for the list with `sendToPlugin`; `StreamDeck` answers with `sendToPropertyInspector`: the categories, then every task not done, under its category.
@@ -4236,6 +4240,7 @@ The press counts when the key is released; held for two seconds (`StreamDeck.LON
 For a task it first goes to the virtual desktop of the task's category (its `desktop:`, else the fallback desktop), as a category switch does (`MainWindow.toTaskDesktop`); a task switch from the list stays on the desktop in view (Oliver, 2026-12-11: "move stable to black forest doesn't change desktops", then "bau das für Stream-Deck-Wechsel").
 The task's windows then come to that desktop (`req~app-window-on-current-desktop~2`); once the switch's actions are done (within 30 s), the keyboard goes where *Current task* puts it.
 A press on the task already in view, or on the category whose header is selected, switches nothing again and is a press of *Current task* (Oliver, 2026-12-11: a second press opened a second Windows Terminal tab).
+If the row of the task in view shows play instead — suspended, or its session known stopped (`MainWindow.stoppedInView`) — the press plays it, as a press from another task would (Oliver, 2026-12-14: "I just clicked on the task - and it was nt started?").
 
 Tags: windows
 
@@ -4268,7 +4273,7 @@ Needs: impl, utest
 
 A *Switch to* key that goes to a category shows its name and, below it, `done/working/asks you + blocked`: how many of the category's tasks show each kind of dot, as the list's legend groups them (green: done and waiting; yellow: working; blue, red and pink: asks you, blocked, interrupted).
 Its face takes the colour of the most pressing of the dots that need the user — blocked, then interrupted, then asks you — and is dark grey while none does (Oliver, 2026-12-14: "Farben für eine Kategorie", "evtl. doch Farbübernahme falls asks you / blocked").
-A press switches to the category as `dsn~stream-deck-switch-key~4` says, which goes to its desktop and selects its top task.
+A press switches to the category as `dsn~stream-deck-switch-key~5` says, which goes to its desktop and selects its top task.
 
 Tags: windows
 
@@ -4297,7 +4302,7 @@ Four dial actions for the Stream Deck+, each with its field on the touch strip (
 
 A title takes two lines of 18 characters, the second ending in `…` when more is left: the strip's text items do not wrap (Oliver, 2026-12-14: "we should have line wrap?"); the `›` sticks to the first word.
 Turning only previews: the field shows the category or task that many steps on, marked with `›` as is any field not showing what is in view, and nothing switches (the plan Oliver agreed to, 2026-12-11).
-Pushing the dial or tapping its field switches to what the field shows, as a *Switch to* key does (`dsn~stream-deck-switch-key~4`); the dial then follows what is in view again, as it does after any switch.
+Pushing the dial or tapping its field switches to what the field shows, as a *Switch to* key does (`dsn~stream-deck-switch-key~5`); the dial then follows what is in view again, as it does after any switch.
 
 Tags: windows
 
@@ -4332,7 +4337,7 @@ Needs: impl, utest
 `MainWindow` keeps the tasks shown, most recent first (each once, at most 30), and hands them to the extension server without the one in view whenever that changes.
 It keeps them in `recent-tasks.txt` in the configuration directory, one task id a line, written on every change, so the row is full again after a restart (Oliver, 2026-12-11: "session-übergreifend die last tasks merken").
 The *Previous task* keys on view, in reading order, show them in turn: the first the task shown before the one in view, the second the one before that, and so on (Oliver, 2026-12-11: four in a row, "the stack" of the last tasks).
-Each shows the task's title on the face of its dot as *Switch to* does (`dsn~stream-deck-switch-key~4`), skipping tasks that are done or gone; a task with its own *Switch to* key stays in the row (Oliver, 2026-12-11, after trying it the other way: a key emptying on a click "ist seltsam", "lieber erstmal keep"); a key beyond the list is grey and empty, and its press shows the Stream Deck's alert.
+Each shows the task's title on the face of its dot as *Switch to* does (`dsn~stream-deck-switch-key~5`), skipping tasks that are done or gone; a task with its own *Switch to* key stays in the row (Oliver, 2026-12-11, after trying it the other way: a key emptying on a click "ist seltsam", "lieber erstmal keep"); a key beyond the list is grey and empty, and its press shows the Stream Deck's alert.
 A press switches to the task as *Switch to* does, so the task in view moves to the first key.
 The switch comes when the key is released (`keyUp`): held for two seconds (`StreamDeck.LONG_PRESS`), the key instead puts its task on a free *Switch to* key as *Put on the Stream Deck* does (`dsn~stream-deck-slots~3`) shows the Stream Deck's check mark, also when the task only waits for a free key; it does not switch, and the release then does nothing (Oliver, 2026-12-11: "bei long press von previous task diesen in das nächste freie switch to übernehmen", two seconds so that it does not happen by mistake; "long press only the checkmark + add, NOT switch in addition").
 The Stream Deck reports only `keyDown` and `keyUp`, so the plugin times the hold itself.
@@ -4360,10 +4365,39 @@ Needs: impl, utest
 `dsn~intellij-task-terminal~1`
 
 The plugin in `intellij/` reads `wsPort` and `wsToken` from `~/.contextswitcher/settings.yaml`, connects to the application's WebSocket and says `{"type": "ide", "token": …}`; it tries again every 3 s while the application is not running.
-The application then sends `{"type": "task", "title": …, "command": […]}` at once and whenever the title or the command changes: the title of the task in view and the argv with which the terminal pane attached its mirror (`TmuxMirrorCommands.attachCommand`, `dsn~terminal-pane~14`), empty when the pane shows no mirror.
+The application then sends `{"type": "task", "title": …, "command": […], "file": …, "local": …}` at once and whenever one of them changes: the title of the task in view and the argv with which the terminal pane attached its mirror (`TmuxMirrorCommands.attachCommand`, `dsn~terminal-pane~14`), empty when the pane shows no mirror; `file` and `local` are those of `dsn~intellij-notes~1` and `dsn~intellij-local-terminal~1`.
 The tool window *ContextSwitcher* runs that argv in a terminal of its own and names its tab after the task; a new command ends the old process first, an empty one shows a line saying the task has no terminal.
 It attaches the very mirror session of the pane, so within one tmux session it follows the pane's `select-window` without being sent anything, and its keys reach the task's window.
 Choosing a task from IntelliJ is not offered: the selection stays ContextSwitcher's.
+
+Tags: windows, linux
+
+Covers:
+- req~intellij-task-terminal~1
+
+Needs: impl, utest
+
+### IntelliJ tool window of an app-owned session
+`dsn~intellij-local-terminal~1`
+
+A session the application runs itself (`dsn~terminal-owned-session~7`, a local task on Windows) has no tmux the plugin could attach, so the application shares it: while the terminal pane shows one, `local` in the task message names its task, and every chunk of output the pane's widget is given goes to the plugin as `{"type": "output", "data": …}` as well (`PtyTtyConnector.copyOutput`).
+The plugin runs a terminal on those chunks and answers with `{"type": "input", "data": …}` for what is typed there and `{"type": "resize", "columns": …, "rows": …}` for its size; the application takes both only from a socket that said `ide`.
+The pty has one size, so whoever typed last has theirs, as tmux's `window-size latest`: the plugin's input and size set it, a keystroke in the pane (or a message the application sends itself) sets the pane's back.
+A size from the plugin first sets one row less and the true size 150 ms later, so the session redraws its whole screen for a plugin that has just connected.
+A new connection sets the plugin's terminal up anew, since a restarted application runs new sessions.
+
+Tags: windows, linux
+
+Covers:
+- req~intellij-task-terminal~1
+
+Needs: impl, utest
+
+### IntelliJ notes of the task in view
+`dsn~intellij-notes~1`
+
+The task message's `file` is the task's file below the tasks directory (empty for none); its body is the task's notes.
+The tool window's *Open Notes* button opens it in an IntelliJ editor, and the application, which watches the tasks directory, takes up what is saved there.
 
 Tags: windows, linux
 

@@ -10,7 +10,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-// [utest->dsn~task-create-context-fields~2]
+// [utest->dsn~task-create-context-fields~3]
 class TaskContextFieldsTest {
 
     private static final String WEB = "https://onedrive.live.com/view.aspx?resid=D7087D4BC5300FA4%21514904"
@@ -137,7 +137,7 @@ class TaskContextFieldsTest {
 
     /// The description names no folder (Oliver, 2026-12-02: "Why text to
     /// path still added while typing?").
-    // [utest->dsn~task-create-claude-folder~5]
+    // [utest->dsn~task-create-claude-folder~6]
     @Test
     void claudeFolderIsTheWorkspacesRootAsIs() {
         String koppter = "C:\\git-repositories\\github.com\\contextswitcher\\koppter";
@@ -147,7 +147,7 @@ class TaskContextFieldsTest {
         assertThat(TaskContextFields.claudeFolder(repo)).isEqualTo(koppter);
     }
 
-    // [utest->dsn~task-create-claude-folder~5]
+    // [utest->dsn~task-create-claude-folder~6]
     @Test
     void claudeFolderTakesAFixedWorkdirAsIsAndNothingFromARemoteCategory() {
         assertThat(TaskContextFields.claudeFolder(new GroupConfig(null, "/ws", "/fixed", null))).isEqualTo("/fixed");
@@ -157,7 +157,7 @@ class TaskContextFieldsTest {
 
     /// A category naming no directory falls back to the task's Folders, then
     /// to its own; a directory it names still wins (Oliver, 2026-12-04).
-    // [utest->dsn~task-create-claude-folder~5]
+    // [utest->dsn~task-create-claude-folder~6]
     @Test
     void claudeFolderFallsBackToTheTaskFoldersThenTheCategoryFolders() {
         String thesis = "C:\\Users\\me\\Theses\\Ausarbeitung";
@@ -174,7 +174,7 @@ class TaskContextFieldsTest {
 
     /// A category with a `remote` gets no local Claude folder from the task's
     /// Folders either (field report 2026-12-09: a clipboard folder filled it).
-    // [utest->dsn~task-create-claude-folder~5]
+    // [utest->dsn~task-create-claude-folder~6]
     @Test
     void claudeFolderIgnoresTheTaskFoldersOfARemoteCategory() {
         assertThat(TaskContextFields.claudeFolder(new GroupConfig("box", null, null, null), List.of("C:\\x")))

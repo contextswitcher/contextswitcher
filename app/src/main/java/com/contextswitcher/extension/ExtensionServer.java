@@ -3,6 +3,7 @@ package com.contextswitcher.extension;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.util.EnumSet;
 import java.util.List;
@@ -120,6 +121,14 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
     private final Set<WebSocket> ides = ConcurrentHashMap.newKeySet();
     private volatile List<String> ideCommand = List.of();
 
+    /// Where task files live, for the notes file the plugin opens.
+    // [impl->dsn~intellij-notes~1]
+    private volatile @Nullable Path tasksDir;
+
+    /// The app-owned session in view, which the plugin shows as a guest.
+    // [impl->dsn~intellij-local-terminal~1]
+    private volatile @Nullable IdeTerminal ideLocal;
+
     public ExtensionServer(int port, String expectedToken) {
         super(new InetSocketAddress(InetAddress.getLoopbackAddress(), port));
         this.expectedToken = expectedToken;
@@ -201,8 +210,47 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
         }
     }
 
+    // [impl->dsn~intellij-notes~1]
+    public void setTasksDir(Path tasksDir) {
+        this.tasksDir = tasksDir;
+    }
+
+    /// The app-owned session in view (null: none), shown in the plugin.
+    // [impl->dsn~intellij-local-terminal~1]
+    public void showIdeLocal(@Nullable IdeTerminal local) {
+        IdeTerminal old = ideLocal;
+        if (old == local) {
+            return;
+        }
+        if (old != null) {
+            old.forward(null);
+        }
+        ideLocal = local;
+        if (local != null) {
+            local.forward(this::sendOutputToIdes);
+        }
+        sendToIdes();
+    }
+
+    private void sendOutputToIdes(String data) {
+        if (!ides.isEmpty()) {
+            broadcastToIdes(ExtensionProtocol.encodeIdeOutput(data));
+        }
+    }
+
+    private String ideTaskMessage() {
+        Path dir = tasksDir;
+        IdeTerminal local = ideLocal;
+        return ExtensionProtocol.encodeIdeTask(taskTitle, ideCommand,
+                dir == null || taskId.isEmpty() ? "" : dir.resolve(taskId + ".md").toString(),
+                local == null ? "" : local.taskId());
+    }
+
     private void sendToIdes() {
-        String message = ExtensionProtocol.encodeIdeTask(taskTitle, ideCommand);
+        broadcastToIdes(ideTaskMessage());
+    }
+
+    private void broadcastToIdes(String message) {
         ides.forEach(ide -> {
             try {
                 ide.send(message);
@@ -234,7 +282,7 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
 
     /// Shows on *Switch to* keys what they can go to, each in the colour of
     /// its status.
-    // [impl->dsn~stream-deck-switch-key~4]
+    // [impl->dsn~stream-deck-switch-key~5]
     public void showTargets(List<StreamDeckTarget> targets) {
         if (!targets.equals(streamDeckTargets)) {
             streamDeckTargets = List.copyOf(targets);
@@ -301,7 +349,7 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
     /// of a *Switch to* key. Without one, *Current task* is a `show` deep
     /// link and the others do nothing.
     // [impl->dsn~stream-deck-task-key~4]
-    // [impl->dsn~stream-deck-switch-key~4]
+    // [impl->dsn~stream-deck-switch-key~5]
     // [impl->dsn~stream-deck-notes-key~1]
     public void setStreamDeckPressHandler(Consumer<String> handler) {
         this.streamDeckPressHandler = handler;
@@ -615,7 +663,19 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
                 // [impl->dsn~intellij-task-terminal~1]
                 ides.add(conn);
                 Logger.info("IntelliJ plugin connected");
-                conn.send(ExtensionProtocol.encodeIdeTask(taskTitle, ideCommand));
+                conn.send(ideTaskMessage());
+            }
+            case ExtensionProtocol.IdeInput input -> {
+                IdeTerminal local = ideLocal;
+                if (ides.contains(conn) && local != null) {
+                    local.input(input.data());
+                }
+            }
+            case ExtensionProtocol.IdeResize resize -> {
+                IdeTerminal local = ideLocal;
+                if (ides.contains(conn) && local != null && resize.columns() > 0 && resize.rows() > 0) {
+                    local.resize(resize.columns(), resize.rows());
+                }
             }
             case ExtensionProtocol.TabActivated activated -> {
                 // Unauthenticated connections never get here: only the socket

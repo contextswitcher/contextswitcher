@@ -145,7 +145,6 @@ import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
-import javafx.scene.control.TextFormatter;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.TextInputControl;
 import javafx.scene.control.TextInputDialog;
@@ -367,7 +366,7 @@ public class MainWindow {
     /// that also becomes the task's title, file name and tmux window name.
     // [impl->dsn~task-create-live~8]
     /// `context` adds the Add-task dialog's context fields to the new file's
-    /// content (`dsn~task-create-context-fields~2`).
+    /// content (`dsn~task-create-context-fields~3`).
     public interface LiveTaskCreator {
         void create(String title, String remote, @Nullable String workdir,
                 @Nullable String repo, boolean bootstrapWorktree, String group, ClaudeMode mode,
@@ -1102,7 +1101,7 @@ public class MainWindow {
     private @Nullable Stage stage;
 
     /// The Configuration pane, built by [#show]: the frontmatter form with its
-    /// Raw YAML view (`dsn~task-field-form~9`).
+    /// Raw YAML view (`dsn~task-field-form~10`).
     private List<ConfigFormPane> formPanes = List.of();
     /// Set while a form pane writes its fields into the buffer: the reload
     /// that follows leaves a form the user is in alone (`ConfigFormPane.reload`).
@@ -1533,7 +1532,7 @@ public class MainWindow {
             updateWindowTitle();
             updateAwaitsInputButton();
             list.refresh();
-            // The keys show the dots too. [impl->dsn~stream-deck-switch-key~4]
+            // The keys show the dots too. [impl->dsn~stream-deck-switch-key~5]
             publishTargets();
         });
         list.setPlaceholder(emptyStatePlaceholder());
@@ -1704,7 +1703,7 @@ public class MainWindow {
         // [impl->dsn~shell-layout~3]
         // Two panes over one catalog: the switch actions apart, the rest in
         // Configuration. They share the one raw editor.
-        // [impl->dsn~task-field-form~9]
+        // [impl->dsn~task-field-form~10]
         ConfigFormPane switchActions = formPane("switch-actions", FrontmatterCatalog::isSwitchAction);
         switchActions.useSections();
         ConfigFormPane pane = formPane("config", field -> !FrontmatterCatalog.isSwitchAction(field));
@@ -4305,7 +4304,7 @@ public class MainWindow {
         lastSubmissionFailed = false;
         // A folder or a OneNote link on the clipboard pre-fills its context
         // field instead of the title, which it would make no sense as.
-        // [impl->dsn~task-create-context-fields~2]
+        // [impl->dsn~task-create-context-fields~3]
         Clipboard clipboard = Clipboard.getSystemClipboard();
         List<java.io.File> clipFiles = clipboard.hasFiles() ? clipboard.getFiles() : List.of();
         @Nullable String clipFolder = clipFiles.size() == 1
@@ -4327,36 +4326,36 @@ public class MainWindow {
         // Optional context for the new task — local folders, a note and a
         // chat link — each written into its frontmatter when filled; the
         // category's own values show as prompt text, since a task falls back
-        // to them anyway. [impl->dsn~task-create-context-fields~2]
-        TextArea foldersField = new TextArea();
+        // to them anyway. [impl->dsn~task-create-context-fields~3]
+        // The rows of the form's *Local directories*: go to, copy, browse, remove.
+        ListFieldEditor foldersField = new ListFieldEditor(List.of(), null, true);
         foldersField.setId("add-task-folders");
-        foldersField.setPrefRowCount(2);
-        foldersField.setMinHeight(Region.USE_PREF_SIZE);
-        tabMovesFocus(foldersField);
+        foldersField.setOnOpenFolder((path, done) -> onOpenFolders.accept(List.of(path), done));
+        Supplier<List<String>> typedFolders =
+                () -> TaskContextFields.folders(String.join("\n", foldersField.values()));
+        // Another row enlarges the dialog, not shrinks the description.
+        foldersField.heightProperty().addListener((obs, old, height) -> {
+            javafx.stage.Window window = dialog.getDialogPane().getScene().getWindow();
+            if (window != null && window.isShowing() && old.doubleValue() > 0) {
+                window.setHeight(window.getHeight() + height.doubleValue() - old.doubleValue());
+            }
+        });
         // A clipboard folder is of this machine: a category whose Claude runs
         // on a remote does not get it, and switching category adds or drops
-        // it while the field still holds just that. [impl->dsn~task-create-context-fields~2]
+        // it while the field still holds just that. [impl->dsn~task-create-context-fields~3]
         if (clipFolder != null) {
             Runnable clipFolders = () -> {
                 boolean remote = groupDefaults(categoryBox.getValue()).remote() != null;
-                String text = foldersField.getText();
-                if (remote && clipFolder.equals(text)) {
-                    foldersField.clear();
-                } else if (!remote && text.isEmpty()) {
-                    foldersField.setText(clipFolder);
+                List<String> typed = typedFolders.get();
+                if (remote && typed.equals(List.of(clipFolder))) {
+                    foldersField.setValues(List.of());
+                } else if (!remote && typed.isEmpty()) {
+                    foldersField.setValues(List.of(clipFolder));
                 }
             };
             clipFolders.run();
             categoryBox.valueProperty().addListener((obs, old, value) -> clipFolders.run());
         }
-        // A pasted `file://` URL (Explorer's address bar) becomes its path.
-        foldersField.setTextFormatter(new TextFormatter<String>(change -> {
-            if (change.getText().length() > 1) {
-                change.setText(change.getText().lines().map(TaskContextFields::fromFileUrl)
-                        .collect(java.util.stream.Collectors.joining("\n")));
-            }
-            return change;
-        }));
         TextField noteField = new TextField();
         noteField.setId("add-task-note");
         if (clipNote != null) {
@@ -4385,8 +4384,8 @@ public class MainWindow {
         Runnable updateInherited = () -> {
             String picked = categoryBox.getValue() == null ? "" : categoryBox.getValue();
             List<String> folders = groupDefaults(picked).folders();
-            foldersField.setPromptText(folders.isEmpty() ? "Local directories, one per line"
-                    : "From the category: " + String.join("\n", folders));
+            foldersField.setPrompt(folders.isEmpty() ? "Local directory"
+                    : "From the category: " + String.join(", ", folders));
             String note = groupNoteUrl(picked);
             noteField.setPromptText(note == null ? "OneNote page link (onenote:…)" : "From the category: " + note);
             String chat = groupChatUrl(picked);
@@ -4404,7 +4403,7 @@ public class MainWindow {
         // Where `Add local Claude` starts the session — its own field, apart
         // from the Folders above, which are only context. Suggested from the
         // category (its workdir, else its workspaces root) until typed into.
-        // [impl->dsn~task-create-claude-folder~5]
+        // [impl->dsn~task-create-claude-folder~6]
         TextField claudeFolderField = new TextField();
         claudeFolderField.setId("add-task-claude-folder");
         claudeFolderField.setPromptText("Directory a local Claude starts in");
@@ -4422,7 +4421,7 @@ public class MainWindow {
         // same folder twice.
         Supplier<String> suggestedClaudeFolder = () -> Objects.requireNonNullElse(
                 TaskContextFields.claudeFolder(groupDefaults(categoryBox.getValue()),
-                        TaskContextFields.folders(foldersField.getText())), "");
+                        typedFolders.get()), "");
         Supplier<String> effectiveClaudeFolder = () -> {
             String typed = claudeFolderField.getText() == null ? "" : claudeFolderField.getText().strip();
             return typed.isEmpty() ? suggestedClaudeFolder.get() : typed;
@@ -4439,9 +4438,12 @@ public class MainWindow {
         };
         suggestClaudeFolder.run();
         categoryBox.valueProperty().addListener((obs, old, value) -> suggestClaudeFolder.run());
-        foldersField.textProperty().addListener((obs, old, value) -> suggestClaudeFolder.run());
+        foldersField.setOnChanged(suggestClaudeFolder);
         Label claudeFolderLabel = new Label("Claude directory:");
-        contextGrid.addRow(4, claudeFolderLabel, claudeFolderField);
+        // [impl->dsn~task-create-claude-folder~6]
+        HBox claudeFolderRow = ListFieldEditor.directoryRow(claudeFolderField,
+                (path, done) -> onOpenFolders.accept(List.of(path), done));
+        contextGrid.addRow(4, claudeFolderLabel, claudeFolderRow);
         noteHint.getStyleClass().add(Styles.TEXT_MUTED);
         noteHint.setWrapText(true);
         noteHint.setMinHeight(Region.USE_PREF_SIZE);
@@ -4614,7 +4616,7 @@ public class MainWindow {
             // folder is known (a Folder pasted for the task is one), and
             // creates a plain file without one (the fallback remote from
             // settings.yaml is offered, but not by default).
-            // [impl->dsn~task-create-claude-folder~5]
+            // [impl->dsn~task-create-claude-folder~6]
             Button defaultButton = localWorkdir != null && local ? localButton
                     : remoteFromGroup ? remoteButton
                     : !claudeFolder.isEmpty() && local ? localButton
@@ -4632,7 +4634,7 @@ public class MainWindow {
         updateTarget.run();
         if (contextsOnly) {
             for (Node claudeOnly : List.of(remoteButton, localButton, onLabel, hostBox, quickMessages,
-                    modeRow, apiKeyField, autoRemove, remoteHint, localHint, claudeFolderLabel, claudeFolderField)) {
+                    modeRow, apiKeyField, autoRemove, remoteHint, localHint, claudeFolderLabel, claudeFolderRow)) {
                 claudeOnly.setVisible(false);
                 claudeOnly.setManaged(false);
             }
@@ -4691,8 +4693,8 @@ public class MainWindow {
         String remote = target.remote();
         String claudeFolder = effectiveClaudeFolder.get();
         // The context fields, applied to whichever file the flow writes.
-        // [impl->dsn~task-create-context-fields~2]
-        List<String> pickedFolders = TaskContextFields.folders(foldersField.getText());
+        // [impl->dsn~task-create-context-fields~3]
+        List<String> pickedFolders = typedFolders.get();
         @Nullable String pickedNote = TaskContextFields.note(noteField.getText());
         @Nullable String pickedChat = TaskContextFields.chat(chatField.getText());
         @Nullable String inheritedNote = groupNoteUrl(group);
@@ -4709,7 +4711,7 @@ public class MainWindow {
         } else if (clicked == localType && !claudeFolder.isEmpty()) {
             // The file-only task, its `folder:` the Claude folder
             // (dsn~group-config-apply~2), plus a local Claude in that folder.
-            // [impl->dsn~task-create-claude-folder~5]
+            // [impl->dsn~task-create-claude-folder~6]
             String taskId = createTitleTask(input, group, null, autoRemove.isSelected(), context, claudeFolder);
             if (taskId != null) {
                 // [impl->dsn~local-shell~1]
@@ -5006,14 +5008,14 @@ public class MainWindow {
     }
 
     /// As above; `context` adds the dialog's context fields
-    /// (`dsn~task-create-context-fields~2`).
+    /// (`dsn~task-create-context-fields~3`).
     private @Nullable String createTitleTask(String title, String group, @Nullable String notes,
             boolean autoRemove, UnaryOperator<String> context) {
         return createTitleTask(title, group, notes, autoRemove, context, null);
     }
 
     /// As above; a non-null `localFolder` (the local flow's Claude folder,
-    /// `dsn~task-create-claude-folder~5`) replaces the group's directory as
+    /// `dsn~task-create-claude-folder~6`) replaces the group's directory as
     /// the task's local `folder:`.
     private @Nullable String createTitleTask(String title, String group, @Nullable String notes,
             boolean autoRemove, UnaryOperator<String> context, @Nullable String localFolder) {
@@ -6392,7 +6394,7 @@ public class MainWindow {
     }
 
     /// The group's `chat:` link from its `CONTEXTSWITCHER.md`, null without one
-    /// — the Add-task dialog's inherited chat (`dsn~task-create-context-fields~2`).
+    /// — the Add-task dialog's inherited chat (`dsn~task-create-context-fields~3`).
     private @Nullable String groupChatUrl(String group) {
         if (group.isEmpty()) {
             return null;
@@ -6470,7 +6472,7 @@ public class MainWindow {
     /// desktops as last read, those the categories name, the active one and
     /// the fallback — for the configuration form to suggest, sorted ignoring
     /// case.
-    // [impl->dsn~task-field-form~9]
+    // [impl->dsn~task-field-form~10]
     public List<String> knownDesktops() {
         Set<String> names = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
         SortedSet<String> existing = existingDesktops;
@@ -6530,7 +6532,7 @@ public class MainWindow {
     /// Goes to the virtual desktop of task `id`'s category, as a category
     /// switch does, then runs `then` on the FX thread; runs it at once when
     /// the category has no desktop. For a Stream Deck key's task switch.
-    // [impl->dsn~stream-deck-switch-key~4]
+    // [impl->dsn~stream-deck-switch-key~5]
     public void toTaskDesktop(String id, Runnable then) {
         String desktop = groupDesktop(groupOf(id));
         if (desktop != null && !sameDesktop(desktop, activeDesktop)) {
@@ -6543,10 +6545,32 @@ public class MainWindow {
         }
     }
 
+    /// Play on a task, as its row's play button: resumes a suspended task,
+    /// starts (or resumes) a stopped session, then switches. For a Stream
+    /// Deck press and a deep link's switch.
+    // [impl->dsn~deep-link-url~3]
+    public void playTask(Task task) {
+        switchTask(task);
+    }
+
+    /// Whether the Stream Deck target `target` is the task in view and its
+    /// row shows play: suspended, or its session known stopped. A press on it
+    /// then plays it instead of only raising the window (Oliver, 2026-12-14:
+    /// a press on a local task whose session was not running started nothing).
+    // [impl->dsn~stream-deck-switch-key~5]
+    public boolean stoppedInView(String target) {
+        Task shown = previewedTask;
+        if (shown == null || !inView(target)) {
+            return false;
+        }
+        Task task = freshTask(shown);
+        return task.status() == TaskStatus.SUSPENDED || sessionStopped(task);
+    }
+
     /// Goes to the desktop of a Stream Deck target already in view (a task
     /// or a category), then runs `then`: the user may have moved to another
     /// desktop since (Oliver, 2026-12-14: a category key pressed again
-    /// changed no desktop). [impl->dsn~stream-deck-switch-key~4]
+    /// changed no desktop). [impl->dsn~stream-deck-switch-key~5]
     public void toTargetDesktop(String target, Runnable then) {
         String group = target.startsWith(com.contextswitcher.extension.StreamDeckTarget.TASK_PREFIX)
                 ? groupOf(target.substring(com.contextswitcher.extension.StreamDeckTarget.TASK_PREFIX.length()))
@@ -7972,7 +7996,7 @@ public class MainWindow {
         // The raw YAML shows in one form pane; the other one's form is rebuilt
         // from what was typed there once the focus has settled (a form the
         // focus went into is left alone).
-        // [impl->dsn~task-field-form~9]
+        // [impl->dsn~task-field-form~10]
         configEditor.focusedProperty().addListener((obs, was, focused) -> {
             if (!focused) {
                 Platform.runLater(() -> formPanes.forEach(pane -> pane.reload(false)));
@@ -8086,7 +8110,7 @@ public class MainWindow {
 
     /// A configuration form pane holding the catalog fields `shows` picks; it
     /// writes into the editor buffer and saves.
-    // [impl->dsn~task-field-form~9]
+    // [impl->dsn~task-field-form~10]
     private ConfigFormPane formPane(String id, Predicate<FrontmatterCatalog.Field> shows) {
         ConfigFormPane pane = new ConfigFormPane(id, shows, configEditor, this::editorText,
                 updated -> {
@@ -8117,7 +8141,7 @@ public class MainWindow {
     // [impl->dsn~browser-url-links~1]
     private BrowserUrlActions browserUrlActions() {
         return new BrowserUrlActions() {
-            // [impl->dsn~task-field-form~9]
+            // [impl->dsn~task-field-form~10]
             @Override
             public void openLink(String url) {
                 onOpenUrl.accept(url);
@@ -8204,7 +8228,7 @@ public class MainWindow {
     /// The notes header's configure button: puts the Configuration pane — the
     /// open file's frontmatter as a generated key/value form ([ConfigFormPane]),
     /// raw YAML its fallback — in front, reopening it if it was closed.
-    // [impl->dsn~task-field-form~9]
+    // [impl->dsn~task-field-form~10]
     private void showConfigForm() {
         showConfigurationPane();
     }
@@ -8737,7 +8761,7 @@ public class MainWindow {
     /// Whether a Stream Deck target ([com.contextswitcher.extension.StreamDeckTarget#key])
     /// is already what the window shows: the task in view, or the category
     /// whose header is selected.
-    // [impl->dsn~stream-deck-switch-key~4]
+    // [impl->dsn~stream-deck-switch-key~5]
     public boolean inView(String target) {
         Task shown = previewedTask;
         if (target.startsWith(com.contextswitcher.extension.StreamDeckTarget.TASK_PREFIX)) {
@@ -9296,7 +9320,7 @@ public class MainWindow {
 
     /// Installs the one-shot read of this machine's named desktops (null when
     /// it fails) behind the configuration form's desktop refresh button.
-    // [impl->dsn~task-field-form~9]
+    // [impl->dsn~task-field-form~10]
     public void setDesktopNamesReader(Supplier<CompletableFuture<@Nullable SortedSet<String>>> reader) {
         this.desktopNamesReader = reader;
     }
@@ -9304,7 +9328,7 @@ public class MainWindow {
     /// The desktop refresh button's round-trip: reads the named desktops,
     /// records them as [#updateExistingDesktops] would, and completes on the
     /// FX thread with the refreshed [#knownDesktops].
-    // [impl->dsn~task-field-form~9]
+    // [impl->dsn~task-field-form~10]
     private CompletableFuture<List<String>> refreshKnownDesktops() {
         statusBar().message("Reading the virtual desktops …");
         return desktopNamesReader.get()
@@ -9964,7 +9988,7 @@ public class MainWindow {
 
     /// A task title as a key shows it: without the `[image: <path>]`
     /// markers a title taken from a first prompt starts with.
-    // [impl->dsn~stream-deck-switch-key~4]
+    // [impl->dsn~stream-deck-switch-key~5]
     static String keyLabel(String title) {
         String text = title.replaceAll("\\[image: [^\\]]*\\]", " ").strip().replaceAll("\\s+", " ");
         return text.isEmpty() ? title : text;
@@ -9972,10 +9996,10 @@ public class MainWindow {
 
     /// Told what a Stream Deck *Switch to* key can go to whenever the list
     /// or a status may have changed.
-    // [impl->dsn~stream-deck-switch-key~4]
+    // [impl->dsn~stream-deck-switch-key~5]
     private Consumer<List<com.contextswitcher.extension.StreamDeckTarget>> onTargets = targets -> { };
 
-    // [impl->dsn~stream-deck-switch-key~4]
+    // [impl->dsn~stream-deck-switch-key~5]
     public void setOnTargets(Consumer<List<com.contextswitcher.extension.StreamDeckTarget>> handler) {
         onTargets = handler;
         publishTargets();
@@ -9989,7 +10013,7 @@ public class MainWindow {
 
     /// The categories, then every task not done, by category and title, each
     /// with the status its dot shows (FX thread).
-    // [impl->dsn~stream-deck-switch-key~4]
+    // [impl->dsn~stream-deck-switch-key~5]
     private void publishTargets() {
         List<com.contextswitcher.extension.StreamDeckTarget> targets = new ArrayList<>();
         new TreeSet<>(folders).stream().filter(folder -> !folder.isEmpty())

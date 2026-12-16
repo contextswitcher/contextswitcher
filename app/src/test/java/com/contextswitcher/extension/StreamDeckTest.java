@@ -22,7 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /// The Stream Deck plugin's hand-over, against a stand-in for the Stream Deck
 /// software.
 // [utest->dsn~stream-deck-task-key~4]
-// [utest->dsn~stream-deck-switch-key~4]
+// [utest->dsn~stream-deck-switch-key~5]
 // [utest->dsn~stream-deck-notes-key~1]
 // [utest->dsn~stream-deck-slots~3]
 // [utest->dsn~stream-deck-previous-keys~4]

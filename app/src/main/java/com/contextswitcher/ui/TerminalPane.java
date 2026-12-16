@@ -1579,6 +1579,16 @@ public class TerminalPane {
                 .map(Map.Entry::getKey).sorted().toList();
     }
 
+    /// Told which app-owned session is in view (null: none), for the
+    /// IntelliJ plugin. FX thread.
+    // [impl->dsn~intellij-local-terminal~1]
+    private java.util.function.Consumer<com.contextswitcher.extension.@Nullable IdeTerminal> onGuest = guest -> { };
+
+    // [impl->dsn~intellij-local-terminal~1]
+    public void setOnGuest(java.util.function.Consumer<com.contextswitcher.extension.@Nullable IdeTerminal> handler) {
+        this.onGuest = handler;
+    }
+
     /// Installs the hook [#onOwnedChanged] calls.
     // [impl->dsn~terminal-owned-session~7]
     public void setOnOwnedChanged(Runnable handler) {
@@ -1621,6 +1631,7 @@ public class TerminalPane {
             disconnect();
         }
         session = shown;
+        onGuest.accept(shown.guest);
         enableBar(shown);
         modeLabel.setText("");
         title.setText("");
@@ -2039,6 +2050,7 @@ public class TerminalPane {
     public void disconnect() {
         TerminalSession shown = session;
         session = null;
+        onGuest.accept(null);
         if (shown != null) {
             shown.detach();
         }

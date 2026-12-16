@@ -6,6 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions are release dates ([CalVer](https://calver.org/), `YYYY-MM-DD`), tagged `v<date>` on GitHub.
 Changes collect under *Unreleased* until the next morning's automatic release turns them into that day's version.
 
+## [2026-12-16] - 2026-12-16
+
+### Added
+
+- The IntelliJ plugin also shows a local task's terminal on Windows, whose session runs inside ContextSwitcher, and opens the task's notes in an editor.
+
+### Changed
+
+- *Directories* and *Claude directory* in the *Add task* dialog have the buttons of the *Switch actions* pane's *Local directories*: open, copy, browse and remove.
+- Several directories copied with Windows' *Copy as path* paste as one entry each into *Local directories*, without the quotes.
+
 ## [2026-12-14] - 2026-12-14
 
 ### Added
@@ -47,7 +58,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
   The Stream Deck plugin stays up while ContextSwitcher is closed, so Stream Deck no longer disables it.
   Three dials for the Stream Deck+ step through the categories, the tasks and the tasks that need you, previewed on the touch strip, and switch on a push.
   A switch key of a category counts its tasks that are done, working and need you, coloured when one needs you.
-  A switch link or Stream Deck key of a suspended task resumes it.
+  A switch link or Stream Deck key of a suspended task resumes it, and starts the session of a local task whose session is not running, as play on its row does — also when the task is already in view.
   Stream Deck *Model dial* and *Effort dial*: they show and switch the model and effort of the task in view, and pick them in the open *Add task* dialog.
   The dot of a session ContextSwitcher hosts itself turns yellow as soon as Claude works, also when its hook did not report it.
   The Stream Deck *Task dial* ticks which tasks it steps through (by default those that ask you or are blocked); it replaces the *Waiting dial*. The *Switch to* picker shows each task's dot.
@@ -799,6 +810,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 - *Restart to update* in the "What's new" window works while "Checking remote …" is still running.
 - "Review comments sync" no longer queues qodo findings with a stack of repeated "The issue below was found during a code review…" lines: the preamble is stripped again now that qodo writes its headings without `##`.
 
+[2026-12-16]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-14...v2026-12-16
 [2026-12-14]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-13...v2026-12-14
 [2026-12-13]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-12...v2026-12-13
 [2026-12-12]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-11...v2026-12-12

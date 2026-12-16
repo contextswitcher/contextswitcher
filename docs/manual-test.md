@@ -436,7 +436,7 @@ Load per [extension/firefox/README.md](https://github.com/contextswitcher/contex
       `Claude started in <dir>.`
       Watch for the prompt arriving intact — a `"` in the description is the
       risky part (`cmd` re-parses the quotes).
-- [ ] **Claude directory** (`dsn~task-create-claude-folder~5`): in a category with
+- [ ] **Claude directory** (`dsn~task-create-claude-folder~6`): in a category with
       `workspacesRoot:`, type a description → the *Claude directory* field shows
       `<root>` and stays so while typing; create the task → Claude starts in
       the root, and the task's `directory:` names it. In a category without any directory (e.g. one with
@@ -547,7 +547,7 @@ Windows only — ConPTY exists nowhere else, so none of this can be checked on L
       that travels the same way.
       *Verified live by Oliver, 2026-07-19 (devbox).*
 
-### Add-task context fields (`dsn~task-create-context-fields~2`)
+### Add-task context fields (`dsn~task-create-context-fields~3`)
 
 - [ ] In OneNote, **Copy Link to Page**, then **Add task…** → the *Note* field holds the `onenote:` link, the description is empty.
       Type a title, **Add plain task** → the task's note icon opens the page in the OneNote desktop app.
@@ -1080,7 +1080,7 @@ Precondition: a mirrored task whose `claude:` workspace/cwd is a git worktree.
       root, no published `@cs_workspace`) → one line `Not a git repository:
       <path>` and the Enter prompt — not git's multi-screen usage dump.
 
-## Deep links (dsn~deep-link-url~2, dsn~deep-link-forward~1, MADR 0016)
+## Deep links (dsn~deep-link-url~3, dsn~deep-link-forward~1, MADR 0016)
 
 Precondition: protocol registered once via `scripts/register-url-handler.cmd` (Windows) or `.sh` (Linux), pointing at an unzipped app image.
 
