@@ -71,7 +71,7 @@ public class BrowserCloseAction implements SwitchAction {
 
     @Override
     public boolean isConfigured(Task task) {
-        return (task.browser() != null && !task.browser().urls().isEmpty())
+        return (task.browser() != null && !task.browser().pages().isEmpty())
                 || completeControlDesktop.apply(task) != null;
     }
 
@@ -86,7 +86,8 @@ public class BrowserCloseAction implements SwitchAction {
         Task.BrowserConfig browser = task.browser();
         if (browser != null) {
             // [impl->dsn~browser-url-pinned-browser~1]
-            for (Task.UrlEntry entry : browser.entries()) {
+            // [impl->dsn~outlook-links~1]
+            for (Task.UrlEntry entry : browser.pages()) {
                 ExtensionProtocol.Result result = tabs.closeUrl(entry.url(), entry.browser());
                 (result.ok() ? details : failures).add(result.detail());
             }

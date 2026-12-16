@@ -102,6 +102,17 @@ class BrowserFocusActionTest {
         assertThat(tabs.browsers).containsExactly(null, Browser.CHROME);
     }
 
+    // [utest->dsn~outlook-links~1]
+    @Test
+    void anOutlookLinkIsNoTab() {
+        FakeTabs tabs = new FakeTabs();
+        BrowserFocusAction action = new BrowserFocusAction(tabs);
+
+        assertThat(action.isConfigured(task(Task.BrowserConfig.ofUrls("anchor://outlook/folder/AB?v=1")))).isFalse();
+        action.run(task(Task.BrowserConfig.ofUrls("anchor://outlook/folder/AB?v=1", "https://a")));
+        assertThat(tabs.focused).containsExactly("https://a");
+    }
+
     @Test
     void notConfiguredWithoutBrowserSection() {
         assertThat(new BrowserFocusAction(new FakeTabs()).isConfigured(task(null))).isFalse();

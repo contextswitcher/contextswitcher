@@ -10,6 +10,9 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 ### Added
 
+- A link to an Outlook folder or mail, as AnchorHub's *Copy Link* in classic Outlook copies it, goes into a task with *Add link…* under the folder's name; a click on it opens Outlook instead of a browser tab.
+- ▶ also shows the first Outlook folder linked in the task, or in its category if the task has no browser URLs of its own; the *Switch* menu has it as *Outlook folder*.
+- Deleting a task offers to delete the Outlook appointments linked in it, such as the blockers of a date being found: the dialog lists each with its time, none ticked at first, and moves the ticked ones to Outlook's *Deleted Items*. Meetings with others and recurring series stay. It needs the latest AnchorHub.
 - The settings of the Stream Deck *Task dial* have two more checkboxes: *filtered by category selection* (on by default; off, it steps through the tasks of all categories) and *show pinned tasks only*.
 - Stream Deck *Desktop* key and *Desktop dial*: they show number and name of the Windows virtual desktop in view, and a press goes back to the desktop before. Turning the dial picks another desktop to go to.
 

@@ -87,6 +87,8 @@ import com.contextswitcher.switching.PrStatusGroup;
 import com.contextswitcher.switching.PrState;
 import com.contextswitcher.switching.PrTitleLookup;
 import com.contextswitcher.switching.TmuxWindowOwnership;
+import com.contextswitcher.config.OutlookAppointments;
+import com.contextswitcher.tasks.AnchorLink;
 import com.contextswitcher.tasks.OneNoteLink;
 import com.contextswitcher.tasks.QuickTask;
 import com.contextswitcher.tasks.TaskFileParser;
@@ -666,6 +668,14 @@ public class MainWindow {
 
     public void setBrowserTabs(BrowserTabs browserTabs) {
         this.browserTabs = browserTabs;
+    }
+
+    /// The Outlook calendar the delete dialog asks; set by `Main` where
+    /// AnchorHub is installed. [impl->dsn~task-delete-appointments~1]
+    private AppointmentChoice.@Nullable Calendar outlookCalendar;
+
+    public void setOutlookCalendar(AppointmentChoice.Calendar calendar) {
+        this.outlookCalendar = calendar;
     }
 
     /// Runs the *browser* switch action alone for the task handed in — the
@@ -4816,6 +4826,9 @@ public class MainWindow {
                 linkField.setText(note);
             } else if (clip.strip().matches("https?://\\S+")) {
                 linkField.setText(clip.strip());
+            } else if (!AnchorLink.all(clip).isEmpty()) {
+                // [impl->dsn~outlook-links~1]
+                linkField.setText(String.join(" ", AnchorLink.all(clip)));
             }
         }
         TextField titleField = new TextField();
@@ -4824,7 +4837,8 @@ public class MainWindow {
         Dialog<ButtonType> dialog = Alerts.owned(dialogOwner(), new Dialog<>());
         dialog.setTitle("Add link");
         dialog.setHeaderText("Adds a link to \"" + task.title() + "\":\n"
-                + "an onenote: link becomes the note, an http(s) URL a browser tab.\n"
+                + "an onenote: link becomes the note, an http(s) URL a browser tab,\n"
+                + "an Outlook link (AnchorHub's Copy Link) opens Outlook on a click.\n"
                 + "The optional title labels a browser URL (ignored for notes).");
         dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
 
@@ -4838,6 +4852,11 @@ public class MainWindow {
                 modeLabel.setText("");
             } else if (OneNoteLink.noteLink(link) != null) {
                 modeLabel.setText("→ OneNote note (title ignored)");
+            } else if (AnchorLink.isAnchor(link)) {
+                // [impl->dsn~outlook-links~1]
+                int count = AnchorLink.all(link).size();
+                String name = count > 1 ? count + " links" : AnchorLink.title(link);
+                modeLabel.setText("→ Outlook link" + (name == null ? "" : ": " + name));
             } else {
                 modeLabel.setText("→ browser URL" + (titleField.getText().isBlank() ? "" : " (titled)"));
             }
@@ -4871,9 +4890,18 @@ public class MainWindow {
             Alerts.plain(dialogOwner(), Alert.AlertType.ERROR, "Cannot add link: " + fileName + " unreadable").show();
             return;
         }
-        String updated = note != null
-                ? TaskFileParser.withNote(loaded, note)
-                : TaskFileParser.addBrowserUrl(loaded, link, title);
+        List<String> anchors = AnchorLink.all(link);
+        String updated = loaded;
+        if (note != null) {
+            updated = TaskFileParser.withNote(loaded, note);
+        } else if (anchors.size() > 1) {
+            // Each keeps the name Outlook gave it. [impl->dsn~outlook-links~1]
+            for (String anchor : anchors) {
+                updated = TaskFileParser.addBrowserUrl(updated, anchor, null);
+            }
+        } else {
+            updated = TaskFileParser.addBrowserUrl(loaded, link, title);
+        }
         String error = files.save(fileName, updated);
         if (error != null) {
             Alerts.plain(dialogOwner(), Alert.AlertType.ERROR, "Cannot add link: " + error).show();
@@ -7516,7 +7544,8 @@ public class MainWindow {
         boolean hasTranscript = claude != null && claude.sessionId() != null
                 && (task.remote() != null || claude.cwd() != null);
         String workspace = task.remote() != null && claude != null ? claude.workspace() : null;
-        List<String> browserUrls = task.browser() == null ? List.of() : task.browser().urls();
+        List<String> browserUrls = task.browser() == null ? List.of()
+                : task.browser().pages().stream().map(Task.UrlEntry::url).toList();
         int queued = QueueFile.load(QueueFile.file(queuesDir, task.id())).size();
 
         // A window that meanwhile hosts another task's Claude session must not
@@ -7605,7 +7634,7 @@ public class MainWindow {
         if (liveContext) {
             content.getChildren().add(endWindow);
         }
-        if (task.browser() != null) {
+        if (!browserUrls.isEmpty()) {
             content.getChildren().add(closeBrowserTabs);
         }
         if (hasTranscript) {
@@ -7622,6 +7651,26 @@ public class MainWindow {
                         delete, tidyFirst, ButtonType.CANCEL)
                 : Alerts.withContent(dialogOwner(), Alert.AlertType.CONFIRMATION, content,
                         delete, ButtonType.CANCEL);
+        // Outlook takes a moment to answer; the dialog grows by the list then.
+        // [impl->dsn~task-delete-appointments~1]
+        AppointmentChoice.Calendar calendar = outlookCalendar;
+        List<String> itemLinks = OutlookAppointments.links(task);
+        AppointmentChoice appointments = new AppointmentChoice();
+        if (calendar != null && !itemLinks.isEmpty()) {
+            content.getChildren().add(appointments);
+            Runnable fit = () -> {
+                if (confirm.isShowing()) {
+                    confirm.getDialogPane().getScene().getWindow().sizeToScene();
+                }
+            };
+            calendar.read(itemLinks, found -> {
+                appointments.show(found);
+                fit.run();
+            }, error -> {
+                appointments.showError(error);
+                fit.run();
+            });
+        }
         confirm.setTitle("Delete task");
         confirm.setHeaderText("Delete \"" + task.title() + "\"");
         ButtonType chosen = confirm.showAndWait().orElse(ButtonType.CANCEL);
@@ -7666,7 +7715,33 @@ public class MainWindow {
             editorFileLabel.setText("");
             setEditorText("");
         }
+        if (calendar != null) {
+            deleteAppointments(calendar, appointments.selected());
+        }
         return DeleteChoice.DELETED;
+    }
+
+    /// Moves the appointments ticked in the delete dialog to Outlook's Deleted
+    /// Items. The links went with the task, so whatever stays is named in an
+    /// alert, not only in the status bar.
+    // [impl->dsn~task-delete-appointments~1]
+    private void deleteAppointments(AppointmentChoice.Calendar calendar,
+            List<OutlookAppointments.Appointment> appointments) {
+        if (appointments.isEmpty()) {
+            return;
+        }
+        statusBar().message("Deleting " + appointments.size() + " Outlook appointment(s) …");
+        Consumer<List<String>> stayed = lines -> Alerts.wrapping(dialogOwner(), Alert.AlertType.WARNING,
+                "Not deleted from Outlook's calendar:\n" + String.join("\n", lines)).show();
+        calendar.delete(appointments, deletion -> {
+            statusBar().message("Moved " + deletion.deleted() + " Outlook appointment(s) to Deleted Items");
+            if (!deletion.errors().isEmpty()) {
+                stayed.accept(deletion.errors());
+            }
+        }, error -> {
+            statusBar().message("Outlook appointments not deleted: " + error);
+            stayed.accept(appointments.stream().map(one -> one.label() + ": " + error).toList());
+        });
     }
 
     /// Deletes a corrupt / unparseable task file straight from its red error

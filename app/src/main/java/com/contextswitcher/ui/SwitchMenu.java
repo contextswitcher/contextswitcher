@@ -32,6 +32,7 @@ public final class SwitchMenu {
         LABELS.put("intellij", "IntelliJ");
         LABELS.put("vscode", "VS Code");
         LABELS.put("browser", "Browser URLs");
+        LABELS.put("outlook", "Outlook folder");
         LABELS.put("note", "OneNote");
         LABELS.put("chat", "Chat room");
         LABELS.put("profile", "Environment profile");
@@ -52,7 +53,7 @@ public final class SwitchMenu {
             }
             int count = switch (action) {
                 case "directory" -> task.folders().size();
-                case "browser" -> (task.browser() == null ? 0 : task.browser().entries().size())
+                case "browser" -> (task.browser() == null ? 0 : task.browser().pages().size())
                         + task.storedTabs().size();
                 default -> 0;
             };
@@ -75,7 +76,7 @@ public final class SwitchMenu {
                         folder -> folder, folder -> run.accept(task.withOnly(List.of(folder), task.browser()),
                                 Set.of(action)));
                 case "browser" -> elements(label,
-                        configured && task.browser() != null ? task.browser().entries() : List.of(),
+                        configured && task.browser() != null ? task.browser().pages() : List.of(),
                         entry -> entry.title() == null ? entry.url() : entry.title() + " — " + entry.url(),
                         entry -> run.accept(task.withOnly(task.folders(), new Task.BrowserConfig(List.of(entry))),
                                 Set.of(action)));

@@ -12,6 +12,7 @@ import com.contextswitcher.local.OpenWindows;
 import com.contextswitcher.tasks.FrontmatterCatalog;
 import com.contextswitcher.tasks.FrontmatterCatalog.Field;
 import com.contextswitcher.tasks.FrontmatterCatalog.Type;
+import com.contextswitcher.tasks.AnchorLink;
 import com.contextswitcher.tasks.Task;
 import com.contextswitcher.tasks.TaskContextFields;
 import com.contextswitcher.tasks.WindowTitleMatch;
@@ -45,8 +46,9 @@ final class DockThings {
         String label() {
             if (field.key().equals("browser.urls")) {
                 Task.UrlEntry entry = ConfigForm.urlEntry(line);
-                return entry.title() != null && !entry.title().isBlank()
-                        ? entry.title()
+                String label = entry.label();
+                return label != null
+                        ? label
                         : entry.url().replaceFirst("^https?://", "");
             }
             if (isPath(line)) {
@@ -169,8 +171,8 @@ final class DockThings {
         });
     }
 
-    /// Whether `group` has a place for `value` — a web address for the
-    /// browser, a path for the folders, a `.pdf` for the PDFs.
+    /// Whether `group` has a place for `value` — a web address or an
+    /// AnchorHub link for the browser, a path for the folders, a `.pdf` for the PDFs.
     static boolean accepts(Group group, String value) {
         return targetKey(group, value) != null;
     }
@@ -180,7 +182,7 @@ final class DockThings {
         String text = TaskContextFields.fromFileUrl(value.strip());
         boolean web = text.matches("(?i)https?://\\S.*");
         String key = switch (group.title()) {
-            case "Browser URLs" -> web ? "browser.urls" : null;
+            case "Browser URLs" -> web || AnchorLink.isAnchor(text) ? "browser.urls" : null;
             case "Local directories" -> isPath(text) ? "directories" : null;
             case "PDFs" -> isPath(text) && text.toLowerCase(Locale.ROOT).endsWith(".pdf") ? "pdfs" : null;
             case "IntelliJ" -> isPath(text) ? "intellij.projectPath" : null;

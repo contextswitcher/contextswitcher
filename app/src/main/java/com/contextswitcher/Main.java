@@ -108,6 +108,7 @@ import com.contextswitcher.switching.ActionResult;
 import com.contextswitcher.switching.ActionStatus;
 import com.contextswitcher.switching.BrowserCloseAction;
 import com.contextswitcher.switching.ChatFocusAction;
+import com.contextswitcher.switching.OutlookFolderAction;
 import com.contextswitcher.switching.ClaudeWindowLauncher;
 import com.contextswitcher.switching.BrowserFocusAction;
 import com.contextswitcher.switching.EnvironmentProfileAction;
@@ -135,6 +136,10 @@ import com.contextswitcher.switching.TmuxWindowOwnership;
 import com.contextswitcher.tasks.Gitkeep;
 import com.contextswitcher.tasks.GitRemote;
 import com.contextswitcher.tasks.Agent;
+import com.contextswitcher.config.OutlookAppointments;
+import com.contextswitcher.local.Ankd;
+import com.contextswitcher.ui.AppointmentChoice;
+import com.contextswitcher.tasks.AnchorLink;
 import com.contextswitcher.tasks.GroupConfig;
 import com.contextswitcher.tasks.Task;
 import com.contextswitcher.terminal.PaneSnapshots;
@@ -786,6 +791,8 @@ public class Main extends Application {
                                 new WindowsWindowMove(new LocalCommandRunner())::oneNoteHere),
                         new ChatFocusAction(this::openUrl,
                                 group -> groupLink(files, group, TaskFileParser::groupChat)),
+                        // [impl->dsn~outlook-folder-action~1]
+                        new OutlookFolderAction(this::openUrl),
                         environmentProfile),
                 actionExecutor, Platform::runLater);
         // Suspend teardown reuses the orchestrator machinery (concurrent
@@ -1055,6 +1062,7 @@ public class Main extends Application {
         window.setOnHostSwitch(this::switchHost);
         // The toolbar globe: the browser action alone, otherwise a plain play.
         // [impl->dsn~extension-connection-indicator~2]
+        setUpOutlookCalendar(window, actionExecutor);
         window.setOnBrowserSwitch(task -> switchTo(orchestrator, files, task, Set.of("browser")));
         // The row menu's Switch submenu: each action, folder and URL alone.
         // [impl->dsn~switch-submenu~1]
@@ -2677,6 +2685,53 @@ public class Main extends Application {
         }
         String fileName = group + "/" + TaskRepository.GROUP_CONFIG_FILE_NAME;
         return files.exists(fileName) ? extract.apply(files.load(fileName)) : null;
+    }
+
+    /// Lets the delete dialog ask Outlook for a task's appointments, through
+    /// AnchorHub's `ankd.exe` where that is installed (Windows only).
+    // [impl->dsn~task-delete-appointments~1]
+    private static void setUpOutlookCalendar(MainWindow window, ExecutorService worker) {
+        Path installed = OneNoteBacklinks.installedAnkd(System.getProperty("os.name", ""),
+                System.getenv("LOCALAPPDATA"));
+        if (installed == null) {
+            return;
+        }
+        Ankd ankd = new Ankd(installed, worker);
+        window.setOutlookCalendar(new AppointmentChoice.Calendar() {
+            @Override
+            public void read(List<String> links, Consumer<List<OutlookAppointments.Appointment>> found,
+                    Consumer<String> failed) {
+                ask(OutlookAppointments.READ, OutlookAppointments.readRequest(links),
+                        OutlookAppointments::parseRead, found, failed);
+            }
+
+            @Override
+            public void delete(List<OutlookAppointments.Appointment> appointments,
+                    Consumer<OutlookAppointments.Deletion> done, Consumer<String> failed) {
+                ask(OutlookAppointments.DELETE, OutlookAppointments.deleteRequest(appointments),
+                        output -> OutlookAppointments.parseDeletion(output, appointments), done, failed);
+            }
+
+            private <T> void ask(String command, String request, java.util.function.Function<String, T> parse,
+                    Consumer<T> answered, Consumer<String> failed) {
+                worker.execute(() -> {
+                    Ankd.Answer answer = ankd.run(command, request);
+                    String error = answer.error();
+                    if (error == null) {
+                        try {
+                            T result = parse.apply(answer.output());
+                            Platform.runLater(() -> answered.accept(result));
+                            return;
+                        } catch (IllegalArgumentException e) {
+                            error = String.valueOf(e.getMessage());
+                        }
+                    }
+                    String reason = error;
+                    Logger.warn("ankd {}: {}", command, reason);
+                    Platform.runLater(() -> failed.accept(reason));
+                });
+            }
+        });
     }
 
     /// Starts the OneNote backlink sync when AnchorHub's `ankd.exe` is
@@ -5598,6 +5653,13 @@ public class Main extends Application {
     // [impl->dsn~browser-url-pinned-browser~1]
     private void reportFocusUrl(ExtensionServer extensionServer, String url, @Nullable String desktop,
             @Nullable Browser pinned) {
+        // No browser shows an AnchorHub link; the OS hands it to AnchorHub,
+        // which shows the folder or mail in Outlook.
+        // [impl->dsn~outlook-links~1]
+        if (AnchorLink.isAnchor(url)) {
+            openUrl(url);
+            return;
+        }
         ExtensionProtocol.Result result = pinned != null
                 ? extensionServer.focusUrl(url, true, null, null, false, pinned)
                 : desktop == null
@@ -6425,6 +6487,9 @@ public class Main extends Application {
         Set<String> only = new java.util.HashSet<>(
                 orchestrator.configuredActions(withCategoryDefaults(files, task)));
         only.remove("browser");
+        // Outlook would come up over the page the user chose.
+        // [impl->dsn~outlook-folder-action~1]
+        only.remove("outlook");
         if (only.isEmpty()) {
             Logger.debug("Tab resume of {}: only the browser is configured, nothing to resurrect", task.id());
             return;
