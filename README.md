@@ -15,6 +15,10 @@ The **[documentation](https://contextswitcher.github.io/contextswitcher/)** desc
 **Status: in daily use; released by date (see [CHANGELOG.md](CHANGELOG.md)).**
 Known limitations: the Firefox extension is MV2 and unsigned (temporary add-on; the Chrome one installs permanently), and virtual-desktop features are Windows-only (they no-op elsewhere).
 
+## Install
+
+Each [release](https://github.com/contextswitcher/contextswitcher/releases) has an MSI for Windows and a deb and an rpm for Linux: [Install and run](https://contextswitcher.github.io/contextswitcher/installing/#installers).
+
 ## Run from source
 
 ```shell

@@ -1,5 +1,27 @@
 # Install and run
 
+## Installers
+
+Each [release](https://github.com/contextswitcher/contextswitcher/releases) has installers for 64-bit Intel and AMD machines, which bring their own Java:
+
+| System | File | Install |
+|---|---|---|
+| Windows | `contextswitcher-<date>.msi` | Double-click it; no admin rights needed |
+| Debian, Ubuntu | `contextswitcher-<date>.deb` | `sudo apt install ./contextswitcher-<date>.deb` |
+| Fedora | `contextswitcher-<date>.rpm` | `sudo dnf install ./contextswitcher-<date>.rpm` |
+
+They add ContextSwitcher to the menu and register the `contextswitcher://` links.
+The app still needs the tools named under *Requirements* below, such as `ssh` on the `PATH`.
+The files aren't signed, so Windows warns before it runs the MSI: choose *More info*, then *Run anyway*.
+To update, install the file of a newer release; the installed app doesn't look for one itself.
+
+If the Linux package stops with `No writable system menu directory found`, which happens without a desktop environment, run `sudo mkdir -p /etc/xdg/menus /usr/share/desktop-directories` and install it again.
+
+Installers of a branch are built on request, with `gh workflow run build.yml --ref experimental`, and appear as artifacts of that run.
+For your own system, `gradlew :app:jpackageInstaller` builds them; it needs WiX on Windows, and `dpkg-dev`, `fakeroot` and `rpm` on Linux.
+
+## Run from source
+
 ```
 gradlew :app:run
 ```
@@ -22,11 +44,11 @@ JavaFX comes from plain Maven jars, so its native libraries are prebuilt `.so` f
 With [direnv](https://direnv.net) installed, `direnv allow` once in the repo is enough — the checked-in `.envrc` then enters that shell on `cd`, and the commands above need no prefix.
 Forgetting the shell is cheap for `just loop`: it looks for the GTK library before it pulls and builds, and names the shell instead of failing in the launcher after a full jpackage build.
 
-**Without a JDK:** every green [Build run](https://github.com/contextswitcher/contextswitcher/actions/workflows/build.yml) uploads two artifacts (MADR 0012):
+**Without a JDK, newer than the last release:** every green [Build run](https://github.com/contextswitcher/contextswitcher/actions/workflows/build.yml) uploads two artifacts (MADR 0012):
 `ContextSwitcher-windows` — unzip, run `ContextSwitcher\ContextSwitcher.exe` (bundled JRE, nothing to install; `gradlew :app:packageApp` builds the same image for your own OS) —
 and the browser extensions — `contextswitcher-firefox-xpi` (unsigned, [install notes](https://github.com/contextswitcher/contextswitcher/blob/main/extension/firefox/README.md)) and `contextswitcher-chrome-zip` ([install notes](https://github.com/contextswitcher/contextswitcher/blob/main/extension/chrome/README.md)).
 
-**Deep links:** register the `contextswitcher://` protocol once with `scripts/register-url-handler.cmd` (Windows, per-user registry) or `scripts/register-url-handler.sh` (Linux, `.desktop` + `xdg-mime`) — both shipped in the app zip next to the app image, re-run after moving it.
+**Deep links:** the installers register the `contextswitcher://` protocol; for the zip, do it once with `scripts/register-url-handler.cmd` (Windows, per-user registry) or `scripts/register-url-handler.sh` (Linux, `.desktop` + `xdg-mime`) — both shipped in the app zip next to the app image, re-run after moving it.
 From a source checkout, `gradlew :app:registerUrlHandler` (or `just register`) builds an image and registers against it in one step.
 
 **Staying current:** the app checks its own checkout against its upstream every half hour and shows an update button in the toolbar when a newer commit exists.

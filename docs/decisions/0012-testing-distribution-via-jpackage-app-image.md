@@ -28,7 +28,7 @@ jpackage ships with the JDK we already build on — no new dependency, no licens
 The app image contains `ContextSwitcher.exe` plus a jlink'ed JRE (`java.se,jdk.unsupported`; the app stays non-modular with JavaFX on the classpath, so no module surgery): unzip and double-click, nothing to install, nothing touching the registry — right for test builds that change often.
 jpackage cannot cross-build, so the Windows artifact is produced by CI (`build.yml` already runs on `windows-latest`); `gradlew :app:packageApp` produces the same image for whatever OS it runs on.
 
-An installer `.exe` is deliberately deferred: it is `--type exe` plus WiX on the build machine, one flag away, and only worth it once there is something to install permanently (file associations, the `contextswitcher://` handler of [#47](https://github.com/contextswitcher/contextswitcher-private/issues/47) — which will also need the stable install path an installer provides).
+An installer `.exe` is deliberately deferred (since added as MSI, deb and rpm: MADR 0042): it is `--type exe` plus WiX on the build machine, one flag away, and only worth it once there is something to install permanently (file associations, the `contextswitcher://` handler of [#47](https://github.com/contextswitcher/contextswitcher-private/issues/47) — which will also need the stable install path an installer provides).
 GraalVM native-image was rejected for now: JavaFX + reflection-heavy dependencies (SnakeYAML, Jackson) make it a project of its own, for a startup-time benefit testers do not need — this line is superseded by MADR 0018, which records the full reasoning (pty4j and AWT are the decisive blockers).
 Hand-rolled jlink + scripts is jpackage minus the launcher, so strictly worse.
 

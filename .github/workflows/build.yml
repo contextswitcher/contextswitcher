@@ -3,11 +3,13 @@ name: Build
 on:
   push:
     branches: [main, experimental]
-    # CalVer day tags (MADR 0017) only publish the debug APK; the other jobs
-    # already ran for that commit on main.
+    # CalVer day tags (MADR 0017) only publish the debug APK and the installers;
+    # the other jobs already ran for that commit on main.
     tags: ['v*']
   pull_request:
   # The daily release dispatches this for its tag (a GITHUB_TOKEN tag push starts nothing).
+  # On a branch, a dispatch builds the installers on request:
+  # `gh workflow run build.yml --ref experimental`.
   workflow_dispatch:
 
 # A newer push to the same branch or PR supersedes the running build: a burst
@@ -118,6 +120,88 @@ jobs:
           apk="$RUNNER_TEMP/contextswitcher-${GITHUB_REF_NAME#v}.apk"
           cp android/build/outputs/apk/debug/android-debug.apk "$apk"
           gh release create "$GITHUB_REF_NAME" "$apk" --prerelease --verify-tag --title "${GITHUB_REF_NAME#v}" --notes-file notes.md
+
+  # MSI, deb and rpm (MADR 0042): for a day tag as release assets, on request as
+  # artifacts, never for a push. jpackage cannot cross-build, hence the matrix;
+  # the runners bring WiX, dpkg-deb, fakeroot and rpmbuild.
+  installers:
+    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+    # It creates the tag's pre-release the installers are added to.
+    needs: android
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build the installers
+        run: |
+          case "$GITHUB_REF" in
+            refs/tags/*) date="${GITHUB_REF_NAME#v}" ;;
+            *) date=$(date -u +%F) ;;
+          esac
+          ./gradlew :app:jpackageInstaller -PreleaseDate="$date"
+          # Named like the APK, whatever each package format calls its file.
+          mkdir installers
+          for file in app/build/jpackage/installers/*.*; do
+            mv "$file" "installers/contextswitcher-$date.${file##*.}"
+          done
+          ls -l installers
+
+      - name: Register contextswitcher:// in the MSI
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./app/packaging/register-url-in-msi.ps1 (Get-Item installers/*.msi).FullName
+
+      # A step of its own: the process that edited the MSI keeps it open.
+      - name: Check the registration by installing the MSI
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $msi = (Get-Item installers/*.msi).FullName
+          function Msi($action) {
+            $run = Start-Process msiexec -ArgumentList $action, "`"$msi`"", '/qn' -Wait -PassThru
+            if ($run.ExitCode) { throw "msiexec $action failed with $($run.ExitCode)" }
+          }
+          $key = 'HKCU:\Software\Classes\contextswitcher'
+          Msi /i
+          if ((Get-Item $key).GetValue('URL Protocol') -ne '') { throw 'URL Protocol is missing' }
+          $command = (Get-Item "$key\shell\open\command").GetValue('')
+          Write-Host $command
+          if ($command -notmatch '^"(.+\\ContextSwitcher\.exe)" "%1"$' -or -not (Test-Path $Matches[1])) {
+            throw "Wrong command: $command"
+          }
+          Msi /x
+          if (Test-Path $key) { throw 'The registration outlives the uninstall' }
+
+      - name: Add the installers to the tag's pre-release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" installers/* --clobber
+
+      - name: Upload the installers
+        if: "!startsWith(github.ref, 'refs/tags/')"
+        uses: actions/upload-artifact@v4
+        with:
+          name: contextswitcher-installers-${{ runner.os }}
+          path: installers/*
+          retention-days: 7
+          overwrite: true
 
   changelog:
     runs-on: ubuntu-latest

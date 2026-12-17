@@ -8,6 +8,10 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 ## [Unreleased]
 
+### Added
+
+- Each release has installers: an MSI for Windows, which needs no admin rights, and a deb and an rpm for Linux. They bring their own Java, add a menu entry and register the `contextswitcher://` links.
+
 ### Fixed
 
 - Android: the app no longer crashes when it opens the task list.
