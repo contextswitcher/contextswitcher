@@ -32,7 +32,8 @@ class PinnedTaskPersistedUiTest {
     @Test
     void thePinToggleIsWrittenToTheTaskFile() throws Exception {
         Path file = UiTestSupport.tasksDir.resolve("pin-me.md");
-        String original = "---\ntitle: pin me\nstatus: active\n---\nnotes\n";
+        // With its link id: the app would add one otherwise (`dsn~task-link-id~2`).
+        String original = "---\nid: pinme\ntitle: pin me\nstatus: active\n---\nnotes\n";
         Files.writeString(file, original);
 
         firePinnedItem();

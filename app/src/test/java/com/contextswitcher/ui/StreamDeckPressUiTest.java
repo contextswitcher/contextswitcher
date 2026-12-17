@@ -21,6 +21,8 @@ import jfx.incubator.scene.control.richtext.model.CodeTextModel;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 
 import static com.contextswitcher.ui.UiTestSupport.awaitPresent;
 import static com.contextswitcher.ui.UiTestSupport.sleep;
@@ -115,8 +117,11 @@ class StreamDeckPressUiTest {
 
     /// The task in view, but its session is not running: the press starts
     /// it, as play on its row does, instead of only raising the window.
+    /// Windows only: elsewhere a local task runs in tmux, so there is no offer
+    /// (`dsn~terminal-owned-session~7`).
     // [utest->dsn~stream-deck-switch-key~5]
     @Test
+    @EnabledOnOs(OS.WINDOWS)
     void aPressOnTheTaskInViewStartsItsStoppedSession() {
         RichTextArea notes = open("D");
         // Off the row: its hover play button is not what is tested.

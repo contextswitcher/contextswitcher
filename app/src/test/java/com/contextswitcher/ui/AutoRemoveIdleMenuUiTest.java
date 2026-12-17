@@ -32,7 +32,8 @@ class AutoRemoveIdleMenuUiTest {
     @Test
     void theMenuItemTogglesTheFlagInTheTaskFile() throws Exception {
         Path file = UiTestSupport.tasksDir.resolve("auto-remove-me.md");
-        String original = "---\ntitle: auto remove me\nstatus: active\nclaude:\n  cwd: /w\n---\nnotes\n";
+        // With its link id: the app would add one otherwise (`dsn~task-link-id~2`).
+        String original = "---\nid: autoremoveme\ntitle: auto remove me\nstatus: active\nclaude:\n  cwd: /w\n---\nnotes\n";
         Files.writeString(file, original);
 
         fireItem();
