@@ -15,8 +15,9 @@ on:
 # A newer push to the same branch or PR supersedes the running build: a burst
 # of merges to main otherwise runs every intermediate commit to completion and
 # burns the org's included Actions minutes on results nobody reads.
+# Per event, so that a push does not cancel requested installers.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
