@@ -11,6 +11,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 ### Added
 
 - Each release has installers: an MSI for Windows, which needs no admin rights, and a deb and an rpm for Linux. They bring their own Java, add a menu entry and register the `contextswitcher://` links.
+- OneNote's section tabs show the ContextSwitcher icon when a task or category links to the section or a page in it, faded when all of these tasks are done. So you see which sections have no task yet. It needs the latest AnchorHub.
 
 ### Fixed
 
