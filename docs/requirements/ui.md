@@ -1295,7 +1295,7 @@ Needs: impl, utest
 
 `DeepLink.parse` maps `contextswitcher://<task|switch>/<task id>` onto kind and (percent-decoded) id — the kind parses as the URI host, the id as the path, so grouped ids (`jabref/fix-npe`) need no encoding.
 `Main.handleDeepLink` (FX thread) selects the task, de-iconifies and raises the stage, and for `switch` runs what the row's play button runs (`MainWindow.playTask`): a suspended task goes back to active and its window and Claude come back, a session known stopped starts or resumes (`dsn~terminal-owned-session~7`), then the regular switch orchestration runs (Oliver, 2026-12-14: a Stream Deck press on a suspended task, and then on a local task whose session was not running, started nothing); a malformed link or an unknown task id reports in the status bar — the click happened in another application, so silence would read as a dead link.
-Registration is per-OS and not code: `scripts/register-url-handler.cmd` (HKCU registry, no admin) and `scripts/register-url-handler.sh` (`.desktop` file + `xdg-mime`), shipped in the packageApp zip next to the app image so their default launcher path holds (MADR 0016).
+Registration is per-OS and not code: `scripts/register-url-handler.cmd` (HKCU registry, no admin) and `scripts/register-url-handler.sh` (`.desktop` file + `xdg-mime`), shipped in the packageApp zip next to the app image so their default launcher path holds (MADR 0016); the installers bring the registration with them (MADR 0042).
 
 Tags: windows, linux
 

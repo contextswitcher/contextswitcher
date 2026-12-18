@@ -327,6 +327,39 @@ jpackage {
     // extension PNGs: `convert extension/chrome/icon-{16,32,48,128}.png app/packaging/ContextSwitcher.ico`.
     if (hostOs == OperatingSystemFamily.WINDOWS) {
         icon = layout.projectDirectory.file("packaging/ContextSwitcher.ico")
+    } else if (hostOs == OperatingSystemFamily.LINUX) {
+        icon = rootProject.layout.projectDirectory.file("extension/chrome/icon-128.png")
+        // The .desktop file registering contextswitcher://, and a deb control
+        // file whose dependencies do not depend on the build machine's release.
+        resourceDir = layout.projectDirectory.dir("packaging/linux")
+    }
+    vendor = "ContextSwitcher"
+    // An MSI version is three numbers, the first two at most 255: the release
+    // date 2026-12-17 is 26.12.17.
+    appVersion = providers.gradleProperty("releaseDate")
+        .map { it.drop(2).split("-").joinToString(".") { part -> part.toInt().toString() } }
+        .orElse(version.toString())
+    // `jpackageInstaller`, run by build.yml for releases and on request (MADR 0042).
+    installer {
+        // The plugin would install each version beside the one before.
+        sideBySide = false
+        aboutUrl = "https://github.com/contextswitcher/contextswitcher"
+        // Here and not as the app's own description, which the Windows task manager shows as its name.
+        extraArgs.addAll("--description", "Switches between tasks: terminal, editor, browser tabs, notes")
+        if (hostOs == OperatingSystemFamily.WINDOWS) {
+            types = listOf("msi")
+            winPerUserInstall = true // no admin rights
+            winMenu = true
+            // Never change it: Windows recognizes an update of the installed app by it.
+            winUpgradeUuid = "8a2d8454-107e-4167-ac2d-a2bdb67e8f09"
+        } else if (hostOs == OperatingSystemFamily.LINUX) {
+            types = listOf("deb", "rpm")
+            licenseFile = rootProject.layout.projectDirectory.file("LICENSE")
+            // The deb names its dependencies in packaging/linux/control; the
+            // rpm by library, as the package names differ between distributions.
+            extraArgs.addAll("--linux-shortcut", "--linux-rpm-license-type", "MIT",
+                "--linux-package-deps", "libgtk-3.so.0()(64bit)")
+        }
     }
 }
 val jpackageImage = tasks.named("jpackageImage")

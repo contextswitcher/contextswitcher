@@ -120,6 +120,17 @@ class OneNoteBacklinksTest {
         assertThat(OneNoteBacklinks.installedAnkd("Windows 11", null)).isNull();
     }
 
+    // [utest->dsn~onenote-tab-icons~1]
+    @Test
+    void tabIconsOnlyWithAnAnkdThatListsTheCommand() {
+        assertThat(OneNoteBacklinks.knowsTabIcons(
+                "{\"version\":\"1.0.0+abc\",\"commands\":[\"version\",\"onenote-tab-icons\"]}\r\n")).isTrue();
+        assertThat(OneNoteBacklinks.knowsTabIcons(
+                "{\"version\":\"1.0.0\",\"commands\":[\"version\",\"onenote-backlinks-sync\"]}")).isFalse();
+        assertThat(OneNoteBacklinks.knowsTabIcons("")).isFalse();
+        assertThat(OneNoteBacklinks.knowsTabIcons("Usage: ankd …")).isFalse();
+    }
+
     @Test
     void onUnlessTurnedOff() {
         assertThat(OneNoteBacklinks.enabled("tasksDir: t\n")).isTrue();

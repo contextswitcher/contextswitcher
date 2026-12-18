@@ -46,3 +46,4 @@ Decisions follow [MADR](https://adr.github.io/madr/). New records: copy the curr
 | [0039](0039-global-hotkey-through-a-persistent-powershell-listener.md) | Global hotkey through a persistent PowerShell listener | accepted |
 | [0040](0040-chatpane-for-the-conversation-lane.md) | ChatPane for the conversation lane, fed from the transcript | proposed |
 | [0041](0041-markdown-renderer-for-the-android-conversation-page.md) | multiplatform-markdown-renderer for the Android conversation page | proposed |
+| [0042](0042-installers-via-jpackage-at-release.md) | MSI, deb and rpm via jpackage, built at release and on request | accepted |

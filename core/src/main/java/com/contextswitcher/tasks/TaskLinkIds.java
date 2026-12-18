@@ -33,7 +33,8 @@ public final class TaskLinkIds {
 
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final AtomicLong COUNTER = new AtomicLong(RANDOM.nextInt(476_782_367));
-    private static final String FINGERPRINT = hash(entropy(32) + ProcessHandle.current().pid()
+    /// Without cuid2's process id: Android has no `ProcessHandle`.
+    private static final String FINGERPRINT = hash(entropy(32)
             + System.getProperty("user.name", "")).substring(0, 32);
     private static final Pattern ID_LINE = Pattern.compile("^" + KEY + ":.*$");
 

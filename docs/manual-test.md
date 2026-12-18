@@ -1082,7 +1082,7 @@ Precondition: a mirrored task whose `claude:` workspace/cwd is a git worktree.
 
 ## Deep links (dsn~deep-link-url~3, dsn~deep-link-forward~1, MADR 0016)
 
-Precondition: protocol registered once via `scripts/register-url-handler.cmd` (Windows) or `.sh` (Linux), pointing at an unzipped app image.
+Precondition: app installed from a release's MSI, deb or rpm, or protocol registered once via `scripts/register-url-handler.cmd` (Windows) or `.sh` (Linux), pointing at an unzipped app image.
 
 - [ ] App **running**: open `contextswitcher://task/<group>/<id>` in Firefox → the running app comes to the front with that task selected; no second instance or window appears.
 - [ ] `contextswitcher://switch/<id>` → same, plus the full switch runs (status-bar chips).

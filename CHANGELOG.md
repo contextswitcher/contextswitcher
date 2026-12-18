@@ -6,6 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions are release dates ([CalVer](https://calver.org/), `YYYY-MM-DD`), tagged `v<date>` on GitHub.
 Changes collect under *Unreleased* until the next morning's automatic release turns them into that day's version.
 
+## [2026-12-18] - 2026-12-18
+
+### Added
+
+- Each release has installers: an MSI for Windows, which needs no admin rights, and a deb and an rpm for Linux. They bring their own Java, add a menu entry and register the `contextswitcher://` links.
+- OneNote's section tabs show the ContextSwitcher icon when a task or category links to the section or a page in it, faded when all of these tasks are done. So you see which sections have no task yet. It needs the latest AnchorHub.
+
+### Fixed
+
+- Android: the app no longer crashes when it opens the task list.
+
 ## [2026-12-17] - 2026-12-17
 
 ### Added
@@ -830,6 +841,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 - *Restart to update* in the "What's new" window works while "Checking remote …" is still running.
 - "Review comments sync" no longer queues qodo findings with a stack of repeated "The issue below was found during a code review…" lines: the preamble is stripped again now that qodo writes its headings without `##`.
 
+[2026-12-18]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-17...v2026-12-18
 [2026-12-17]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-16...v2026-12-17
 [2026-12-16]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-14...v2026-12-16
 [2026-12-14]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-13...v2026-12-14

@@ -39,6 +39,14 @@ public final class OneNoteBacklinks {
     /// The ankd command the request goes to.
     public static final String COMMAND = "onenote-backlinks-sync";
 
+    /// The ankd command that shows the app icon on the section tabs the
+    /// backlinks lead to, for as long as its stdin is open.
+    // [impl->dsn~onenote-tab-icons~1]
+    public static final String TAB_ICONS_COMMAND = "onenote-tab-icons";
+
+    /// The name ankd keeps this app's links under.
+    public static final String SOURCE = "contextswitcher";
+
     private static final ObjectMapper JSON = new ObjectMapper();
 
     /// The app icon at 32 px (the browser extension's `icon-32.png`), Base64,
@@ -108,7 +116,7 @@ public final class OneNoteBacklinks {
     /// (a Base64 PNG, well under ankd's 64 KB).
     public static String request(List<Link> links) {
         ObjectNode root = JSON.createObjectNode();
-        root.put("source", "contextswitcher");
+        root.put("source", SOURCE);
         root.put("name", "ContextSwitcher");
         if (ICON != null) {
             root.put("icon", ICON);
@@ -159,6 +167,22 @@ public final class OneNoteBacklinks {
         }
         return new Result(node.path("updated").asInt(0), node.path("removed").asInt(0),
                 node.path("unchanged").asInt(0), List.copyOf(failed));
+    }
+
+    /// Whether the answer of `ankd version` lists [#TAB_ICONS_COMMAND]; an
+    /// ankd before `version` prints nothing.
+    // [impl->dsn~onenote-tab-icons~1]
+    public static boolean knowsTabIcons(String versionOutput) {
+        try {
+            for (JsonNode command : JSON.readTree(versionOutput).path("commands")) {
+                if (TAB_ICONS_COMMAND.equals(command.asText())) {
+                    return true;
+                }
+            }
+        } catch (JsonProcessingException e) {
+            // no version line
+        }
+        return false;
     }
 
     /// Where AnchorHub's installer puts `ankd.exe`

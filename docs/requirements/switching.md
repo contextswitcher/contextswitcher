@@ -143,6 +143,21 @@ Covers:
 
 Needs: dsn
 
+### Icons on the OneNote section tabs that have a task
+`req~onenote-tab-icons~1`
+
+With AnchorHub installed, a section tab in OneNote shows the app icon when a task or category links to the section or one of its pages, so a section that still lacks a task stands out.
+The icon is faded when only done tasks link there.
+The notebook itself is not changed, as others may share it.
+Turning off the OneNote backlinks turns off the icons, too.
+
+Tags: windows, linux_no
+
+Covers:
+- feat~task-context-switching~1
+
+Needs: dsn
+
 ### Open the task's note
 `req~open-task-note~1`
 
@@ -772,6 +787,21 @@ Tags: windows
 
 Covers:
 - req~onenote-backlinks~1
+
+Needs: impl, utest
+
+### Icons on OneNote's section tabs through AnchorHub
+`dsn~onenote-tab-icons~1`
+
+`OneNoteTabIcons` keeps `ankd onenote-tab-icons contextswitcher` running: it draws the app icon over each section tab that one of the links of the last `onenote-backlinks-sync` leads to, faded when all of them are done (AnchorHub's `req~ank.onenote.tab-icons~1`).
+`OneNoteBacklinkSync` starts it with the first sync and, when it ended (AnchorHub's installer replaces `ankd.exe`), again after 60 seconds; `oneNoteBacklinks: false` stops it with the next sync.
+ankd ends when its stdin closes, so it goes with the app, however that ends.
+An `ankd.exe` is asked once (`ankd version`, `OneNoteBacklinks.knowsTabIcons`) whether it knows the command, and not started for it when it does not.
+
+Tags: windows
+
+Covers:
+- req~onenote-tab-icons~1
 
 Needs: impl, utest
 

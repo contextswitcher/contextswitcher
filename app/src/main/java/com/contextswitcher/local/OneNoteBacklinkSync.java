@@ -27,7 +27,12 @@ public final class OneNoteBacklinkSync {
     /// How long a burst of changes (a save, a scan, a group move) settles.
     public static final long DEBOUNCE_SECONDS = 5;
 
+    /// How long after its end ankd's tab icons are started again: AnchorHub's
+    /// installer needs the file for itself.
+    private static final long RESTART_SECONDS = 60;
+
     private final Ankd ankd;
+    private final OneNoteTabIcons tabIcons;
     private final ScheduledExecutorService scheduler;
     private final Executor worker;
     private final Supplier<List<Link>> links;
@@ -45,6 +50,11 @@ public final class OneNoteBacklinkSync {
     public OneNoteBacklinkSync(Path ankd, ScheduledExecutorService scheduler, Executor worker,
             Supplier<List<Link>> links, BooleanSupplier enabled) {
         this.ankd = new Ankd(ankd, worker);
+        this.tabIcons = new OneNoteTabIcons(ankd, worker, () -> {
+            if (!scheduler.isShutdown()) {
+                scheduler.schedule(() -> worker.execute(this::syncNow), RESTART_SECONDS, TimeUnit.SECONDS);
+            }
+        });
         this.scheduler = scheduler;
         this.worker = worker;
         this.links = links;
@@ -69,8 +79,10 @@ public final class OneNoteBacklinkSync {
     private void syncLocked() {
         try {
             if (!enabled.getAsBoolean()) {
+                tabIcons.stop();
                 return;
             }
+            tabIcons.ensureRunning();
             List<Link> current = links.get();
             if (current.equals(lastSent)) {
                 return;
