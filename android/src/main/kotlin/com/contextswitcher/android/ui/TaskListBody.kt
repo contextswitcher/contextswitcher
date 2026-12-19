@@ -54,7 +54,7 @@ import kotlinx.coroutines.launch
 /// task with a remote window, when [onCancelTask] is given) and *Delete
 /// task…* (when [onDeleteTask] is given; it asks before calling it).
 // [impl->dsn~android-task-list~1]
-// [impl->dsn~android-task-delete~2]
+// [impl->dsn~android-task-delete~3]
 // [impl->dsn~android-task-cancel~1]
 // [impl->dsn~android-task-list-navigation~1]
 @Composable
@@ -101,14 +101,20 @@ fun TaskListBody(
         )
     }
     deleting?.let { task ->
-        AlertDialog(
-            onDismissRequest = { deleting = null },
-            title = { Text("Delete task") },
-            text = { Text("Delete \"${task.title()}\"?" + (if (task.tmux() != null) " Claude is cancelled first." else "") + " This cannot be undone.") },
-            confirmButton = { TextButton(onClick = { deleting = null; onDeleteTask?.invoke(task) }) { Text("Delete") } },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } },
-        )
+        DeleteTaskDialog(task, onDismiss = { deleting = null }, onConfirm = { deleting = null; onDeleteTask?.invoke(task) })
     }
+}
+
+/// Asks before deleting [task]: the list's long-press menu and the task detail's *Delete*.
+@Composable
+internal fun DeleteTaskDialog(task: Task, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Delete task") },
+        text = { Text("Delete \"${task.title()}\"?" + (if (task.tmux() != null) " Claude is cancelled first." else "") + " This cannot be undone.") },
+        confirmButton = { TextButton(onClick = onConfirm) { Text("Delete") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }
 
 private fun groupLabel(name: String) = name.ifEmpty { "(ungrouped)" }

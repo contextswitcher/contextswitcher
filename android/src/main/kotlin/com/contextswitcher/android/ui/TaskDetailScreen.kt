@@ -96,6 +96,7 @@ fun TaskDetailScreen(
     nextTask: Task? = null,
     startAtQueue: Boolean = false,
     onOpenTask: (task: Task, atQueue: Boolean) -> Unit = { _, _ -> },
+    onDelete: (() -> Unit)? = null,
 ) {
     BackHandler(onBack = onBack)
 
@@ -196,6 +197,16 @@ fun TaskDetailScreen(
                 },
                 navigationIcon = {
                     TextButton(onClick = onBack) { Text("Back") }
+                },
+                // [impl->dsn~android-task-delete~3]
+                actions = {
+                    if (onDelete != null) {
+                        var confirming by remember(task.id()) { mutableStateOf(false) }
+                        TextButton(onClick = { confirming = true }) { Text("Delete") }
+                        if (confirming) {
+                            DeleteTaskDialog(liveTask, onDismiss = { confirming = false }, onConfirm = { confirming = false; onDelete() })
+                        }
+                    }
                 },
             )
         },

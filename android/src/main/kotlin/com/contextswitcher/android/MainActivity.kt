@@ -223,6 +223,8 @@ private fun ContextSwitcherApp(
     val taskStatuses = remember { mutableStateOf(emptyMap<String, String>()) }
     // The list's shown order, kept while a phone shows a task instead of the list.
     var shownTasks by remember { mutableStateOf(emptyList<Task>()) }
+    // A task the detail's *Delete* confirmed: the list deletes it, as its own menu does.
+    val deleteRequest = remember { mutableStateOf<Task?>(null) }
     var screen by rememberSaveable(stateSaver = screenSaver(repoDir)) {
         mutableStateOf<Screen>(if (settingsStore.load() == null) Screen.Settings else Screen.TaskList)
     }
@@ -276,6 +278,7 @@ private fun ContextSwitcherApp(
                         groupsState = taskGroups,
                         statusesState = taskStatuses,
                         ssh = ssh,
+                        deleteRequest = deleteRequest,
                     )
                 }
             }
@@ -296,6 +299,7 @@ private fun ContextSwitcherApp(
                         nextTask = if (index >= 0) shownTasks.getOrNull(index + 1) else null,
                         startAtQueue = (current as? Screen.TaskDetail)?.atQueue == true,
                         onOpenTask = { neighbour, atQueue -> screen = Screen.TaskDetail(neighbour, atQueue) },
+                        onDelete = { deleteRequest.value = task; screen = Screen.TaskList },
                         deleteQueuedMessage = { message ->
                             settingsStore.load()?.let { settings ->
                                 TaskRepoSync().deleteQueuedMessage(repoDir, settings.username, settings.token, task.id(), message)
@@ -436,6 +440,7 @@ internal fun TaskListScreen(
     groupsState: MutableState<List<TaskGroupUi>> = remember { mutableStateOf(emptyList()) },
     statusesState: MutableState<Map<String, String>> = remember { mutableStateOf(emptyMap()) },
     ssh: com.contextswitcher.ssh.SshCommandRunner? = null,
+    deleteRequest: MutableState<Task?> = remember { mutableStateOf(null) },
 ) {
     var groups by groupsState
     var statuses by statusesState
@@ -553,7 +558,7 @@ internal fun TaskListScreen(
 
     /// Cancels Claude first (a failure does not stop the delete), then
     /// removes the file.
-    // [impl->dsn~android-task-delete~2]
+    // [impl->dsn~android-task-delete~3]
     fun deleteTask(task: Task) {
         val settings = settingsStore.load() ?: return
         scope.launch {
@@ -571,6 +576,13 @@ internal fun TaskListScreen(
                 cancelError != null -> "Task deleted, but cannot cancel Claude: $cancelError"
                 else -> "Task deleted"
             })
+        }
+    }
+
+    LaunchedEffect(deleteRequest.value) {
+        deleteRequest.value?.let {
+            deleteRequest.value = null
+            deleteTask(it)
         }
     }
 
