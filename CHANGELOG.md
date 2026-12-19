@@ -11,6 +11,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 ### Added
 
 - Android: an open task has *Delete* at the top right, after a confirmation.
+- Android: *Group by directory* in the task list's ⋮ menu can be unticked to see all tasks in one list, the most recently updated first.
 
 ## [2026-12-18] - 2026-12-18
 

@@ -72,10 +72,12 @@ fun TaskListBody(
     var deleting by remember { mutableStateOf<Task?>(null) }
     var pickingGroup by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    // [impl->dsn~android-task-ungroup~1]
+    val flat = groups.singleOrNull()?.name == ""
     LazyColumn(modifier = modifier.fillMaxSize(), state = listState) {
         for (group in groups) {
-            stickyHeader { GroupHeader(group.name) { pickingGroup = true } }
-            items(group.entries) { entry -> TaskRow(entry, statuses, onTaskClick, onDeleteTask?.let { { task: Task -> deleting = task } }, onCancelTask) }
+            if (!flat) stickyHeader { GroupHeader(group.name) { pickingGroup = true } }
+            items(group.entries) { entry -> TaskRow(entry, statuses, onTaskClick, onDeleteTask?.let { { task: Task -> deleting = task } }, onCancelTask, showFolder = flat) }
         }
     }
     if (pickingGroup) {
@@ -136,7 +138,7 @@ private fun GroupHeader(name: String, onClick: () -> Unit) {
 /// parse error, mirroring the desktop's corrupt-row behavior; a loaded task
 /// shows title, status (suspended dimmed), and its tag chips.
 @Composable
-private fun TaskRow(entry: TaskEntry, statuses: Map<String, String>, onTaskClick: (Task) -> Unit, onDelete: ((Task) -> Unit)?, onCancel: ((Task) -> Unit)?) {
+private fun TaskRow(entry: TaskEntry, statuses: Map<String, String>, onTaskClick: (Task) -> Unit, onDelete: ((Task) -> Unit)?, onCancel: ((Task) -> Unit)?, showFolder: Boolean) {
     when (entry) {
         is TaskEntry.Failed -> Column(modifier = Modifier.fillMaxWidth().padding(8.dp)) {
             Text(text = entry.fileName, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
@@ -159,6 +161,9 @@ private fun TaskRow(entry: TaskEntry, statuses: Map<String, String>, onTaskClick
                         // The title takes what the status leaves, so a long one wraps instead of squeezing it; a whole prompt is cut at three lines.
                         Text(text = task.title(), color = textColor, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         Text(text = task.status().yaml(), color = textColor, modifier = Modifier.padding(start = 8.dp))
+                    }
+                    if (showFolder && entry.group().isNotEmpty()) {
+                        Text(text = entry.group(), style = MaterialTheme.typography.labelSmall, color = textColor)
                     }
                     if (task.tags().isNotEmpty()) {
                         Row(modifier = Modifier.padding(top = 4.dp)) {

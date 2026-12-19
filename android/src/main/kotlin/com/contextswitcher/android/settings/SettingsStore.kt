@@ -13,6 +13,7 @@ private const val KEY_SKIP_PERMISSIONS = "skip_permissions"
 private const val KEY_JUMP_HOSTS = "jump_hosts"
 private const val KEY_STATUS_FILTER = "status_filter"
 private const val KEY_SORT_ORDER = "sort_order"
+private const val KEY_GROUPED = "grouped"
 private const val KEY_RECENT_CATEGORIES = "recent_categories"
 
 /// The task backup repo's clone URL plus HTTPS credentials
@@ -93,6 +94,14 @@ class SettingsStore(context: Context) {
 
     fun saveSortOrder(order: TaskOrder) {
         prefs.edit().putString(KEY_SORT_ORDER, order.name).apply()
+    }
+
+    /// Whether the task list groups by folder; on until switched off.
+    // [impl->dsn~android-task-ungroup~1]
+    fun loadGrouped(): Boolean = prefs.getBoolean(KEY_GROUPED, true)
+
+    fun saveGrouped(grouped: Boolean) {
+        prefs.edit().putBoolean(KEY_GROUPED, grouped).apply()
     }
 
     /// The last five categories a task was added to on this phone, newest first,

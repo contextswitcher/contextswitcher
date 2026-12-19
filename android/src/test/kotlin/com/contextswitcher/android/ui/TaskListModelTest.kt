@@ -129,6 +129,17 @@ class TaskListModelTest {
         assertThat(order(TaskOrder.ACTION_NEEDED)).containsExactly("g/a", "g/b")
     }
 
+    // [utest->dsn~android-task-ungroup~1]
+    @Test
+    fun `ungroupTaskList sorts all folders' tasks as one list`() {
+        val groups = listOf(TaskGroupUi("a", listOf(failed("a/x"))), TaskGroupUi("b", listOf(failed("b/y"))))
+        val flat = ungroupTaskList(groups)
+        assertThat(flat.single().name).isEmpty()
+        val times = mapOf("a/x" to 1L, "b/y" to 2L)
+        assertThat(sortTaskList(flat, TaskOrder.LAST_UPDATE, emptyMap(), times).single().entries.map { it.id() }).containsExactly("b/y", "a/x")
+        assertThat(ungroupTaskList(emptyList())).isEmpty()
+    }
+
     private fun failed(name: String) = TaskEntry.Failed(name, "$name.md", "broken")
 
     private fun task(title: String, status: String) = """

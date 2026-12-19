@@ -87,6 +87,7 @@ import com.contextswitcher.android.ui.filterByStatus
 import com.contextswitcher.android.ui.recentlyChangedIds
 import com.contextswitcher.android.ui.lastCommitMillis
 import com.contextswitcher.android.ui.sortTaskList
+import com.contextswitcher.android.ui.ungroupTaskList
 import com.contextswitcher.android.ui.groupAtTop
 import com.contextswitcher.android.ui.buildTaskListModel
 import com.contextswitcher.android.voice.VoiceTour
@@ -480,7 +481,10 @@ internal fun TaskListScreen(
             lastCommit = withContext(Dispatchers.IO) { runCatching { lastCommitMillis(repoDir) }.getOrDefault(emptyMap()) }
         }
     }
-    val shownGroups = sortTaskList(filterTaskList(filterByStatus(groups, statusFilter, recentIds), searchQuery ?: ""), sortOrder, statuses, lastCommit)
+    // [impl->dsn~android-task-ungroup~1]
+    var grouped by remember { mutableStateOf(settingsStore.loadGrouped()) }
+    val filtered = filterTaskList(filterByStatus(groups, statusFilter, recentIds), searchQuery ?: "")
+    val shownGroups = sortTaskList(if (grouped) filtered else ungroupTaskList(filtered), sortOrder, statuses, lastCommit)
     LaunchedEffect(shownGroups) {
         onShownTasks(shownGroups.flatMap { group -> group.entries.filterIsInstance<TaskEntry.Loaded>().map { it.task() } })
     }
@@ -749,6 +753,12 @@ internal fun TaskListScreen(
                                     settingsStore.saveSortOrder(order)
                                 })
                             }
+                            // [impl->dsn~android-task-ungroup~1]
+                            DropdownMenuItem(text = { Text((if (grouped) "✓ " else "    ") + "Group by directory") }, onClick = {
+                                menuOpen = false
+                                grouped = !grouped
+                                settingsStore.saveGrouped(grouped)
+                            })
                             DropdownMenuItem(text = { Text("Settings") }, onClick = { menuOpen = false; onOpenSettings() })
                         }
                     }

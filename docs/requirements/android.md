@@ -350,6 +350,19 @@ Covers:
 
 Needs: impl, utest
 
+### Ungroup the task list
+`dsn~android-task-ungroup~1`
+
+The task list's ⋮ menu has *Group by directory*, ticked by default; unticked, `ungroupTaskList` puts all shown tasks into one list without headers, sorted as a whole by the chosen sort mode (`dsn~android-task-sort~1`) — with *Last update* the most recently changed tasks come first, whatever their directory.
+Each row then names its directory under the title. The choice is kept across restarts.
+
+Tags: android
+
+Covers:
+- req~android-task-list~1
+
+Needs: impl, utest
+
 ### `SshjCommandRunner`
 `dsn~android-ssh-runner~2`
 
