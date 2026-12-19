@@ -4,13 +4,18 @@ on:
   push:
     branches: [main, experimental]
     # CalVer day tags (MADR 0017) only publish the debug APK and the installers;
-    # the other jobs already ran for that commit on main.
+    # the other jobs run for main, which the daily release dispatches too.
     tags: ['v*']
   pull_request:
   # The daily release dispatches this for its tag (a GITHUB_TOKEN tag push starts nothing).
   # On a branch, a dispatch builds the installers on request:
   # `gh workflow run build.yml --ref experimental`.
   workflow_dispatch:
+    inputs:
+      installers:
+        description: Build the installers too
+        type: boolean
+        default: true
 
 # A newer push to the same branch or PR supersedes the running build: a burst
 # of merges to main otherwise runs every intermediate commit to completion and
@@ -126,7 +131,7 @@ jobs:
   # artifacts, never for a push. jpackage cannot cross-build, hence the matrix;
   # the runners bring WiX, dpkg-deb, fakeroot and rpmbuild.
   installers:
-    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+    if: startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.installers)
     # It creates the tag's pre-release the installers are added to.
     needs: android
     strategy:

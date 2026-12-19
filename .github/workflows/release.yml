@@ -13,7 +13,7 @@ concurrency:
 
 permissions:
   contents: write
-  actions: write   # dispatch build.yml for the tag (see the last step)
+  actions: write   # dispatch build.yml for main and the tag
 
 jobs:
   release:
@@ -53,6 +53,9 @@ jobs:
           git switch main
           git merge --no-ff --no-edit -m "Merge experimental${tag:+: release $d}" experimental
           git push origin main
+          # Its push with GITHUB_TOKEN starts no workflow either: without this
+          # main's Build (the README badge) never runs after the merge.
+          gh workflow run build.yml --ref main -f installers=false
           if [ -n "$tag" ]; then
             git tag "$tag" main
             git push origin "$tag"
