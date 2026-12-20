@@ -1065,7 +1065,7 @@ public class Main extends Application {
         setUpOutlookCalendar(window, actionExecutor);
         window.setOnBrowserSwitch(task -> switchTo(orchestrator, files, task, Set.of("browser")));
         // The row menu's Switch submenu: each action, folder and URL alone.
-        // [impl->dsn~switch-submenu~1]
+        // [impl->dsn~switch-submenu~2]
         window.setSwitchActions(task -> {
             Task effective = withCategoryDefaults(files, task);
             return new com.contextswitcher.ui.SwitchMenu.Targets(effective, orchestrator.configuredActions(effective));

@@ -685,15 +685,38 @@ public class MainWindow {
 
     /// What a switch of a task would run, and the run of single actions —
     /// the row menu's `Switch` submenu; set by `Main`, empty until then.
-    // [impl->dsn~switch-submenu~1]
+    // [impl->dsn~switch-submenu~2]
     private Function<Task, SwitchMenu.Targets> switchTargets = task -> new SwitchMenu.Targets(task, List.of());
     private BiConsumer<Task, Set<String>> onSwitchOnly = (task, only) -> { };
 
     /// Installs the `Switch` submenu's handlers (see [#switchTargets]).
-    // [impl->dsn~switch-submenu~1]
+    // [impl->dsn~switch-submenu~2]
     public void setSwitchActions(Function<Task, SwitchMenu.Targets> targets, BiConsumer<Task, Set<String>> run) {
         this.switchTargets = targets;
         this.onSwitchOnly = run;
+    }
+
+    /// A row menu's single action. Browser URLs take the paths that raise the
+    /// browser past the OS foreground lock, which the switch action does not:
+    /// one URL as a link click does, several as the task's tab-group window
+    /// (the *Browser URLs* caption's button). Stored tabs ride the full switch.
+    // [impl->dsn~switch-submenu~2]
+    private void switchOnly(Task task, Set<String> only) {
+        Task.BrowserConfig browser = task.browser();
+        BrowserTabs tabs = browserTabs;
+        if (!only.equals(Set.of("browser")) || browser == null || browser.pages().isEmpty()) {
+            onSwitchOnly.accept(task, only);
+        } else if (browser.pages().size() == 1) {
+            openInBrowser(browser.pages().getFirst(), groupOf(task.id()));
+        } else if (tabs != null) {
+            statusBar.message("Opening the browser window of " + task.title() + " …");
+            tabs.openTaskWindow(browser.pages().stream().map(Task.UrlEntry::url).toList(), task.tabGroup(),
+                    result -> statusBar.message(result.ok()
+                            ? "Browser window: " + result.detail()
+                            : "Cannot open the browser window: " + result.detail()));
+        } else {
+            onSwitchOnly.accept(task, only);
+        }
     }
 
     /// Installs the browser-only switch handler (see [#onBrowserSwitch]).
@@ -1543,7 +1566,7 @@ public class MainWindow {
                 this::groupAutoQuery, this::openAutoSearch,
                 group -> openCategoryJump(false), this::scopeToCategory, this::groupPath, this::isCurrentGroup, this::syncGroupsMenu,
                 this::sessionStopped, this::syncLocalSessions, task -> todoLines.apply(task.id()),
-                task -> switchTargets.apply(freshTask(task)), (task, only) -> onSwitchOnly.accept(task, only),
+                task -> switchTargets.apply(freshTask(task)), this::switchOnly,
                 this::streamDeckItem));
         // A session started or ended flips its row's pause/play toggle.
         // [impl->dsn~task-row-hover-actions~7]

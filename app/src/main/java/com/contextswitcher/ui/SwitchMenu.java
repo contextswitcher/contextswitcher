@@ -13,7 +13,7 @@ import javafx.scene.control.SeparatorMenuItem;
 /// action on its own — folders and browser URLs one element at a time.
 /// An action the task (with its category's defaults) does not configure is
 /// greyed out.
-// [impl->dsn~switch-submenu~1]
+// [impl->dsn~switch-submenu~2]
 public final class SwitchMenu {
 
     /// What a switch of the task would run: the task with its category's
@@ -37,6 +37,10 @@ public final class SwitchMenu {
         LABELS.put("chat", "Chat room");
         LABELS.put("profile", "Environment profile");
     }
+
+    /// The *Browser URLs* submenu's first item when it lists several: all of
+    /// them, as the task's tab group in a window of its own.
+    static final String ALL_URLS = "(all)";
 
     private SwitchMenu() {
     }
@@ -75,11 +79,21 @@ public final class SwitchMenu {
                 case "directory" -> elements(label, configured ? task.folders() : List.of(),
                         folder -> folder, folder -> run.accept(task.withOnly(List.of(folder), task.browser()),
                                 Set.of(action)));
-                case "browser" -> elements(label,
-                        configured && task.browser() != null ? task.browser().pages() : List.of(),
-                        entry -> entry.title() == null ? entry.url() : entry.title() + " — " + entry.url(),
-                        entry -> run.accept(task.withOnly(task.folders(), new Task.BrowserConfig(List.of(entry))),
-                                Set.of(action)));
+                case "browser" -> {
+                    List<Task.UrlEntry> pages = configured && task.browser() != null
+                            ? task.browser().pages() : List.of();
+                    Menu sub = elements(label, pages,
+                            entry -> entry.title() == null ? entry.url() : entry.title() + " — " + entry.url(),
+                            entry -> run.accept(task.withOnly(task.folders(), new Task.BrowserConfig(List.of(entry))),
+                                    Set.of(action)));
+                    if (pages.size() > 1) {
+                        MenuItem every = new MenuItem(ALL_URLS);
+                        every.setOnAction(event -> run.accept(
+                                task.withOnly(task.folders(), new Task.BrowserConfig(pages)), Set.of(action)));
+                        sub.getItems().addAll(0, List.of(every, new SeparatorMenuItem()));
+                    }
+                    yield sub;
+                }
                 default -> {
                     MenuItem single = new MenuItem(label);
                     single.setOnAction(event -> run.accept(task, Set.of(action)));

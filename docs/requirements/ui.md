@@ -1846,7 +1846,7 @@ Needs: impl, utest
 ### Play tooltip lists the switch's actions
 `dsn~play-tooltip-actions~1`
 
-The play button's tooltip names, below its "Resume and switch" (or "No session running — switch and start it") line, every action the switch will run, one per line in the row menu's `Switch` order (`dsn~switch-submenu~1`) and with the same labels, counted where an action opens several things: "3 Browser URLs" (configured URLs plus stored tabs), "2 Directories".
+The play button's tooltip names, below its "Resume and switch" (or "No session running — switch and start it") line, every action the switch will run, one per line in the row menu's `Switch` order (`dsn~switch-submenu~2`) and with the same labels, counted where an action opens several things: "3 Browser URLs" (configured URLs plus stored tabs), "2 Directories".
 It reads the task with its category's defaults when the tooltip shows, so an edit since the row was built is reflected; a task with nothing configured says so.
 
 Tags: windows, linux
@@ -4243,7 +4243,7 @@ From the top:
 - one **group per application**, in the order and under the names of the *Switch actions* pane (`dsn~switch-action-sections~1`), then *Other windows* for the `windowTitle:` entries (`dsn~switch-by-window-title~1`): `DockThings.groups` of the task's file, or of the category's `CONTEXTSWITCHER.md` while a header is selected. A group the file does not use shows its muted name only and still takes drops.
 
 A **thing** is one list entry, one filled text field or one ticked flag (*Open in IntelliJ*); its row shows a URL's title, else the address without the scheme, and of a path the last segment, with the whole entry as tooltip.
-A click opens it alone: a browser URL through `openInBrowser` (`dsn~browser-url-links~1`), a virtual desktop by focusing it, an *Other windows* entry by bringing up the open window whose title contains it (`OpenWindows.raise`: the filter of `OpenWindows.list`, the topmost match, `CsMv.Front` on the window where it is, so that Windows switches to its virtual desktop; none open is named in the status bar), anything else by running its one switch action, a folder narrowed to itself, as the row menu's *Switch* submenu does (`dsn~switch-submenu~1`).
+A click opens it alone: a browser URL through `openInBrowser` (`dsn~browser-url-links~1`), a virtual desktop by focusing it, an *Other windows* entry by bringing up the open window whose title contains it (`OpenWindows.raise`: the filter of `OpenWindows.list`, the topmost match, `CsMv.Front` on the window where it is, so that Windows switches to its virtual desktop; none open is named in the status bar), anything else by running its one switch action, a folder narrowed to itself, as the row menu's *Switch* submenu does (`dsn~switch-submenu~2`).
 The trash can a row shows while hovered removes the entry, empties the field or unticks the flag (`DockThings.remove`).
 Dragged onto another line of its list a line lands in front of it, dropped on the group itself at the end (`DockThings.move`); dragged out of the app it carries its address, path or text.
 

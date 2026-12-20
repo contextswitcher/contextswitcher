@@ -8,8 +8,13 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 ## [Unreleased]
 
+### Added
+
+- The *Browser URLs* submenu of a task's *Switch* menu starts with *(all)* when the task lists several URLs: it opens them as the task's browser window and brings it to the front.
+
 ### Fixed
 
+- Picking a URL in a task's *Switch* › *Browser URLs* menu brings the browser to the front.
 - Clicking a pull request or browser link while the browser extension is not connected opens the page in the system's browser, instead of only raising a browser window.
 - A tab you open empty and type an address into is no longer closed when that page is already open in another tab. Only a tab that a link opened is still replaced by the open one. Update the browser extension to 0.9.8 for it.
 
