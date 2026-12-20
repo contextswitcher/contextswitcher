@@ -21,6 +21,8 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 - Picking a URL in a task's *Switch* › *Browser URLs* menu brings the browser to the front.
 - Clicking a pull request or browser link while the browser extension is not connected opens the page in the system's browser, instead of only raising a browser window.
 - A tab you open empty and type an address into is no longer closed when that page is already open in another tab. Only a tab that a link opened is still replaced by the open one. Update the browser extension to 0.9.8 for it.
+- On Windows, deleting a task ends the Claude session ContextSwitcher runs for it, and the delete dialog says so. Such sessions kept running with no task to reach them by, and the "Claude sessions are running" dialog listed them by their file names.
+- On Windows, a task moved to another category, or in a renamed category, keeps its running Claude session, instead of offering to start a second one.
 
 ## [2026-12-20] - 2026-12-20
 

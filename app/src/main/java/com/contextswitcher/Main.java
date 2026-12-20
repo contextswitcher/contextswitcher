@@ -1486,6 +1486,16 @@ public class Main extends Application {
                                 reportedMidTurn.remove(key);
                             }
                         }
+                        // A session whose task was renamed since it started
+                        // still writes the file of its first id; the rows and
+                        // the queue look the task up by its current one.
+                        // [impl->dsn~owned-session-follows-task~1]
+                        terminalPane.ownedStatusAliases().forEach((written, current) -> {
+                            String status = withOwned.get(written);
+                            if (status != null) {
+                                withOwned.put(current, status);
+                            }
+                        });
                         // The rows' dots too. [impl->dsn~task-running-indicator~11]
                         window.updateRunningStatuses(withOwned);
                         // A message armed for "delayed next" goes out on the

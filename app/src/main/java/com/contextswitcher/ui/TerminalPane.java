@@ -1584,6 +1584,90 @@ public class TerminalPane {
                 .map(Map.Entry::getKey).sorted().toList();
     }
 
+    /// Ends the app-owned session `key` because its task was deleted: a
+    /// Claude left running for a task that no longer exists would have no
+    /// row to reach it by, and leaving the app would list it as a raw id
+    /// (field report 2026-12-20). No-op without such a session. FX thread.
+    // [impl->dsn~owned-session-follows-task~1]
+    public void endOwned(String key) {
+        exitedOwned.remove(key);
+        if (key.equals(autoStartKey)) {
+            autoStartKey = null;
+        }
+        OwnedSession running = owned.remove(key);
+        if (running == null) {
+            return;
+        }
+        Logger.info("Ending the app-owned Claude session of deleted task {}", key);
+        if (session == running) {
+            disconnect();
+        }
+        running.end();
+        onOwnedChanged.run();
+    }
+
+    /// Ends the app-owned sessions of every task in category `group` — the
+    /// category was deleted with its files.
+    // [impl->dsn~owned-session-follows-task~1]
+    public void endOwnedIn(String group) {
+        List.copyOf(owned.keySet()).stream().filter(key -> key.startsWith(group + "/"))
+                .forEach(this::endOwned);
+    }
+
+    /// The task of the app-owned session `fromId` now goes by `toId`: the
+    /// session follows it, so its row still finds the running Claude instead
+    /// of offering a second one, and leaving the app names it by its title.
+    /// FX thread.
+    // [impl->dsn~owned-session-follows-task~1]
+    public void renameOwned(String fromId, String toId) {
+        if (fromId.equals(toId)) {
+            return;
+        }
+        if (exitedOwned.remove(fromId)) {
+            exitedOwned.add(toId);
+        }
+        if (fromId.equals(autoStartKey)) {
+            autoStartKey = toId;
+        }
+        OwnedSession running = owned.remove(fromId);
+        if (running == null) {
+            return;
+        }
+        running.renamed(toId);
+        OwnedSession replaced = owned.put(toId, running);
+        if (replaced != null && replaced != running) {
+            // Cannot happen while ids are unique; never orphan one if it does.
+            replaced.end();
+        }
+        onOwnedChanged.run();
+    }
+
+    /// [#renameOwned] for every task of category `group`, now `newGroup`.
+    // [impl->dsn~owned-session-follows-task~1]
+    public void renameOwnedGroup(String group, String newGroup) {
+        Set<String> keys = new java.util.HashSet<>(owned.keySet());
+        keys.addAll(exitedOwned);
+        keys.stream().filter(key -> key.startsWith(group + "/")).toList()
+                .forEach(key -> renameOwned(key, newGroup + key.substring(group.length())));
+    }
+
+    /// For each running owned session whose task was renamed since it
+    /// started: the status key its hooks write ([OwnedSession#statusKey]) to
+    /// the key of the task's current id, which the rows and the queue look
+    /// up.
+    // [impl->dsn~owned-session-follows-task~1]
+    public Map<String, String> ownedStatusAliases() {
+        Map<String, String> aliases = new java.util.HashMap<>();
+        owned.forEach((key, running) -> {
+            String written = running.statusKey();
+            String current = com.contextswitcher.terminal.OwnedStatus.key(key);
+            if (written != null && !written.equals(current)) {
+                aliases.put(written, current);
+            }
+        });
+        return aliases;
+    }
+
     /// Told which app-owned session is in view (null: none), for the
     /// IntelliJ plugin. FX thread.
     // [impl->dsn~intellij-local-terminal~1]
@@ -1612,9 +1696,12 @@ public class TerminalPane {
             owned.put(key, started);
             exitedOwned.remove(key);
             started.onExit(() -> Platform.runLater(() -> {
-                // A later start under the same key replaced this session.
-                if (owned.get(key) == started || !owned.containsKey(key)) {
-                    exitedOwned.add(key);
+                // Under the id the task has now: a rename may have moved it.
+                String now = started.taskId();
+                // A later start under the same key replaced this session; one
+                // ended because its task was deleted leaves nothing behind.
+                if (owned.get(now) == started || !owned.containsKey(now) && !started.isEnded()) {
+                    exitedOwned.add(now);
                 }
                 onOwnedChanged.run();
             }));

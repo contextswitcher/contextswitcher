@@ -216,6 +216,30 @@ Covers:
 
 Needs: impl, utest
 
+### An owned session follows its task
+`dsn~owned-session-follows-task~1`
+
+An owned session (`dsn~terminal-owned-session~7`) is keyed by its task's id, and it used to keep that key whatever happened to the task.
+Deleting a task left its Claude running, with no row to reach it by, until the app closed; the leave dialog (`dsn~owned-session-close-confirm~2`) then listed such sessions under their bare ids, with no dot (field report 2026-12-20: six deleted tasks among fourteen).
+A moved task — another category, `MainWindow.moveTask`, or a renamed category — left its session under the old id, so the row offered a second Claude beside the running one.
+
+So the session follows its task:
+- **Delete** ends it (`TerminalPane.endOwned`), once the file is gone, and the delete dialog says so — that Claude is working right now, if its status says so.
+  A category delete confirms such a task one by one like one with a tmux window, and ends what is left in the folder (`TerminalPane.endOwnedIn`).
+  A session ended this way does not turn its row red: it exited because the app ended it, which is no news.
+- **Auto-delete** of an expired auto-PR task (`dsn~auto-delete-opt-in~1`) skips a task whose session runs; a later round deletes it once the session has ended, so no work in progress is cut off unasked.
+- **Rename** moves the session to the new id (`TerminalPane.renameOwned`, `renameOwnedGroup` for a category), from `MainWindow.taskRenamed`.
+  Its status hooks were written at the start and keep writing the file of the first id, so each status round also files that status under the current id (`TerminalPane.ownedStatusAliases`), and the row's dot and the delayed send keep working.
+
+The leave dialog still marks a session whose task is not in the list — "(task no longer in the list)" after its id — should one occur another way, such as the file being deleted outside the app.
+
+Tags: windows
+
+Covers:
+- req~terminal-live-mirror~1
+
+Needs: impl, utest
+
 ### Sessions in WSL
 `dsn~wsl-sessions~1`
 

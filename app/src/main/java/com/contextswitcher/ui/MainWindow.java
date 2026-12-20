@@ -1503,7 +1503,7 @@ public class MainWindow {
             }
         }
         List<CloseConfirmation.Row> rows = terminal.runningOwnedKeys().stream()
-                .map(id -> new CloseConfirmation.Row(id, titles.getOrDefault(id, id))).toList();
+                .map(id -> new CloseConfirmation.Row(id, CloseConfirmation.titleOf(id, titles.get(id)))).toList();
         return CloseConfirmation.confirm(dialogOwner(), action, rows, this::dotStatusOf, this::selectTask);
     }
 
@@ -6383,6 +6383,8 @@ public class MainWindow {
             return false;
         }
         groupConfigCache.remove(group);
+        // [impl->dsn~owned-session-follows-task~1]
+        terminal.renameOwnedGroup(group, newName);
         if (collapsedGroups.remove(group)) {
             collapsedGroups.add(newName);
         }
@@ -6396,17 +6398,21 @@ public class MainWindow {
 
     /// Deletes a project-group folder and everything in it from its header's
     /// context menu, after a confirmation naming the task count and that the
-    /// action cannot be undone. Live tmux windows / Claude sessions of tasks
-    /// inside are left running — only the files go. Collapsed state and an
+    /// action cannot be undone. Running tasks inside are confirmed one by one
+    /// first; a Claude session the app runs for a task inside ends with it.
+    /// Collapsed state and an
     /// editor lane showing a file inside the folder are cleared.
     // [impl->dsn~category-delete~1]
     private void deleteGroup(String group) {
         long tasks = entries.stream().filter(entry -> entry.group().equals(group)).count();
+        // A Claude the app runs for a task counts as running too: deleting
+        // ends it, so it is confirmed like a tmux window.
+        // [impl->dsn~owned-session-follows-task~1]
         List<Task> running = entries.stream()
                 .filter(entry -> entry.group().equals(group))
                 .filter(TaskEntry.Loaded.class::isInstance)
                 .map(entry -> ((TaskEntry.Loaded) entry).task())
-                .filter(this::hasLiveContext)
+                .filter(task -> hasLiveContext(task) || terminal.isOwnedRunning(task.id()))
                 .toList();
         String message = tasks == 0
                 ? "Delete the empty category " + group + "?\nThis cannot be undone."
@@ -6436,6 +6442,8 @@ public class MainWindow {
                         "Cannot delete %s: %s".formatted(group, error)).show();
                 return;
             }
+            // One started while the dialogs were open. [impl->dsn~owned-session-follows-task~1]
+            terminal.endOwnedIn(group);
             collapsedGroups.remove(group);
             String edited = editedFileName;
             if (edited != null && edited.startsWith(group + "/")) {
@@ -7148,6 +7156,14 @@ public class MainWindow {
         for (Task task : plan.delete().stream()
                 .filter(groupDefaults(round.category())::mayAutoDelete).toList()) {
             String fileName = task.id() + ".md";
+            // A Claude the app runs for it is someone's work in progress: the
+            // task stays until that session has ended, a later round deletes
+            // it then. [impl->dsn~owned-session-follows-task~1]
+            if (terminal.isOwnedRunning(task.id())) {
+                Logger.info("Auto category {}: keeping {} — its Claude session is running",
+                        round.category(), task.id());
+                continue;
+            }
             String error = files.delete(fileName);
             if (error != null) {
                 Logger.warn("Cannot delete the expired auto task {}: {}", fileName, error);
@@ -7478,6 +7494,9 @@ public class MainWindow {
 
     public void taskRenamed(String fromId, String toId) {
         taskRenamer.accept(fromId, toId);
+        // The Claude the app runs for the task goes with it, or the renamed
+        // row would offer a second one. [impl->dsn~owned-session-follows-task~1]
+        terminal.renameOwned(fromId, toId);
         // Before the selection below: the panes have to know the switch they
         // are about to be handed is this rename, not another task.
         // [impl->dsn~message-queue-ui~31]
@@ -7635,11 +7654,20 @@ public class MainWindow {
         workdir.setWrapText(true);
         workdir.setDisable(rejected != null);
 
+        // The Claude the app runs for the task ends with it: nothing could
+        // reach it once its row is gone. [impl->dsn~owned-session-follows-task~1]
+        boolean ownedRunning = terminal.isOwnedRunning(task.id());
+        boolean ownedWorking = ownedRunning && "working".equals(runningStatusFor(task));
         String message = "Delete task file " + fileName + "?\nThis cannot be undone."
                 + (working
                         ? "\nClaude in this task's window is WORKING right now — "
                                 + "ending the window kills it mid-task."
-                        : "");
+                        : "")
+                + (ownedWorking
+                        ? "\nClaude is WORKING on this task right now — deleting ends its session mid-task."
+                        : ownedRunning
+                                ? "\nDeleting ends the Claude session running for this task."
+                                : "");
         Label messageLabel = new Label(message);
         messageLabel.setWrapText(true);
         VBox content = new VBox(8, messageLabel);
@@ -7745,6 +7773,8 @@ public class MainWindow {
             Alerts.plain(dialogOwner(), Alert.AlertType.ERROR, "Cannot delete " + fileName + ": " + error).show();
             return DeleteChoice.CANCELLED;
         }
+        // [impl->dsn~owned-session-follows-task~1]
+        terminal.endOwned(task.id());
         if (fileName.equals(editedFileName)) {
             editedFileName = null;
             editorFileLabel.setText("");

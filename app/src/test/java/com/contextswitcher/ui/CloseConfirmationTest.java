@@ -29,4 +29,18 @@ class CloseConfirmationTest {
     void nothingRunningMeansNoGroups() {
         assertThat(CloseConfirmation.byCategory(List.of())).isEmpty();
     }
+
+    // [utest->dsn~owned-session-follows-task~1]
+    @Test
+    void aTaskInTheListGoesByItsTitle() {
+        assertThat(CloseConfirmation.titleOf("koppter-local/kopp-todos", "Kopp todos"))
+                .isEqualTo("Kopp todos");
+    }
+
+    // [utest->dsn~owned-session-follows-task~1]
+    @Test
+    void aTaskNoLongerInTheListIsMarkedAsSuch() {
+        assertThat(CloseConfirmation.titleOf("koppter-local/kopp-todos", null))
+                .isEqualTo("koppter-local/kopp-todos (task no longer in the list)");
+    }
 }
