@@ -12,6 +12,10 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 - The *Browser URLs* submenu of a task's *Switch* menu starts with *(all)* when the task lists several URLs: it opens them as the task's browser window and brings it to the front.
 
+### Changed
+
+- In a list of a task's settings, such as *Browser URLs*, the entry under the mouse is highlighted, so its edit and delete buttons are clearly its own.
+
 ### Fixed
 
 - Picking a URL in a task's *Switch* › *Browser URLs* menu brings the browser to the front.
