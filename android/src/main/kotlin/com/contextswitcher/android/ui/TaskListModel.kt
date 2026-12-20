@@ -131,6 +131,13 @@ fun sortTaskList(groups: List<TaskGroupUi>, order: TaskOrder, statuses: Map<Stri
     return groups.map { it.copy(entries = it.entries.sortedWith(comparator)) }
 }
 
+/// All of [groups]' tasks in one root group, so a sort (most often *Last
+/// update*) orders the whole list; the list then hides the lone header and
+/// names each task's folder on its row.
+// [impl->dsn~android-task-ungroup~1]
+fun ungroupTaskList(groups: List<TaskGroupUi>): List<TaskGroupUi> =
+    groups.flatMap { it.entries }.takeIf { it.isNotEmpty() }?.let { listOf(TaskGroupUi("", it)) } ?: emptyList()
+
 /// The ids of the tasks whose file a commit of the last [days] days touched.
 // [impl->dsn~android-status-filter~1]
 fun recentlyChangedIds(repoDir: File, days: Long = RECENT_SUSPENDED_DAYS, now: Instant = Instant.now()): Set<String> {

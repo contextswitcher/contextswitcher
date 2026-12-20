@@ -350,6 +350,19 @@ Covers:
 
 Needs: impl, utest
 
+### Ungroup the task list
+`dsn~android-task-ungroup~1`
+
+The task list's ⋮ menu has *Group by directory*, ticked by default; unticked, `ungroupTaskList` puts all shown tasks into one list without headers, sorted as a whole by the chosen sort mode (`dsn~android-task-sort~1`) — with *Last update* the most recently changed tasks come first, whatever their directory.
+Each row then names its directory under the title. The choice is kept across restarts.
+
+Tags: android
+
+Covers:
+- req~android-task-list~1
+
+Needs: impl, utest
+
 ### `SshjCommandRunner`
 `dsn~android-ssh-runner~2`
 
@@ -558,9 +571,10 @@ Covers:
 Needs: impl, utest
 
 ### Delete a task
-`dsn~android-task-delete~2`
+`dsn~android-task-delete~3`
 
 A long press on a task's row in `TaskListBody` opens a menu with *Delete task…*, confirmed in a dialog — the desktop's row context menu (`dsn~task-delete~6`), without its cleanup ticks: the phone only removes the file.
+The task detail's top bar has *Delete* at its right, confirmed in the same dialog; it returns to the list, which deletes the task as below.
 For a task with a remote window, the delete first cancels Claude as `dsn~android-task-cancel~1` does (Oliver, 2026-11-20); a failed cancel does not stop the delete, the Snackbar names it.
 `TaskRepoSync.deleteTask(dir, username, token, taskId)` removes `<task>.md` and pushes it through the write-back of `dsn~android-task-create~2`; a file already gone from the fetched clone needs no commit.
 The list reloads from the clone afterwards; a Snackbar says *Task deleted* or why not.
@@ -575,7 +589,7 @@ Needs: impl, utest
 ### Cancel Claude from the task list
 `dsn~android-task-cancel~1`
 
-The long-press menu of `dsn~android-task-delete~2` offers *Cancel* above *Delete task…* for a task with `remote:` and `tmux:`: it sends `Escape` to the task's window (`TmuxMirrorCommands.keyCommand`, the terminal bar's *Esc*, `dsn~android-terminal-keys~1`), stopping Claude's turn without opening the task; the Snackbar says *Claude cancelled* or why not.
+The long-press menu of `dsn~android-task-delete~3` offers *Cancel* above *Delete task…* for a task with `remote:` and `tmux:`: it sends `Escape` to the task's window (`TmuxMirrorCommands.keyCommand`, the terminal bar's *Esc*, `dsn~android-terminal-keys~1`), stopping Claude's turn without opening the task; the Snackbar says *Claude cancelled* or why not.
 
 Tags: android
 

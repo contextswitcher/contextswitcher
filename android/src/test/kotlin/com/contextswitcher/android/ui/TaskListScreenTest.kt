@@ -147,7 +147,7 @@ class TaskListScreenTest {
         assertThat(picked).containsExactly("omega")
     }
 
-    // [utest->dsn~android-task-delete~2]
+    // [utest->dsn~android-task-delete~3]
     @Test
     fun `a long press offers deleting the task, after a confirmation`() {
         val tasksDir = tmpFolder.newFolder("delete")

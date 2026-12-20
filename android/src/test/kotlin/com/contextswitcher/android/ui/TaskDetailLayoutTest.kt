@@ -4,6 +4,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
+import org.assertj.core.api.Assertions.assertThat
 import com.contextswitcher.android.queue.DraftStore
 import com.contextswitcher.queue.MessageSender
 import com.contextswitcher.ssh.SshCommandRunner
@@ -29,7 +33,7 @@ class TaskDetailLayoutTest {
     private val task = Task("alpha/one", "One", TaskStatus.ACTIVE, null, null, null, null, null, null, null,
         emptyList(), emptyList(), emptyList(), null, null, "")
 
-    private fun show() {
+    private fun show(onDelete: (() -> Unit)? = null) {
         val dir = createTempDirectory("detail")
         val ssh = java.lang.reflect.Proxy.newProxyInstance(javaClass.classLoader, arrayOf(SshCommandRunner::class.java)) { _, _, _ ->
             throw UnsupportedOperationException()
@@ -37,7 +41,7 @@ class TaskDetailLayoutTest {
         composeRule.setContent {
             MaterialTheme {
                 Surface {
-                    TaskDetailScreen(task, dir, DraftStore(dir), ssh, MessageSender(ssh, dir), onBack = {})
+                    TaskDetailScreen(task, dir, DraftStore(dir), ssh, MessageSender(ssh, dir), onBack = {}, onDelete = onDelete)
                 }
             }
         }
@@ -58,5 +62,20 @@ class TaskDetailLayoutTest {
         show()
         composeRule.onNodeWithText("Terminal").assertExists()
         composeRule.onNodeWithText("Queue").assertExists()
+    }
+
+    // [utest->dsn~android-task-delete~3]
+    @Test
+    @Config(qualifiers = "w400dp-h800dp")
+    fun `the top bar deletes the task after a confirmation`() {
+        var deleted = 0
+        show(onDelete = { deleted++ })
+        composeRule.onNodeWithText("Delete").performClick()
+        composeRule.onNodeWithText("Cancel").performClick()
+        assertThat(deleted).isEqualTo(0)
+
+        composeRule.onNodeWithText("Delete").performClick()
+        composeRule.onAllNodesWithText("Delete").onLast().performClick()
+        assertThat(deleted).isEqualTo(1)
     }
 }

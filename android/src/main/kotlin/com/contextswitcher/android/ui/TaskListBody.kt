@@ -54,7 +54,7 @@ import kotlinx.coroutines.launch
 /// task with a remote window, when [onCancelTask] is given) and *Delete
 /// task…* (when [onDeleteTask] is given; it asks before calling it).
 // [impl->dsn~android-task-list~1]
-// [impl->dsn~android-task-delete~2]
+// [impl->dsn~android-task-delete~3]
 // [impl->dsn~android-task-cancel~1]
 // [impl->dsn~android-task-list-navigation~1]
 @Composable
@@ -72,10 +72,12 @@ fun TaskListBody(
     var deleting by remember { mutableStateOf<Task?>(null) }
     var pickingGroup by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    // [impl->dsn~android-task-ungroup~1]
+    val flat = groups.singleOrNull()?.name == ""
     LazyColumn(modifier = modifier.fillMaxSize(), state = listState) {
         for (group in groups) {
-            stickyHeader { GroupHeader(group.name) { pickingGroup = true } }
-            items(group.entries) { entry -> TaskRow(entry, statuses, onTaskClick, onDeleteTask?.let { { task: Task -> deleting = task } }, onCancelTask) }
+            if (!flat) stickyHeader { GroupHeader(group.name) { pickingGroup = true } }
+            items(group.entries) { entry -> TaskRow(entry, statuses, onTaskClick, onDeleteTask?.let { { task: Task -> deleting = task } }, onCancelTask, showFolder = flat) }
         }
     }
     if (pickingGroup) {
@@ -101,14 +103,20 @@ fun TaskListBody(
         )
     }
     deleting?.let { task ->
-        AlertDialog(
-            onDismissRequest = { deleting = null },
-            title = { Text("Delete task") },
-            text = { Text("Delete \"${task.title()}\"?" + (if (task.tmux() != null) " Claude is cancelled first." else "") + " This cannot be undone.") },
-            confirmButton = { TextButton(onClick = { deleting = null; onDeleteTask?.invoke(task) }) { Text("Delete") } },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } },
-        )
+        DeleteTaskDialog(task, onDismiss = { deleting = null }, onConfirm = { deleting = null; onDeleteTask?.invoke(task) })
     }
+}
+
+/// Asks before deleting [task]: the list's long-press menu and the task detail's *Delete*.
+@Composable
+internal fun DeleteTaskDialog(task: Task, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Delete task") },
+        text = { Text("Delete \"${task.title()}\"?" + (if (task.tmux() != null) " Claude is cancelled first." else "") + " This cannot be undone.") },
+        confirmButton = { TextButton(onClick = onConfirm) { Text("Delete") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }
 
 private fun groupLabel(name: String) = name.ifEmpty { "(ungrouped)" }
@@ -130,7 +138,7 @@ private fun GroupHeader(name: String, onClick: () -> Unit) {
 /// parse error, mirroring the desktop's corrupt-row behavior; a loaded task
 /// shows title, status (suspended dimmed), and its tag chips.
 @Composable
-private fun TaskRow(entry: TaskEntry, statuses: Map<String, String>, onTaskClick: (Task) -> Unit, onDelete: ((Task) -> Unit)?, onCancel: ((Task) -> Unit)?) {
+private fun TaskRow(entry: TaskEntry, statuses: Map<String, String>, onTaskClick: (Task) -> Unit, onDelete: ((Task) -> Unit)?, onCancel: ((Task) -> Unit)?, showFolder: Boolean) {
     when (entry) {
         is TaskEntry.Failed -> Column(modifier = Modifier.fillMaxWidth().padding(8.dp)) {
             Text(text = entry.fileName, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
@@ -153,6 +161,9 @@ private fun TaskRow(entry: TaskEntry, statuses: Map<String, String>, onTaskClick
                         // The title takes what the status leaves, so a long one wraps instead of squeezing it; a whole prompt is cut at three lines.
                         Text(text = task.title(), color = textColor, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         Text(text = task.status().yaml(), color = textColor, modifier = Modifier.padding(start = 8.dp))
+                    }
+                    if (showFolder && entry.group().isNotEmpty()) {
+                        Text(text = entry.group(), style = MaterialTheme.typography.labelSmall, color = textColor)
                     }
                     if (task.tags().isNotEmpty()) {
                         Row(modifier = Modifier.padding(top = 4.dp)) {
