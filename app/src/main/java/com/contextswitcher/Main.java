@@ -1388,7 +1388,7 @@ public class Main extends Application {
         // A duplicate tab was closed in favour of one in another browser
         // window: that window comes to the front where it is, so a window on
         // another desktop takes the user there — they asked for the page.
-        // [impl->dsn~browser-no-duplicate-tab~3]
+        // [impl->dsn~browser-no-duplicate-tab~4]
         extensionServer.setRaiseWindowHandler((title, asking) -> actionExecutor.execute(() -> {
             Browser shown = asking != null ? asking : drivenBrowser();
             boolean raised = new BrowserWindowFocus(new LocalCommandRunner(), shown).raiseWhereItIs(title);
@@ -1399,7 +1399,7 @@ public class Main extends Application {
         // is on another desktop: following it would pull the user out of what
         // they are doing (OK 2026-12-10). Everything else closes, and the
         // raise above takes the user to the older tab.
-        // [impl->dsn~browser-no-duplicate-tab~3]
+        // [impl->dsn~browser-no-duplicate-tab~4]
         extensionServer.setDuplicateTabHandler((duplicate, asking) -> {
             java.util.concurrent.CompletableFuture<Boolean> keep = new java.util.concurrent.CompletableFuture<>();
             Platform.runLater(() -> {
@@ -3370,7 +3370,7 @@ public class Main extends Application {
 
     /// Whether any loaded task lists `url` among its browser URLs — the pages
     /// the extension badges with a count (FX thread).
-    // [impl->dsn~browser-no-duplicate-tab~3]
+    // [impl->dsn~browser-no-duplicate-tab~4]
     private static boolean listedByTask(TaskRepository repository, String url) {
         return repository.entries().stream()
                 .filter(TaskEntry.Loaded.class::isInstance)

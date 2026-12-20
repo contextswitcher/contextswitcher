@@ -142,7 +142,7 @@ async function connect() {
       pendingMoves.delete(id);
     }
     // Nobody is left to say whether a duplicate stays: it closes, as it does
-    // without the app. [impl->dsn~browser-no-duplicate-tab~3]
+    // without the app. [impl->dsn~browser-no-duplicate-tab~4]
     for (const [id, resolve] of pendingDuplicates) {
       resolve({ keep: false });
       pendingDuplicates.delete(id);
@@ -201,7 +201,7 @@ async function handleCommand(message) {
     return null;
   }
   if (message.type === "duplicate-tab-result") {
-    // The app's answer to a question of ours: no reply. [impl->dsn~browser-no-duplicate-tab~3]
+    // The app's answer to a question of ours: no reply. [impl->dsn~browser-no-duplicate-tab~4]
     const resolve = pendingDuplicates.get(message.id);
     if (resolve) {
       pendingDuplicates.delete(message.id);
@@ -616,7 +616,9 @@ function reportActiveTab(tab) {
 
 async function reportTab(tabId) {
   try {
-    reportActiveTab(await browser.tabs.get(tabId));
+    const tab = await browser.tabs.get(tabId);
+    forgetTypedTab(tab);
+    reportActiveTab(tab);
   } catch (e) {
     // Tab vanished between the event and the lookup.
   }
@@ -780,10 +782,28 @@ browser.browserAction.setBadgeTextColor({ color: "#FFFFFF" });
 // history and stays.
 // ponytail: exact URL only — a sub-path or fragment of an open page still opens;
 // widen to isSameOrSubUrl if that turns out to duplicate too.
-// [impl->dsn~browser-no-duplicate-tab~3]
+// [impl->dsn~browser-no-duplicate-tab~4]
 const freshTabs = new Set();
 
-browser.tabs.onCreated.addListener((tab) => freshTabs.add(tab.id));
+// A tab that shows the browser's new-tab page was opened empty by the user,
+// who then types where it goes: that tab is theirs and is never closed, even
+// on a page open elsewhere — they may be on their way to a page under it
+// (field report 2026-12-20: a typed GitHub repository on the way to its
+// issues, closed in favour of a task's tab). Only a tab a link opened is
+// judged; it starts on about:blank or on the address itself.
+// [impl->dsn~browser-no-duplicate-tab~4]
+const NEW_TAB_PAGES = /^(about:(newtab|home|privatebrowsing)|chrome:\/\/(newtab|new-tab-page)|edge:\/\/newtab)/;
+
+function forgetTypedTab(tab) {
+  if (NEW_TAB_PAGES.test(tab.pendingUrl || tab.url || "")) {
+    freshTabs.delete(tab.id);
+  }
+}
+
+browser.tabs.onCreated.addListener((tab) => {
+  freshTabs.add(tab.id);
+  forgetTypedTab(tab);
+});
 browser.tabs.onRemoved.addListener((tabId) => freshTabs.delete(tabId));
 
 // The surviving tab's window may sit on another virtual desktop, where the
@@ -791,7 +811,7 @@ browser.tabs.onRemoved.addListener((tabId) => freshTabs.delete(tabId));
 // closed and nothing else happened (field report 2026-12-10). The app raises
 // that window where it is, by its caption (the active tab's title), and the
 // OS switches to its desktop. A tab of the same window is in view already.
-// [impl->dsn~browser-no-duplicate-tab~3]
+// [impl->dsn~browser-no-duplicate-tab~4]
 function raiseWindow(closed, shown) {
   if (closed.windowId === shown.windowId || !shown.title || !isConnected()) {
     return;
@@ -806,7 +826,7 @@ function raiseWindow(closed, shown) {
 // and the desktops, so it is asked, naming the older tab's window by its
 // caption (its active tab's title). True when the app says the new tab stays;
 // no app, no answer in time, or the same window: false, the duplicate closes.
-// [impl->dsn~browser-no-duplicate-tab~3]
+// [impl->dsn~browser-no-duplicate-tab~4]
 const pendingDuplicates = new Map();
 const DUPLICATE_TIMEOUT_MS = 5000;
 
@@ -864,7 +884,11 @@ async function closeIfDuplicate(tab) {
 // A navigation inside the active tab (clicking a link, a redirect finishing)
 // changes which task the tab belongs to, so it is reported like an activation.
 browser.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
-  if (!changeInfo.url || await closeIfDuplicate(tab)) {
+  if (!changeInfo.url) {
+    return;
+  }
+  forgetTypedTab(tab);
+  if (await closeIfDuplicate(tab)) {
     return;
   }
   if (tab.active) {
