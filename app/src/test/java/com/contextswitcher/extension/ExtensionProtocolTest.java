@@ -216,6 +216,17 @@ class ExtensionProtocolTest {
                 .isEqualTo("{\"type\":\"duplicate-tab-result\",\"id\":\"d1\",\"keep\":true}");
     }
 
+    // [utest->dsn~link-click-without-extension~1]
+    @Test
+    void onlyAMissingExtensionCountsAsNotConnected() {
+        assertThat(ExtensionProtocol.notConnected(
+                new ExtensionProtocol.Result("i", false, "Firefox " + ExtensionProtocol.NOT_CONNECTED))).isTrue();
+        assertThat(ExtensionProtocol.notConnected(
+                new ExtensionProtocol.Result("i", false, "Extension did not answer within 5 s"))).isFalse();
+        assertThat(ExtensionProtocol.notConnected(
+                new ExtensionProtocol.Result("i", true, "focused existing tab"))).isFalse();
+    }
+
     // [utest->dsn~browser-no-duplicate-tab~4]
     @Test
     void raiseWindowParses() {

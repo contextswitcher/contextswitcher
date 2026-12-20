@@ -585,7 +585,7 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
         WebSocket target = socketOf(browser);
         if (target == null || !target.isOpen()) {
             return new ExtensionProtocol.Result(id, false,
-                    (browser == null ? "Browser" : browser.displayName()) + " extension not connected");
+                    (browser == null ? "Browser" : browser.displayName()) + " " + ExtensionProtocol.NOT_CONNECTED);
         }
         CompletableFuture<ExtensionProtocol.Result> future = new CompletableFuture<>();
         pending.put(id, future);

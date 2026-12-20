@@ -5666,6 +5666,22 @@ public class Main extends Application {
                 ? extensionServer.focusUrl(url)
                 : openOnDesktop(extensionServer, desktop, url);
         Browser shown = pinned != null ? pinned : drivenBrowser();
+        // The one line that says what became of a click; the status bar alone
+        // is gone a moment later (field report 2026-12-20).
+        Logger.info("Link {} in {}: {}{}", url, shown.displayName(), result.ok() ? "" : "failed: ", result.detail());
+        // No extension to hand the link to (browser closed, extension switched
+        // off): the click still shows the page, through the system's browser,
+        // instead of doing nothing visible.
+        // [impl->dsn~link-click-without-extension~1]
+        if (ExtensionProtocol.notConnected(result)) {
+            openUrl(url);
+            MainWindow fallbackWindow = this.window;
+            if (fallbackWindow != null) {
+                String fallback = result.detail() + " — opened with the system's browser: " + url;
+                Platform.runLater(() -> fallbackWindow.statusBar().message(fallback));
+            }
+            return;
+        }
         // The extension activated the tab but cannot raise Firefox past the
         // foreground-stealing lock while this app is in front; bring the exact
         // window forward ourselves, matched by the focused tab's title so the

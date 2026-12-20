@@ -26,7 +26,18 @@ public final class ExtensionProtocol {
     // [impl->dsn~pr-open-on-category-desktop~3]
     public static final String NO_TAB = "no tab with that URL";
 
+    /// How the `detail` of a request ends that found no extension to send it
+    /// to — the one failure a caller can make up for by other means.
+    // [impl->dsn~link-click-without-extension~1]
+    public static final String NOT_CONNECTED = "extension not connected";
+
     private ExtensionProtocol() {
+    }
+
+    /// Whether `result` failed because no extension was there to ask.
+    // [impl->dsn~link-click-without-extension~1]
+    public static boolean notConnected(Result result) {
+        return !result.ok() && result.detail().endsWith(NOT_CONNECTED);
     }
 
     /// Where a `focus-url` puts its tab, in terms of the virtual desktop in

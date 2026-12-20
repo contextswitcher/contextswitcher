@@ -78,6 +78,19 @@ Covers:
 
 Needs: dsn
 
+### A link click works without the extension
+`req~link-click-without-extension~1`
+
+Clicking a pull request or browser link in the app shows the page even when no browser extension is connected, since a click that visibly does nothing reads as a broken app (field report 2026-12-20, extension switched off).
+The app's log records what became of every such click.
+
+Tags: windows, linux
+
+Covers:
+- feat~browser-context~1
+
+Needs: dsn
+
 ### Tab shows how many tasks list it
 `req~browser-tab-context-count~1`
 
@@ -552,6 +565,21 @@ Tags: windows, linux
 
 Covers:
 - req~browser-url-links~1
+
+Needs: impl, utest
+
+### Link click without the extension
+`dsn~link-click-without-extension~1`
+
+`ExtensionServer` ends the `detail` of a request it could send to no extension with `ExtensionProtocol.NOT_CONNECTED`, and `ExtensionProtocol.notConnected` tells that failure from a timeout or a refusal.
+`Main.reportFocusUrl`, the back half of every link click (`dsn~pr-open-on-category-desktop~3`), logs each result at INFO and on `notConnected` hands the URL to the system's browser (`Main.openUrl`), naming that in the status bar.
+The desktop switch and the raise of a browser window there have already run by then, so the tab usually lands in the window in view.
+Ceilings: the system's browser may be another one than the driven browser; an existing tab of the page is not found, so a second one opens; a timeout or refusal is only reported, since the extension may still be acting on it.
+
+Tags: windows, linux
+
+Covers:
+- req~link-click-without-extension~1
 
 Needs: impl, utest
 
