@@ -819,6 +819,8 @@ public class Main extends Application {
         TerminalPane terminalPane = new TerminalPane(actionExecutor, ssh);
         this.terminalPane = terminalPane;
         terminalPane.setAttachmentsDir(configDir().resolve("attachments"));
+        // [impl->dsn~terminal-owned-last-screen~1]
+        terminalPane.setOwnedScreens(snapshots::store);
         // [impl->dsn~intellij-local-terminal~1]
         terminalPane.setOnGuest(extensionServer::showIdeLocal);
         // [impl->dsn~terminal-diff-window~2]
@@ -1115,7 +1117,11 @@ public class Main extends Application {
         // …and the queue pane keeps the message being typed instead of filing
         // it under the id the task just left.
         // [impl->dsn~message-queue-ui~31]
-        window.setOnTaskRenamed(queuePane::taskRenamed);
+        window.setOnTaskRenamed((fromId, toId) -> {
+            queuePane.taskRenamed(fromId, toId);
+            // [impl->dsn~terminal-owned-last-screen~1]
+            snapshots.rename(fromId, toId);
+        });
         // [impl->dsn~start-claude-button~2]
         // [impl->dsn~setup-wizard~13]
         window.setOnSetupWizard(() -> rerunSetupWizard(null));
@@ -6241,7 +6247,8 @@ public class Main extends Application {
         Agent agent = task.agent(groupConfig(files, task));
         if (agent == Agent.SHELL) {
             terminal.showActionMessage(task.id(), "No shell running — open one in " + cwd + ".", "open",
-                    () -> terminal.startOwned(task.id(), ShellProfiles.commandFor(task.id()), cwd));
+                    () -> terminal.startOwned(task.id(), ShellProfiles.commandFor(task.id()), cwd),
+                    lastScreen(task));
             return true;
         }
         // [impl->dsn~task-agent~1]
@@ -6257,7 +6264,7 @@ public class Main extends Application {
                         if (task.claude() == null) {
                             writeLocalWindowBack(files, task.id(), null, cwd, null);
                         }
-                    });
+                    }, task.claude() == null ? null : lastScreen(task));
             return true;
         }
         String recorded = task.claude() == null ? null : task.claude().sessionId();
@@ -6285,7 +6292,8 @@ public class Main extends Application {
                     if (!session.equals(recorded)) {
                         recordOwnedSession(files, task.id(), cwd, session);
                     }
-                });
+                    // Only over a resume: a fresh start does not continue it.
+                }, resume ? lastScreen(task) : null);
         return true;
     }
 
@@ -6431,13 +6439,21 @@ public class Main extends Application {
     /// (suspend/complete), plain text otherwise.
     // [impl->dsn~terminal-suspend-snapshot~3]
     private void showPlaceholder(TerminalPane terminal, Task task, String text) {
-        PaneSnapshots snapshots = this.paneSnapshots;
-        String snapshot = snapshots == null ? null : snapshots.read(task.id());
+        String snapshot = lastScreen(task);
         if (snapshot == null) {
             terminal.showMessage(text);
         } else {
             terminal.showSnapshot(text + " Last screen before it ended:", snapshot);
         }
+    }
+
+    /// The screen stored of the task's ended window or app-owned session;
+    /// null when there is none.
+    // [impl->dsn~terminal-suspend-snapshot~3]
+    // [impl->dsn~terminal-owned-last-screen~1]
+    private @Nullable String lastScreen(Task task) {
+        PaneSnapshots snapshots = this.paneSnapshots;
+        return snapshots == null ? null : snapshots.read(task.id());
     }
 
     /// Windows running `claude` get the newest session id of their cwd looked

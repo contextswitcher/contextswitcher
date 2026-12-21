@@ -200,6 +200,30 @@ Covers:
 
 Needs: impl
 
+### The last screen of an app-owned session
+`dsn~terminal-owned-last-screen~1`
+
+A local task on Windows has no tmux window to capture, so once its process was gone — the app restarted, Claude quit — the pane showed only "No session running" and a **resume** button, and nothing of what Claude had said last (field report 2026-12-21).
+`TerminalPane` therefore stores the screen of each owned session (`dsn~terminal-owned-session~7`) in the same `PaneSnapshots` file a suspend writes for a tmux window (`dsn~terminal-suspend-snapshot~3`).
+`ScreenCapture` reads it from the emulator's buffer: the visible rows as text with SGR color escapes, the format of `tmux capture-pane -e -p`, without the blank rows below the last text.
+The terminal's own default colors are left out, so a screen stored under a light theme fits a dark one.
+It is stored when the process exits and when the app closes (before the close, which ends the process), and once a minute while it changes, as a reboot or a crash ends the app without either.
+A blank screen is never stored, so a session that is still coming up leaves the previous one in place.
+
+The placeholder's **resume** then sits above that screen, rendered as a suspend snapshot is.
+Play on the task's row presses it as before.
+A fresh **start** of a Claude or another agent shows no screen, as it does not continue one; a plain shell always shows its last one.
+The file follows a rename of its task.
+A renamed category loses the screens of its sessions that are not running.
+The task's status plays no part: a suspended local task whose session still runs shows it live.
+
+Tags: windows
+
+Covers:
+- req~terminal-suspend-snapshot~1
+
+Needs: impl, utest
+
 ### Leaving the app asks while owned sessions run
 `dsn~owned-session-close-confirm~2`
 
@@ -1115,6 +1139,7 @@ It is best effort: an unreachable remote, a window already gone, or an unwritabl
 `Main.previewTask` shows it in the two placeholder cases that mean "no live window" — a suspended task and a task whose `window:` is gone (`dsn~terminal-pane~14`) — via `TerminalPane.showSnapshot`.
 Rather than parse the escapes itself, it renders them in the **same JediTermFX emulator the live mirror uses**, fed the stored string by a read-only `StringTtyConnector` (which replays the bytes and then ends the stream) instead of a pty — so the colors match the mirror exactly with no ANSI parser of our own, and the screen stays selectable and copyable (plain-drag select, `Ctrl+Shift+C`).
 The connector replays the capture with **CRLF** line ends: `capture-pane` separates the screen's lines with a bare LF, which a terminal emulator reads as "one row down, same column" (the LNM mode adding the carriage return is off, as on a real terminal), so the screen rendered as a staircase — every line starting where the previous one ended, wrapping around, and an indented screen (Claude's output) overlapping itself into nonsense.
+The capture's last line end is left out of the replay: in a terminal with exactly one row per line it scrolled the top line out of view.
 The snapshot widget is sized to the captured content (its longest escape-stripped line × its line count, floored at 80×1) so the lines do not re-wrap, and it is tracked as the pane's `widget` so the next selection's `disconnect()` tears it down like any live terminal.
 That size is then **frozen** — the canvas pane's min and max are pinned to its preferred size — and the widget is put in a `ScrollPane` that does not fit its content to the viewport, so resizing the application window scrolls the snapshot instead of resizing the emulator.
 A stretched-to-fill widget re-wrapped it: `capture-pane` writes each already-wrapped screen line as its own line, a line that filled the last column leaves the emulator's wrap flag set, and widening the terminal merges such a line with its successor and re-splits elsewhere — the stored screen turned into ragged nonsense on every window resize.

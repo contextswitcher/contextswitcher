@@ -2,6 +2,7 @@
 
 A live, typeable terminal mirroring the selected task's tmux window through `ssh -t` (a grouped mirror session — previewing never changes which window the real session shows), reconnecting on its own and verifying after every switch that it really shows the selected task's window.
 A local Claude session is a tmux host like any remote and mirrors the same way.
+On Windows, which has no tmux, ContextSwitcher runs the local session itself; when it's no longer running, for example after a restart, the lane shows its last screen with a **resume** button above it.
 Recommended on the remote: `tmux set -g mouse on` (wheel scrolls inside tmux) and `set -g set-titles on` (the header shows Claude's task summary).
 
 * **Colors** follow the app theme: Everforest under an Everforest theme, plain black or white otherwise. The mirror can only recolor ANSI 0–15, so a remote program emitting 24-bit color keeps its own — see [Theme](settings.md#theme) for making Claude Code match.

@@ -11,6 +11,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 ### Added
 
 - The *Browser URLs* submenu of a task's *Switch* menu starts with *(all)* when the task lists several URLs: it opens them as the task's browser window and brings it to the front.
+- On Windows, a local task whose Claude session is no longer running, for example after a restart, shows the session's last screen, with the *resume* button above it.
 
 ### Changed
 
@@ -22,6 +23,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 - Clicking a pull request or browser link while the browser extension is not connected opens the page in the system's browser, instead of only raising a browser window.
 - A tab you open empty and type an address into is no longer closed when that page is already open in another tab. Only a tab that a link opened is still replaced by the open one. Update the browser extension to 0.9.8 for it.
 - On Windows, deleting a task ends the Claude session ContextSwitcher runs for it, and the delete dialog says so. Such sessions kept running with no task to reach them by, and the "Claude sessions are running" dialog listed them by their file names.
+- The last screen of a suspended task shows its top line, too.
 - On Windows, a task moved to another category, or in a renamed category, keeps its running Claude session, instead of offering to start a second one.
 
 ## [2026-12-20] - 2026-12-20
