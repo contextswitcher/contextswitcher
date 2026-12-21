@@ -596,7 +596,8 @@ public class TerminalPane {
                         getExecutorServiceManager()) {
                     @Override
                     protected JediEmulator createEmulator(TerminalDataStream dataStream, Terminal emulated) {
-                        return new OptionalSequencesEmulator(dataStream, emulated);
+                        return new OptionalSequencesEmulator(dataStream, emulated,
+                                TerminalPane.this::copyFromProgram);
                     }
                 };
             }
@@ -969,6 +970,19 @@ public class TerminalPane {
                 statusMessage.accept("Copied Claude's last reply as Markdown (%d lines)."
                         .formatted(reply.lines().count()));
             });
+        });
+    }
+
+    /// A program in the terminal put `text` on the clipboard (`OSC 52`). The
+    /// status bar says so, since nobody pressed anything here.
+    // [impl->dsn~terminal-remote-clipboard~1]
+    private void copyFromProgram(String text) {
+        Platform.runLater(() -> {
+            ClipboardContent content = new ClipboardContent();
+            content.putString(text);
+            Clipboard.getSystemClipboard().setContent(content);
+            statusMessage.accept("The terminal session copied %d characters to the clipboard."
+                    .formatted(text.length()));
         });
     }
 

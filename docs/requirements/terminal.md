@@ -439,7 +439,7 @@ Needs: impl, utest
 
 A tmux attach owns the whole screen, so the mouse wheel has nothing local to scroll — the window's scrollback lives in tmux copy-mode. `TmuxMirrorCommands.attachCommand` therefore appends `set-option -t cs-mirror-<session> mouse on` to the attach, so the wheel enters copy-mode and scrolls the tmux scrollback. Mouse mode is set on the **mirror** session only (explicit `-t`), leaving the user's real session and its clients untouched.
 Mouse mode alone is not enough: stock tmux hands the wheel to any application that turned mouse reporting on, so in a Claude window the wheel paged through Claude's own message history and the scrollback stayed unreachable. The attach therefore also rebinds `WheelUpPane`/`WheelDownPane` on the root table with the condition `TmuxMirrorCommands.WHEEL_TO_APPLICATION` — "in copy-mode, **or** mouse reporting on and not a `cs-mirror-*` session". In a mirror the application's request is ignored (wheel up enters copy-mode, wheel down is swallowed outside it); key tables are server-global, so everywhere else the condition reduces to tmux's stock `#{||:#{pane_in_mode},#{mouse_any_flag}}` and the user's own sessions keep the default behaviour.
-With mouse mode on, a plain click-drag would be handled by tmux copy-mode: on release tmux copies into its **remote** paste buffer and drops the highlight — the text never reaches the local clipboard (JediTermFX has no OSC 52 support, so tmux `set-clipboard` cannot bridge it).
+With mouse mode on, a plain click-drag would be handled by tmux copy-mode: on release tmux copies into its **remote** paste buffer and drops the highlight — the text never reaches the local clipboard (tmux does offer its copy to the terminal, `dsn~terminal-remote-clipboard~1`, but the highlight is gone all the same).
 Requiring `Shift`+drag for a local selection (JediTermFX's built-in mouse-reporting bypass) is the xterm/PuTTY convention but reads as broken in a mirror the user only ever reads and copies from.
 `TerminalPane.installLocalSelection` therefore makes the plain gesture the local one: a capture-phase filter on the outer pane consumes a button event that would be reported to the tty (`isRemoteMouseAction`) and re-fires it at the canvas with `Shift` set, which is the bypass JediTermFX already implements — so drag highlights, double-click selects the word, triple-click the line, and `TerminalSettings.copyOnSelect()` puts the selection into the system clipboard on release (`Ctrl+Shift+C` on the still-highlighted selection works too).
 Only the four button events are rewritten (press, drag, release, click); the wheel is left alone and still drives tmux's scrollback, which is what the mirror's mouse mode is there for.
@@ -528,6 +528,26 @@ Claude Code also scrolls inside its own screen, which only its `Ctrl+End` undoes
 The command targets the mirror **session**, not a window: the mirror's current window is what the pane shows, and a task may pin no window at all.
 For an app-owned local session (`OwnedSession`) the button scrolls the terminal widget to its end and writes `Ctrl+End` (`ESC [1;5F`) into the pty.
 The button is a no-op while nothing is connected (a placeholder is showing).
+
+Tags: windows, linux
+
+Covers:
+- req~terminal-live-mirror~1
+
+Needs: impl, utest
+
+### Clipboard set by the session
+`dsn~terminal-remote-clipboard~1`
+
+A program in the terminal can put text on the clipboard of the machine the app runs on, by the terminal sequence made for it: `OSC 52 ; selection ; base64`, ended by `BEL` or `ESC \`.
+JediTermFX 1.1.0 has no case for it, so `OptionalSequencesEmulator` reads it and `TerminalPane.copyFromProgram` sets the system clipboard, in a mirror and in an app-owned session alike; the status bar says how many characters arrived.
+
+* On the remote, `… | tmux load-buffer -w -` (tmux 3.2 or later) sends it, from any window of the mirrored tmux session.
+  Nothing has to be configured: tmux's stock `terminal-features` give `xterm*` clients the clipboard, and `set-clipboard external` lets tmux itself use it.
+* A program that writes `OSC 52` into its pane itself is stopped by tmux unless the user sets `set-clipboard on`; the app does not touch that server-wide option.
+* With several clients on the tmux session (a PuTTY beside the mirror), tmux picks the most recently used one.
+* Only writing: a query (`?`) is not answered, so the remote never reads the clipboard.
+  An empty text, broken base64 and a text over 16 MB of base64 are dropped.
 
 Tags: windows, linux
 

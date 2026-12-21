@@ -1,6 +1,10 @@
 package com.contextswitcher.terminal;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.List;
 
 import com.techsenger.jeditermfx.core.ArrayTerminalDataStream;
 import com.techsenger.jeditermfx.core.DataStreamIteratingEmulator;
@@ -18,6 +22,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 class OptionalSequencesEmulatorTest {
 
     private static final String ESC = String.valueOf((char) 27);
+
+    private static final String BEL = String.valueOf((char) 7);
+
+    private final List<String> copied = new ArrayList<>();
 
     private static final String CR = String.valueOf((char) 13);
 
@@ -65,17 +73,42 @@ class OptionalSequencesEmulatorTest {
         }
     }
 
-    private static TerminalTextBuffer run(String output) throws IOException {
+    /// The forms tmux (`;;`, `BEL`) and other programs (`;c;`, `ESC \`) send.
+    // [utest->dsn~terminal-remote-clipboard~1]
+    @Test
+    void osc52PutsItsTextOnTheClipboard() throws IOException {
+        String text = "grüße\n" + "x".repeat(100_000);
+        String base64 = Base64.getEncoder().encodeToString(text.getBytes(StandardCharsets.UTF_8));
+        TerminalTextBuffer buffer = run("a" + ESC + "]52;;" + base64 + BEL
+                + "b" + ESC + "]52;c;aGk=" + ESC + "\\" + "c");
+        assertThat(copied).containsExactly(text, "hi");
+        assertThat(buffer.getLine(0).getText().strip()).isEqualTo("abc");
+    }
+
+    /// A query, broken base64 and a sequence cut off by another one copy
+    /// nothing, and what follows still renders; other OSCs are JediTermFX's.
+    // [utest->dsn~terminal-remote-clipboard~1]
+    @Test
+    void nothingElseReachesTheClipboard() throws IOException {
+        TerminalTextBuffer buffer = run("a" + ESC + "]52;c;?" + BEL + ESC + "]52;c;a*b" + BEL
+                + ESC + "]52;c;aGk=" + ESC + "[2;1H" + "b" + ESC + "]0;title" + BEL
+                + ESC + "]5;x" + BEL + "c");
+        assertThat(copied).isEmpty();
+        assertThat(buffer.getLine(0).getText().strip()).isEqualTo("a");
+        assertThat(buffer.getLine(1).getText().strip()).isEqualTo("bc");
+    }
+
+    private TerminalTextBuffer run(String output) throws IOException {
         return run(output, true);
     }
 
-    private static TerminalTextBuffer run(String output, boolean optionalSequences) throws IOException {
+    private TerminalTextBuffer run(String output, boolean optionalSequences) throws IOException {
         TerminalTextBuffer buffer = new TerminalTextBuffer(40, 5, new StyleState());
         JediTerminal terminal = new JediTerminal(new NoOpDisplay(), buffer, new StyleState());
         terminal.resize(new TermSize(40, 5), RequestOrigin.User);
         ArrayTerminalDataStream stream = new ArrayTerminalDataStream(output.toCharArray());
         DataStreamIteratingEmulator emulator = optionalSequences
-                ? new OptionalSequencesEmulator(stream, terminal)
+                ? new OptionalSequencesEmulator(stream, terminal, copied::add)
                 : new JediEmulator(stream, terminal);
         while (emulator.hasNext()) {
             emulator.next();

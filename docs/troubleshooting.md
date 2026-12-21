@@ -16,3 +16,15 @@
 * A dot stuck on "working" means a missed hook — the app downgrades it after ~90 s of silence anyway.
 * The browser chip failing on every switch means the extension is not connected: check `wsPort`/`wsToken` in its options.
 * Logs: `~/.contextswitcher/logs/`, and a button in the status bar opens them.
+
+## Setup hints for virtual desktops
+
+Some jumps between desktops come from other programs' settings, not from ContextSwitcher.
+The log tells them apart: each change appears as `Desktop changed to …` with the window in front, and a change the app made has the app's own action just before it.
+
+* **Opening a terminal switches the desktop.**
+  With *Settings → Startup → New instance behavior* set to *Attach to the most recently used window* (`"windowingBehavior": "useAnyExisting"` in its `settings.json`), Windows Terminal opens a new shell as a tab of the window used last, on whichever desktop that window is, and Windows then jumps there.
+  *Attach to the most recently used window on this desktop* (`"useExisting"`) and *Create a new window* (`"useNew"`) stay on the current desktop.
+* **Clicking a link raises the browser, but the page does not appear.**
+  The browser extension is not connected, so the app can only raise a browser window and open the page through the system's browser.
+  Open the extension's popup: the icon shows `OFF` when it is switched off and is orange when it cannot connect.
