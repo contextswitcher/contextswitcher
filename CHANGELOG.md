@@ -10,6 +10,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 ### Added
 
+- Stream Deck *New task* key: opens *Add task* for the category picked in the key's settings, on the desktop you are on, and creates the task in the background. Your current task stays in view and no desktop switches.
 - The *Browser URLs* submenu of a task's *Switch* menu starts with *(all)* when the task lists several URLs: it opens them as the task's browser window and brings it to the front.
 - On Windows, a local task whose Claude session is no longer running, for example after a restart, shows the session's last screen, with the *resume* button above it.
 - A session in the terminal lane can copy to your clipboard: `… | tmux load-buffer -w -` on the remote puts the text on the clipboard of the machine ContextSwitcher runs on, so you can ask Claude to copy something for you.

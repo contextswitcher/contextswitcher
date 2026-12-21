@@ -42,6 +42,7 @@ final class StreamDeck {
     static final String WAITING_DIAL = "com.contextswitcher.streamdeck.waiting-dial";
     static final String MODEL_DIAL = "com.contextswitcher.streamdeck.model-dial";
     static final String EFFORT_DIAL = "com.contextswitcher.streamdeck.effort-dial";
+    static final String NEW_TASK_ACTION = "com.contextswitcher.streamdeck.new-task";
     static final String DESKTOP_ACTION = "com.contextswitcher.streamdeck.desktop";
     static final String DESKTOP_DIAL = "com.contextswitcher.streamdeck.desktop-dial";
     private static final String MODEL_PREFIX = StreamDeckMode.MODEL_PREFIX;
@@ -149,7 +150,8 @@ final class StreamDeck {
     private volatile StreamDeckMode mode = StreamDeckMode.NONE;
     // [impl->dsn~stream-deck-desktops~1]
     private volatile DesktopPlaces desktops = DesktopPlaces.NONE;
-    /// Runs when a key or dial comes into view that shows the desktop.
+    /// Runs when a key or dial comes into view that needs the desktop
+    /// watcher: to show the desktop, or to hand the keyboard over fast.
     private final Runnable onDesktopWanted;
 
     StreamDeck(String taskId, String title,
@@ -310,7 +312,7 @@ final class StreamDeck {
                     return;
                 }
                 keys.put(context, key);
-                if (action.equals(DESKTOP_ACTION) || action.equals(DESKTOP_DIAL)) {
+                if (action.equals(DESKTOP_ACTION) || action.equals(DESKTOP_DIAL) || action.equals(NEW_TASK_ACTION)) {
                     onDesktopWanted.run();
                 }
                 if (action.equals(PREVIOUS_ACTION)) {
@@ -486,6 +488,16 @@ final class StreamDeck {
         switch (action) {
             case NOTES_ACTION -> onPress.accept(PRESS_NOTES);
             case DESKTOP_ACTION -> goBack(context);
+            // [impl->dsn~stream-deck-new-task-key~1]
+            case NEW_TASK_ACTION -> {
+                Key key = keys.get(context);
+                StreamDeckTarget category = key == null ? null : find(key.target());
+                if (key == null || category == null && !key.target().isEmpty()) {
+                    sendQuietly(event("showAlert", context));
+                } else {
+                    onPress.accept(StreamDeckTarget.NEW_TASK_PREFIX + (category == null ? "" : category.label()));
+                }
+            }
             case SWITCH_ACTION -> {
                 Key key = keys.get(context);
                 if (key == null || find(key.target()) == null) {
@@ -733,6 +745,15 @@ final class StreamDeck {
                 ObjectNode message = event("setImage", context);
                 message.putObject("payload").put("image",
                         category ? faceOf(categoryColour(target.label())) : face(target));
+                sendQuietly(message);
+            }
+            // [impl->dsn~stream-deck-new-task-key~1]
+            case NEW_TASK_ACTION -> {
+                StreamDeckTarget category = find(key.target());
+                String name = category != null ? category.label() : key.target().isEmpty() ? "" : "Gone";
+                sendTitle(context, name.isEmpty() ? "+ new task" : wrapped(name, 11, 3) + "\n+ new task");
+                ObjectNode message = event("setImage", context);
+                message.putObject("payload").put("image", plainFace());
                 sendQuietly(message);
             }
             case DESKTOP_ACTION -> {

@@ -1,4 +1,5 @@
-// The settings of a "Switch to" key: ContextSwitcher's categories and tasks,
+// The settings of a "Switch to" key, and of a "New task" key, whose page
+// (category.html) takes categories only (data-only): ContextSwitcher's categories and tasks,
 // which ContextSwitcher (the plugin side) sends on request, narrowed by the
 // search field. The pick is stored as the key's settings ("target":
 // "task:<id>" or "category:<name>"); ContextSwitcher reads it from there.
@@ -32,7 +33,7 @@ function connectElgatoStreamDeckSocket(port, propertyInspectorUuid, registerEven
   socket.addEventListener("message", (message) => {
     const event = JSON.parse(message.data);
     if (event.event === "sendToPropertyInspector" && Array.isArray(event.payload?.targets)) {
-      all = event.payload.targets;
+      all = event.payload.targets.filter((target) => target.key.startsWith(select.dataset.only ?? ""));
       show();
     } else if (event.event === "didReceiveSettings") {
       current = event.payload?.settings?.target ?? "";

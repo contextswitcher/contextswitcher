@@ -1,0 +1,26 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  body { margin: 0; padding: 8px 12px; background: #2d2d2d; color: #d8d8d8; font: 9pt "Segoe UI", sans-serif; }
+  label { display: block; margin-bottom: 4px; }
+  input, select { box-sizing: border-box; width: 100%; border: 0; background: #3d3d3d; color: #d8d8d8; font: inherit; }
+  input { margin-bottom: 4px; padding: 4px; }
+  select { padding: 2px; }
+  optgroup { color: #969696; font-style: normal; }
+  option { color: #d8d8d8; padding: 1px 2px; }
+  /* The picked row stays readable, focused or not (Oliver, 2026-12-14:
+     "Kontrast nicht so gut?"). */
+  select option:checked { background: linear-gradient(#3a6ea5, #3a6ea5); color: #ffffff; }
+  p { color: #969696; }
+</style>
+</head>
+<body>
+<label for="filter">Category of the new task</label>
+<input id="filter" type="search" placeholder="Search …" autocomplete="off">
+<select id="target" data-only="category:" size="12"><option value="" disabled>Waiting for ContextSwitcher …</option></select>
+<p id="hint">A press opens <i>Add task</i> for it. ContextSwitcher stays where it is, and nothing switches. Without a category, you pick one in the dialog.</p>
+<script src="switch.js"></script>
+</body>
+</html>

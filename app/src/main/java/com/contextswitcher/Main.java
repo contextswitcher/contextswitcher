@@ -1304,6 +1304,12 @@ public class Main extends Application {
                 window.applyStreamDeckMode(what);
                 return;
             }
+            // The New task key: the dialog here, no switch, no raise.
+            // [impl->dsn~stream-deck-new-task-key~1]
+            if (what.startsWith(StreamDeckTarget.NEW_TASK_PREFIX)) {
+                window.offloadTask(what.substring(StreamDeckTarget.NEW_TASK_PREFIX.length()));
+                return;
+            }
             // The Desktop key and dial: Windows goes there, this window
             // stays where it is. [impl->dsn~stream-deck-desktops~1]
             if (what.startsWith(StreamDeckTarget.DESKTOP_PREFIX)) {
@@ -1349,6 +1355,32 @@ public class Main extends Application {
                 here.run();
             }
         };
+        // Through the running watcher: a fresh `powershell` would take a
+        // second or two, in which the typing went to the window before.
+        // [impl->dsn~stream-deck-new-task-key~1]
+        window.setForeground(new MainWindow.Foreground() {
+            private boolean order(String text) {
+                WindowsVirtualDesktopFocus.Watch watch = desktopWatch;
+                return desktopWatchLive && watch != null && watch.order(text);
+            }
+
+            @Override
+            public void remember() {
+                order("mark:");
+            }
+
+            @Override
+            public void raise() {
+                if (!order("front:" + ProcessHandle.current().pid())) {
+                    Thread.startVirtualThread(() -> new WindowsWindowMove(new LocalCommandRunner()).frontSelf());
+                }
+            }
+
+            @Override
+            public void giveBack() {
+                order("return:");
+            }
+        });
         // [impl->dsn~stream-deck-desktops~1]
         onDesktopPlaces = extensionServer::showDesktops;
         extensionServer.setOnDesktopWanted(() -> actionExecutor.execute(this::startDesktopWatch));
@@ -4527,6 +4559,8 @@ public class Main extends Application {
         if (executor == null || window == null) {
             return;
         }
+        // Read now: the rest runs later. [impl->dsn~stream-deck-new-task-key~1]
+        boolean background = window.creatingInBackground();
         String session = usualSession(repository, remote);
         creationStarted(window);
         executor.execute(() -> {
@@ -4561,7 +4595,9 @@ public class Main extends Application {
                 // TUI is still there to re-send.
                 // [impl->dsn~last-sent-message~5]
                 QueueFile.saveSent(settings.tasksDir().resolve(".queues"), taskId, prompt);
-                window.selectCreatedTask(taskId);
+                if (!background) {
+                    window.selectCreatedTask(taskId);
+                }
                 creationStep(window, taskId, "Creating the tmux window …");
                 executor.execute(() -> {
                     ClaudeWindowLauncher launcher = new ClaudeWindowLauncher(ssh, sender, claudeAuto,
@@ -4807,7 +4843,10 @@ public class Main extends Application {
         // selection and the new row stayed unselected (field report
         // 2026-09-10).
         // [impl->dsn~task-create-live~8]
-        window.selectTask(taskId);
+        // Not for an idea put aside. [impl->dsn~stream-deck-new-task-key~1]
+        if (!window.creatingInBackground()) {
+            window.selectTask(taskId);
+        }
         creationStep(window, taskId, workdir == null
                 ? "Creating the tmux window …" : "Preparing the workspace …");
         executor.execute(() -> {
@@ -5204,10 +5243,12 @@ public class Main extends Application {
             currentWindow.statusBar().message("Starting " + agent.displayName() + " in " + workdir + " …");
         }
         TerminalPane terminal = this.terminalPane;
+        // [impl->dsn~stream-deck-new-task-key~1]
+        boolean background = currentWindow != null && currentWindow.creatingInBackground();
         // No agent: the task's picked Windows Terminal profile, in the pane.
         // [impl->dsn~local-shell~1]
         if (agent == Agent.SHELL && LocalClaudeLauncher.onWindows() && terminal != null) {
-            terminal.startOwned(taskId, ShellProfiles.commandFor(taskId), workdir);
+            terminal.startOwned(taskId, ShellProfiles.commandFor(taskId), workdir, !background);
             if (currentWindow != null) {
                 currentWindow.statusBar().message("Shell started in " + workdir + ".");
             }
@@ -5215,7 +5256,8 @@ public class Main extends Application {
             return;
         }
         if (!agent.isClaude() && LocalClaudeLauncher.onWindows() && terminal != null) {
-            startOwnedAgent(terminal, taskId, agent, mode, sender.localText(description), false, workdir);
+            startOwnedAgent(terminal, taskId, agent, mode, sender.localText(description), false, workdir,
+                    !background);
             if (currentWindow != null) {
                 currentWindow.statusBar().message(agent.displayName() + " started in " + workdir + ".");
             }
@@ -5233,7 +5275,7 @@ public class Main extends Application {
             terminal.startOwned(taskId,
                     LocalClaudeLauncher.ownedCommand(description, mode.model(), sessionId, false,
                             ownedStatusSettings(taskId)),
-                    workdir);
+                    workdir, !background);
             if (currentWindow != null) {
                 currentWindow.statusBar().message("Claude started in " + workdir + ".");
             }
@@ -5287,8 +5329,8 @@ public class Main extends Application {
     // [impl->dsn~task-agent~1]
     // [impl->dsn~terminal-owned-session~7]
     private void startOwnedAgent(TerminalPane terminal, String taskId, Agent agent, ClaudeMode mode,
-            String prompt, boolean resume, String cwd) {
-        terminal.startOwned(taskId, LocalClaudeLauncher.ownedAgentCommand(agent, mode, resume), cwd);
+            String prompt, boolean resume, String cwd, boolean show) {
+        terminal.startOwned(taskId, LocalClaudeLauncher.ownedAgentCommand(agent, mode, resume), cwd, show);
         ExecutorService executor = this.actionExecutor;
         if (prompt.isBlank() || executor == null) {
             return;
@@ -6260,7 +6302,7 @@ public class Main extends Application {
                         // A `claude:` section means it was started before.
                         boolean resume = description == null && task.claude() != null;
                         startOwnedAgent(terminal, task.id(), agent, ClaudeMode.DEFAULT,
-                                description == null ? "" : description, resume, cwd);
+                                description == null ? "" : description, resume, cwd, true);
                         if (task.claude() == null) {
                             writeLocalWindowBack(files, task.id(), null, cwd, null);
                         }

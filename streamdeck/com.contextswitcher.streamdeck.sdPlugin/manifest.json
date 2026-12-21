@@ -33,6 +33,15 @@
       "States": [{ "Image": "key", "TitleAlignment": "middle", "FontSize": 10 }]
     },
     {
+      "UUID": "com.contextswitcher.streamdeck.new-task",
+      "Name": "New task",
+      "Icon": "new-task",
+      "Tooltip": "Opens Add task for the category picked in the key's settings, without switching anything",
+      "Controllers": ["Keypad"],
+      "PropertyInspectorPath": "category.html",
+      "States": [{ "Image": "key", "TitleAlignment": "middle", "FontSize": 10 }]
+    },
+    {
       "UUID": "com.contextswitcher.streamdeck.previous",
       "Name": "Previous task",
       "Icon": "previous",

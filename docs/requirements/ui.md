@@ -4405,6 +4405,31 @@ Covers:
 
 Needs: impl, utest
 
+### Stream Deck key for a new task
+`dsn~stream-deck-new-task-key~1`
+
+The key *New task* puts an idea aside without leaving the task at hand (Oliver, 2026-12-21: "offload an idea into context switcher and continuing on the main task").
+Its settings page (`category.html`, `switch.js` with the categories only) keeps `category:<name>`; the key shows that name with `+ new task` as its last line.
+A press opens the *Add task* dialog (`dsn~task-create-ui~15`) with that category picked, or none when none is set; a category that is gone shows the Stream Deck's alert.
+
+`MainWindow.offloadTask` differs from the list's *Add task* in this:
+
+- The dialog has no owner, so it opens on the desktop in view and leaves the main window where it is; it stays on top of the other windows.
+- The new task is not selected, shown, or opened in the editor, whichever button creates it (`MainWindow.creatingInBackground`): the row shows its progress, a remote window starts as a fork's does (`dsn~task-fork~1`), and a session the app hosts starts out of view (`TerminalPane.startOwned` without `show`).
+  So the task in view, the filters and the desktop stay; for a PR some task has already, the status bar says so.
+- The keyboard goes to the dialog and, when it closes, back to the window that had it.
+  The desktop watcher does both (`mark:`, `front:<pid>`, `return:` on its stdin, `dsn~stream-deck-desktops~1`): a fresh `powershell` takes a second or two, and the first words typed would go to the window before.
+  It starts when such a key comes into view.
+
+A press while the dialog is open brings it to the front.
+
+Tags: windows
+
+Covers:
+- req~stream-deck~2
+
+Needs: impl, utest
+
 ### Stream Deck key and dial of the virtual desktops
 `dsn~stream-deck-desktops~1`
 

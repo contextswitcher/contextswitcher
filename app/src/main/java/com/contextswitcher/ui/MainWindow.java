@@ -4240,11 +4240,77 @@ public class MainWindow {
     // [impl->dsn~task-create-live~8]
     // [impl->dsn~task-create-local~5]
     void addTask(String initialGroup) {
+        addTask(initialGroup, false);
+    }
+
+    /// Gives the keyboard to the *Add task* dialog opened from outside the
+    /// app, and back to the window that had it.
+    // [impl->dsn~stream-deck-new-task-key~1]
+    public interface Foreground {
+        /// Remembers the window in front.
+        void remember();
+
+        /// Brings this app's topmost window on the desktop in view to the front.
+        void raise();
+
+        /// Brings the remembered window back to the front.
+        void giveBack();
+    }
+
+    private @Nullable Foreground foreground;
+    /// True while a submission of [#offloadTask] is carried out: the new task
+    /// is then created without being selected or shown.
+    // [impl->dsn~stream-deck-new-task-key~1]
+    private boolean creatingInBackground;
+
+    // [impl->dsn~stream-deck-new-task-key~1]
+    public void setForeground(Foreground handler) {
+        this.foreground = handler;
+    }
+
+    /// Whether the creation being started now (FX thread, synchronously) must
+    /// leave the selection and the terminal alone.
+    // [impl->dsn~stream-deck-new-task-key~1]
+    public boolean creatingInBackground() {
+        return creatingInBackground;
+    }
+
+    /// The *Add task* dialog for `group` on the desktop in view, to put an
+    /// idea aside: this window stays where it is, and the task is created
+    /// without being selected, so nothing switches; the keyboard then goes
+    /// back to where it was. An unknown group opens it without a category.
+    // [impl->dsn~stream-deck-new-task-key~1]
+    public void offloadTask(String group) {
+        Foreground front = foreground;
+        if (dialogModelBox != null) {
+            // Open already: only to the front again.
+            if (front != null) {
+                front.raise();
+            }
+            return;
+        }
+        if (front != null) {
+            front.remember();
+        }
+        try {
+            addTask(folders.contains(group) ? group : "", true);
+        } finally {
+            creatingInBackground = false;
+            if (front != null) {
+                front.giveBack();
+            }
+        }
+    }
+
+    private void addTask(String initialGroup, boolean background) {
         // A just-edited CS config open in the editor lane may hold the remote;
         // flush it so the button reflects the current, not the on-disk, state.
         saveEditorIfDirty();
 
-        Dialog<ButtonType> dialog = Alerts.owned(dialogOwner(), new Dialog<>());
+        // Not owned when opened in the background: an owned dialog opens on
+        // its owner's desktop and pulls the owner to the front.
+        // [impl->dsn~stream-deck-new-task-key~1]
+        Dialog<ButtonType> dialog = Alerts.owned(background ? null : dialogOwner(), new Dialog<>());
         dialog.setTitle("Add task");
         dialog.setResizable(true);
         dialog.setHeaderText("Enter a title or description, or paste a GitHub PR or GitLab MR URL.");
@@ -4697,6 +4763,21 @@ public class MainWindow {
         // to queue, only the task to create.
         QueuePane.installComposeKeys(field, fireDefault, fireDefault);
         Platform.runLater(field::requestFocus);
+        if (background) {
+            // [impl->dsn~stream-deck-new-task-key~1]
+            if (dialog.getDialogPane().getScene().getWindow() instanceof Stage popup) {
+                popup.setAlwaysOnTop(true);
+                if (dialogOwner() instanceof Stage main) {
+                    popup.getIcons().setAll(main.getIcons());
+                }
+            }
+            dialog.setOnShown(event -> {
+                Foreground front = foreground;
+                if (front != null) {
+                    front.raise();
+                }
+            });
+        }
 
         dialogModelBox = modelBox;
         dialogEffortBox = effortBox;
@@ -4716,6 +4797,7 @@ public class MainWindow {
         if (input.isEmpty()) {
             return;
         }
+        creatingInBackground = background;
         // Clipboard re-read at submit time: copying text inside the dialog
         // (e.g. a selection of the field itself) must not defeat the
         // unchanged-clipboard check on a later retry.
@@ -4774,6 +4856,10 @@ public class MainWindow {
             if (taskId != null && !contextsOnly) {
                 unsentDescriptions.put(taskId, input);
             }
+        }
+        if (background) {
+            // The view stays as it is. [impl->dsn~stream-deck-new-task-key~1]
+            return;
         }
         // A typed query would hide the new task (and its task-less category);
         // clear it so the row shows. Cancel above keeps the query.
@@ -5104,8 +5190,10 @@ public class MainWindow {
         // [impl->dsn~task-create-progress~6]
         statusBar().message("Task created.");
         String taskId = fileName.substring(0, fileName.length() - ".md".length());
-        pendingSelectionId = taskId;
-        openInEditor(fileName);
+        if (!creatingInBackground) {
+            pendingSelectionId = taskId;
+            openInEditor(fileName);
+        }
         return taskId;
     }
 
@@ -5312,7 +5400,11 @@ public class MainWindow {
                 .filter(task -> task.browser() != null && task.browser().urls().contains(url))
                 .findFirst();
         if (existing.isPresent()) {
-            selectTask(existing.get().id());
+            if (creatingInBackground) {
+                statusBar().message("\"" + existing.get().title() + "\" has this PR already.");
+            } else {
+                selectTask(existing.get().id());
+            }
             return;
         }
         chooseRemote(remote -> {
@@ -5338,7 +5430,7 @@ public class MainWindow {
             onChosen.accept(remotes.getFirst());
             return;
         }
-        Dialog<String> dialog = Alerts.owned(dialogOwner(), new Dialog<>());
+        Dialog<String> dialog = Alerts.owned(creatingInBackground ? null : dialogOwner(), new Dialog<>());
         dialog.setTitle("Add task from PR");
         dialog.setHeaderText("No task carries this PR yet — pick or type the ssh host for the new task.");
         dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);

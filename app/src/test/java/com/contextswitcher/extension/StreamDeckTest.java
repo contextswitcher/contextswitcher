@@ -31,6 +31,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 // [utest->dsn~stream-deck-category-key~1]
 // [utest->dsn~stream-deck-dials~5]
 // [utest->dsn~stream-deck-desktops~1]
+// [utest->dsn~stream-deck-new-task-key~1]
 class StreamDeckTest {
 
     private final BlockingQueue<String> links = new LinkedBlockingQueue<>();
@@ -489,6 +490,30 @@ class StreamDeckTest {
         assertThat(next()).contains("\"title\":\"›\u00a0Task B\"", "1 of 1");
         deck.send("didReceiveSettings", "task-dial", "d1", "{\"settings\":{\"pinnedOnly\":true}}");
         assertThat(next()).contains("\"title\":\"No task\"");
+    }
+
+    @Test
+    void theNewTaskKeyNamesItsCategory() throws Exception {
+        BlockingQueue<String> presses = new LinkedBlockingQueue<>();
+        app.setStreamDeckPressHandler(presses::add);
+        app.showTargets(List.of(StreamDeckTarget.category("ideas")));
+        new Plugin().handOver("secret");
+        next();
+        deck.send("willAppear", "new-task", "k", "{\"settings\":{\"target\":\"category:ideas\"}}");
+        assertThat(next()).contains("setTitle", "\"ideas\\n+ new task\"");
+        next();
+        deck.send("keyDown", "new-task", "k", "{}");
+        assertThat(presses.poll(5, TimeUnit.SECONDS)).isEqualTo("new-task:ideas");
+        deck.send("didReceiveSettings", "new-task", "k", "{\"settings\":{}}");
+        assertThat(next()).contains("\"+ new task\"");
+        next();
+        deck.send("keyDown", "new-task", "k", "{}");
+        assertThat(presses.poll(5, TimeUnit.SECONDS)).isEqualTo("new-task:");
+        deck.send("didReceiveSettings", "new-task", "k", "{\"settings\":{\"target\":\"category:gone\"}}");
+        assertThat(next()).contains("Gone");
+        next();
+        deck.send("keyDown", "new-task", "k", "{}");
+        assertThat(next()).contains("showAlert");
     }
 
     @Test

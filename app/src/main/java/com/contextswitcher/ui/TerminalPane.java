@@ -1727,7 +1727,16 @@ public class TerminalPane {
     /// ([OwnedSession#start]) and shows it.
     // [impl->dsn~terminal-owned-session~7]
     public void startOwned(String key, List<String> command, String cwd) {
-        disconnect();
+        startOwned(key, command, cwd, true);
+    }
+
+    /// As above; without `show` the session starts out of view and the pane
+    /// keeps what it shows (`dsn~stream-deck-new-task-key~1`).
+    // [impl->dsn~terminal-owned-session~7]
+    public void startOwned(String key, List<String> command, String cwd, boolean show) {
+        if (show) {
+            disconnect();
+        }
         Logger.info("Starting an app-owned Claude session in {}: {}", cwd,
                 String.join(" ", command));
         try {
@@ -1748,10 +1757,16 @@ public class TerminalPane {
                 onOwnedChanged.run();
             }));
             onOwnedChanged.run();
-            showOwned(started);
-            focusTerminal();
+            if (show) {
+                showOwned(started);
+                focusTerminal();
+            }
         } catch (IOException | RuntimeException e) {
             Logger.warn("Cannot start an owned Claude session in {}: {}", cwd, e.getMessage());
+            if (!show) {
+                // Its placeholder offers the start again.
+                return;
+            }
             showMessage("Cannot start Claude in " + cwd + ": " + e.getMessage());
         }
     }
