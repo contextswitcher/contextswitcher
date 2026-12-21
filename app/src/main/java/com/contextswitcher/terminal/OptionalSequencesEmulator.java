@@ -1,6 +1,9 @@
 package com.contextswitcher.terminal;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
+import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
 import com.techsenger.jeditermfx.core.Terminal;
@@ -29,18 +32,29 @@ import com.techsenger.jeditermfx.core.emulator.JediEmulator;
 ///   the pane sends none.
 /// - `CSI 1 t` — de-iconify the window: the pane is never iconified.
 ///
+/// One more is acted on: `OSC 52`, by which a program puts text on the
+/// clipboard of the machine the terminal runs on ([#processClipboard]).
+///
 /// Everything else goes to JediTermFX untouched, so a sequence nobody
 /// recognizes still warns. `JediEmulator`'s dispatch is private, so the CSI is
 /// read here and, when it is not one of the above, pushed back for the parent
 /// to parse as if it had never been looked at.
 // [impl->dsn~terminal-optional-sequences~1]
+// [impl->dsn~terminal-remote-clipboard~1]
 public class OptionalSequencesEmulator extends JediEmulator {
 
     private static final char ESC = 27;
 
+    private static final char BEL = 7;
+
     /// A CSI that is still unterminated after this many chars is not one of
     /// ours; it goes back to JediTermFX, whose parser has its own rules.
     private static final int MAX_BODY = 16;
+
+    private static final String CLIPBOARD = "]52;";
+
+    /// Longest `OSC 52` body kept; a longer one is read to its end and dropped.
+    private static final int MAX_CLIPBOARD = 16 * 1024 * 1024;
 
     private static final Pattern IGNORED = Pattern.compile(
             "[?](2026|2031)[hl]"          // synchronized output, color-scheme notifications
@@ -50,9 +64,13 @@ public class OptionalSequencesEmulator extends JediEmulator {
 
     private final TerminalDataStream stream;
 
-    public OptionalSequencesEmulator(TerminalDataStream stream, Terminal terminal) {
+    private final Consumer<String> clipboard;
+
+    /// `clipboard` receives the text of each `OSC 52`, on the emulator's thread.
+    public OptionalSequencesEmulator(TerminalDataStream stream, Terminal terminal, Consumer<String> clipboard) {
         super(stream, terminal);
         this.stream = stream;
+        this.clipboard = clipboard;
     }
 
     @Override
@@ -62,6 +80,13 @@ public class OptionalSequencesEmulator extends JediEmulator {
             return;
         }
         char next = stream.getChar();
+        if (next == ']') {
+            stream.pushChar(next);
+            if (!processClipboard()) {
+                super.processChar(ch, terminal);
+            }
+            return;
+        }
         if (next != '[') {
             stream.pushChar(next);
             super.processChar(ch, terminal);
@@ -87,6 +112,64 @@ public class OptionalSequencesEmulator extends JediEmulator {
         }
         pushBack(body);
         super.processChar(ch, terminal);
+    }
+
+    /// Reads `OSC 52 ; selection ; base64` up to its `BEL` or `ESC \` and hands
+    /// the text on; false, with nothing consumed, when another OSC is next.
+    ///
+    /// Write-only: the query form (`?` for the text) gets no answer, so the
+    /// remote never reads the clipboard. A control char other than the
+    /// terminators ends the sequence unused, so a cut-off one cannot swallow
+    /// the output after it.
+    // [impl->dsn~terminal-remote-clipboard~1]
+    private boolean processClipboard() throws IOException {
+        for (int i = 0; i < CLIPBOARD.length(); i++) {
+            char c = stream.getChar();
+            if (c != CLIPBOARD.charAt(i)) {
+                stream.pushChar(c);
+                for (int j = i - 1; j >= 0; j--) {
+                    stream.pushChar(CLIPBOARD.charAt(j));
+                }
+                return false;
+            }
+        }
+        StringBuilder body = new StringBuilder();
+        char c = stream.getChar();
+        while (c >= 0x20 && c <= 0x7E) {
+            if (body.length() <= MAX_CLIPBOARD) {
+                body.append(c);
+            }
+            c = stream.getChar();
+        }
+        if (c == ESC) {
+            char next = stream.getChar();
+            if (next != '\\') {
+                stream.pushChar(next);
+                stream.pushChar(c);
+                return true;
+            }
+        } else if (c != BEL) {
+            stream.pushChar(c);
+            return true;
+        }
+        if (body.length() <= MAX_CLIPBOARD) {
+            String text = clipboardText(body.toString());
+            if (!text.isEmpty()) {
+                clipboard.accept(text);
+            }
+        }
+        return true;
+    }
+
+    /// The text of an `OSC 52` body `selection;base64`; empty for a query or
+    /// anything that is not base64.
+    private static String clipboardText(String body) {
+        try {
+            return new String(Base64.getDecoder().decode(body.substring(body.indexOf(';') + 1)),
+                    StandardCharsets.UTF_8);
+        } catch (IllegalArgumentException e) {
+            return "";
+        }
     }
 
     /// Whether `body` — a CSI after `ESC [`, final byte included — is one of the

@@ -11,6 +11,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 ### Added
 
 - The *Browser URLs* submenu of a task's *Switch* menu starts with *(all)* when the task lists several URLs: it opens them as the task's browser window and brings it to the front.
+- A session in the terminal lane can copy to your clipboard: `… | tmux load-buffer -w -` on the remote puts the text on the clipboard of the machine ContextSwitcher runs on, so you can ask Claude to copy something for you.
 
 ### Changed
 

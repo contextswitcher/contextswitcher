@@ -969,6 +969,10 @@ Precondition: a group with a `CONTEXTSWITCHER.md` naming a `remote` (worktree bo
 - [ ] Press *Copy reply* → the paste is the whole last reply as Markdown.
 - [ ] Turn on *Copy each finished Claude reply as Markdown*, send a message, wait for the reply → it is on the clipboard; a reply in a task not shown in the terminal is not.
 
+## Clipboard set by the session (dsn~terminal-remote-clipboard~1)
+
+- [ ] In a mirrored tmux window on Windows, run `printf 'grüße' | tmux load-buffer -w -` → the status bar says the session copied 5 characters, and pasting in Notepad gives `grüße`.
+
 ## Terminal focus on task click (dsn~terminal-pane~14)
 
 - [ ] Click a task row whose mirror is already live (same session, fast path) → typing immediately lands in the task's tmux window, no extra click into the terminal needed.
