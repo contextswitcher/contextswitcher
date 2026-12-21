@@ -26,6 +26,14 @@ jobs:
 
       - uses: jbangdev/setup-jbang@v0.1.1
 
+      # Maven Central answers shared runners with 429 at times. The key is new for
+      # every run, because the heylogs version comes from nbbrd's JBang catalog.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository
+          key: m2-heylogs-${{ github.run_id }}
+          restore-keys: m2-heylogs-
+
       - name: Release, merge, tag
         env:
           GH_TOKEN: ${{ github.token }}

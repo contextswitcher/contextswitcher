@@ -109,6 +109,14 @@ jobs:
       - uses: jbangdev/setup-jbang@v0.1.1
         if: startsWith(github.ref, 'refs/tags/')
 
+      # Restore only: no other ref can read a cache saved by a tag.
+      - uses: actions/cache/restore@v6
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          path: ~/.m2/repository
+          key: m2-heylogs-${{ github.run_id }}
+          restore-keys: m2-heylogs-
+
       # A release asset instead of an Actions artifact: release files don't
       # count against the artifact storage quota. Day tags additionally keep
       # their own pre-release, one per tag, whose notes are the day's
@@ -216,6 +224,13 @@ jobs:
       - uses: actions/checkout@v7
 
       - uses: jbangdev/setup-jbang@v0.1.1
+
+      # Against 429 from Maven Central, see release.yml.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository
+          key: m2-heylogs-${{ github.run_id }}
+          restore-keys: m2-heylogs-
 
       - name: Check the changelog format
         run: |
