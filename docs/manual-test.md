@@ -1443,6 +1443,7 @@ Needs the debug APK on a tablet (e.g. Lenovo Idea Tab) with synced tasks.
 
 - [ ] Open a task with a running Claude session, swipe from Terminal to **Conversation** → your messages sit on the right, Claude's replies on the left, the newest at the bottom.
 - [ ] Send a message, wait for the answer, tap **Refresh** → both appear below what was there; headings, lists, bold and code in Claude's answer are rendered.
+- [ ] A reply that is only a command and its output shows the command's start in one line; tap **…** beside **Reply** → the whole reply.
 - [ ] Tap **Reply** under one of Claude's messages → the Queue page opens with `> <first line>` in the box and the keyboard up; what the box held before is under *Drafts on this phone*.
 - [ ] Start a task on the phone, open its **Conversation** page at once → *No conversation to show*; once Claude has answered, tap **Refresh** → the chat appears.
 - [ ] On a tablet in landscape: the left column has *Terminal* / *Conversation* tabs; **Reply** fills the box on the right.

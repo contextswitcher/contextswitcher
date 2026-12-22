@@ -4,7 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-// [utest->dsn~conversation-shell-fold~1]
+// [utest->dsn~conversation-shell-fold~2]
 class ConversationShellFoldTest {
 
     @Test
@@ -22,7 +22,7 @@ class ConversationShellFoldTest {
     void aLongCommandLineIsCut() {
         String command = "$ cd /data/kopp/contextswitcher-workspaces/contextswitcher; git fetch -q origin";
         assertThat(ConversationPane.folded("```sh\n" + command + "\n```", "k"))
-                .isEqualTo("```sh\n" + command.substring(0, ConversationPane.FOLDED_CHARS) + "…\n```\n\n[…](expand:k)");
+                .isEqualTo("```sh\n" + command.substring(0, com.contextswitcher.discovery.ClaudeConversation.FOLDED_CHARS) + "…\n```\n\n[…](expand:k)");
     }
 
     @Test

@@ -27,6 +27,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 - On Windows, deleting a task ends the Claude session ContextSwitcher runs for it, and the delete dialog says so. Such sessions kept running with no task to reach them by, and the "Claude sessions are running" dialog listed them by their file names.
 - The last screen of a suspended task shows its top line, too.
 - On Windows, a task moved to another category, or in a renamed category, keeps its running Claude session, instead of offering to start a second one.
+- Android: in a task's *Conversation*, a reply that is only a command and its output shows one short line, as on the desktop. Tap *…* to see it whole.
 
 ## [2026-12-20] - 2026-12-20
 

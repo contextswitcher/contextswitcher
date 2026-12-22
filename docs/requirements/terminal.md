@@ -682,7 +682,7 @@ Needs: impl, utest
 `dsn~conversation-keeps-place~1`
 
 New messages, and a last one that grows, move the conversation lane only while the end of the chat is in view: then it follows.
-Scrolled up, the text in view stays where it is and the new messages wait below, so a reply can be read while Claude works; unfolding a command (`dsn~conversation-shell-fold~1`) keeps the place likewise.
+Scrolled up, the text in view stays where it is and the new messages wait below, so a reply can be read while Claude works; unfolding a command (`dsn~conversation-shell-fold~2`) keeps the place likewise.
 
 Tags: windows, linux
 
@@ -765,19 +765,20 @@ Covers:
 Needs: impl, utest
 
 ### Conversation lane: a shell-only bubble folded
-`dsn~conversation-shell-fold~1`
+`dsn~conversation-shell-fold~2`
 
-A reply of Claude's that holds nothing but code blocks, the first a command (`dsn~conversation-tools~2`), shows only the command's first line and a `…` under it; a click on `…` shows the whole reply (`ConversationPane.folded`).
+A reply of Claude's that holds nothing but code blocks, the first a command (`dsn~conversation-tools~2`), shows only the command's first line and a `…` under it; a click on `…` shows the whole reply (`ClaudeConversation.folded`).
+On Android the `…` is a button beside *Reply*, and what was tapped open stays open while the task is.
 That line is cut after 10 characters (`FOLDED_CHARS`): a long one wraps over many lines in the bubble, and the fold would hide nothing (field report 2026-12-11, a `cd …; git fetch …; git status …` chain filled four lines); even 50 characters were too much noise (field report 2026-12-14).
 A reply with words of Claude's, or a short one-line command without output, is shown as it is.
-What was clicked open stays open while the app runs.
+On the desktop, what was clicked open stays open while the app runs.
 
 Covers:
 - req~conversation-view~1
 
 Needs: impl, utest
 
-Tags: windows, linux
+Tags: windows, linux, android
 
 ### Conversation word diff
 `dsn~conversation-word-diff~1`
