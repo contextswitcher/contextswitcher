@@ -81,6 +81,14 @@ public final class CloseConfirmation {
         return sorted;
     }
 
+    /// The title for the session of `taskId`: the task's title, or — for a
+    /// task no longer in the list — its id, marked so it does not read as a
+    /// task the user can still find there.
+    // [impl->dsn~owned-session-follows-task~1]
+    static String titleOf(String taskId, @Nullable String title) {
+        return title != null ? title : taskId + " (task no longer in the list)";
+    }
+
     /// Shows the dialog over `owner` and answers whether to leave: true only
     /// for "Close and end them". A click on a listed task closes the dialog,
     /// answers false and hands the task id to `onPick`. `action` names what

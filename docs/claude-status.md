@@ -67,6 +67,14 @@ When you settle into your working directory — and again whenever you change it
 Publishing it later than the import is fine: every tmux sync picks up a new or changed workspace and writes it into the task file, so a session that creates its worktree minutes after the task was added still ends up with the real directory — which is what **Show diff** and **Open in IntelliJ** then use, instead of the start directory.
 Windows that set neither option simply show nothing.
 
+**Clipboard — copy to your desktop.** Claude on the remote can put text on the clipboard of the machine ContextSwitcher runs on, as long as the terminal lane shows a window of the same tmux session; add to the remote `CLAUDE.md`:
+
+```
+When I ask you to copy something to my clipboard, pipe the exact text into:
+
+    tmux load-buffer -w -
+```
+
 **Commit — for mainline development.** If your workflow has Claude commit and then delete its own worktree (`git worktree remove`), the workspace above is a dead path by the time you press **Show diff**.
 Have Claude publish the commit instead:
 

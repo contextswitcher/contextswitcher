@@ -685,15 +685,38 @@ public class MainWindow {
 
     /// What a switch of a task would run, and the run of single actions —
     /// the row menu's `Switch` submenu; set by `Main`, empty until then.
-    // [impl->dsn~switch-submenu~1]
+    // [impl->dsn~switch-submenu~2]
     private Function<Task, SwitchMenu.Targets> switchTargets = task -> new SwitchMenu.Targets(task, List.of());
     private BiConsumer<Task, Set<String>> onSwitchOnly = (task, only) -> { };
 
     /// Installs the `Switch` submenu's handlers (see [#switchTargets]).
-    // [impl->dsn~switch-submenu~1]
+    // [impl->dsn~switch-submenu~2]
     public void setSwitchActions(Function<Task, SwitchMenu.Targets> targets, BiConsumer<Task, Set<String>> run) {
         this.switchTargets = targets;
         this.onSwitchOnly = run;
+    }
+
+    /// A row menu's single action. Browser URLs take the paths that raise the
+    /// browser past the OS foreground lock, which the switch action does not:
+    /// one URL as a link click does, several as the task's tab-group window
+    /// (the *Browser URLs* caption's button). Stored tabs ride the full switch.
+    // [impl->dsn~switch-submenu~2]
+    private void switchOnly(Task task, Set<String> only) {
+        Task.BrowserConfig browser = task.browser();
+        BrowserTabs tabs = browserTabs;
+        if (!only.equals(Set.of("browser")) || browser == null || browser.pages().isEmpty()) {
+            onSwitchOnly.accept(task, only);
+        } else if (browser.pages().size() == 1) {
+            openInBrowser(browser.pages().getFirst(), groupOf(task.id()));
+        } else if (tabs != null) {
+            statusBar.message("Opening the browser window of " + task.title() + " …");
+            tabs.openTaskWindow(browser.pages().stream().map(Task.UrlEntry::url).toList(), task.tabGroup(),
+                    result -> statusBar.message(result.ok()
+                            ? "Browser window: " + result.detail()
+                            : "Cannot open the browser window: " + result.detail()));
+        } else {
+            onSwitchOnly.accept(task, only);
+        }
     }
 
     /// Installs the browser-only switch handler (see [#onBrowserSwitch]).
@@ -1480,7 +1503,7 @@ public class MainWindow {
             }
         }
         List<CloseConfirmation.Row> rows = terminal.runningOwnedKeys().stream()
-                .map(id -> new CloseConfirmation.Row(id, titles.getOrDefault(id, id))).toList();
+                .map(id -> new CloseConfirmation.Row(id, CloseConfirmation.titleOf(id, titles.get(id)))).toList();
         return CloseConfirmation.confirm(dialogOwner(), action, rows, this::dotStatusOf, this::selectTask);
     }
 
@@ -1543,7 +1566,7 @@ public class MainWindow {
                 this::groupAutoQuery, this::openAutoSearch,
                 group -> openCategoryJump(false), this::scopeToCategory, this::groupPath, this::isCurrentGroup, this::syncGroupsMenu,
                 this::sessionStopped, this::syncLocalSessions, task -> todoLines.apply(task.id()),
-                task -> switchTargets.apply(freshTask(task)), (task, only) -> onSwitchOnly.accept(task, only),
+                task -> switchTargets.apply(freshTask(task)), this::switchOnly,
                 this::streamDeckItem));
         // A session started or ended flips its row's pause/play toggle.
         // [impl->dsn~task-row-hover-actions~7]
@@ -4217,11 +4240,77 @@ public class MainWindow {
     // [impl->dsn~task-create-live~8]
     // [impl->dsn~task-create-local~5]
     void addTask(String initialGroup) {
+        addTask(initialGroup, false);
+    }
+
+    /// Gives the keyboard to the *Add task* dialog opened from outside the
+    /// app, and back to the window that had it.
+    // [impl->dsn~stream-deck-new-task-key~1]
+    public interface Foreground {
+        /// Remembers the window in front.
+        void remember();
+
+        /// Brings this app's topmost window on the desktop in view to the front.
+        void raise();
+
+        /// Brings the remembered window back to the front.
+        void giveBack();
+    }
+
+    private @Nullable Foreground foreground;
+    /// True while a submission of [#offloadTask] is carried out: the new task
+    /// is then created without being selected or shown.
+    // [impl->dsn~stream-deck-new-task-key~1]
+    private boolean creatingInBackground;
+
+    // [impl->dsn~stream-deck-new-task-key~1]
+    public void setForeground(Foreground handler) {
+        this.foreground = handler;
+    }
+
+    /// Whether the creation being started now (FX thread, synchronously) must
+    /// leave the selection and the terminal alone.
+    // [impl->dsn~stream-deck-new-task-key~1]
+    public boolean creatingInBackground() {
+        return creatingInBackground;
+    }
+
+    /// The *Add task* dialog for `group` on the desktop in view, to put an
+    /// idea aside: this window stays where it is, and the task is created
+    /// without being selected, so nothing switches; the keyboard then goes
+    /// back to where it was. An unknown group opens it without a category.
+    // [impl->dsn~stream-deck-new-task-key~1]
+    public void offloadTask(String group) {
+        Foreground front = foreground;
+        if (dialogModelBox != null) {
+            // Open already: only to the front again.
+            if (front != null) {
+                front.raise();
+            }
+            return;
+        }
+        if (front != null) {
+            front.remember();
+        }
+        try {
+            addTask(folders.contains(group) ? group : "", true);
+        } finally {
+            creatingInBackground = false;
+            if (front != null) {
+                front.giveBack();
+            }
+        }
+    }
+
+    private void addTask(String initialGroup, boolean background) {
         // A just-edited CS config open in the editor lane may hold the remote;
         // flush it so the button reflects the current, not the on-disk, state.
         saveEditorIfDirty();
 
-        Dialog<ButtonType> dialog = Alerts.owned(dialogOwner(), new Dialog<>());
+        // Not owned when opened in the background: an owned dialog opens on
+        // its owner's desktop and pulls the owner to the front.
+        // [impl->dsn~stream-deck-new-task-key~1]
+        Dialog<ButtonType> dialog = Alerts.owned(background ? null : dialogOwner(), new Dialog<>());
         dialog.setTitle("Add task");
         dialog.setResizable(true);
         dialog.setHeaderText("Enter a title or description, or paste a GitHub PR or GitLab MR URL.");
@@ -4674,6 +4763,21 @@ public class MainWindow {
         // to queue, only the task to create.
         QueuePane.installComposeKeys(field, fireDefault, fireDefault);
         Platform.runLater(field::requestFocus);
+        if (background) {
+            // [impl->dsn~stream-deck-new-task-key~1]
+            if (dialog.getDialogPane().getScene().getWindow() instanceof Stage popup) {
+                popup.setAlwaysOnTop(true);
+                if (dialogOwner() instanceof Stage main) {
+                    popup.getIcons().setAll(main.getIcons());
+                }
+            }
+            dialog.setOnShown(event -> {
+                Foreground front = foreground;
+                if (front != null) {
+                    front.raise();
+                }
+            });
+        }
 
         dialogModelBox = modelBox;
         dialogEffortBox = effortBox;
@@ -4693,6 +4797,7 @@ public class MainWindow {
         if (input.isEmpty()) {
             return;
         }
+        creatingInBackground = background;
         // Clipboard re-read at submit time: copying text inside the dialog
         // (e.g. a selection of the field itself) must not defeat the
         // unchanged-clipboard check on a later retry.
@@ -4751,6 +4856,10 @@ public class MainWindow {
             if (taskId != null && !contextsOnly) {
                 unsentDescriptions.put(taskId, input);
             }
+        }
+        if (background) {
+            // The view stays as it is. [impl->dsn~stream-deck-new-task-key~1]
+            return;
         }
         // A typed query would hide the new task (and its task-less category);
         // clear it so the row shows. Cancel above keeps the query.
@@ -5081,8 +5190,10 @@ public class MainWindow {
         // [impl->dsn~task-create-progress~6]
         statusBar().message("Task created.");
         String taskId = fileName.substring(0, fileName.length() - ".md".length());
-        pendingSelectionId = taskId;
-        openInEditor(fileName);
+        if (!creatingInBackground) {
+            pendingSelectionId = taskId;
+            openInEditor(fileName);
+        }
         return taskId;
     }
 
@@ -5289,7 +5400,11 @@ public class MainWindow {
                 .filter(task -> task.browser() != null && task.browser().urls().contains(url))
                 .findFirst();
         if (existing.isPresent()) {
-            selectTask(existing.get().id());
+            if (creatingInBackground) {
+                statusBar().message("\"" + existing.get().title() + "\" has this PR already.");
+            } else {
+                selectTask(existing.get().id());
+            }
             return;
         }
         chooseRemote(remote -> {
@@ -5315,7 +5430,7 @@ public class MainWindow {
             onChosen.accept(remotes.getFirst());
             return;
         }
-        Dialog<String> dialog = Alerts.owned(dialogOwner(), new Dialog<>());
+        Dialog<String> dialog = Alerts.owned(creatingInBackground ? null : dialogOwner(), new Dialog<>());
         dialog.setTitle("Add task from PR");
         dialog.setHeaderText("No task carries this PR yet — pick or type the ssh host for the new task.");
         dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
@@ -6360,6 +6475,8 @@ public class MainWindow {
             return false;
         }
         groupConfigCache.remove(group);
+        // [impl->dsn~owned-session-follows-task~1]
+        terminal.renameOwnedGroup(group, newName);
         if (collapsedGroups.remove(group)) {
             collapsedGroups.add(newName);
         }
@@ -6373,17 +6490,21 @@ public class MainWindow {
 
     /// Deletes a project-group folder and everything in it from its header's
     /// context menu, after a confirmation naming the task count and that the
-    /// action cannot be undone. Live tmux windows / Claude sessions of tasks
-    /// inside are left running — only the files go. Collapsed state and an
+    /// action cannot be undone. Running tasks inside are confirmed one by one
+    /// first; a Claude session the app runs for a task inside ends with it.
+    /// Collapsed state and an
     /// editor lane showing a file inside the folder are cleared.
     // [impl->dsn~category-delete~1]
     private void deleteGroup(String group) {
         long tasks = entries.stream().filter(entry -> entry.group().equals(group)).count();
+        // A Claude the app runs for a task counts as running too: deleting
+        // ends it, so it is confirmed like a tmux window.
+        // [impl->dsn~owned-session-follows-task~1]
         List<Task> running = entries.stream()
                 .filter(entry -> entry.group().equals(group))
                 .filter(TaskEntry.Loaded.class::isInstance)
                 .map(entry -> ((TaskEntry.Loaded) entry).task())
-                .filter(this::hasLiveContext)
+                .filter(task -> hasLiveContext(task) || terminal.isOwnedRunning(task.id()))
                 .toList();
         String message = tasks == 0
                 ? "Delete the empty category " + group + "?\nThis cannot be undone."
@@ -6413,6 +6534,8 @@ public class MainWindow {
                         "Cannot delete %s: %s".formatted(group, error)).show();
                 return;
             }
+            // One started while the dialogs were open. [impl->dsn~owned-session-follows-task~1]
+            terminal.endOwnedIn(group);
             collapsedGroups.remove(group);
             String edited = editedFileName;
             if (edited != null && edited.startsWith(group + "/")) {
@@ -7125,6 +7248,14 @@ public class MainWindow {
         for (Task task : plan.delete().stream()
                 .filter(groupDefaults(round.category())::mayAutoDelete).toList()) {
             String fileName = task.id() + ".md";
+            // A Claude the app runs for it is someone's work in progress: the
+            // task stays until that session has ended, a later round deletes
+            // it then. [impl->dsn~owned-session-follows-task~1]
+            if (terminal.isOwnedRunning(task.id())) {
+                Logger.info("Auto category {}: keeping {} — its Claude session is running",
+                        round.category(), task.id());
+                continue;
+            }
             String error = files.delete(fileName);
             if (error != null) {
                 Logger.warn("Cannot delete the expired auto task {}: {}", fileName, error);
@@ -7455,6 +7586,9 @@ public class MainWindow {
 
     public void taskRenamed(String fromId, String toId) {
         taskRenamer.accept(fromId, toId);
+        // The Claude the app runs for the task goes with it, or the renamed
+        // row would offer a second one. [impl->dsn~owned-session-follows-task~1]
+        terminal.renameOwned(fromId, toId);
         // Before the selection below: the panes have to know the switch they
         // are about to be handed is this rename, not another task.
         // [impl->dsn~message-queue-ui~31]
@@ -7612,11 +7746,20 @@ public class MainWindow {
         workdir.setWrapText(true);
         workdir.setDisable(rejected != null);
 
+        // The Claude the app runs for the task ends with it: nothing could
+        // reach it once its row is gone. [impl->dsn~owned-session-follows-task~1]
+        boolean ownedRunning = terminal.isOwnedRunning(task.id());
+        boolean ownedWorking = ownedRunning && "working".equals(runningStatusFor(task));
         String message = "Delete task file " + fileName + "?\nThis cannot be undone."
                 + (working
                         ? "\nClaude in this task's window is WORKING right now — "
                                 + "ending the window kills it mid-task."
-                        : "");
+                        : "")
+                + (ownedWorking
+                        ? "\nClaude is WORKING on this task right now — deleting ends its session mid-task."
+                        : ownedRunning
+                                ? "\nDeleting ends the Claude session running for this task."
+                                : "");
         Label messageLabel = new Label(message);
         messageLabel.setWrapText(true);
         VBox content = new VBox(8, messageLabel);
@@ -7722,6 +7865,8 @@ public class MainWindow {
             Alerts.plain(dialogOwner(), Alert.AlertType.ERROR, "Cannot delete " + fileName + ": " + error).show();
             return DeleteChoice.CANCELLED;
         }
+        // [impl->dsn~owned-session-follows-task~1]
+        terminal.endOwned(task.id());
         if (fileName.equals(editedFileName)) {
             editedFileName = null;
             editorFileLabel.setText("");

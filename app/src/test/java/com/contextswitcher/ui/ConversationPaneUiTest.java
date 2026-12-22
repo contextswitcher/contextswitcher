@@ -410,7 +410,7 @@ class ConversationPaneUiTest {
         return place;
     }
 
-    // [utest->dsn~conversation-shell-fold~1]
+    // [utest->dsn~conversation-shell-fold~2]
     @Test
     void aShellOnlyBubbleShowsOneLineUntilItsEllipsisIsClicked() throws Exception {
         String full = "```sh\n$ echo a\n```\n\n```\na\n```";

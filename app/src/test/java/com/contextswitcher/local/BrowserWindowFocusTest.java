@@ -75,7 +75,7 @@ class BrowserWindowFocusTest {
 
     /// The raise after a closed duplicate must not move the window here first
     /// (`CsMv.Focus`): the bare `Front` is what lets Windows switch desktops.
-    // [utest->dsn~browser-no-duplicate-tab~3]
+    // [utest->dsn~browser-no-duplicate-tab~4]
     @Test
     void raiseWhereItIsBringsTheTitledWindowToTheFrontWithoutMovingIt() {
         assertThat(decoded(FIREFOX.raiseWhereItIsCommand("Clara's World")))
@@ -90,7 +90,7 @@ class BrowserWindowFocusTest {
 
     /// What decides whether a task's duplicate tab stays: is the older tab's
     /// window on the desktop in view.
-    // [utest->dsn~browser-no-duplicate-tab~3]
+    // [utest->dsn~browser-no-duplicate-tab~4]
     @Test
     void onCurrentDesktopLooksForTheTitleAmongTheCaptionsHere() {
         LocalCommandRunner listed = new LocalCommandRunner() {

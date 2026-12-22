@@ -80,6 +80,19 @@ class PaneSnapshotsTest {
         assertThat(snapshots.read("t")).isEqualTo("first\n");
     }
 
+    // [utest->dsn~terminal-owned-last-screen~1]
+    @Test
+    void storedScreenFollowsARename(@TempDir Path dir) {
+        PaneSnapshots snapshots = new PaneSnapshots(new FakeSsh(), dir.resolve("snapshots"));
+        snapshots.store("cat/old", "last words\n");
+
+        snapshots.rename("cat/old", "other/new");
+        snapshots.rename("cat/without-screen", "other/new");
+
+        assertThat(snapshots.read("cat/old")).isNull();
+        assertThat(snapshots.read("other/new")).isEqualTo("last words\n");
+    }
+
     // [utest->dsn~android-terminal-snapshot~3]
     @Test
     void historyLinesReachIntoTheScrollback() {

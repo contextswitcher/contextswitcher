@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import com.contextswitcher.ssh.SshCommandRunner;
@@ -237,5 +238,47 @@ public class ClaudeConversation {
         } catch (DateTimeParseException e) {
             return Instant.EPOCH;
         }
+    }
+
+    private static final Pattern FENCE = Pattern.compile("(`{3,})(\\w*)");
+
+    /// The most of the command line a folded bubble shows: a long one wraps
+    /// over many lines and the fold would hide nothing.
+    // ponytail: a fixed count, not the bubble's width; measure the text if narrow panes still wrap.
+    public static final int FOLDED_CHARS = 10;
+
+    /// `text` folded to its first command line, cut at [#FOLDED_CHARS] — when it is
+    /// only fenced blocks, the first a command (`sh`), and has more than that line or the line is longer; otherwise null.
+    // [impl->dsn~conversation-shell-fold~2]
+    public static @Nullable String folded(String text) {
+        String first = null;
+        String marks = null;
+        String open = null;
+        for (String line : text.lines().toList()) {
+            if (open != null) {
+                if (line.equals(open)) {
+                    open = null;
+                } else if (first == null) {
+                    first = line;
+                }
+                continue;
+            }
+            if (line.isBlank()) {
+                continue;
+            }
+            Matcher fence = FENCE.matcher(line);
+            if (!fence.matches() || marks == null && !"sh".equals(fence.group(2))) {
+                return null;
+            }
+            open = fence.group(1);
+            marks = marks == null ? open : marks;
+        }
+        if (first == null || text.strip().lines().count() <= 3 && first.length() <= FOLDED_CHARS) {
+            return null;
+        }
+        if (first.length() > FOLDED_CHARS) {
+            first = first.substring(0, FOLDED_CHARS) + "…";
+        }
+        return marks + "sh\n" + first + "\n" + marks;
     }
 }

@@ -335,7 +335,7 @@ class ExtensionServerIntegrationTest {
 
     /// The window to raise after a closed duplicate belongs to the browser
     /// that asked, which need not be the driven one.
-    // [utest->dsn~browser-no-duplicate-tab~3]
+    // [utest->dsn~browser-no-duplicate-tab~4]
     @Test
     void raiseWindowReachesTheHandlerWithTheAskingBrowser() throws Exception {
         java.util.concurrent.atomic.AtomicReference<String> received = new java.util.concurrent.atomic.AtomicReference<>();
@@ -362,7 +362,7 @@ class ExtensionServerIntegrationTest {
 
     /// The app's verdict on a duplicate tab goes back to the browser that
     /// asked, under the id it sent.
-    // [utest->dsn~browser-no-duplicate-tab~3]
+    // [utest->dsn~browser-no-duplicate-tab~4]
     @Test
     void duplicateTabIsAnsweredWithTheHandlersVerdict() throws Exception {
         server.setDuplicateTabHandler((duplicate, browser) -> java.util.concurrent.CompletableFuture.completedFuture(

@@ -62,13 +62,27 @@ Covers:
 Needs: dsn
 
 ### No second tab for an open page
-`req~browser-no-duplicate-tab~3`
+`req~browser-no-duplicate-tab~4`
 
 Opening a page in a new tab while another tab already shows exactly that address closes the new tab again and focuses the existing one instead, so the existing tab — the one already sitting in its task's tab group — is not joined by a duplicate.
 The existing tab is shown where it is: when its window sits on another virtual desktop, the view switches to that desktop, since the user asked for the page and would otherwise see the new tab vanish and nothing else (`~1`→`~2`, field report 2026-12-10).
 A page that a task lists is the exception: when its existing tab sits on another virtual desktop, the new tab stays open and the view stays where it is, since following the page would pull the user out of what they are doing and into that task (`~2`→`~3`, OK 2026-12-10, an experiment on the way to task-based working).
 A tab opened in the background is closed without pulling the user to the existing one.
 A tab that navigates to such a page after its first page is left alone, since closing it would lose its history.
+A tab the user opened empty and typed an address into is left alone too: it is theirs, and the address may only be a step on the way to a page under it (`~3`→`~4`, field report 2026-12-20, a typed repository address on the way to its issues).
+
+Tags: windows, linux
+
+Covers:
+- feat~browser-context~1
+
+Needs: dsn
+
+### A link click works without the extension
+`req~link-click-without-extension~1`
+
+Clicking a pull request or browser link in the app shows the page even when no browser extension is connected, since a click that visibly does nothing reads as a broken app (field report 2026-12-20, extension switched off).
+The app's log records what became of every such click.
 
 Tags: windows, linux
 
@@ -554,6 +568,21 @@ Covers:
 
 Needs: impl, utest
 
+### Link click without the extension
+`dsn~link-click-without-extension~1`
+
+`ExtensionServer` ends the `detail` of a request it could send to no extension with `ExtensionProtocol.NOT_CONNECTED`, and `ExtensionProtocol.notConnected` tells that failure from a timeout or a refusal.
+`Main.reportFocusUrl`, the back half of every link click (`dsn~pr-open-on-category-desktop~3`), logs each result at INFO and on `notConnected` hands the URL to the system's browser (`Main.openUrl`), naming that in the status bar.
+The desktop switch and the raise of a browser window there have already run by then, so the tab usually lands in the window in view.
+Ceilings: the system's browser may be another one than the driven browser; an existing tab of the page is not found, so a second one opens; a timeout or refusal is only reported, since the extension may still be acting on it.
+
+Tags: windows, linux
+
+Covers:
+- req~link-click-without-extension~1
+
+Needs: impl, utest
+
 ### Task window
 `dsn~browser-task-window~1`
 
@@ -649,7 +678,7 @@ Covers:
 Needs: impl, utest
 
 ### Duplicate tab closing
-`dsn~browser-no-duplicate-tab~3`
+`dsn~browser-no-duplicate-tab~4`
 
 Both extensions remember every tab id `tabs.onCreated` reports (dropped on `tabs.onRemoved`).
 The first `tabs.onUpdated` URL change of such a tab to an `http`/`https` address consumes the mark; when another tab's URL equals it exactly, the extension activates that tab and focuses its window — only if the new tab is active — and removes the new one.
@@ -671,12 +700,16 @@ On `keep` the extension leaves both tabs alone and reports the new one as any ot
 Otherwise, and after 5 s without an answer, on a closed connection, or with the desktop unknown, the duplicate closes as described above.
 A background tab and a duplicate in the older tab's own window are not asked about: neither takes the user anywhere.
 
-Ceilings: exact URL only, so a sub-path or fragment of an open page still opens a tab; a Chrome service worker restart forgets the marks of tabs created before it; without the app connected, or without `powershell`, the surviving window is raised only as far as the browser itself manages, and a task's page is closed like any other.
+A tab that shows the browser's new-tab page (`about:newtab`, `about:home`, `about:privatebrowsing`, `chrome://newtab`, `chrome://new-tab-page`, `edge://newtab`) loses its mark and is never judged (`~3`→`~4`, field report 2026-12-20).
+That page is what tells a tab the user opened empty apart from one a link opened, which starts on `about:blank` or on the address itself.
+The extension looks at it in `tabs.onCreated` (also at Chrome's `pendingUrl`), at every `tabs.onUpdated` URL change, and in `tabs.onActivated`, since browsers differ in when a new tab reports its page.
+
+Ceilings: a custom new-tab page is not recognized, so a typed tab is still judged there; exact URL only, so a sub-path or fragment of an open page still opens a tab; a Chrome service worker restart forgets the marks of tabs created before it; without the app connected, or without `powershell`, the surviving window is raised only as far as the browser itself manages, and a task's page is closed like any other.
 
 Tags: windows, linux
 
 Covers:
-- req~browser-no-duplicate-tab~3
+- req~browser-no-duplicate-tab~4
 
 Needs: impl, utest
 

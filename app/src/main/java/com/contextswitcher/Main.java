@@ -819,6 +819,8 @@ public class Main extends Application {
         TerminalPane terminalPane = new TerminalPane(actionExecutor, ssh);
         this.terminalPane = terminalPane;
         terminalPane.setAttachmentsDir(configDir().resolve("attachments"));
+        // [impl->dsn~terminal-owned-last-screen~1]
+        terminalPane.setOwnedScreens(snapshots::store);
         // [impl->dsn~intellij-local-terminal~1]
         terminalPane.setOnGuest(extensionServer::showIdeLocal);
         // [impl->dsn~terminal-diff-window~2]
@@ -1065,7 +1067,7 @@ public class Main extends Application {
         setUpOutlookCalendar(window, actionExecutor);
         window.setOnBrowserSwitch(task -> switchTo(orchestrator, files, task, Set.of("browser")));
         // The row menu's Switch submenu: each action, folder and URL alone.
-        // [impl->dsn~switch-submenu~1]
+        // [impl->dsn~switch-submenu~2]
         window.setSwitchActions(task -> {
             Task effective = withCategoryDefaults(files, task);
             return new com.contextswitcher.ui.SwitchMenu.Targets(effective, orchestrator.configuredActions(effective));
@@ -1115,7 +1117,11 @@ public class Main extends Application {
         // …and the queue pane keeps the message being typed instead of filing
         // it under the id the task just left.
         // [impl->dsn~message-queue-ui~31]
-        window.setOnTaskRenamed(queuePane::taskRenamed);
+        window.setOnTaskRenamed((fromId, toId) -> {
+            queuePane.taskRenamed(fromId, toId);
+            // [impl->dsn~terminal-owned-last-screen~1]
+            snapshots.rename(fromId, toId);
+        });
         // [impl->dsn~start-claude-button~2]
         // [impl->dsn~setup-wizard~13]
         window.setOnSetupWizard(() -> rerunSetupWizard(null));
@@ -1298,6 +1304,12 @@ public class Main extends Application {
                 window.applyStreamDeckMode(what);
                 return;
             }
+            // The New task key: the dialog here, no switch, no raise.
+            // [impl->dsn~stream-deck-new-task-key~1]
+            if (what.startsWith(StreamDeckTarget.NEW_TASK_PREFIX)) {
+                window.offloadTask(what.substring(StreamDeckTarget.NEW_TASK_PREFIX.length()));
+                return;
+            }
             // The Desktop key and dial: Windows goes there, this window
             // stays where it is. [impl->dsn~stream-deck-desktops~1]
             if (what.startsWith(StreamDeckTarget.DESKTOP_PREFIX)) {
@@ -1343,6 +1355,32 @@ public class Main extends Application {
                 here.run();
             }
         };
+        // Through the running watcher: a fresh `powershell` would take a
+        // second or two, in which the typing went to the window before.
+        // [impl->dsn~stream-deck-new-task-key~1]
+        window.setForeground(new MainWindow.Foreground() {
+            private boolean order(String text) {
+                WindowsVirtualDesktopFocus.Watch watch = desktopWatch;
+                return desktopWatchLive && watch != null && watch.order(text);
+            }
+
+            @Override
+            public void remember() {
+                order("mark:");
+            }
+
+            @Override
+            public void raise() {
+                if (!order("front:" + ProcessHandle.current().pid())) {
+                    Thread.startVirtualThread(() -> new WindowsWindowMove(new LocalCommandRunner()).frontSelf());
+                }
+            }
+
+            @Override
+            public void giveBack() {
+                order("return:");
+            }
+        });
         // [impl->dsn~stream-deck-desktops~1]
         onDesktopPlaces = extensionServer::showDesktops;
         extensionServer.setOnDesktopWanted(() -> actionExecutor.execute(this::startDesktopWatch));
@@ -1388,7 +1426,7 @@ public class Main extends Application {
         // A duplicate tab was closed in favour of one in another browser
         // window: that window comes to the front where it is, so a window on
         // another desktop takes the user there — they asked for the page.
-        // [impl->dsn~browser-no-duplicate-tab~3]
+        // [impl->dsn~browser-no-duplicate-tab~4]
         extensionServer.setRaiseWindowHandler((title, asking) -> actionExecutor.execute(() -> {
             Browser shown = asking != null ? asking : drivenBrowser();
             boolean raised = new BrowserWindowFocus(new LocalCommandRunner(), shown).raiseWhereItIs(title);
@@ -1399,7 +1437,7 @@ public class Main extends Application {
         // is on another desktop: following it would pull the user out of what
         // they are doing (OK 2026-12-10). Everything else closes, and the
         // raise above takes the user to the older tab.
-        // [impl->dsn~browser-no-duplicate-tab~3]
+        // [impl->dsn~browser-no-duplicate-tab~4]
         extensionServer.setDuplicateTabHandler((duplicate, asking) -> {
             java.util.concurrent.CompletableFuture<Boolean> keep = new java.util.concurrent.CompletableFuture<>();
             Platform.runLater(() -> {
@@ -1486,6 +1524,16 @@ public class Main extends Application {
                                 reportedMidTurn.remove(key);
                             }
                         }
+                        // A session whose task was renamed since it started
+                        // still writes the file of its first id; the rows and
+                        // the queue look the task up by its current one.
+                        // [impl->dsn~owned-session-follows-task~1]
+                        terminalPane.ownedStatusAliases().forEach((written, current) -> {
+                            String status = withOwned.get(written);
+                            if (status != null) {
+                                withOwned.put(current, status);
+                            }
+                        });
                         // The rows' dots too. [impl->dsn~task-running-indicator~11]
                         window.updateRunningStatuses(withOwned);
                         // A message armed for "delayed next" goes out on the
@@ -3370,7 +3418,7 @@ public class Main extends Application {
 
     /// Whether any loaded task lists `url` among its browser URLs — the pages
     /// the extension badges with a count (FX thread).
-    // [impl->dsn~browser-no-duplicate-tab~3]
+    // [impl->dsn~browser-no-duplicate-tab~4]
     private static boolean listedByTask(TaskRepository repository, String url) {
         return repository.entries().stream()
                 .filter(TaskEntry.Loaded.class::isInstance)
@@ -4511,6 +4559,8 @@ public class Main extends Application {
         if (executor == null || window == null) {
             return;
         }
+        // Read now: the rest runs later. [impl->dsn~stream-deck-new-task-key~1]
+        boolean background = window.creatingInBackground();
         String session = usualSession(repository, remote);
         creationStarted(window);
         executor.execute(() -> {
@@ -4545,7 +4595,9 @@ public class Main extends Application {
                 // TUI is still there to re-send.
                 // [impl->dsn~last-sent-message~5]
                 QueueFile.saveSent(settings.tasksDir().resolve(".queues"), taskId, prompt);
-                window.selectCreatedTask(taskId);
+                if (!background) {
+                    window.selectCreatedTask(taskId);
+                }
                 creationStep(window, taskId, "Creating the tmux window …");
                 executor.execute(() -> {
                     ClaudeWindowLauncher launcher = new ClaudeWindowLauncher(ssh, sender, claudeAuto,
@@ -4791,7 +4843,10 @@ public class Main extends Application {
         // selection and the new row stayed unselected (field report
         // 2026-09-10).
         // [impl->dsn~task-create-live~8]
-        window.selectTask(taskId);
+        // Not for an idea put aside. [impl->dsn~stream-deck-new-task-key~1]
+        if (!window.creatingInBackground()) {
+            window.selectTask(taskId);
+        }
         creationStep(window, taskId, workdir == null
                 ? "Creating the tmux window …" : "Preparing the workspace …");
         executor.execute(() -> {
@@ -5188,10 +5243,12 @@ public class Main extends Application {
             currentWindow.statusBar().message("Starting " + agent.displayName() + " in " + workdir + " …");
         }
         TerminalPane terminal = this.terminalPane;
+        // [impl->dsn~stream-deck-new-task-key~1]
+        boolean background = currentWindow != null && currentWindow.creatingInBackground();
         // No agent: the task's picked Windows Terminal profile, in the pane.
         // [impl->dsn~local-shell~1]
         if (agent == Agent.SHELL && LocalClaudeLauncher.onWindows() && terminal != null) {
-            terminal.startOwned(taskId, ShellProfiles.commandFor(taskId), workdir);
+            terminal.startOwned(taskId, ShellProfiles.commandFor(taskId), workdir, !background);
             if (currentWindow != null) {
                 currentWindow.statusBar().message("Shell started in " + workdir + ".");
             }
@@ -5199,7 +5256,8 @@ public class Main extends Application {
             return;
         }
         if (!agent.isClaude() && LocalClaudeLauncher.onWindows() && terminal != null) {
-            startOwnedAgent(terminal, taskId, agent, mode, sender.localText(description), false, workdir);
+            startOwnedAgent(terminal, taskId, agent, mode, sender.localText(description), false, workdir,
+                    !background);
             if (currentWindow != null) {
                 currentWindow.statusBar().message(agent.displayName() + " started in " + workdir + ".");
             }
@@ -5217,7 +5275,7 @@ public class Main extends Application {
             terminal.startOwned(taskId,
                     LocalClaudeLauncher.ownedCommand(description, mode.model(), sessionId, false,
                             ownedStatusSettings(taskId)),
-                    workdir);
+                    workdir, !background);
             if (currentWindow != null) {
                 currentWindow.statusBar().message("Claude started in " + workdir + ".");
             }
@@ -5271,8 +5329,8 @@ public class Main extends Application {
     // [impl->dsn~task-agent~1]
     // [impl->dsn~terminal-owned-session~7]
     private void startOwnedAgent(TerminalPane terminal, String taskId, Agent agent, ClaudeMode mode,
-            String prompt, boolean resume, String cwd) {
-        terminal.startOwned(taskId, LocalClaudeLauncher.ownedAgentCommand(agent, mode, resume), cwd);
+            String prompt, boolean resume, String cwd, boolean show) {
+        terminal.startOwned(taskId, LocalClaudeLauncher.ownedAgentCommand(agent, mode, resume), cwd, show);
         ExecutorService executor = this.actionExecutor;
         if (prompt.isBlank() || executor == null) {
             return;
@@ -5666,6 +5724,22 @@ public class Main extends Application {
                 ? extensionServer.focusUrl(url)
                 : openOnDesktop(extensionServer, desktop, url);
         Browser shown = pinned != null ? pinned : drivenBrowser();
+        // The one line that says what became of a click; the status bar alone
+        // is gone a moment later (field report 2026-12-20).
+        Logger.info("Link {} in {}: {}{}", url, shown.displayName(), result.ok() ? "" : "failed: ", result.detail());
+        // No extension to hand the link to (browser closed, extension switched
+        // off): the click still shows the page, through the system's browser,
+        // instead of doing nothing visible.
+        // [impl->dsn~link-click-without-extension~1]
+        if (ExtensionProtocol.notConnected(result)) {
+            openUrl(url);
+            MainWindow fallbackWindow = this.window;
+            if (fallbackWindow != null) {
+                String fallback = result.detail() + " — opened with the system's browser: " + url;
+                Platform.runLater(() -> fallbackWindow.statusBar().message(fallback));
+            }
+            return;
+        }
         // The extension activated the tab but cannot raise Firefox past the
         // foreground-stealing lock while this app is in front; bring the exact
         // window forward ourselves, matched by the focused tab's title so the
@@ -6215,7 +6289,8 @@ public class Main extends Application {
         Agent agent = task.agent(groupConfig(files, task));
         if (agent == Agent.SHELL) {
             terminal.showActionMessage(task.id(), "No shell running — open one in " + cwd + ".", "open",
-                    () -> terminal.startOwned(task.id(), ShellProfiles.commandFor(task.id()), cwd));
+                    () -> terminal.startOwned(task.id(), ShellProfiles.commandFor(task.id()), cwd),
+                    lastScreen(task));
             return true;
         }
         // [impl->dsn~task-agent~1]
@@ -6227,11 +6302,11 @@ public class Main extends Application {
                         // A `claude:` section means it was started before.
                         boolean resume = description == null && task.claude() != null;
                         startOwnedAgent(terminal, task.id(), agent, ClaudeMode.DEFAULT,
-                                description == null ? "" : description, resume, cwd);
+                                description == null ? "" : description, resume, cwd, true);
                         if (task.claude() == null) {
                             writeLocalWindowBack(files, task.id(), null, cwd, null);
                         }
-                    });
+                    }, task.claude() == null ? null : lastScreen(task));
             return true;
         }
         String recorded = task.claude() == null ? null : task.claude().sessionId();
@@ -6259,7 +6334,8 @@ public class Main extends Application {
                     if (!session.equals(recorded)) {
                         recordOwnedSession(files, task.id(), cwd, session);
                     }
-                });
+                    // Only over a resume: a fresh start does not continue it.
+                }, resume ? lastScreen(task) : null);
         return true;
     }
 
@@ -6405,13 +6481,21 @@ public class Main extends Application {
     /// (suspend/complete), plain text otherwise.
     // [impl->dsn~terminal-suspend-snapshot~3]
     private void showPlaceholder(TerminalPane terminal, Task task, String text) {
-        PaneSnapshots snapshots = this.paneSnapshots;
-        String snapshot = snapshots == null ? null : snapshots.read(task.id());
+        String snapshot = lastScreen(task);
         if (snapshot == null) {
             terminal.showMessage(text);
         } else {
             terminal.showSnapshot(text + " Last screen before it ended:", snapshot);
         }
+    }
+
+    /// The screen stored of the task's ended window or app-owned session;
+    /// null when there is none.
+    // [impl->dsn~terminal-suspend-snapshot~3]
+    // [impl->dsn~terminal-owned-last-screen~1]
+    private @Nullable String lastScreen(Task task) {
+        PaneSnapshots snapshots = this.paneSnapshots;
+        return snapshots == null ? null : snapshots.read(task.id());
     }
 
     /// Windows running `claude` get the newest session id of their cwd looked

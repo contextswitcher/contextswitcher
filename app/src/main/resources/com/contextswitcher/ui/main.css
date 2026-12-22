@@ -445,6 +445,12 @@
     -fx-background-radius: 4;
 }
 
+/* A list field's entry under the mouse, inside the hovered settings row. */
+.list-field-row:hover {
+    -fx-background-color: -color-neutral-muted;
+    -fx-background-radius: 4;
+}
+
 /* A browser URL whose page is the browser's tab in view.
    [impl->dsn~browser-url-links~1] */
 .list-field-row:browser-tab {

@@ -79,14 +79,14 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
     /// Receives the caption-forming title of a browser window to raise where
     /// it is, and the browser that asked (null when its `hello` named none we
     /// know). Called on the WebSocket thread.
-    // [impl->dsn~browser-no-duplicate-tab~3]
+    // [impl->dsn~browser-no-duplicate-tab~4]
     private volatile @Nullable BiConsumer<String, @Nullable Browser> raiseWindowHandler;
 
     /// Decides whether a duplicate tab stays open (true) or closes in favour
     /// of the older one, given the browser that asked (null when its `hello`
     /// named none we know). Called on the WebSocket thread, so it must not
     /// block.
-    // [impl->dsn~browser-no-duplicate-tab~3]
+    // [impl->dsn~browser-no-duplicate-tab~4]
     private volatile @Nullable BiFunction<ExtensionProtocol.DuplicateTab, @Nullable Browser,
             CompletionStage<Boolean>> duplicateTabHandler;
 
@@ -400,12 +400,12 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
         this.tabActivatedHandler = handler;
     }
 
-    // [impl->dsn~browser-no-duplicate-tab~3]
+    // [impl->dsn~browser-no-duplicate-tab~4]
     public void setRaiseWindowHandler(BiConsumer<String, @Nullable Browser> handler) {
         this.raiseWindowHandler = handler;
     }
 
-    // [impl->dsn~browser-no-duplicate-tab~3]
+    // [impl->dsn~browser-no-duplicate-tab~4]
     public void setDuplicateTabHandler(BiFunction<ExtensionProtocol.DuplicateTab, @Nullable Browser,
             CompletionStage<Boolean>> handler) {
         this.duplicateTabHandler = handler;
@@ -585,7 +585,7 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
         WebSocket target = socketOf(browser);
         if (target == null || !target.isOpen()) {
             return new ExtensionProtocol.Result(id, false,
-                    (browser == null ? "Browser" : browser.displayName()) + " extension not connected");
+                    (browser == null ? "Browser" : browser.displayName()) + " " + ExtensionProtocol.NOT_CONNECTED);
         }
         CompletableFuture<ExtensionProtocol.Result> future = new CompletableFuture<>();
         pending.put(id, future);
@@ -720,7 +720,7 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
                 // Any browser that passed `hello` may ask, not only the driven
                 // one: the window to raise is its own, and the duplicate it
                 // closed was the user's doing in that browser.
-                // [impl->dsn~browser-no-duplicate-tab~3]
+                // [impl->dsn~browser-no-duplicate-tab~4]
                 String name = clients.get(conn);
                 BiConsumer<String, @Nullable Browser> handler = raiseWindowHandler;
                 if (name == null || handler == null || raise.title().isBlank()) {
@@ -733,7 +733,7 @@ public class ExtensionServer extends WebSocketServer implements TabCommands {
                 // As for the raise: any browser that passed `hello` may ask.
                 // An app that cannot decide answers "close", which is what the
                 // extension does without an app at all.
-                // [impl->dsn~browser-no-duplicate-tab~3]
+                // [impl->dsn~browser-no-duplicate-tab~4]
                 String name = clients.get(conn);
                 var handler = duplicateTabHandler;
                 if (name == null) {

@@ -26,7 +26,18 @@ public final class ExtensionProtocol {
     // [impl->dsn~pr-open-on-category-desktop~3]
     public static final String NO_TAB = "no tab with that URL";
 
+    /// How the `detail` of a request ends that found no extension to send it
+    /// to — the one failure a caller can make up for by other means.
+    // [impl->dsn~link-click-without-extension~1]
+    public static final String NOT_CONNECTED = "extension not connected";
+
     private ExtensionProtocol() {
+    }
+
+    /// Whether `result` failed because no extension was there to ask.
+    // [impl->dsn~link-click-without-extension~1]
+    public static boolean notConnected(Result result) {
+        return !result.ok() && result.detail().endsWith(NOT_CONNECTED);
     }
 
     /// Where a `focus-url` puts its tab, in terms of the virtual desktop in
@@ -70,7 +81,7 @@ public final class ExtensionProtocol {
     /// another browser window, whose caption contains `title` (that tab's);
     /// the app raises the window where it is, on whichever virtual desktop.
     /// Unsolicited, and only honoured on an authenticated connection.
-    // [impl->dsn~browser-no-duplicate-tab~3]
+    // [impl->dsn~browser-no-duplicate-tab~4]
     public record RaiseWindow(String title) implements Incoming {
     }
 
@@ -79,13 +90,13 @@ public final class ExtensionProtocol {
     /// `windowTitle` (its active tab's title, possibly empty). It asks whether
     /// the new tab stays; correlated by `id` and answered with
     /// `duplicate-tab-result`.
-    // [impl->dsn~browser-no-duplicate-tab~3]
+    // [impl->dsn~browser-no-duplicate-tab~4]
     public record DuplicateTab(String id, String url, String windowTitle) implements Incoming {
     }
 
     /// The app's answer to [DuplicateTab]: `keep` leaves the new tab open,
     /// otherwise the extension closes it and shows the older one.
-    // [impl->dsn~browser-no-duplicate-tab~3]
+    // [impl->dsn~browser-no-duplicate-tab~4]
     public static String encodeDuplicateTabResult(String id, boolean keep) {
         ObjectNode node = MAPPER.createObjectNode();
         node.put("type", "duplicate-tab-result");

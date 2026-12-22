@@ -40,6 +40,7 @@ import com.contextswitcher.terminal.WrappedLink;
 import com.contextswitcher.queue.SendResult;
 import com.contextswitcher.terminal.OptionalSequencesEmulator;
 import com.contextswitcher.terminal.PtyTtyConnector;
+import com.contextswitcher.terminal.ScreenCapture;
 import com.contextswitcher.terminal.StepwiseResizeTerminal;
 import com.contextswitcher.terminal.StringTtyConnector;
 import com.contextswitcher.terminal.TerminalSettings;
@@ -67,7 +68,10 @@ import com.techsenger.jeditermfx.ui.TerminalAction;
 import com.techsenger.jeditermfx.ui.TerminalActionPresentation;
 import com.techsenger.jeditermfx.ui.settings.SettingsProvider;
 import com.techsenger.jeditermfx.ui.JediTermFxWidget;
+import javafx.animation.Animation;
 import javafx.animation.AnimationTimer;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
 import javafx.application.Platform;
 import javafx.beans.value.ObservableBooleanValue;
 import javafx.geometry.Insets;
@@ -176,7 +180,16 @@ public class TerminalPane {
     /// The start/resume button on screen and the session it is for.
     // [impl->dsn~terminal-owned-session~7]
     private @Nullable Button ownedOffer;
+    /// What of the offer is the pane's content — says whether it is on screen.
+    private @Nullable Node ownedOfferBox;
     private @Nullable String ownedOfferKey;
+
+    /// Keeps an owned session's last screen, by task id ([#setOwnedScreens]).
+    // [impl->dsn~terminal-owned-last-screen~1]
+    private BiConsumer<String, String> ownedScreens = (key, screen) -> { };
+    /// What [#ownedScreens] was last handed per task, to skip an unchanged screen.
+    private final Map<String, String> savedScreens = new ConcurrentHashMap<>();
+    private @Nullable Timeline screenSaver;
 
     /// Every widget this pane built and still holds, so a `Ctrl`+wheel zoom
     /// reaches the sessions kept alive off-screen too ([#refreshFonts]).
@@ -583,7 +596,8 @@ public class TerminalPane {
                         getExecutorServiceManager()) {
                     @Override
                     protected JediEmulator createEmulator(TerminalDataStream dataStream, Terminal emulated) {
-                        return new OptionalSequencesEmulator(dataStream, emulated);
+                        return new OptionalSequencesEmulator(dataStream, emulated,
+                                TerminalPane.this::copyFromProgram);
                     }
                 };
             }
@@ -959,6 +973,19 @@ public class TerminalPane {
         });
     }
 
+    /// A program in the terminal put `text` on the clipboard (`OSC 52`). The
+    /// status bar says so, since nobody pressed anything here.
+    // [impl->dsn~terminal-remote-clipboard~1]
+    private void copyFromProgram(String text) {
+        Platform.runLater(() -> {
+            ClipboardContent content = new ClipboardContent();
+            content.putString(text);
+            Clipboard.getSystemClipboard().setContent(content);
+            statusMessage.accept("The terminal session copied %d characters to the clipboard."
+                    .formatted(text.length()));
+        });
+    }
+
     /// JediTermFX's clipboard handler with a Markdown second pass: the
     /// selection is copied as rendered right away, then — when the transcript
     /// holds it — replaced by its Markdown source, unless the clipboard has
@@ -1312,6 +1339,13 @@ public class TerminalPane {
     // [impl->dsn~terminal-suspend-snapshot~3]
     public void showSnapshot(String text, String snapshot) {
         showMessage(text);
+        showSnapshotBelow(message, snapshot);
+    }
+
+    /// Fills the pane with `head` and, below it, `snapshot` in a read-only
+    /// terminal. Returns that content.
+    // [impl->dsn~terminal-suspend-snapshot~3]
+    private Node showSnapshotBelow(Node head, String snapshot) {
         // The same emulator the live mirror uses, fed a fixed string instead
         // of a pty — so the stored `capture-pane -e` escapes render in the
         // exact colors the mirror showed. Tracked as `snapshotView` so the next
@@ -1329,7 +1363,9 @@ public class TerminalPane {
         };
         // URLs in the captured screen stay clickable, like in the live mirror.
         addHyperlinkFilters(view);
-        view.setTtyConnector(new StringTtyConnector(snapshot));
+        // Without the last line end: the terminal has a row per line, so it
+        // would scroll the top line out of view.
+        view.setTtyConnector(new StringTtyConnector(snapshot.replaceFirst("\r?\n\\z", "")));
         view.start();
         this.snapshotView = view;
         freezeSize(view);
@@ -1339,11 +1375,12 @@ public class TerminalPane {
         scroller.setPannable(true);
         String ground = TerminalSettings.backgroundColor(Themes.isDark(), Themes.isEverforest());
         scroller.setStyle("-fx-background: %s; -fx-background-color: %s;".formatted(ground, ground));
-        VBox box = new VBox(4, message, scroller);
+        VBox box = new VBox(4, head, scroller);
         VBox.setVgrow(scroller, Priority.ALWAYS);
         box.setPadding(new Insets(6));
         box.setStyle("-fx-background-color: " + ground + ";");
         center.getChildren().setAll(box);
+        return box;
     }
 
     /// Pins the terminal's canvas pane to the size its constructed column and
@@ -1549,6 +1586,7 @@ public class TerminalPane {
             return false;
         }
         if (!running.isAlive()) {
+            saveScreen(running);
             owned.remove(key);
             running.close();
             return false;
@@ -1584,6 +1622,91 @@ public class TerminalPane {
                 .map(Map.Entry::getKey).sorted().toList();
     }
 
+    /// Ends the app-owned session `key` because its task was deleted: a
+    /// Claude left running for a task that no longer exists would have no
+    /// row to reach it by, and leaving the app would list it as a raw id
+    /// (field report 2026-12-20). No-op without such a session. FX thread.
+    // [impl->dsn~owned-session-follows-task~1]
+    public void endOwned(String key) {
+        exitedOwned.remove(key);
+        savedScreens.remove(key);
+        if (key.equals(autoStartKey)) {
+            autoStartKey = null;
+        }
+        OwnedSession running = owned.remove(key);
+        if (running == null) {
+            return;
+        }
+        Logger.info("Ending the app-owned Claude session of deleted task {}", key);
+        if (session == running) {
+            disconnect();
+        }
+        running.end();
+        onOwnedChanged.run();
+    }
+
+    /// Ends the app-owned sessions of every task in category `group` — the
+    /// category was deleted with its files.
+    // [impl->dsn~owned-session-follows-task~1]
+    public void endOwnedIn(String group) {
+        List.copyOf(owned.keySet()).stream().filter(key -> key.startsWith(group + "/"))
+                .forEach(this::endOwned);
+    }
+
+    /// The task of the app-owned session `fromId` now goes by `toId`: the
+    /// session follows it, so its row still finds the running Claude instead
+    /// of offering a second one, and leaving the app names it by its title.
+    /// FX thread.
+    // [impl->dsn~owned-session-follows-task~1]
+    public void renameOwned(String fromId, String toId) {
+        if (fromId.equals(toId)) {
+            return;
+        }
+        if (exitedOwned.remove(fromId)) {
+            exitedOwned.add(toId);
+        }
+        if (fromId.equals(autoStartKey)) {
+            autoStartKey = toId;
+        }
+        OwnedSession running = owned.remove(fromId);
+        if (running == null) {
+            return;
+        }
+        running.renamed(toId);
+        OwnedSession replaced = owned.put(toId, running);
+        if (replaced != null && replaced != running) {
+            // Cannot happen while ids are unique; never orphan one if it does.
+            replaced.end();
+        }
+        onOwnedChanged.run();
+    }
+
+    /// [#renameOwned] for every task of category `group`, now `newGroup`.
+    // [impl->dsn~owned-session-follows-task~1]
+    public void renameOwnedGroup(String group, String newGroup) {
+        Set<String> keys = new java.util.HashSet<>(owned.keySet());
+        keys.addAll(exitedOwned);
+        keys.stream().filter(key -> key.startsWith(group + "/")).toList()
+                .forEach(key -> renameOwned(key, newGroup + key.substring(group.length())));
+    }
+
+    /// For each running owned session whose task was renamed since it
+    /// started: the status key its hooks write ([OwnedSession#statusKey]) to
+    /// the key of the task's current id, which the rows and the queue look
+    /// up.
+    // [impl->dsn~owned-session-follows-task~1]
+    public Map<String, String> ownedStatusAliases() {
+        Map<String, String> aliases = new java.util.HashMap<>();
+        owned.forEach((key, running) -> {
+            String written = running.statusKey();
+            String current = com.contextswitcher.terminal.OwnedStatus.key(key);
+            if (written != null && !written.equals(current)) {
+                aliases.put(written, current);
+            }
+        });
+        return aliases;
+    }
+
     /// Told which app-owned session is in view (null: none), for the
     /// IntelliJ plugin. FX thread.
     // [impl->dsn~intellij-local-terminal~1]
@@ -1604,7 +1727,16 @@ public class TerminalPane {
     /// ([OwnedSession#start]) and shows it.
     // [impl->dsn~terminal-owned-session~7]
     public void startOwned(String key, List<String> command, String cwd) {
-        disconnect();
+        startOwned(key, command, cwd, true);
+    }
+
+    /// As above; without `show` the session starts out of view and the pane
+    /// keeps what it shows (`dsn~stream-deck-new-task-key~1`).
+    // [impl->dsn~terminal-owned-session~7]
+    public void startOwned(String key, List<String> command, String cwd, boolean show) {
+        if (show) {
+            disconnect();
+        }
         Logger.info("Starting an app-owned Claude session in {}: {}", cwd,
                 String.join(" ", command));
         try {
@@ -1612,17 +1744,29 @@ public class TerminalPane {
             owned.put(key, started);
             exitedOwned.remove(key);
             started.onExit(() -> Platform.runLater(() -> {
-                // A later start under the same key replaced this session.
-                if (owned.get(key) == started || !owned.containsKey(key)) {
-                    exitedOwned.add(key);
+                // Under the id the task has now: a rename may have moved it.
+                String now = started.taskId();
+                if (owned.get(now) == started) {
+                    saveScreen(started);
+                }
+                // A later start under the same key replaced this session; one
+                // ended because its task was deleted leaves nothing behind.
+                if (owned.get(now) == started || !owned.containsKey(now) && !started.isEnded()) {
+                    exitedOwned.add(now);
                 }
                 onOwnedChanged.run();
             }));
             onOwnedChanged.run();
-            showOwned(started);
-            focusTerminal();
+            if (show) {
+                showOwned(started);
+                focusTerminal();
+            }
         } catch (IOException | RuntimeException e) {
             Logger.warn("Cannot start an owned Claude session in {}: {}", cwd, e.getMessage());
+            if (!show) {
+                // Its placeholder offers the start again.
+                return;
+            }
             showMessage("Cannot start Claude in " + cwd + ": " + e.getMessage());
         }
     }
@@ -1672,6 +1816,12 @@ public class TerminalPane {
     /// terminal attached to it.
     // [impl->dsn~terminal-owned-session~7]
     public void closeOwned() {
+        Timeline saver = screenSaver;
+        if (saver != null) {
+            saver.stop();
+        }
+        // Before the close: it ends the process, and with it the screen.
+        owned.values().forEach(this::saveScreen);
         TerminalSession shown = session;
         if (shown != null && owned.containsValue(shown)) {
             session = null;
@@ -1680,13 +1830,59 @@ public class TerminalPane {
         owned.clear();
     }
 
+    /// Hands the pane the store of the owned sessions' last screens. A screen
+    /// is stored when its process exits and when the app closes, and once a
+    /// minute besides: a reboot or a crash ends the app without either. FX
+    /// thread.
+    // [impl->dsn~terminal-owned-last-screen~1]
+    public void setOwnedScreens(BiConsumer<String, String> store) {
+        this.ownedScreens = store;
+        Timeline saver = new Timeline(new KeyFrame(javafx.util.Duration.minutes(1),
+                event -> owned.values().forEach(this::saveScreen)));
+        saver.setCycleCount(Animation.INDEFINITE);
+        saver.play();
+        this.screenSaver = saver;
+    }
+
+    // [impl->dsn~terminal-owned-last-screen~1]
+    private static String screenOf(JediTermFxWidget widget) {
+        return ScreenCapture.of(widget.getTerminalTextBuffer(),
+                ((JediTerminal) widget.getTerminal()).getStyleState());
+    }
+
+    /// What the last screen on show reads, for the tests; empty without one.
+    String snapshotScreen() {
+        JediTermFxWidget shown = snapshotView;
+        return shown == null ? "" : screenOf(shown);
+    }
+
+    /// What the owned session `key` shows now, for the tests; empty without one.
+    String ownedScreen(String key) {
+        OwnedSession running = owned.get(key);
+        return running == null ? "" : screenOf(running.widget());
+    }
+
+    /// Stores the session's screen; a blank one — a Claude still coming up —
+    /// leaves the previous screen in place.
+    // [impl->dsn~terminal-owned-last-screen~1]
+    private void saveScreen(OwnedSession of) {
+        String screen = screenOf(of.widget());
+        if (!screen.isEmpty() && !screen.equals(savedScreens.put(of.taskId(), screen))) {
+            ownedScreens.accept(of.taskId(), screen);
+        }
+    }
+
     /// A placeholder with one button under it — the owned session's "start" /
     /// "resume" offer, the same shape [#showStartWindowMessage] uses for the
     /// remote window choice.
     /// Play on a row whose owned session `key` is known stopped
     /// ([#requestOwnedStart]) skips the offer and runs it straight away.
+    /// With a `lastScreen` the offer sits above it, as over a suspend
+    /// snapshot ([#showSnapshot]).
     // [impl->dsn~terminal-owned-session~7]
-    public void showActionMessage(String key, String text, String label, Runnable action) {
+    // [impl->dsn~terminal-owned-last-screen~1]
+    public void showActionMessage(String key, String text, String label, Runnable action,
+            @Nullable String lastScreen) {
         if (key.equals(autoStartKey)) {
             autoStartKey = null;
             action.run();
@@ -1701,9 +1897,19 @@ public class TerminalPane {
             button.setDisable(true);
             action.run();
         });
-        VBox box = new VBox(8, message, button);
-        box.setAlignment(Pos.CENTER);
-        center.getChildren().setAll(box);
+        if (lastScreen == null) {
+            VBox box = new VBox(8, message, button);
+            box.setAlignment(Pos.CENTER);
+            center.getChildren().setAll(box);
+            ownedOfferBox = box;
+        } else {
+            message.setText(text + " Last screen before it ended:");
+            // The label wraps in a narrow pane; the button keeps its caption.
+            button.setMinWidth(Region.USE_PREF_SIZE);
+            HBox head = new HBox(8, button, message);
+            head.setAlignment(Pos.CENTER_LEFT);
+            ownedOfferBox = showSnapshotBelow(head, lastScreen);
+        }
         ownedOffer = button;
         ownedOfferKey = key;
     }
@@ -1715,7 +1921,7 @@ public class TerminalPane {
     public void requestOwnedStart(String key) {
         Button offer = ownedOffer;
         if (offer != null && key.equals(ownedOfferKey) && !offer.isDisabled()
-                && offer.getParent() != null && center.getChildren().contains(offer.getParent())) {
+                && center.getChildren().contains(ownedOfferBox)) {
             offer.fire();
             return;
         }

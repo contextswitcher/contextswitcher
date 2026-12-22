@@ -969,6 +969,10 @@ Precondition: a group with a `CONTEXTSWITCHER.md` naming a `remote` (worktree bo
 - [ ] Press *Copy reply* → the paste is the whole last reply as Markdown.
 - [ ] Turn on *Copy each finished Claude reply as Markdown*, send a message, wait for the reply → it is on the clipboard; a reply in a task not shown in the terminal is not.
 
+## Clipboard set by the session (dsn~terminal-remote-clipboard~1)
+
+- [ ] In a mirrored tmux window on Windows, run `printf 'grüße' | tmux load-buffer -w -` → the status bar says the session copied 5 characters, and pasting in Notepad gives `grüße`.
+
 ## Terminal focus on task click (dsn~terminal-pane~14)
 
 - [ ] Click a task row whose mirror is already live (same session, fast path) → typing immediately lands in the task's tmux window, no extra click into the terminal needed.
@@ -1331,12 +1335,13 @@ Needs Firefox 139+ with the updated extension (`tabGroups` permission) loaded.
 - [ ] The tabs in the group stand in the order of the task's `browser.urls`, and the first URL is the active tab — the others opened behind it, without the browser jumping to each in turn.
 - [ ] Re-order two URLs in the task file and switch again → the already-open tabs move into the new order.
 
-## No second tab for an open page (`dsn~browser-no-duplicate-tab~3`)
+## No second tab for an open page (`dsn~browser-no-duplicate-tab~4`)
 
 - [ ] With a task's PR open in its tab group, open the same PR URL in a new tab → the new tab closes, the grouped tab is focused.
 - [ ] Extension 0.9.5 installed. With a page no task lists open in a Firefox window on desktop A, go to a Firefox window on desktop B and open a link to that page in a new tab (also one that redirects there, such as a `doi.org` link to an open publisher page) → the new tab closes and the view switches to desktop A, with the page's window in front.
 - [ ] The same with a page some task lists (its toolbar icon carries a count) → the new tab stays open on desktop B, the view does not switch, and the app selects the task.
 - [ ] A page some task lists, open in a second Firefox window on the desktop in view: open a link to it from the first window → the new tab closes and the second window comes to the front.
+- [ ] Extension 0.9.8 installed. Open an empty new tab and type the address of a page already open in another tab (try one a task lists, open in another window) → the new tab stays and shows the page, nothing else comes to the front.
 - [ ] Middle-click a link to a page already open in another tab → the background tab closes, the current tab stays in view.
 - [ ] Click a link inside a tab that leads to a page open elsewhere → the tab navigates normally and is kept.
 
@@ -1438,6 +1443,7 @@ Needs the debug APK on a tablet (e.g. Lenovo Idea Tab) with synced tasks.
 
 - [ ] Open a task with a running Claude session, swipe from Terminal to **Conversation** → your messages sit on the right, Claude's replies on the left, the newest at the bottom.
 - [ ] Send a message, wait for the answer, tap **Refresh** → both appear below what was there; headings, lists, bold and code in Claude's answer are rendered.
+- [ ] A reply that is only a command and its output shows the command's start in one line; tap **…** beside **Reply** → the whole reply.
 - [ ] Tap **Reply** under one of Claude's messages → the Queue page opens with `> <first line>` in the box and the keyboard up; what the box held before is under *Drafts on this phone*.
 - [ ] Start a task on the phone, open its **Conversation** page at once → *No conversation to show*; once Claude has answered, tap **Refresh** → the chat appears.
 - [ ] On a tablet in landscape: the left column has *Terminal* / *Conversation* tabs; **Reply** fills the box on the right.

@@ -19,12 +19,15 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
@@ -52,12 +55,15 @@ fun conversationOf(ssh: SshCommandRunner): ClaudeConversation =
 /// their Markdown rendered, read
 /// from the session transcript ([ClaudeConversation]). *Reply* on a message
 /// hands [onReply] the start of an answer ([ClaudeConversation.quote]).
+/// A reply that is only a command and its output shows the start of the
+/// command ([ClaudeConversation.folded]) until its *…* is tapped.
 ///
 /// The transcript is read when the page comes into view ([active]) and on
 /// *Refresh*; a read that fails keeps what is shown.
 // ponytail: no poll while open; a refresh on the watch's status edges when
 // reading on the phone becomes daily use
 // [impl->dsn~android-conversation~4]
+// [impl->dsn~conversation-shell-fold~2]
 @Composable
 fun ConversationPage(
     fetch: () -> List<ClaudeConversation.Message>,
@@ -69,6 +75,8 @@ fun ConversationPage(
 ) {
     var messages by remember { mutableStateOf<List<ClaudeConversation.Message>?>(null) }
     var loading by remember { mutableStateOf(false) }
+    // The texts of the folded replies tapped open.
+    val unfolded = remember { mutableStateListOf<String>() }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
 
@@ -106,6 +114,7 @@ fun ConversationPage(
         }
         LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
             items(shown ?: emptyList()) { message ->
+                val folded = if (message.fromUser() || message.text() in unfolded) null else ClaudeConversation.folded(message.text())
                 Column(
                     horizontalAlignment = if (message.fromUser()) Alignment.End else Alignment.Start,
                     modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
@@ -120,7 +129,7 @@ fun ConversationPage(
                     ) {
                         SelectionContainer {
                             Markdown(
-                                message.text(),
+                                folded ?: message.text(),
                                 // The default headings are display-sized: too big for a bubble. Serif, as on the desktop.
                                 typography = markdownTypography(
                                     h1 = MaterialTheme.typography.titleLarge.serif(),
@@ -139,8 +148,18 @@ fun ConversationPage(
                             )
                         }
                     }
-                    TextButton(onClick = { onReply(ClaudeConversation.quote(message.text())) }) {
-                        Text("Reply")
+                    Row {
+                        TextButton(onClick = { onReply(ClaudeConversation.quote(message.text())) }) {
+                            Text("Reply")
+                        }
+                        if (folded != null) {
+                            TextButton(
+                                onClick = { unfolded.add(message.text()) },
+                                modifier = Modifier.semantics { contentDescription = "Show the whole reply" },
+                            ) {
+                                Text("…")
+                            }
+                        }
                     }
                 }
             }

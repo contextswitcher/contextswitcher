@@ -41,7 +41,11 @@ final class OwnedSession implements TerminalSession {
     /// `^U`, readline's kill-line — one line of a multi-line draft per send.
     private static final String KILL_LINE = String.valueOf((char) 0x15);
 
-    private final String taskId;
+    /// The task the session works for — follows a rename ([#renamed]).
+    private volatile String taskId;
+    /// The task id the session was started under: its status hooks were
+    /// written then and keep writing the file named after it.
+    private final String statusTaskId;
     private final PtyProcess process;
     private final JediTermFxWidget widget;
     private final View view;
@@ -52,6 +56,7 @@ final class OwnedSession implements TerminalSession {
     private OwnedSession(String taskId, PtyProcess process, PtyTtyConnector connector, JediTermFxWidget widget,
             View view, String cwd, @Nullable String sessionId) {
         this.taskId = taskId;
+        this.statusTaskId = taskId;
         this.connector = connector;
         this.process = process;
         this.widget = widget;
@@ -126,6 +131,18 @@ final class OwnedSession implements TerminalSession {
         return process.isAlive();
     }
 
+    /// The task now goes by `toId` — moved to another category, its file
+    /// renamed. The process keeps running; only what the app calls it changes.
+    // [impl->dsn~owned-session-follows-task~1]
+    void renamed(String toId) {
+        taskId = toId;
+    }
+
+    /// The task the session works for now.
+    String taskId() {
+        return taskId;
+    }
+
     /// Runs `action` once the process has exited, on whatever thread notices.
     void onExit(Runnable action) {
         process.onExit().thenRun(action);
@@ -186,6 +203,22 @@ final class OwnedSession implements TerminalSession {
         // Ends the process too: the widget closes its PtyTtyConnector.
         // [impl->dsn~terminal-process-close~1]
         widget.close();
+    }
+
+    /// Set by [#end]: the app ended the session on purpose.
+    private volatile boolean ended;
+
+    /// Ends the session because its task is gone — deleted. Unlike a Claude
+    /// that quit on its own, this exit is no news for a row to show.
+    // [impl->dsn~owned-session-follows-task~1]
+    void end() {
+        ended = true;
+        close();
+    }
+
+    /// Whether [#end] ended the session.
+    boolean isEnded() {
+        return ended;
     }
 
     @Override
@@ -253,11 +286,12 @@ final class OwnedSession implements TerminalSession {
     }
 
     /// The key its hooks report under ([OwnedStatus]): a finished reply
-    /// reads the conversation again, as for a tmux window.
+    /// reads the conversation again, as for a tmux window. The id it was
+    /// started under, not the current one: the hooks keep writing that file.
     // [impl->dsn~conversation-pane~5]
     @Override
     public @Nullable String statusKey() {
-        return OwnedStatus.key(taskId);
+        return OwnedStatus.key(statusTaskId);
     }
 
     /// The transcript the command pinned, on this machine: the conversation

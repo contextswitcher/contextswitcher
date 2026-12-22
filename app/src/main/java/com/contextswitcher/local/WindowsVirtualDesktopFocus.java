@@ -432,7 +432,9 @@ public class WindowsVirtualDesktopFocus {
     /// window last in front there. A window counts as that once it was in
     /// front on two ticks on the same desktop: on a click in the taskbar, the
     /// window of the other desktop is in front a moment before Windows goes
-    /// there. The end of stdin, the app being gone, ends the watcher.
+    /// there. `mark:` remembers the window in front, `front:<pid>` raises that
+    /// process's topmost window on this desktop, `return:` the marked one
+    /// (`dsn~stream-deck-new-task-key~1`). The end of stdin, the app being gone, ends the watcher.
     // [impl->dsn~active-desktop-filter~6]
     // [impl->dsn~desktop-change-foreground-log~1]
     // [impl->dsn~stream-deck-desktops~1]
@@ -489,6 +491,7 @@ public class WindowsVirtualDesktopFocus {
             }
             $in = [IO.StreamReader]::new([Console]::OpenStandardInput())
             $order = $in.ReadLineAsync()
+            $marked = [IntPtr]::Zero
             $lastId = $null
             $lastPlaces = $null
             $last = $null
@@ -525,7 +528,12 @@ public class WindowsVirtualDesktopFocus {
                 $text = $order.Result
                 if ($null -eq $text) { exit 0 }
                 $order = $in.ReadLineAsync()
-                if ($text.StartsWith('go:')) { try { Switch-To $text.Substring(3) } catch { } }
+                try {
+                  if ($text.StartsWith('go:')) { Switch-To $text.Substring(3) }
+                  elseif ($text -eq 'mark:') { $marked = [CsVd]::Now() }
+                  elseif ($text.StartsWith('front:')) { [CsVd]::FrontProcess([uint32]$text.Substring(6)) }
+                  elseif ($text -eq 'return:') { [CsVd]::Front($marked) }
+                } catch { }
               }
             }
             """;
@@ -631,6 +639,29 @@ public class WindowsVirtualDesktopFocus {
                 keybd_event(0x12, 0, 0, IntPtr.Zero);
                 keybd_event(0x12, 0, 2, IntPtr.Zero);
                 SetForegroundWindow(h);
+              }
+              delegate bool EnumProc(IntPtr h, IntPtr l);
+              [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc cb, IntPtr l);
+              [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+              [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint cmd);
+              [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+              public static IntPtr Now() { return GetForegroundWindow(); }
+              public static void FrontProcess(uint pid) {
+                uint owner;
+                GetWindowThreadProcessId(GetForegroundWindow(), out owner);
+                if (owner == pid) { return; }
+                var vdm = (ICsJumpVdm)new CsJumpVdmClass();
+                IntPtr chosen = IntPtr.Zero;
+                EnumWindows((h, l) => {
+                  uint of;
+                  bool here;
+                  if (!IsWindowVisible(h) || GetWindowTextLength(h) == 0 || GetWindow(h, 4) != IntPtr.Zero) { return true; }
+                  GetWindowThreadProcessId(h, out of);
+                  if (of != pid || vdm.IsWindowOnCurrentVirtualDesktop(h, out here) != 0 || !here) { return true; }
+                  chosen = h;
+                  return false;
+                }, IntPtr.Zero);
+                if (chosen != IntPtr.Zero) { Front(chosen); }
               }
             }
             """;
@@ -751,13 +782,18 @@ public class WindowsVirtualDesktopFocus {
         /// Switches to the desktop `id` (its GUID); false when the watcher
         /// is gone. [impl->dsn~stream-deck-desktops~1]
         public boolean go(String id) {
+            return order("go:" + id);
+        }
+
+        /// Writes one order line to the watcher; false when it is gone.
+        public boolean order(String text) {
             try {
                 var orders = process.getOutputStream();
-                orders.write(("go:" + id + "\n").getBytes(StandardCharsets.US_ASCII));
+                orders.write((text + "\n").getBytes(StandardCharsets.US_ASCII));
                 orders.flush();
                 return true;
             } catch (java.io.IOException e) {
-                org.tinylog.Logger.warn("Cannot switch the desktop: {}", e.getMessage());
+                org.tinylog.Logger.warn("The desktop watcher takes no order {}: {}", text, e.getMessage());
                 return false;
             }
         }

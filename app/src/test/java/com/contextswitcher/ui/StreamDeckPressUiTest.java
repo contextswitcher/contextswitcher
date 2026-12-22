@@ -28,6 +28,7 @@ import static com.contextswitcher.ui.UiTestSupport.awaitPresent;
 import static com.contextswitcher.ui.UiTestSupport.sleep;
 import static io.gitlab.fxlabs.testfx.util.FxPredicates.hasText;
 import static io.gitlab.fxlabs.testfx.util.FxRobotService.FX_ROBOT;
+import static org.assertj.core.api.Assertions.assertThat;
 
 /// A press of the Stream Deck key puts the keyboard where the user writes:
 /// the queue's add box, or the notes editor when that had it last.
@@ -136,6 +137,38 @@ class StreamDeckPressUiTest {
             if (System.currentTimeMillis() > deadline) {
                 throw new AssertionError("The press left the session stopped");
             }
+            sleep();
+        }
+    }
+
+    /// An idea put aside: the dialog stands on its own, and the task in view
+    /// stays in view.
+    // [utest->dsn~stream-deck-new-task-key~1]
+    @Test
+    void aNewTaskPressCreatesTheTaskAndKeepsTheOneInView() throws Exception {
+        RichTextArea notes = open("A");
+        app.press("new-task:cat");
+        javafx.scene.control.Button plain = UiTestSupport.awaitButton("Add plain task");
+        Stage popup = (Stage) plain.getScene().getWindow();
+        assertThat(popup.getOwner()).isNull();
+        onFx(() -> {
+            popup.getScene().getRoot().lookupAll(".text-area").stream().map(TextArea.class::cast)
+                    .filter(TextArea::isVisible).findFirst().orElseThrow().setText("Idea put aside");
+            plain.fire();
+            return null;
+        });
+        Path created = bFile.resolveSibling("idea-put-aside.md");
+        long deadline = System.currentTimeMillis() + 10_000;
+        while (!Files.exists(created) || onFx(() -> FX_ROBOT.selectNodes(Label.class).fromAll()
+                .noneMatch(hasText("Idea put aside")))) {
+            if (System.currentTimeMillis() > deadline) {
+                throw new AssertionError("No row for the new task; file: " + Files.exists(created));
+            }
+            sleep();
+        }
+        for (int attempt = 0; attempt < 20; attempt++) {
+            assertThat(onFx(() -> ((CodeTextModel) notes.getModel()).getPlainText(0))).contains("Notes A");
+            assertThat(onFx(() -> ((Stage) notes.getScene().getWindow()).getTitle())).doesNotContain("Idea");
             sleep();
         }
     }

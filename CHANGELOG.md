@@ -6,6 +6,29 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions are release dates ([CalVer](https://calver.org/), `YYYY-MM-DD`), tagged `v<date>` on GitHub.
 Changes collect under *Unreleased* until the next morning's automatic release turns them into that day's version.
 
+## [2026-12-22] - 2026-12-22
+
+### Added
+
+- Stream Deck *New task* key: opens *Add task* for the category picked in the key's settings, on the desktop you are on, and creates the task in the background. Your current task stays in view and no desktop switches.
+- The *Browser URLs* submenu of a task's *Switch* menu starts with *(all)* when the task lists several URLs: it opens them as the task's browser window and brings it to the front.
+- On Windows, a local task whose Claude session is no longer running, for example after a restart, shows the session's last screen, with the *resume* button above it.
+- A session in the terminal lane can copy to your clipboard: `… | tmux load-buffer -w -` on the remote puts the text on the clipboard of the machine ContextSwitcher runs on, so you can ask Claude to copy something for you.
+
+### Changed
+
+- In a list of a task's settings, such as *Browser URLs*, the entry under the mouse is highlighted, so its edit and delete buttons are clearly its own.
+
+### Fixed
+
+- Picking a URL in a task's *Switch* › *Browser URLs* menu brings the browser to the front.
+- Clicking a pull request or browser link while the browser extension is not connected opens the page in the system's browser, instead of only raising a browser window.
+- A tab you open empty and type an address into is no longer closed when that page is already open in another tab. Only a tab that a link opened is still replaced by the open one. Update the browser extension to 0.9.8 for it.
+- On Windows, deleting a task ends the Claude session ContextSwitcher runs for it, and the delete dialog says so. Such sessions kept running with no task to reach them by, and the "Claude sessions are running" dialog listed them by their file names.
+- The last screen of a suspended task shows its top line, too.
+- On Windows, a task moved to another category, or in a renamed category, keeps its running Claude session, instead of offering to start a second one.
+- Android: in a task's *Conversation*, a reply that is only a command and its output shows one short line, as on the desktop. Tap *…* to see it whole.
+
 ## [2026-12-20] - 2026-12-20
 
 ### Added
@@ -848,6 +871,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 - *Restart to update* in the "What's new" window works while "Checking remote …" is still running.
 - "Review comments sync" no longer queues qodo findings with a stack of repeated "The issue below was found during a code review…" lines: the preamble is stripped again now that qodo writes its headings without `##`.
 
+[2026-12-22]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-20...v2026-12-22
 [2026-12-20]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-18...v2026-12-20
 [2026-12-18]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-17...v2026-12-18
 [2026-12-17]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-16...v2026-12-17

@@ -3,6 +3,7 @@ package com.contextswitcher.terminal;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.List;
 
 import com.contextswitcher.ssh.SshCommandRunner;
@@ -80,14 +81,35 @@ public class PaneSnapshots {
     /// the suspend it precedes must not fail over a missing snapshot.
     public void capture(Task task) {
         String screen = captureNow(task);
-        if (screen == null) {
+        if (screen != null) {
+            store(task.id(), screen);
+        }
+    }
+
+    /// Stores `screen` as the task's last one — [#capture] for a tmux window,
+    /// directly for a session the app hosts itself. Best effort like it.
+    // [impl->dsn~terminal-owned-last-screen~1]
+    public void store(String taskId, String screen) {
+        try {
+            Files.createDirectories(directory);
+            TextFiles.write(directory.resolve(fileName(taskId)), screen);
+        } catch (IOException e) {
+            Logger.warn("Cannot store the pane snapshot of {}: {}", taskId, e.getMessage());
+        }
+    }
+
+    /// The task `fromId` now goes by `toId`: its last screen goes with it.
+    // [impl->dsn~terminal-owned-last-screen~1]
+    public void rename(String fromId, String toId) {
+        Path from = directory.resolve(fileName(fromId));
+        Path to = directory.resolve(fileName(toId));
+        if (from.equals(to) || !Files.exists(from)) {
             return;
         }
         try {
-            Files.createDirectories(directory);
-            TextFiles.write(directory.resolve(fileName(task.id())), screen);
+            Files.move(from, to, StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException e) {
-            Logger.warn("Cannot store the pane snapshot of {}: {}", task.id(), e.getMessage());
+            Logger.warn("Cannot move the pane snapshot of {} to {}: {}", fromId, toId, e.getMessage());
         }
     }
 

@@ -2,6 +2,7 @@
 
 A live, typeable terminal mirroring the selected task's tmux window through `ssh -t` (a grouped mirror session — previewing never changes which window the real session shows), reconnecting on its own and verifying after every switch that it really shows the selected task's window.
 A local Claude session is a tmux host like any remote and mirrors the same way.
+On Windows, which has no tmux, ContextSwitcher runs the local session itself; when it's no longer running, for example after a restart, the lane shows its last screen with a **resume** button above it.
 Recommended on the remote: `tmux set -g mouse on` (wheel scrolls inside tmux) and `set -g set-titles on` (the header shows Claude's task summary).
 
 * **Colors** follow the app theme: Everforest under an Everforest theme, plain black or white otherwise. The mirror can only recolor ANSI 0–15, so a remote program emitting 24-bit color keeps its own — see [Theme](settings.md#theme) for making Claude Code match.
@@ -11,8 +12,11 @@ Recommended on the remote: `tmux set -g mouse on` (wheel scrolls inside tmux) an
   New messages scroll the chat only while you are at its end; scrolled up, it stays where you read.
   **Jump to previous** and **Jump to next** go from one message of yours to the other, past the long replies between them, as do ↑ and ↓ beside your bubbles; **Jump to bottom** scrolls to the last message.
   Claude's greyed-out prompt suggestion shows under the chat with an **Accept suggestion** button ([`dsn~conversation-suggestion~1`](requirements/terminal.md)).
-  A reply that is only a command and its output shows the start of the command's first line and `…`; click `…` to see it whole ([`dsn~conversation-shell-fold~1`](requirements/terminal.md)).
+  A reply that is only a command and its output shows the start of the command's first line and `…`; click `…` to see it whole ([`dsn~conversation-shell-fold~2`](requirements/terminal.md)).
 * **Markdown copy** — a selection of Claude's text is copied as the Markdown Claude wrote, and **Copy reply** copies the whole last reply; `autoCopyReplies: true` copies each reply as it finishes.
+* **Copy from the session** — `… | tmux load-buffer -w -` on the remote puts the text on the clipboard of the machine ContextSwitcher runs on, while the terminal lane shows a window of that tmux session (tmux 3.2 or later).
+  To have Claude do it when you ask for a copy, see [Let Claude report its state](claude-status.md).
+  Programs that set the clipboard on their own, such as an editor, also need `tmux set -s set-clipboard on`.
 * **Links** — URLs are clickable, and so are issue numbers: `#17038` or `PR 17038` opens that issue or PR of the category's `repo:` (guessed from the checkout's git remote when the category names none). Hovering any link spells out its target in the status bar.
 * **Show diff** — pages the task workspace's uncommitted changes, or the last commit when the worktree is clean, through the remote's own git pager in a throwaway tmux window. With `@cs_commit` published and the category's `mainCheckout:` set, it still works after the session deleted its worktree — [see below](claude-status.md).
 * **Files** — downloads a file the session generated: the menu lists the newest files in the remote's Claude scratchpad directories, plus **Custom path…** for anything else. The file lands in `~/Downloads` and opens with its registered application (32 MB limit).

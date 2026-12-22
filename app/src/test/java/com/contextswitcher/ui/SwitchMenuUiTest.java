@@ -15,13 +15,13 @@ import io.gitlab.fxlabs.testfx.junit.jupiter.TestFxApplication;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/// The row menu's `Switch` submenu (`dsn~switch-submenu~1`): one folder alone,
+/// The row menu's `Switch` submenu (`dsn~switch-submenu~2`): one folder alone,
 /// unconfigured actions greyed. Menus need the toolkit, hence a UI test.
 @Tag("ui")
 @TestFxApplication(UiTestSupport.TestApp.class)
 class SwitchMenuUiTest {
 
-    // [utest->dsn~switch-submenu~1]
+    // [utest->dsn~switch-submenu~2]
     @Test
     void folderElementRunsAloneAndUnconfiguredActionsAreGreyed() {
         Task task = new Task("t", "T", TaskStatus.ACTIVE, null, null, null, null, null, null, null,
@@ -45,6 +45,24 @@ class SwitchMenuUiTest {
         assertEquals(List.of("C:\\b"), ran.getFirst().folders());
         assertEquals(List.of(), ran.getFirst().storedTabs());
         assertEquals(Set.of("directory"), only.getFirst());
+    }
+
+    // [utest->dsn~switch-submenu~2]
+    @Test
+    void severalBrowserUrlsOfferAllFirst() {
+        Task task = new Task("t", "T", TaskStatus.ACTIVE, null, null, null, null,
+                Task.BrowserConfig.ofUrls("https://a", "https://b"), null, null, "");
+        List<Task> ran = new ArrayList<>();
+        Menu menu = new Menu("Switch");
+        SwitchMenu.fill(menu, new SwitchMenu.Targets(task, List.of("browser")), () -> { },
+                (narrowed, actions) -> ran.add(narrowed));
+
+        Menu urls = (Menu) item(menu, "Browser URLs");
+        assertEquals(SwitchMenu.ALL_URLS, urls.getItems().getFirst().getText());
+        urls.getItems().getFirst().fire();
+        urls.getItems().get(3).fire();
+        assertEquals(2, ran.get(0).browser().pages().size());
+        assertEquals("https://b", ran.get(1).browser().pages().getFirst().url());
     }
 
     // [utest->dsn~play-tooltip-actions~1]

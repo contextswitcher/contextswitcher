@@ -501,7 +501,7 @@ public record Task(
     /// This task narrowed to one folder or one URL — for running that element
     /// alone from the row menu's `Switch` submenu. Stored tabs are dropped
     /// too: a single URL must not also reopen a complete-control suspend.
-    // [impl->dsn~switch-submenu~1]
+    // [impl->dsn~switch-submenu~2]
     public Task withOnly(List<String> folders, @Nullable BrowserConfig browser) {
         return new Task(id, title, status, remote, tmux, terminal, intellij, browser, claude, note,
                 folders, tags, List.of(), suspendedAt, chat, notes, pinned, autoPrClosed, linkId);

@@ -4,15 +4,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.contextswitcher.android.queue.DraftStore
+import com.contextswitcher.discovery.ClaudeConversation
 import com.contextswitcher.queue.MessageSender
 import com.contextswitcher.ssh.SshCommandRunner
 import com.contextswitcher.ssh.SshCommandRunner.SshResult
 import com.contextswitcher.tasks.Task
 import com.contextswitcher.tasks.TaskStatus
+import java.time.Instant
 import kotlin.io.path.createTempDirectory
+import kotlinx.coroutines.Dispatchers
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -63,6 +67,28 @@ class ConversationPageTest {
         composeRule.waitUntil(5_000) {
             composeRule.onAllNodesWithText("> ## Result", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
+    }
+
+    // [utest->dsn~conversation-shell-fold~2]
+    @Test
+    fun `a reply that is only a command and its output is folded until its ellipsis is tapped`() {
+        val text = "```sh\n$ git status --short\n```\n\n```\nM first.txt\nM second.txt\n```"
+        composeRule.setContent {
+            MaterialTheme {
+                ConversationPage(
+                    fetch = { listOf(ClaudeConversation.Message(false, text, Instant.EPOCH)) },
+                    active = true, onReply = {}, io = Dispatchers.Unconfined,
+                )
+            }
+        }
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithText("$ git stat…", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithText("second.txt", substring = true).assertDoesNotExist()
+
+        composeRule.onNodeWithContentDescription("Show the whole reply").performClick()
+
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithText("second.txt", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithText("$ git status --short", substring = true).assertExists()
+        composeRule.onNodeWithContentDescription("Show the whole reply").assertDoesNotExist()
     }
 
     @Test

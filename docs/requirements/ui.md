@@ -1846,7 +1846,7 @@ Needs: impl, utest
 ### Play tooltip lists the switch's actions
 `dsn~play-tooltip-actions~1`
 
-The play button's tooltip names, below its "Resume and switch" (or "No session running — switch and start it") line, every action the switch will run, one per line in the row menu's `Switch` order (`dsn~switch-submenu~1`) and with the same labels, counted where an action opens several things: "3 Browser URLs" (configured URLs plus stored tabs), "2 Directories".
+The play button's tooltip names, below its "Resume and switch" (or "No session running — switch and start it") line, every action the switch will run, one per line in the row menu's `Switch` order (`dsn~switch-submenu~2`) and with the same labels, counted where an action opens several things: "3 Browser URLs" (configured URLs plus stored tabs), "2 Directories".
 It reads the task with its category's defaults when the tooltip shows, so an edit since the row was built is reflected; a task with nothing configured says so.
 
 Tags: windows, linux
@@ -4243,7 +4243,7 @@ From the top:
 - one **group per application**, in the order and under the names of the *Switch actions* pane (`dsn~switch-action-sections~1`), then *Other windows* for the `windowTitle:` entries (`dsn~switch-by-window-title~1`): `DockThings.groups` of the task's file, or of the category's `CONTEXTSWITCHER.md` while a header is selected. A group the file does not use shows its muted name only and still takes drops.
 
 A **thing** is one list entry, one filled text field or one ticked flag (*Open in IntelliJ*); its row shows a URL's title, else the address without the scheme, and of a path the last segment, with the whole entry as tooltip.
-A click opens it alone: a browser URL through `openInBrowser` (`dsn~browser-url-links~1`), a virtual desktop by focusing it, an *Other windows* entry by bringing up the open window whose title contains it (`OpenWindows.raise`: the filter of `OpenWindows.list`, the topmost match, `CsMv.Front` on the window where it is, so that Windows switches to its virtual desktop; none open is named in the status bar), anything else by running its one switch action, a folder narrowed to itself, as the row menu's *Switch* submenu does (`dsn~switch-submenu~1`).
+A click opens it alone: a browser URL through `openInBrowser` (`dsn~browser-url-links~1`), a virtual desktop by focusing it, an *Other windows* entry by bringing up the open window whose title contains it (`OpenWindows.raise`: the filter of `OpenWindows.list`, the topmost match, `CsMv.Front` on the window where it is, so that Windows switches to its virtual desktop; none open is named in the status bar), anything else by running its one switch action, a folder narrowed to itself, as the row menu's *Switch* submenu does (`dsn~switch-submenu~2`).
 The trash can a row shows while hovered removes the entry, empties the field or unticks the flag (`DockThings.remove`).
 Dragged onto another line of its list a line lands in front of it, dropped on the group itself at the end (`DockThings.move`); dragged out of the app it carries its address, path or text.
 
@@ -4397,6 +4397,31 @@ A press switches to the task as *Switch to* does, so the task in view moves to t
 The *Previous dial* steps through the whole stack (Oliver, 2026-12-16: "more than these 4"), on the touch strip as the other dials (`dsn~stream-deck-dials~5`): not turned it shows the task before the one in view, so a push alone goes back; turning goes further back, the value line says how far (`← 3 of 14 · <category>`), and every switch starts it over.
 The switch comes when the key is released (`keyUp`): held for two seconds (`StreamDeck.LONG_PRESS`), the key instead puts its task on a free *Switch to* key as *Put on the Stream Deck* does (`dsn~stream-deck-slots~3`) shows the Stream Deck's check mark, also when the task only waits for a free key; it does not switch, and the release then does nothing (Oliver, 2026-12-11: "bei long press von previous task diesen in das nächste freie switch to übernehmen", two seconds so that it does not happen by mistake; "long press only the checkmark + add, NOT switch in addition").
 The Stream Deck reports only `keyDown` and `keyUp`, so the plugin times the hold itself.
+
+Tags: windows
+
+Covers:
+- req~stream-deck~2
+
+Needs: impl, utest
+
+### Stream Deck key for a new task
+`dsn~stream-deck-new-task-key~1`
+
+The key *New task* puts an idea aside without leaving the task at hand (Oliver, 2026-12-21: "offload an idea into context switcher and continuing on the main task").
+Its settings page (`category.html`, `switch.js` with the categories only) keeps `category:<name>`; the key shows that name with `+ new task` as its last line.
+A press opens the *Add task* dialog (`dsn~task-create-ui~15`) with that category picked, or none when none is set; a category that is gone shows the Stream Deck's alert.
+
+`MainWindow.offloadTask` differs from the list's *Add task* in this:
+
+- The dialog has no owner, so it opens on the desktop in view and leaves the main window where it is; it stays on top of the other windows.
+- The new task is not selected, shown, or opened in the editor, whichever button creates it (`MainWindow.creatingInBackground`): the row shows its progress, a remote window starts as a fork's does (`dsn~task-fork~1`), and a session the app hosts starts out of view (`TerminalPane.startOwned` without `show`).
+  So the task in view, the filters and the desktop stay; for a PR some task has already, the status bar says so.
+- The keyboard goes to the dialog and, when it closes, back to the window that had it.
+  The desktop watcher does both (`mark:`, `front:<pid>`, `return:` on its stdin, `dsn~stream-deck-desktops~1`): a fresh `powershell` takes a second or two, and the first words typed would go to the window before.
+  It starts when such a key comes into view.
+
+A press while the dialog is open brings it to the front.
 
 Tags: windows
 

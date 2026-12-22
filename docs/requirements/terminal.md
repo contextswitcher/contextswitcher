@@ -200,6 +200,30 @@ Covers:
 
 Needs: impl
 
+### The last screen of an app-owned session
+`dsn~terminal-owned-last-screen~1`
+
+A local task on Windows has no tmux window to capture, so once its process was gone — the app restarted, Claude quit — the pane showed only "No session running" and a **resume** button, and nothing of what Claude had said last (field report 2026-12-21).
+`TerminalPane` therefore stores the screen of each owned session (`dsn~terminal-owned-session~7`) in the same `PaneSnapshots` file a suspend writes for a tmux window (`dsn~terminal-suspend-snapshot~3`).
+`ScreenCapture` reads it from the emulator's buffer: the visible rows as text with SGR color escapes, the format of `tmux capture-pane -e -p`, without the blank rows below the last text.
+The terminal's own default colors are left out, so a screen stored under a light theme fits a dark one.
+It is stored when the process exits and when the app closes (before the close, which ends the process), and once a minute while it changes, as a reboot or a crash ends the app without either.
+A blank screen is never stored, so a session that is still coming up leaves the previous one in place.
+
+The placeholder's **resume** then sits above that screen, rendered as a suspend snapshot is.
+Play on the task's row presses it as before.
+A fresh **start** of a Claude or another agent shows no screen, as it does not continue one; a plain shell always shows its last one.
+The file follows a rename of its task.
+A renamed category loses the screens of its sessions that are not running.
+The task's status plays no part: a suspended local task whose session still runs shows it live.
+
+Tags: windows
+
+Covers:
+- req~terminal-suspend-snapshot~1
+
+Needs: impl, utest
+
 ### Leaving the app asks while owned sessions run
 `dsn~owned-session-close-confirm~2`
 
@@ -208,6 +232,30 @@ Otherwise a confirmation (`CloseConfirmation`) says that leaving ends the sessio
 Left of each link stands the status dot of the task's list row (`dsn~task-running-indicator~11`), with the same tooltip, so the user sees which sessions can be ended safely and which are mid-turn (Oliver, 2026-12-16); it is updated every second while the dialog is open, as a turn may start or end meanwhile.
 *Close and end them* leaves; *Cancel* stays; a click on a task stays too and selects that task, which brings its session into the terminal pane, so the user can look whether Claude is mid-turn before deciding (Oliver, 2026-11-12).
 `Main` installs it as a `WINDOW_CLOSE_REQUEST` handler on the main stage that consumes the event unless the answer is to leave.
+
+Tags: windows
+
+Covers:
+- req~terminal-live-mirror~1
+
+Needs: impl, utest
+
+### An owned session follows its task
+`dsn~owned-session-follows-task~1`
+
+An owned session (`dsn~terminal-owned-session~7`) is keyed by its task's id, and it used to keep that key whatever happened to the task.
+Deleting a task left its Claude running, with no row to reach it by, until the app closed; the leave dialog (`dsn~owned-session-close-confirm~2`) then listed such sessions under their bare ids, with no dot (field report 2026-12-20: six deleted tasks among fourteen).
+A moved task — another category, `MainWindow.moveTask`, or a renamed category — left its session under the old id, so the row offered a second Claude beside the running one.
+
+So the session follows its task:
+- **Delete** ends it (`TerminalPane.endOwned`), once the file is gone, and the delete dialog says so — that Claude is working right now, if its status says so.
+  A category delete confirms such a task one by one like one with a tmux window, and ends what is left in the folder (`TerminalPane.endOwnedIn`).
+  A session ended this way does not turn its row red: it exited because the app ended it, which is no news.
+- **Auto-delete** of an expired auto-PR task (`dsn~auto-delete-opt-in~1`) skips a task whose session runs; a later round deletes it once the session has ended, so no work in progress is cut off unasked.
+- **Rename** moves the session to the new id (`TerminalPane.renameOwned`, `renameOwnedGroup` for a category), from `MainWindow.taskRenamed`.
+  Its status hooks were written at the start and keep writing the file of the first id, so each status round also files that status under the current id (`TerminalPane.ownedStatusAliases`), and the row's dot and the delayed send keep working.
+
+The leave dialog still marks a session whose task is not in the list — "(task no longer in the list)" after its id — should one occur another way, such as the file being deleted outside the app.
 
 Tags: windows
 
@@ -391,7 +439,7 @@ Needs: impl, utest
 
 A tmux attach owns the whole screen, so the mouse wheel has nothing local to scroll — the window's scrollback lives in tmux copy-mode. `TmuxMirrorCommands.attachCommand` therefore appends `set-option -t cs-mirror-<session> mouse on` to the attach, so the wheel enters copy-mode and scrolls the tmux scrollback. Mouse mode is set on the **mirror** session only (explicit `-t`), leaving the user's real session and its clients untouched.
 Mouse mode alone is not enough: stock tmux hands the wheel to any application that turned mouse reporting on, so in a Claude window the wheel paged through Claude's own message history and the scrollback stayed unreachable. The attach therefore also rebinds `WheelUpPane`/`WheelDownPane` on the root table with the condition `TmuxMirrorCommands.WHEEL_TO_APPLICATION` — "in copy-mode, **or** mouse reporting on and not a `cs-mirror-*` session". In a mirror the application's request is ignored (wheel up enters copy-mode, wheel down is swallowed outside it); key tables are server-global, so everywhere else the condition reduces to tmux's stock `#{||:#{pane_in_mode},#{mouse_any_flag}}` and the user's own sessions keep the default behaviour.
-With mouse mode on, a plain click-drag would be handled by tmux copy-mode: on release tmux copies into its **remote** paste buffer and drops the highlight — the text never reaches the local clipboard (JediTermFX has no OSC 52 support, so tmux `set-clipboard` cannot bridge it).
+With mouse mode on, a plain click-drag would be handled by tmux copy-mode: on release tmux copies into its **remote** paste buffer and drops the highlight — the text never reaches the local clipboard (tmux does offer its copy to the terminal, `dsn~terminal-remote-clipboard~1`, but the highlight is gone all the same).
 Requiring `Shift`+drag for a local selection (JediTermFX's built-in mouse-reporting bypass) is the xterm/PuTTY convention but reads as broken in a mirror the user only ever reads and copies from.
 `TerminalPane.installLocalSelection` therefore makes the plain gesture the local one: a capture-phase filter on the outer pane consumes a button event that would be reported to the tty (`isRemoteMouseAction`) and re-fires it at the canvas with `Shift` set, which is the bypass JediTermFX already implements — so drag highlights, double-click selects the word, triple-click the line, and `TerminalSettings.copyOnSelect()` puts the selection into the system clipboard on release (`Ctrl+Shift+C` on the still-highlighted selection works too).
 Only the four button events are rewritten (press, drag, release, click); the wheel is left alone and still drives tmux's scrollback, which is what the mirror's mouse mode is there for.
@@ -480,6 +528,26 @@ Claude Code also scrolls inside its own screen, which only its `Ctrl+End` undoes
 The command targets the mirror **session**, not a window: the mirror's current window is what the pane shows, and a task may pin no window at all.
 For an app-owned local session (`OwnedSession`) the button scrolls the terminal widget to its end and writes `Ctrl+End` (`ESC [1;5F`) into the pty.
 The button is a no-op while nothing is connected (a placeholder is showing).
+
+Tags: windows, linux
+
+Covers:
+- req~terminal-live-mirror~1
+
+Needs: impl, utest
+
+### Clipboard set by the session
+`dsn~terminal-remote-clipboard~1`
+
+A program in the terminal can put text on the clipboard of the machine the app runs on, by the terminal sequence made for it: `OSC 52 ; selection ; base64`, ended by `BEL` or `ESC \`.
+JediTermFX 1.1.0 has no case for it, so `OptionalSequencesEmulator` reads it and `TerminalPane.copyFromProgram` sets the system clipboard, in a mirror and in an app-owned session alike; the status bar says how many characters arrived.
+
+* On the remote, `… | tmux load-buffer -w -` (tmux 3.2 or later) sends it, from any window of the mirrored tmux session.
+  Nothing has to be configured: tmux's stock `terminal-features` give `xterm*` clients the clipboard, and `set-clipboard external` lets tmux itself use it.
+* A program that writes `OSC 52` into its pane itself is stopped by tmux unless the user sets `set-clipboard on`; the app does not touch that server-wide option.
+* With several clients on the tmux session (a PuTTY beside the mirror), tmux picks the most recently used one.
+* Only writing: a query (`?`) is not answered, so the remote never reads the clipboard.
+  An empty text, broken base64 and a text over 16 MB of base64 are dropped.
 
 Tags: windows, linux
 
@@ -614,7 +682,7 @@ Needs: impl, utest
 `dsn~conversation-keeps-place~1`
 
 New messages, and a last one that grows, move the conversation lane only while the end of the chat is in view: then it follows.
-Scrolled up, the text in view stays where it is and the new messages wait below, so a reply can be read while Claude works; unfolding a command (`dsn~conversation-shell-fold~1`) keeps the place likewise.
+Scrolled up, the text in view stays where it is and the new messages wait below, so a reply can be read while Claude works; unfolding a command (`dsn~conversation-shell-fold~2`) keeps the place likewise.
 
 Tags: windows, linux
 
@@ -697,19 +765,20 @@ Covers:
 Needs: impl, utest
 
 ### Conversation lane: a shell-only bubble folded
-`dsn~conversation-shell-fold~1`
+`dsn~conversation-shell-fold~2`
 
-A reply of Claude's that holds nothing but code blocks, the first a command (`dsn~conversation-tools~2`), shows only the command's first line and a `…` under it; a click on `…` shows the whole reply (`ConversationPane.folded`).
+A reply of Claude's that holds nothing but code blocks, the first a command (`dsn~conversation-tools~2`), shows only the command's first line and a `…` under it; a click on `…` shows the whole reply (`ClaudeConversation.folded`).
+On Android the `…` is a button beside *Reply*, and what was tapped open stays open while the task is.
 That line is cut after 10 characters (`FOLDED_CHARS`): a long one wraps over many lines in the bubble, and the fold would hide nothing (field report 2026-12-11, a `cd …; git fetch …; git status …` chain filled four lines); even 50 characters were too much noise (field report 2026-12-14).
 A reply with words of Claude's, or a short one-line command without output, is shown as it is.
-What was clicked open stays open while the app runs.
+On the desktop, what was clicked open stays open while the app runs.
 
 Covers:
 - req~conversation-view~1
 
 Needs: impl, utest
 
-Tags: windows, linux
+Tags: windows, linux, android
 
 ### Conversation word diff
 `dsn~conversation-word-diff~1`
@@ -1091,6 +1160,7 @@ It is best effort: an unreachable remote, a window already gone, or an unwritabl
 `Main.previewTask` shows it in the two placeholder cases that mean "no live window" — a suspended task and a task whose `window:` is gone (`dsn~terminal-pane~14`) — via `TerminalPane.showSnapshot`.
 Rather than parse the escapes itself, it renders them in the **same JediTermFX emulator the live mirror uses**, fed the stored string by a read-only `StringTtyConnector` (which replays the bytes and then ends the stream) instead of a pty — so the colors match the mirror exactly with no ANSI parser of our own, and the screen stays selectable and copyable (plain-drag select, `Ctrl+Shift+C`).
 The connector replays the capture with **CRLF** line ends: `capture-pane` separates the screen's lines with a bare LF, which a terminal emulator reads as "one row down, same column" (the LNM mode adding the carriage return is off, as on a real terminal), so the screen rendered as a staircase — every line starting where the previous one ended, wrapping around, and an indented screen (Claude's output) overlapping itself into nonsense.
+The capture's last line end is left out of the replay: in a terminal with exactly one row per line it scrolled the top line out of view.
 The snapshot widget is sized to the captured content (its longest escape-stripped line × its line count, floored at 80×1) so the lines do not re-wrap, and it is tracked as the pane's `widget` so the next selection's `disconnect()` tears it down like any live terminal.
 That size is then **frozen** — the canvas pane's min and max are pinned to its preferred size — and the widget is put in a `ScrollPane` that does not fit its content to the viewport, so resizing the application window scrolls the snapshot instead of resizing the emulator.
 A stretched-to-fill widget re-wrapped it: `capture-pane` writes each already-wrapped screen line as its own line, a line that filled the last column leaves the emulator's wrap flag set, and widening the terminal merges such a line with its successor and re-splits elsewhere — the stored screen turned into ragged nonsense on every window resize.

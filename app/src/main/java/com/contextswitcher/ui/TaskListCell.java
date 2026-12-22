@@ -452,7 +452,7 @@ public class TaskListCell extends ListCell<Object> {
     /// What the row menu's `Switch` submenu ([SwitchMenu]) offers, asked as
     /// the menu opens so the category is read on right-click only; and the
     /// run of single actions from it.
-    // [impl->dsn~switch-submenu~1]
+    // [impl->dsn~switch-submenu~2]
     private final Function<Task, SwitchMenu.Targets> switchTargets;
     private final BiConsumer<Task, java.util.Set<String>> onSwitchOnly;
     /// *Put on / Take off the Stream Deck* for a [com.contextswitcher.extension.StreamDeckTarget]
@@ -781,7 +781,7 @@ public class TaskListCell extends ListCell<Object> {
         ContextMenu menu = new ContextMenu();
         // The keyboard-reachable counterpart of the hover play button.
         // [impl->dsn~task-row-hover-actions~7]
-        // [impl->dsn~switch-submenu~1]
+        // [impl->dsn~switch-submenu~2]
         javafx.scene.control.Menu switchItem = new javafx.scene.control.Menu("Switch");
         menu.addEventHandler(javafx.stage.WindowEvent.WINDOW_SHOWING,
                 event -> SwitchMenu.fill(switchItem, switchTargets.apply(task),
