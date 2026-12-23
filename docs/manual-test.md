@@ -424,6 +424,13 @@ Load per [extension/firefox/README.md](https://github.com/contextswitcher/contex
 - [ ] In the dialog, pick another category in the combo → the remote/local hints and
       the default button switch to that category's, and the task lands there.
 
+### New task from anywhere (`dsn~new-task-hotkey~1`, Windows)
+
+- [ ] In a browser on another virtual desktop, press **Win+Shift+A** → *Add task*
+      opens there and takes the typing; submit → it closes, the browser has the
+      keyboard again, the desktop stays, and the task appears unselected in the list.
+- [ ] `newTaskHotkey: Win+F`, restart → the status bar says the key is taken.
+
 ### Add local Claude in a local category (`dsn~task-create-local~5`)
 
 - [ ] In a **local** category — its `CONTEXTSWITCHER.md` sets `workspacesRoot:`

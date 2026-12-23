@@ -7,8 +7,9 @@ import org.jspecify.annotations.Nullable;
 
 import com.contextswitcher.config.WindowHotkey;
 
-/// The global *switch by window* hotkey on Windows
-/// (`dsn~switch-by-window-hotkey~1`): a **persistent** `powershell` process
+/// A global hotkey on Windows, one listener per key: *switch by window*
+/// (`dsn~switch-by-window-hotkey~1`) and *new task*
+/// (`dsn~new-task-hotkey~1`). A **persistent** `powershell` process
 /// whose inline C# registers the hotkey with `RegisterHotKey` (thread-bound,
 /// no window, `MOD_NOREPEAT` so holding the keys fires once) and then runs a
 /// `GetMessage` loop, printing one line per press that describes the window

@@ -4275,6 +4275,13 @@ public class MainWindow {
         return creatingInBackground;
     }
 
+    /// [#offloadTask(String)] for the category selected in the list, as
+    /// `Ctrl+T` picks it: the new-task hotkey, which names none.
+    // [impl->dsn~new-task-hotkey~1]
+    public void offloadTask() {
+        offloadTask(selectedGroup());
+    }
+
     /// The *Add task* dialog for `group` on the desktop in view, to put an
     /// idea aside: this window stays where it is, and the task is created
     /// without being selected, so nothing switches; the keyboard then goes

@@ -31,11 +31,11 @@ class WindowHotkeyTest {
 
     @Test
     void absentSettingIsTheDefaultOffTurnsItOff() {
-        assertThat(WindowHotkey.fromSettings("theme: dark\n").hotkey()).isEqualTo(WindowHotkey.parse("Win+Shift+F"));
-        assertThat(WindowHotkey.fromSettings("switchByWindowHotkey: Ctrl+Win+K\n").hotkey().label())
+        assertThat(WindowHotkey.fromSettings("theme: dark\n", WindowHotkey.SETTING, WindowHotkey.DEFAULT).hotkey()).isEqualTo(WindowHotkey.parse("Win+Shift+F"));
+        assertThat(WindowHotkey.fromSettings("switchByWindowHotkey: Ctrl+Win+K\n", WindowHotkey.SETTING, WindowHotkey.DEFAULT).hotkey().label())
                 .isEqualTo("Win+Ctrl+K");
         for (String off : new String[] {"off", "false", "''", ""}) {
-            WindowHotkey.Setting setting = WindowHotkey.fromSettings("switchByWindowHotkey: " + off + "\n");
+            WindowHotkey.Setting setting = WindowHotkey.fromSettings("switchByWindowHotkey: " + off + "\n", WindowHotkey.SETTING, WindowHotkey.DEFAULT);
             assertThat(setting.hotkey()).as(off).isNull();
             assertThat(setting.error()).as(off).isNull();
         }
@@ -43,16 +43,28 @@ class WindowHotkeyTest {
 
     @Test
     void unparsableSettingNamesItself() {
-        WindowHotkey.Setting setting = WindowHotkey.fromSettings("switchByWindowHotkey: Hyper+F\n");
+        WindowHotkey.Setting setting = WindowHotkey.fromSettings("switchByWindowHotkey: Hyper+F\n", WindowHotkey.SETTING, WindowHotkey.DEFAULT);
         assertThat(setting.hotkey()).isNull();
         assertThat(setting.error()).contains("switchByWindowHotkey", "Hyper+F");
     }
 
     @Test
     void failureExplainsTheTakenKey() {
-        assertThat(WindowHotkey.failure("Win+F", 1409))
+        assertThat(WindowHotkey.failure(WindowHotkey.SETTING, "Win+F", 1409))
                 .contains("Win+F", "already taken", "switchByWindowHotkey");
-        assertThat(WindowHotkey.failure("Win+K", 5)).contains("Windows error 5");
-        assertThat(WindowHotkey.failure("Win+K", -1)).contains("did not start");
+        assertThat(WindowHotkey.failure(WindowHotkey.SETTING, "Win+K", 5)).contains("Windows error 5");
+        assertThat(WindowHotkey.failure(WindowHotkey.SETTING, "Win+K", -1)).contains("did not start");
+    }
+
+    // [utest->dsn~new-task-hotkey~1]
+    @Test
+    void newTaskHotkeyIsItsOwnSetting() {
+        String yaml = "switchByWindowHotkey: off\n";
+        assertThat(WindowHotkey.fromSettings(yaml, WindowHotkey.NEW_TASK_SETTING, WindowHotkey.NEW_TASK_DEFAULT)
+                .hotkey()).isEqualTo(WindowHotkey.parse("Win+Shift+A"));
+        assertThat(WindowHotkey.fromSettings("newTaskHotkey: Ctrl+F9\n", WindowHotkey.NEW_TASK_SETTING,
+                WindowHotkey.NEW_TASK_DEFAULT).hotkey()).isEqualTo(WindowHotkey.parse("Ctrl+F9"));
+        assertThat(WindowHotkey.failure(WindowHotkey.NEW_TASK_SETTING, "Win+Shift+A", 1409))
+                .contains("newTaskHotkey");
     }
 }

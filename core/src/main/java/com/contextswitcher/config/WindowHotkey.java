@@ -8,15 +8,17 @@ import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
 import org.yaml.snakeyaml.constructor.SafeConstructor;
 
-/// The global hotkey that switches to the task of the window in front
-/// (`switchByWindowHotkey:` in `settings.yaml`, `dsn~switch-by-window-hotkey~1`).
+/// The global hotkeys, read from `settings.yaml`: `switchByWindowHotkey:`
+/// switches to the task of the window in front
+/// (`dsn~switch-by-window-hotkey~1`), `newTaskHotkey:` opens *Add task* for an
+/// idea to put aside (`dsn~new-task-hotkey~1`).
 ///
 /// A combination is written as `+`-separated tokens, modifiers first, in any
 /// case: `Win`, `Ctrl`, `Alt`, `Shift`, then one key — a letter, a digit or
 /// `F1`…`F24` — e.g. `Win+Shift+F`. At least one modifier is required, since a
 /// bare key registered system-wide would swallow that key in every app.
 ///
-/// The default is `Win+Shift+F`: `Win+F` (what one would pick first) is taken
+/// The default of the first is `Win+Shift+F`: `Win+F` (what one would pick first) is taken
 /// on Windows 11 — it opens Feedback Hub, and `RegisterHotKey` answers
 /// `ERROR_HOTKEY_ALREADY_REGISTERED` (1409), as do `Win+Alt+F` and `Ctrl+Win+F`
 /// (probe on build 26300, 2026-11-26). `Ctrl+Alt` is avoided on purpose: on a
@@ -29,6 +31,14 @@ public final class WindowHotkey {
 
     /// The combination used when the key is absent.
     public static final String DEFAULT = "Win+Shift+F";
+
+    /// The `settings.yaml` key of the new-task hotkey.
+    // [impl->dsn~new-task-hotkey~1]
+    public static final String NEW_TASK_SETTING = "newTaskHotkey";
+
+    /// Its combination when the key is absent.
+    // [impl->dsn~new-task-hotkey~1]
+    public static final String NEW_TASK_DEFAULT = "Win+Shift+A";
 
     /// `RegisterHotKey`'s modifier flags.
     static final int MOD_ALT = 0x1;
@@ -49,9 +59,9 @@ public final class WindowHotkey {
     public record Setting(@Nullable Hotkey hotkey, @Nullable String error) {
     }
 
-    /// Reads `switchByWindowHotkey` from the settings text: absent → the
-    /// [#DEFAULT]; `off`, `false` or empty → off.
-    public static Setting fromSettings(String settingsYaml) {
+    /// Reads the hotkey named `key` from the settings text: absent →
+    /// `defaultKeys`; `off`, `false` or empty → off.
+    public static Setting fromSettings(String settingsYaml, String key, String defaultKeys) {
         Map<?, ?> root;
         try {
             root = new Yaml(new SafeConstructor(new LoaderOptions())).load(settingsYaml) instanceof Map<?, ?> map
@@ -59,17 +69,17 @@ public final class WindowHotkey {
         } catch (RuntimeException e) {
             root = Map.of();
         }
-        if (!root.containsKey(SETTING)) {
-            return new Setting(parse(DEFAULT), null);
+        if (!root.containsKey(key)) {
+            return new Setting(parse(defaultKeys), null);
         }
-        Object value = root.get(SETTING);
+        Object value = root.get(key);
         if (value == null || Boolean.FALSE.equals(value) || value.toString().isBlank()
                 || value.toString().strip().equalsIgnoreCase("off")) {
             return new Setting(null, null);
         }
         Hotkey hotkey = parse(value.toString());
         return hotkey != null ? new Setting(hotkey, null)
-                : new Setting(null, "%s: \"%s\" is no key combination (e.g. %s)".formatted(SETTING, value, DEFAULT));
+                : new Setting(null, "%s: \"%s\" is no key combination (e.g. %s)".formatted(key, value, defaultKeys));
     }
 
     /// Parses `Win+Shift+F`-style text, or null when it names no modifier,
@@ -132,13 +142,13 @@ public final class WindowHotkey {
 
     /// The status-bar text for a failed registration: `RegisterHotKey`'s
     /// error code, spelled out for the one that matters; a negative code is
-    /// a listener that did not start at all.
-    public static String failure(String label, int errorCode) {
+    /// a listener that did not start at all. `setting` is the key to change.
+    public static String failure(String setting, String label, int errorCode) {
         String why = errorCode == 1409
                 ? "already taken by Windows or another app"
                 : errorCode < 0 ? "its listener did not start (see the log)"
                 : "Windows error " + errorCode;
         return "Hotkey %s not registered: %s — set another one as %s in settings.yaml"
-                .formatted(label, why, SETTING);
+                .formatted(label, why, setting);
     }
 }
