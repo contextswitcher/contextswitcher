@@ -125,7 +125,7 @@ public final class ShellFxHost {
     /// it matched none, and without those sheets `-color-bg-extra` was undefined —
     /// every context menu drew no background, and on Windows clicks fell through
     /// the popup to the window behind (field report 2026-09-14).
-    // [impl->dsn~theme-select~9]
+    // [impl->dsn~theme-select~10]
     private static final class AppTheme implements Theme {
         private static final AppTheme LIGHT = new AppTheme(AtlantaFxTheme.NORD_LIGHT);
         private static final AppTheme DARK = new AppTheme(AtlantaFxTheme.NORD_DARK);
@@ -229,7 +229,7 @@ public final class ShellFxHost {
         // (or JavaFX's Modena where that URL did not load) with Everforest gone
         // (field reports 2026-09-13/14). So the theme it gets *is* ours: Nord of
         // the same lightness for the chrome it styles itself, our stylesheet URL
-        // for what it sets on JavaFX. [impl->dsn~theme-select~9]
+        // for what it sets on JavaFX. [impl->dsn~theme-select~10]
         appearance.setTheme(AppTheme.current());
         appearance.setDensity(Density.S);
         ShellSettings settings = new AbstractShellSettings() {
@@ -362,7 +362,7 @@ public final class ShellFxHost {
         // A live switch in the settings: ShellFX learns of the new lightness
         // and swaps its per-theme sheets (material-nord-light/dark.css, …).
         // The same lightness is the same theme to it, and nothing happens.
-        // [impl->dsn~theme-select~9]
+        // [impl->dsn~theme-select~10]
         Themes.setOnApplied(() -> {
             appearance.setTheme(AppTheme.current());
             settings.notifyListeners();
@@ -388,7 +388,7 @@ public final class ShellFxHost {
     /// holds them — bound, so a light/dark switch swaps them here too —, its
     /// and its compact density. The text's colour comes back as in every
     /// window ([Themes#markLightnessEverywhere]).
-    // [impl->dsn~theme-select~9]
+    // [impl->dsn~theme-select~10]
     static void styleLikeShell(Scene scene, Stage owner) {
         @Nullable Scene shell = owner.getScene();
         if (shell != null) {

@@ -328,7 +328,7 @@
 /* Every SvgNode glyph's fill. SvgNode's own stylesheet points at modena's
    -fx-text-base-color, which AtlantaFX does not define — without this rule a
    glyph renders invisible. The classes after it narrow the fill where the
-   colour carries meaning. [impl->dsn~theme-select~9] */
+   colour carries meaning. [impl->dsn~theme-select~10] */
 .svg-node {
     -fx-color: -color-fg-muted;
 }

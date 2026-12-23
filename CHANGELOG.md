@@ -12,6 +12,10 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 - On Windows, **Win+Shift+A** opens *Add task* from any application, over the window you are in. The task is created in the background, no desktop switches, and you go on typing where you were. The key is `newTaskHotkey` in `settings.yaml`; `off` turns it off.
 
+### Fixed
+
+- After some starts, the window kept its first size on screen when it was resized, with a white area around it, until the next restart.
+
 ## [2026-12-22] - 2026-12-22
 
 ### Added

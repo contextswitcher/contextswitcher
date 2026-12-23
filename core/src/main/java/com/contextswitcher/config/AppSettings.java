@@ -31,7 +31,7 @@ import com.contextswitcher.tasks.TextFiles;
 /// bootstraps without permission prompts (`dsn~claude-auto-permissions~1`).
 /// `theme` (default `everforest`) picks the AtlantaFX color theme: `light`,
 /// `dark`, or `system` — follow the OS's light/dark preference — each also in an
-/// `everforest` recolouring (`dsn~theme-select~9`).
+/// `everforest` recolouring (`dsn~theme-select~10`).
 /// `showOnAllDesktops` (default false) pins the main window to every Windows
 /// virtual desktop at startup — the Task View pin is per window handle and
 /// lost on exit, so it is re-applied here (`dsn~window-desktop-pin~2`).
@@ -62,7 +62,7 @@ import com.contextswitcher.tasks.TextFiles;
 /// hosts (the global directory for every one of them), and [#loadOrCreate(Path)]
 /// rewrites the file with `hosts` in their place (`dsn~host-table~1`).
 // [impl->dsn~app-settings~5]
-// [impl->dsn~theme-select~9]
+// [impl->dsn~theme-select~10]
 // [impl->dsn~window-desktop-pin~2]
 // [impl->dsn~refactoring-web-view~1]
 // [impl->dsn~readline-keys~1]
@@ -103,7 +103,7 @@ public record AppSettings(Path tasksDir, int wsPort, String wsToken, List<HostSe
     /// recolouring (`dsn~everforest-theme~2`), each forced light or dark or —
     /// as the bare name — following the operating system's setting; plus the
     /// tuxedo palettes (`dsn~tuxedo-themes~1`), each of one fixed lightness.
-    // [impl->dsn~theme-select~9]
+    // [impl->dsn~theme-select~10]
     public static final List<String> THEMES =
             List.of("system", "light", "dark", "everforest", "everforest-light", "everforest-dark",
                     "muted-slate", "dawn", "matrix");
@@ -231,7 +231,7 @@ public record AppSettings(Path tasksDir, int wsPort, String wsToken, List<HostSe
 
     /// Normalizes a theme value to one of [#THEMES], falling back to the default
     /// for anything unknown (a hand-edited file, an older/newer value).
-    // [impl->dsn~theme-select~9]
+    // [impl->dsn~theme-select~10]
     private static String normalizeTheme(@org.jspecify.annotations.Nullable String theme) {
         if (theme == null) {
             return DEFAULT_THEME;

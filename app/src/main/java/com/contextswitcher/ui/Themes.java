@@ -37,7 +37,7 @@ import org.tinylog.Logger;
 /// system for `system`. The app's own `main.css` (added to every window) layers over
 /// whichever theme is active, and its color variables (`-color-bg-subtle`, …)
 /// resolve against it, so the panels recolor with the theme.
-// [impl->dsn~theme-select~9]
+// [impl->dsn~theme-select~10]
 public final class Themes {
 
     /// The `theme` values that ask for the Everforest recolouring: the bare
@@ -77,7 +77,7 @@ public final class Themes {
     /// back forces the restyle; both happen before the next pulse, so nothing
     /// flickers. For a host that set its own stylesheet (ShellFX, while it
     /// initializes) and once the main window is on screen.
-    // [impl->dsn~theme-select~9]
+    // [impl->dsn~theme-select~10]
     public static void refresh() {
         String stylesheet = requested;
         if (stylesheet == null) {
@@ -112,7 +112,7 @@ public final class Themes {
         // window with no warning anywhere (field report 2026-09-12 — "on
         // startup, sometimes, the theme is not applied", with a terminal
         // ground that proved `dark` had been resolved correctly).
-        // [impl->dsn~theme-select~9]
+        // [impl->dsn~theme-select~10]
         Logger.info("Theme {} ({}): {}", name, dark ? "dark" : "light", stylesheet);
         Application.setUserAgentStylesheet(stylesheet);
         // What JavaFX *kept*. It replaces a stylesheet it cannot use with its
@@ -129,7 +129,7 @@ public final class Themes {
     /// Runs `listener` after every [#apply] — the ShellFX shell's cue to
     /// follow a live switch. One listener: the main window's shell, replaced
     /// when another one is built (as UI tests do).
-    // [impl->dsn~theme-select~9]
+    // [impl->dsn~theme-select~10]
     static void setOnApplied(Runnable listener) {
         onApplied = listener;
     }
@@ -186,7 +186,7 @@ public final class Themes {
     /// so far logged the URL "as requested", and the root fill it also logged
     /// is transparent in a themed and an unthemed window alike (2026-09-16).
     /// FX thread.
-    // [impl->dsn~theme-select~9]
+    // [impl->dsn~theme-select~10]
     static boolean variablesResolve() {
         Region probe = new Region();
         probe.getStyleClass().add("theme-probe");
@@ -207,7 +207,7 @@ public final class Themes {
     /// repaired by a restart or a theme switch in the settings dialog, well
     /// after start-up. Returns whether the variables resolve afterwards.
     /// FX thread.
-    // [impl->dsn~theme-select~9]
+    // [impl->dsn~theme-select~10]
     public static boolean verify(String where) {
         if (requested == null || variablesResolve()) {
             Logger.debug("Theme variables resolve at {}", where);
@@ -240,7 +240,7 @@ public final class Themes {
     /// later repaired it. So the probe here sits in the window (unmanaged,
     /// zero-sized, in `host`) and is read where the CSS pass has just run.
     /// FX thread.
-    // [impl->dsn~theme-select~9]
+    // [impl->dsn~theme-select~10]
     public static void watch(Scene scene, Pane host, Duration span) {
         if (requested == null) {
             return;
@@ -270,6 +270,16 @@ public final class Themes {
                         refreshes[0], WATCH_MAX_REFRESHES);
                 refresh();
                 scene.getRoot().applyCss();
+                // The layout pass of this pulse is over, and the restyle changed
+                // fonts. A text laid out only while JavaFX copies the scene to
+                // the renderer changes the bounds of its ancestors, and in a
+                // window's first pulse JavaFX forgets those changes: the
+                // ancestors, the root among them, were never painted at a new
+                // size again (field report 2026-12-23). Three passes, as in
+                // JavaFX's own layout pass: one may request another.
+                for (int pass = 0; pass < 3; pass++) {
+                    scene.getRoot().layout();
+                }
             }
             if (System.nanoTime() - deadline > 0) {
                 scene.removePostLayoutPulseListener(listener[0]);
@@ -394,7 +404,7 @@ public final class Themes {
     /// Whether the OS is set to a dark appearance. Implemented for Windows (the
     /// primary target) via the registry `AppsUseLightTheme` value; every other
     /// OS falls back to light — a later port can add its own probe.
-    // [impl->dsn~theme-select~9]
+    // [impl->dsn~theme-select~10]
     private static boolean systemPrefersDark() {
         if (!System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win")) {
             return false;
@@ -441,7 +451,7 @@ public final class Themes {
     /// binds a dialog's stylesheets to its owner's, so each dialog of the main
     /// window carries it too (Oliver's *Add task* screenshot, 2026-12-11:
     /// grey-white text in Everforest dark). FX thread.
-    // [impl->dsn~theme-select~9]
+    // [impl->dsn~theme-select~10]
     static void markLightnessEverywhere() {
         if (lightnessWatched) {
             return;
@@ -497,7 +507,7 @@ public final class Themes {
     /// future window, and again whenever a window gets a new scene: a dialog
     /// builds a scene of its own, and a rule it misses — an icon's fill above
     /// all — leaves a glyph invisible there. FX thread.
-    // [impl->dsn~theme-select~9]
+    // [impl->dsn~theme-select~10]
     static void addToEveryWindow(String sheet) {
         if (!ON_EVERY_WINDOW.add(sheet)) {
             return;
