@@ -29,6 +29,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -316,10 +317,10 @@ public class Main extends Application {
     /// Where the watcher's desktops go: the Stream Deck.
     // [impl->dsn~stream-deck-desktops~1]
     private volatile Consumer<DesktopPlaces> onDesktopPlaces = places -> { };
-    /// The *switch by window* hotkey's listener process; null while off,
-    /// not running, or being closed by [#stop].
+    /// The listener processes of the global hotkeys, one each; emptied by
+    /// [#stop] before it closes them.
     // [impl->dsn~switch-by-window-hotkey~1]
-    private volatile WindowsHotkey.@Nullable Listener windowHotkey;
+    private final List<WindowsHotkey.Listener> hotkeyListeners = new CopyOnWriteArrayList<>();
     /// True while the window is pinned to all desktops on Windows
     /// (`showOnAllDesktops`); the same poll then also drives the per-desktop
     /// window position. Refreshed on a settings save, like the pin itself.
@@ -486,7 +487,7 @@ public class Main extends Application {
         // Everything else JavaFX's CSS engine says goes into the log file, not
         // only onto the console of the run loop: a stylesheet it could not
         // load or a variable it could not resolve — the records that tell an
-        // unthemed start's cause apart (dsn~theme-select~9, 2026-09-16). At
+        // unthemed start's cause apart (dsn~theme-select~10, 2026-09-16). At
         // debug: a themed start produces about ninety of them (value
         // conversions in library stylesheets and Modena's), which belong in
         // the file, not on the console.
@@ -604,7 +605,7 @@ public class Main extends Application {
         AppSettings startupSettings = AppSettings.loadOrCreate(configDir());
         // The color theme from settings (light/dark/system) — sets the AtlantaFX
         // user-agent stylesheet the whole UI is drawn with.
-        // [impl->dsn~theme-select~9]
+        // [impl->dsn~theme-select~10]
         com.contextswitcher.ui.Themes.apply(startupSettings.theme());
         // The bash cursor chords in every text input, main window and dialogs
         // alike — installed unconditionally, switched by the setting.
@@ -1491,7 +1492,15 @@ public class Main extends Application {
 
         // The global hotkey that switches to the task of the window in front.
         // [impl->dsn~switch-by-window-hotkey~1]
-        startWindowHotkey(orchestrator, repository, files, stage, taskFolders);
+        startHotkey(WindowHotkey.SETTING, WindowHotkey.DEFAULT, "switches to the task of the window in front",
+                () -> { },
+                press -> switchByWindow(orchestrator, repository, files, stage, taskFolders, press));
+        // The one that puts an idea aside. The desktop watcher moves the
+        // keyboard to the dialog and back, so it has to run by the first press.
+        // [impl->dsn~new-task-hotkey~1]
+        startHotkey(WindowHotkey.NEW_TASK_SETTING, WindowHotkey.NEW_TASK_DEFAULT, "opens Add task",
+                () -> actionExecutor.execute(this::startDesktopWatch),
+                press -> window.offloadTask());
 
         // [impl->dsn~onenote-backlinks~1]
         startOneNoteBacklinks(repository, files, actionExecutor, scheduler, taskEntries, taskFolders);
@@ -2531,11 +2540,9 @@ public class Main extends Application {
             watch.close();
         }
         // [impl->dsn~switch-by-window-hotkey~1]
-        WindowsHotkey.Listener hotkeyListener = this.windowHotkey;
-        this.windowHotkey = null;
-        if (hotkeyListener != null) {
-            hotkeyListener.close();
-        }
+        List<WindowsHotkey.Listener> hotkeys = List.copyOf(hotkeyListeners);
+        hotkeyListeners.clear();
+        hotkeys.forEach(WindowsHotkey.Listener::close);
         if (statusPoller != null) {
             statusPoller.close();
         }
@@ -3152,20 +3159,21 @@ public class Main extends Application {
         }
     }
 
-    /// Registers the *switch by window* hotkey (`switchByWindowHotkey:` in
-    /// `settings.yaml`, read once at startup) through [WindowsHotkey]. Every
+    /// Registers the global hotkey of `settingKey` in `settings.yaml` (read
+    /// once at startup) through [WindowsHotkey]; `does` says in the log what it
+    /// is for, `onPress` runs on the FX thread. Every
     /// way it can fail to be live is said in the status bar and the log,
     /// naming the key: a value that does not parse, a key Windows refuses,
     /// a listener that dies later. Off Windows and under the UI tests the
     /// listener does not start, silently — there is no hotkey to miss.
     // [impl->dsn~switch-by-window-hotkey~1]
-    private void startWindowHotkey(SwitchOrchestrator orchestrator, TaskRepository repository,
-            MainWindow.TaskFileAccess files, Stage stage, ObservableSet<String> folders) {
+    private void startHotkey(String settingKey, String defaultKeys, String does, Runnable onRegistered,
+            Consumer<WindowsHotkey.Press> onPress) {
         MainWindow window = this.window;
         if (window == null) {
             return;
         }
-        WindowHotkey.Setting setting = WindowHotkey.fromSettings(readSettingsFile(configDir()));
+        WindowHotkey.Setting setting = WindowHotkey.fromSettings(readSettingsFile(configDir()), settingKey, defaultKeys);
         if (setting.error() != null) {
             Logger.warn("{}", setting.error());
             window.statusBar().message(setting.error());
@@ -3173,41 +3181,45 @@ public class Main extends Application {
         }
         WindowHotkey.Hotkey hotkey = setting.hotkey();
         if (hotkey == null) {
-            Logger.info("{} is off", WindowHotkey.SETTING);
+            Logger.info("{} is off", settingKey);
             return;
         }
         String label = hotkey.label();
-        this.windowHotkey = WindowsHotkey.start(hotkey, new WindowsHotkey.Events() {
+        WindowsHotkey.Listener listener = WindowsHotkey.start(hotkey, new WindowsHotkey.Events() {
             @Override
             public void registered() {
-                Logger.info("Hotkey {} switches to the task of the window in front", label);
+                Logger.info("Hotkey {} {}", label, does);
+                onRegistered.run();
             }
 
             @Override
             public void failed(int errorCode) {
-                String message = WindowHotkey.failure(label, errorCode);
+                String message = WindowHotkey.failure(settingKey, label, errorCode);
                 Logger.warn("{}", message);
                 Platform.runLater(() -> window.statusBar().message(message));
             }
 
             @Override
             public void pressed(WindowsHotkey.Press press) {
-                Platform.runLater(() -> switchByWindow(orchestrator, repository, files, stage, folders, press));
+                Platform.runLater(() -> onPress.accept(press));
             }
 
             @Override
             public void ended(boolean registered) {
-                // A close from stop() nulls the field first; anything else is
+                // A close from stop() empties the list first; anything else is
                 // the listener dying under a live app. No restart: a machine
                 // where it cannot run would respawn-fail forever, like the
                 // desktop watcher.
-                if (registered && windowHotkey != null) {
+                if (registered && !hotkeyListeners.isEmpty()) {
                     String message = "Hotkey " + label + " stopped working; restart ContextSwitcher to get it back";
                     Logger.warn("{}", message);
                     Platform.runLater(() -> window.statusBar().message(message));
                 }
             }
         });
+        if (listener != null) {
+            hotkeyListeners.add(listener);
+        }
     }
 
     /// One press of the *switch by window* hotkey (FX thread): finds the

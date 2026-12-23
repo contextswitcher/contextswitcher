@@ -187,6 +187,19 @@ Covers:
 
 Needs: dsn
 
+### Put an idea aside with a hotkey
+`req~new-task-hotkey~1`
+
+From any application, one key press opens *Add task* over the window in front; once it is submitted, the dialog closes, the task is created in the background and the user goes on where they were, with no desktop or task switched.
+The hotkey is configurable in `settings.yaml`; one that cannot be registered is reported, naming the key.
+
+Tags: windows, linux_later
+
+Covers:
+- feat~task-context-switching~1
+
+Needs: dsn
+
 ### App windows on the desktop in view
 `req~app-window-on-current-desktop~2`
 
@@ -936,6 +949,21 @@ Tags: windows
 
 Covers:
 - req~switch-by-window~1
+
+Needs: impl, utest
+
+### The new-task hotkey
+`dsn~new-task-hotkey~1`
+
+`newTaskHotkey:` in `settings.yaml` names a second global hotkey, in the notation and with the listener, the startup-only reading and the error reports of `dsn~switch-by-window-hotkey~1`; absent means `Win+Shift+A`, `off` turns it off.
+It has a listener process of its own, so one refused key leaves the other working.
+A press runs `MainWindow.offloadTask` for the category selected in the task list, as `Ctrl+T` picks it: from there on it is the Stream Deck's *New task* key (`dsn~stream-deck-new-task-key~1`).
+The desktop watcher, which hands the keyboard to the dialog and back, starts once the key is registered.
+
+Tags: windows
+
+Covers:
+- req~new-task-hotkey~1
 
 Needs: impl, utest
 

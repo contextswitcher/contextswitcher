@@ -1841,7 +1841,7 @@ public class MainWindow {
         // (`dsn~task-list-toolbar~3`), and every colour the UI sets.
         // On **every** window, not only this one: a dialog builds a scene of
         // its own, and a rule here — an icon's fill above all — would miss it.
-        // [impl->dsn~theme-select~9]
+        // [impl->dsn~theme-select~10]
         URL css = MainWindow.class.getResource("main.css");
         if (css != null) {
             // The shell's scene has it already (ShellFxHost registers it with
@@ -1855,7 +1855,7 @@ public class MainWindow {
         // The shell's scene is on screen now, and JavaFX will not restyle it
         // for a stylesheet it already holds: force the restyle a theme switch
         // in the settings dialog did (field report 2026-09-13).
-        // [impl->dsn~theme-select~9]
+        // [impl->dsn~theme-select~10]
         Themes.refresh();
         // If the user-agent stylesheet was taken at startup and lost since,
         // this is where it shows.
@@ -1865,7 +1865,7 @@ public class MainWindow {
         // not the URL — and in this window, not in a probe scene of its own:
         // checked after every pulse of the start-up, repaired on the first
         // one they do not resolve in.
-        // [impl->dsn~theme-select~9]
+        // [impl->dsn~theme-select~10]
         Themes.watch(scene, bottomBar, Duration.seconds(THEME_WATCH_SECONDS));
     }
 
@@ -4273,6 +4273,13 @@ public class MainWindow {
     // [impl->dsn~stream-deck-new-task-key~1]
     public boolean creatingInBackground() {
         return creatingInBackground;
+    }
+
+    /// [#offloadTask(String)] for the category selected in the list, as
+    /// `Ctrl+T` picks it: the new-task hotkey, which names none.
+    // [impl->dsn~new-task-hotkey~1]
+    public void offloadTask() {
+        offloadTask(selectedGroup());
     }
 
     /// The *Add task* dialog for `group` on the desktop in view, to put an

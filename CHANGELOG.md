@@ -6,6 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions are release dates ([CalVer](https://calver.org/), `YYYY-MM-DD`), tagged `v<date>` on GitHub.
 Changes collect under *Unreleased* until the next morning's automatic release turns them into that day's version.
 
+## [2026-12-23] - 2026-12-23
+
+### Added
+
+- On Windows, **Win+Shift+A** opens *Add task* from any application, over the window you are in. The task is created in the background, no desktop switches, and you go on typing where you were. The key is `newTaskHotkey` in `settings.yaml`; `off` turns it off.
+
+### Fixed
+
+- After some starts, the window kept its first size on screen when it was resized, with a white area around it, until the next restart.
+
 ## [2026-12-22] - 2026-12-22
 
 ### Added
@@ -871,6 +881,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 - *Restart to update* in the "What's new" window works while "Checking remote …" is still running.
 - "Review comments sync" no longer queues qodo findings with a stack of repeated "The issue below was found during a code review…" lines: the preamble is stripped again now that qodo writes its headings without `##`.
 
+[2026-12-23]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-22...v2026-12-23
 [2026-12-22]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-20...v2026-12-22
 [2026-12-20]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-18...v2026-12-20
 [2026-12-18]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-17...v2026-12-18
