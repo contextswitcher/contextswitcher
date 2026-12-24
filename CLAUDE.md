@@ -44,9 +44,10 @@
   The headless platform is a JavaFX 26 prototype with a fixed 1000x1000 screen; its focus quirks are patched in `UiTestSupport`, and a mouse press carries `isPopupTrigger` (RichTextArea ignores such a click — request focus directly, `PlayFocusesTaskListUiTest`). Fallback on a display: `just uitest-xvfb`.
   Manual E2E checklists live in `docs/manual-test.md` (from M1-17 on) for what needs a real remote or a human eye; prefer a UI test over a new checklist item.
   A UI behavior shared by two places (the compose chords, installed on the queue add box *and* the Add-task dialog field) gets its test at **each** call site — a test at one of them leaves the other free to regress unnoticed.
-* Documentation: the user guide is `docs/` as a site of MkDocs Material (`mkdocs.yml`), published on GitHub Pages from `main`; the README only presents the app and links there.
+* Documentation: the user guide is `docs/` as a site of Zensical with its `classic` theme (`mkdocs.yml`), published on GitHub Pages from `main`; the README only presents the app and links there.
   A user-visible change updates its page in `docs/`.
-  Check: `mkdocs build --strict` with `mkdocs-material` installed.
+  Check: `uvx zensical build --strict`.
+  `docs/manual-test.md` is for testers and kept off the site (`exclude_docs`).
 * Prose: Vale with the Google style (`.vale.ini`) checks the README and the guide in `docs/`; a term it does not know goes into `.vale/styles/config/vocabularies/contextswitcher/accept.txt`.
   Check: `vale sync && vale README.md docs/*.md` prints nothing.
   As the lines of a paragraph render as one block, a paragraph holds one topic and rarely more than five sentences.

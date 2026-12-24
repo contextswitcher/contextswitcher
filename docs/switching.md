@@ -28,7 +28,7 @@ Several matching tasks: the app comes up with the first selected and the status 
 Pressed while ContextSwitcher itself is in front, it takes the window that was in front before.
 The key is `switchByWindowHotkey` in `settings.yaml` (`Win`/`Ctrl`/`Alt`/`Shift` plus a letter, digit or F-key; `off` turns it off; read at startup) — `Win+F` itself is taken by Windows 11's Feedback Hub, and a key Windows refuses is reported in the status bar ([`req~switch-by-window~1`](requirements/switching.md), MADR [0039](decisions/0039-global-hotkey-through-a-persistent-powershell-listener.md)).
 
-**New task from anywhere** (Windows). Press **Win+Shift+A** in any application to put an idea aside: *Add task* opens over the window in front, for the category selected in ContextSwitcher.
+**New task from anywhere** (Windows). Press **Win+Alt+A** in any application to put an idea aside: *Add task* opens over the window in front, for the category selected in ContextSwitcher.
 Once you submit it, the dialog closes, the task starts in the background, and the keyboard goes back to the window you were in; no task and no virtual desktop switches.
 The key is `newTaskHotkey` in `settings.yaml`, written like `switchByWindowHotkey`; when Windows or another app has it already, the status bar says so ([`req~new-task-hotkey~1`](requirements/switching.md)).
 

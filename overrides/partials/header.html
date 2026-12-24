@@ -1,4 +1,4 @@
-{#- The header of Material for MkDocs 9.8.2, with the sections in place of the title. -#}
+{#- The header of Zensical 0.1.7, with the sections in place of the title. -#}
 {% set class = "md-header" %}
 {% if "navigation.tabs.sticky" in features %}
   {% set class = class ~ " md-header--shadow md-header--lifted" %}
@@ -13,6 +13,7 @@
     <label class="md-header__button md-icon" for="__drawer">
       {% set icon = config.theme.icon.menu or "material/menu" %}
       {% include ".icons/" ~ icon ~ ".svg" %}
+      <span class="md-visually-hidden">{{ lang.t('nav') }}</span>
     </label>
     {#- The sections of the site stand in the header, in one row with the search, instead of in a row of tabs below it that scrolls away. -#}
     {% import "partials/tabs-item.html" as item with context %}
@@ -33,12 +34,13 @@
     {% if config.extra.alternate %}
       {% include "partials/alternate.html" %}
     {% endif %}
-    {% if "material/search" in config.plugins %}
-      {% set search = config.plugins["material/search"] | attr("config") %}
+    {% if "search" in config.plugins %}
+      {% set search = config.plugins["search"] | attr("config") %}
       {% if search.enabled %}
         <label class="md-header__button md-icon" for="__search">
           {% set icon = config.theme.icon.search or "material/magnify" %}
           {% include ".icons/" ~ icon ~ ".svg" %}
+          <span class="md-visually-hidden">{{ lang.t('search') }}</span>
         </label>
         {% include "partials/search.html" %}
       {% endif %}

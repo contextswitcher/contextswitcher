@@ -426,7 +426,7 @@ Load per [extension/firefox/README.md](https://github.com/contextswitcher/contex
 
 ### New task from anywhere (`dsn~new-task-hotkey~1`, Windows)
 
-- [ ] In a browser on another virtual desktop, press **Win+Shift+A** → *Add task*
+- [ ] In a browser on another virtual desktop, press **Win+Alt+A** → *Add task*
       opens there and takes the typing; submit → it closes, the browser has the
       keyboard again, the desktop stays, and the task appears unselected in the list.
 - [ ] `newTaskHotkey: Win+F`, restart → the status bar says the key is taken.

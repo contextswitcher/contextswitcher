@@ -4,6 +4,8 @@ repo_url: https://github.com/contextswitcher/contextswitcher
 edit_uri: edit/experimental/docs/
 theme:
   name: material
+  # Zensical: the look of Material for MkDocs instead of its own "modern" one.
+  variant: classic
   custom_dir: overrides
   # The fonts come with the site, see stylesheets/fonts.css.
   font: false
@@ -37,11 +39,16 @@ markdown_extensions:
   - pymdownx.superfences
 validation:
   anchors: warn
+# For testers, not for readers of the site.
+exclude_docs: |
+  /manual-test.md
 nav:
   - Overview:
       - index.md
       - installing.md
       - first-steps.md
+      - Requirements: requirements/README.md
+      - Decisions: decisions/README.md
   - Guide:
       - window.md
       - tasks.md
@@ -59,8 +66,7 @@ nav:
       - glossary.md
   - Project:
       - background.md
-      - manual-test.md
-      - Requirements: requirements/README.md
-      - Decisions: decisions/README.md
+      - Changelog: https://github.com/contextswitcher/contextswitcher/blob/main/CHANGELOG.md
+  - Related Work:
       - related-work.md
       - related-work-agentic.md

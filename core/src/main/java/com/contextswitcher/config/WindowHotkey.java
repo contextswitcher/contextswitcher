@@ -36,9 +36,11 @@ public final class WindowHotkey {
     // [impl->dsn~new-task-hotkey~1]
     public static final String NEW_TASK_SETTING = "newTaskHotkey";
 
-    /// Its combination when the key is absent.
+    /// Its combination when the key is absent. Not `Win+Shift+A`: refused with
+    /// 1409 on Windows 11 build 26300, where `Win+Alt+A` registers (probe,
+    /// 2026-12-24).
     // [impl->dsn~new-task-hotkey~1]
-    public static final String NEW_TASK_DEFAULT = "Win+Shift+A";
+    public static final String NEW_TASK_DEFAULT = "Win+Alt+A";
 
     /// `RegisterHotKey`'s modifier flags.
     static final int MOD_ALT = 0x1;
