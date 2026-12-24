@@ -16,9 +16,9 @@ class TouchpadScrollTest {
     }
 
     @Test
-    void aSwipeCoversTheSameHeightAt225PercentAsAt125() {
-        assertThat(passed(90, 5, 2.25)).isEqualTo(50);
-        assertThat(passed(90, -5, 2.25)).isEqualTo(50);
+    void theShareIsTheSquareOfTheScaleRatio() {
+        assertThat(passed(81, 5, 2.25)).isEqualTo(25);
+        assertThat(passed(81, -5, 2.25)).isEqualTo(25);
     }
 
     @Test

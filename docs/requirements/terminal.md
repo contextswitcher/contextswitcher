@@ -468,7 +468,8 @@ Needs: impl, utest
 
 JediTermFX reports every scroll event as one wheel step, however small its delta, and tmux scrolls five lines per step.
 A touchpad swipe is a stream of small events, so it covers a number of lines, not a distance: at a screen scale of 225 % the lines are 1.8 times as tall as at 125 % and the swipe runs away.
-`TouchpadScroll` therefore passes only the share `1.25 / scale` of the events on above 125 %; `TerminalPane.installWheelDirectionFix` asks it with the window's current output scale, so a scale change or a move to another screen acts at once.
+`TouchpadScroll` therefore passes only the share `(1.25 / scale)²` of the events on above 125 %; `TerminalPane.installWheelDirectionFix` asks it with the window's current output scale, so a scale change or a move to another screen acts at once.
+The square is a measured correction, not derived: with `1.25 / scale`, which makes up for the line height alone, a swipe at 225 % was still almost twice as fast.
 Up to 125 % every event passes. A mouse wheel notch (a multiple of 40 in JavaFX's `deltaY`) always passes, and so does the first event of a new direction.
 
 Tags: windows, linux

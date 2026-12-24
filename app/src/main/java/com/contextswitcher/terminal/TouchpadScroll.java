@@ -6,8 +6,10 @@ package com.contextswitcher.terminal;
 /// JediTermFX reports every scroll event to the program as one wheel step,
 /// however small its delta, and tmux scrolls five lines per step. A touchpad
 /// sends a stream of small events, so a swipe covers a fixed number of lines —
-/// and lines are 1.8 times as tall at 225 % as at 125 %. Above 125 % only the
-/// matching share of the events is passed on.
+/// and lines are 1.8 times as tall at 225 % as at 125 %. Making up for the line
+/// height alone still scrolled almost twice as fast at 225 % (tried on a real
+/// touchpad, 2026-12-24), so above 125 % the share of events passed on is the
+/// square of that ratio.
 ///
 /// A mouse wheel notch is one deliberate step and always passes.
 // [impl->dsn~terminal-touchpad-scroll-scale~1]
@@ -35,7 +37,8 @@ public final class TouchpadScroll {
             direction = Math.signum(deltaY);
             credit = 1;
         } else {
-            credit += REFERENCE_SCALE / scale;
+            double ratio = REFERENCE_SCALE / scale;
+            credit += ratio * ratio;
         }
         if (credit < 1 - EPSILON) {
             return false;
