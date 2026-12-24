@@ -1,12 +1,12 @@
 name: Documentation
 
-# Builds the site of docs/ with MkDocs Material and publishes it on GitHub Pages
-# from main; a branch builds only on request, as mkdocs build --strict runs locally. The daily release pushes main with the token of the
+# Builds the site of docs/ with Zensical and publishes it on GitHub Pages
+# from main; a branch builds only on request, as zensical build --strict runs locally. The daily release pushes main with the token of the
 # workflow, which starts no push event, so its completion starts the publication.
 on:
   push:
     branches: [main]
-    paths: ['docs/**', 'mkdocs.yml', '.github/workflows/pages.yml']
+    paths: ['docs/**', 'mkdocs.yml', 'overrides/**', '.github/workflows/pages.yml']
   workflow_run:
     workflows: [Daily release]
     types: [completed]
@@ -35,10 +35,8 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
-      - run: pip install mkdocs-material==9.8.2
-      - run: mkdocs build --strict
-        env:
-          NO_MKDOCS_2_WARNING: 1
+      - run: pip install zensical==0.1.7
+      - run: zensical build --clean --strict
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: site
