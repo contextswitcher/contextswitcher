@@ -463,6 +463,21 @@ Covers:
 
 Needs: impl, utest
 
+### Touchpad scroll speed on an enlarged screen
+`dsn~terminal-touchpad-scroll-scale~1`
+
+JediTermFX reports every scroll event as one wheel step, however small its delta, and tmux scrolls five lines per step.
+A touchpad swipe is a stream of small events, so it covers a number of lines, not a distance: at a screen scale of 225 % the lines are 1.8 times as tall as at 125 % and the swipe runs away.
+`TouchpadScroll` therefore passes only the share `1.25 / scale` of the events on above 125 %; `TerminalPane.installWheelDirectionFix` asks it with the window's current output scale, so a scale change or a move to another screen acts at once.
+Up to 125 % every event passes. A mouse wheel notch (a multiple of 40 in JavaFX's `deltaY`) always passes, and so does the first event of a new direction.
+
+Tags: windows, linux
+
+Covers:
+- req~terminal-live-mirror~1
+
+Needs: impl, utest
+
 ### Optional control sequences
 `dsn~terminal-optional-sequences~1`
 

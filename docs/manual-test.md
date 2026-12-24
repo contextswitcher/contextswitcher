@@ -1058,6 +1058,7 @@ whether it works.
 - [ ] **Clear input after scrolling**: type a draft in Claude Code's input box, scroll up with the wheel (mirror enters copy-mode), click **Clear input** — the view returns to the live output and the draft is gone (in copy-mode a `^U` used to scroll instead of clearing).
 - [ ] In a plain **PuTTY/terminal attach to the same tmux server** (not the mirror), the wheel still behaves as before: over a mouse-reporting application it reaches the application, elsewhere it enters copy-mode.
 - [ ] **App-owned local session** (Windows, a task the app started itself): the wheel scrolls Claude Code's view — up towards older output, down towards the newest — and the cursor in Claude's input box does **not** move, nor does the input jump to a previous message.
+- [ ] **Touchpad on an enlarged screen** (`dsn~terminal-touchpad-scroll-scale~1`): set the Windows screen scale to 225 % and swipe with two fingers over the terminal → the text moves about as far on the screen as with the same swipe at 125 %; a mouse wheel notch scrolls as many lines as before.
 
 ## Terminal zoom (dsn~terminal-zoom~4)
 

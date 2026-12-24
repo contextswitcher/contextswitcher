@@ -11,6 +11,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 ### Fixed
 
 - `just loop` no longer hangs at *INITIALIZING* when a mapped network drive is unreachable, and no Gradle daemon stays in memory while the app runs.
+- Two-finger scrolling over the terminal is no longer faster on a strongly enlarged screen (above 125 %, for example 225 %).
 
 ## [2026-12-24] - 2026-12-24
 

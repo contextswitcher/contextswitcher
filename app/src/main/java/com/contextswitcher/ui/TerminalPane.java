@@ -46,6 +46,7 @@ import com.contextswitcher.terminal.StringTtyConnector;
 import com.contextswitcher.terminal.TerminalSettings;
 import com.contextswitcher.terminal.TerminalZoom;
 import com.contextswitcher.terminal.TmuxMirrorCommands;
+import com.contextswitcher.terminal.TouchpadScroll;
 import com.techsenger.jeditermfx.core.Terminal;
 import com.techsenger.jeditermfx.core.TerminalDataStream;
 import com.techsenger.jeditermfx.core.TerminalDisplay;
@@ -2210,15 +2211,25 @@ public class TerminalPane {
     /// (`Shift`+wheel, or no mouse reporting) is left alone — that path
     /// already negates correctly. Remove once a jeditermfx release carries
     /// the upstream fix (techsenger/jeditermfx#24, PR #25).
+    ///
+    /// On an enlarged screen [TouchpadScroll] drops a share of a touchpad's
+    /// events here; that part stays when the direction fix goes.
     // [impl->dsn~terminal-mouse-scroll~9]
+    // [impl->dsn~terminal-touchpad-scroll-scale~1]
     private void installWheelDirectionFix(JediTermFxWidget terminal) {
         boolean[] refiring = {false};
+        TouchpadScroll touchpad = new TouchpadScroll();
         terminal.getPane().addEventFilter(ScrollEvent.SCROLL, event -> {
             if (refiring[0] || event.isControlDown() || Math.abs(event.getDeltaY()) < 0.01
                     || !terminal.getTerminalPanel().isRemoteMouseAction(event)) {
                 return;
             }
             event.consume();
+            // Read per event: the window may move to a screen of another scale.
+            if (!touchpad.passes(event.getDeltaY(),
+                    terminal.getPane().getScene().getWindow().getOutputScaleY())) {
+                return;
+            }
             ScrollEvent inverted = new ScrollEvent(ScrollEvent.SCROLL,
                     event.getSceneX(), event.getSceneY(), event.getScreenX(), event.getScreenY(),
                     event.isShiftDown(), event.isControlDown(), event.isAltDown(), event.isMetaDown(),
