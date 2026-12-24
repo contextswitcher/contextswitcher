@@ -955,7 +955,8 @@ Needs: impl, utest
 ### The new-task hotkey
 `dsn~new-task-hotkey~1`
 
-`newTaskHotkey:` in `settings.yaml` names a second global hotkey, in the notation and with the listener, the startup-only reading and the error reports of `dsn~switch-by-window-hotkey~1`; absent means `Win+Shift+A`, `off` turns it off.
+`newTaskHotkey:` in `settings.yaml` names a second global hotkey, in the notation and with the listener, the startup-only reading and the error reports of `dsn~switch-by-window-hotkey~1`; absent means `Win+Alt+A`, `off` turns it off.
+The default is not `Win+Shift+A`: `RegisterHotKey` refuses it with 1409 on Windows 11 build 26300, where `Win+Alt+A` registers (probe, 2026-12-24).
 It has a listener process of its own, so one refused key leaves the other working.
 A press runs `MainWindow.offloadTask` for the category selected in the task list, as `Ctrl+T` picks it: from there on it is the Stream Deck's *New task* key (`dsn~stream-deck-new-task-key~1`).
 The desktop watcher, which hands the keyboard to the dialog and back, starts once the key is registered.

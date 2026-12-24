@@ -61,10 +61,10 @@ class WindowHotkeyTest {
     void newTaskHotkeyIsItsOwnSetting() {
         String yaml = "switchByWindowHotkey: off\n";
         assertThat(WindowHotkey.fromSettings(yaml, WindowHotkey.NEW_TASK_SETTING, WindowHotkey.NEW_TASK_DEFAULT)
-                .hotkey()).isEqualTo(WindowHotkey.parse("Win+Shift+A"));
+                .hotkey()).isEqualTo(WindowHotkey.parse("Win+Alt+A"));
         assertThat(WindowHotkey.fromSettings("newTaskHotkey: Ctrl+F9\n", WindowHotkey.NEW_TASK_SETTING,
                 WindowHotkey.NEW_TASK_DEFAULT).hotkey()).isEqualTo(WindowHotkey.parse("Ctrl+F9"));
-        assertThat(WindowHotkey.failure(WindowHotkey.NEW_TASK_SETTING, "Win+Shift+A", 1409))
+        assertThat(WindowHotkey.failure(WindowHotkey.NEW_TASK_SETTING, "Win+Alt+A", 1409))
                 .contains("newTaskHotkey");
     }
 }
