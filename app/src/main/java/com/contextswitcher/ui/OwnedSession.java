@@ -148,6 +148,25 @@ final class OwnedSession implements TerminalSession {
         process.onExit().thenRun(action);
     }
 
+    /// Set until the first message after a resume has compared the screens.
+    // [impl->dsn~message-queue-resume-check~1]
+    private volatile @Nullable ScreenCheck screenCheck;
+
+    /// The last screen (null: none was stored) a resumed session has to
+    /// come back to before a queued message is typed into it.
+    record ScreenCheck(@Nullable String captured) {
+    }
+
+    // [impl->dsn~message-queue-resume-check~1]
+    void setScreenCheck(@Nullable ScreenCheck check) {
+        screenCheck = check;
+    }
+
+    // [impl->dsn~message-queue-resume-check~1]
+    @Nullable ScreenCheck screenCheck() {
+        return screenCheck;
+    }
+
     /// Types `text` into the session and submits it — the message queue's
     /// delivery for a chat no tmux holds. Blocking, for the background
     /// executor: the text goes in as one bracketed paste, and the `Enter`

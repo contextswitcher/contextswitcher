@@ -907,6 +907,10 @@ public class TerminalPane {
     /// `autoCopyReplies` is on. FX thread.
     // [impl->dsn~terminal-markdown-copy~1]
     public void showStatuses(Map<String, String> statuses) {
+        // A turn since the resume: the user went on by hand, so the last
+        // screen is history. [impl->dsn~message-queue-resume-check~1]
+        owned.values().stream().filter(running -> "working".equals(statuses.get(running.statusKey())))
+                .forEach(running -> running.setScreenCheck(null));
         TerminalSession shown = session;
         String key = shown == null ? null : shown.statusKey();
         String status = key == null ? null : statuses.get(key);
@@ -1741,6 +1745,7 @@ public class TerminalPane {
                 String.join(" ", command));
         try {
             OwnedSession started = OwnedSession.start(key, command, cwd, view);
+            started.setScreenCheck(screenChecks.remove(key));
             owned.put(key, started);
             exitedOwned.remove(key);
             started.onExit(() -> Platform.runLater(() -> {
@@ -1808,7 +1813,49 @@ public class TerminalPane {
             return new SendResult.Failed(
                     "No Claude session is running for this task — start or resume it in the terminal.");
         }
+        if (!cameBack(target)) {
+            return new SendResult.Refused(
+                    "Not sent — the resumed chat does not show its last screen again. Check it, then send.");
+        }
         return target.send(text);
+    }
+
+    /// The checks of owned sessions about to be resumed for a message, by task id.
+    // [impl->dsn~message-queue-resume-check~1]
+    private final Map<String, OwnedSession.ScreenCheck> screenChecks = new ConcurrentHashMap<>();
+
+    /// How long a resumed Claude has to draw its conversation: its status hook
+    /// may report before the screen is there. Shortened by the test.
+    static volatile long screenCheckMillis = 30_000;
+
+    /// The next start of the owned session `key` is for a queued message: its
+    /// first send first compares the screen with `lastScreen` (null: none stored).
+    // [impl->dsn~message-queue-resume-check~1]
+    public void checkScreenOnStart(String key, @Nullable String lastScreen) {
+        screenChecks.put(key, new OwnedSession.ScreenCheck(lastScreen));
+    }
+
+    /// Waits until the resumed `target` shows its last screen again; false when
+    /// it does not. Asked once: after a refusal the user has been told to look,
+    /// so their next send goes through. Blocking.
+    // [impl->dsn~message-queue-resume-check~1]
+    private static boolean cameBack(OwnedSession target) {
+        long deadline = System.currentTimeMillis() + screenCheckMillis;
+        OwnedSession.ScreenCheck check;
+        while ((check = target.screenCheck()) != null) {
+            boolean same = ResumedScreen.continues(check.captured(), screenOf(target.widget()));
+            if (same || !target.isAlive() || System.currentTimeMillis() > deadline) {
+                target.setScreenCheck(null);
+                return same;
+            }
+            try {
+                Thread.sleep(250);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return false;
+            }
+        }
+        return true;
     }
 
     /// Ends every owned session — application shutdown only. The app owns

@@ -5699,10 +5699,19 @@ public class MainWindow {
     }
 
     /// Resumes a suspended task from outside the list — the queue pane's
-    /// send into a suspended chat. Same path as the row's "Resume".
-    // [impl->dsn~message-queue-resume-send~2]
-    public void resumeTask(Task task) {
-        setStatus(task, TaskStatus.ACTIVE);
+    /// send into a suspended chat or a stopped app-owned session. Same path
+    /// as the row's "Resume", plus the start of the owned session, which a
+    /// switch alone only offers.
+    // [impl->dsn~message-queue-resume-send~3]
+    public void resumeTask(Task staleTask) {
+        Task task = freshTask(staleTask);
+        if (com.contextswitcher.terminal.LocalClaudeLauncher.ownsSession(task)
+                && !terminal.isOwnedRunning(task.id())) {
+            terminal.requestOwnedStart(task.id());
+        }
+        if (task.status() == TaskStatus.SUSPENDED) {
+            setStatus(task, TaskStatus.ACTIVE);
+        }
     }
 
     /// Resumes a suspended task whose browser tab the user just activated:

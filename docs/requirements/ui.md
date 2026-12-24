@@ -3790,14 +3790,20 @@ Covers:
 Needs: impl, utest
 
 ### Sending to a suspended task resumes it first
-`dsn~message-queue-resume-send~2`
+`dsn~message-queue-resume-send~3`
 
 A suspended task's `tmux:` section names only the session (its `window:` line was dropped, `dsn~task-suspend~6`), so a plain send would paste into whatever window that session currently shows.
 Instead, the send button and the delayed-send toggle on a suspended task **arm** the message (`dsn~message-queue-delayed-send~4`) and resume the task through `MainWindow.resumeTask` — the regular resume: status back to `active`, switch, resurrect with `claude --resume`.
 The armed message goes out on the first poll tick that reports the recreated window idle; for that, `QueuePane.sendDelayed` re-reads the armed task by id from the repository (the resurrect wrote the new window id into the file; the armed `Task` still has none) and skips a task without a window id.
 A freshly resumed session publishes `waiting` from its `SessionStart` hook (README, remote setup) — before that hook existed, a resumed window reported no status until its first `Stop`, and the armed message would have waited for a turn that never came.
 Clicking into a message field of a suspended task — the add box or any queued message's text area — resumes it on the spot, before anything is typed: writing a message is the decision to work on that task again, and starting the resurrect then rather than at the send hides the half minute the window needs to come up.
-The focus path goes through the same `MainWindow.resumeTask`, which re-reads the task file, so clicking between fields of an already-resumed task writes its status once more and resurrects nothing.
+The focus path goes through the same `MainWindow.resumeTask`, which re-reads the task file, so clicking between fields of an already-resumed task does nothing.
+
+A local Claude the app hosts itself (`dsn~terminal-owned-session~7`) is brought back the same way (`~2`→`~3`; Oliver, 2026-12-24: "If I enqueue a message, can the local Claude be automatically resumed?"), whether its task is suspended or active with no process, as after an app restart.
+The send button and the toggle arm the message and press the placeholder's **resume** (`TerminalPane.requestOwnedStart`); before, the send failed with "No Claude session is running", and a suspended task only got the offer.
+Clicking into a field starts it for a suspended task only.
+As the status file of a stopped session still holds its last word, `sendDelayed` skips a task whose session is stopped instead of failing the message.
+Another agent than Claude reports no status, so its message is not armed for a resume.
 
 Tags: windows, linux
 
@@ -3806,6 +3812,30 @@ Covers:
 - req~task-suspend-resume~2
 
 Needs: impl
+
+### A message goes into a resumed local chat only when its last screen is back
+`dsn~message-queue-resume-check~1`
+
+The user writes the message looking at the stored last screen (`dsn~terminal-owned-last-screen~1`), and the resumed session may be elsewhere: continued in another terminal, resumed from a summary, or asking a question.
+So a resume the queue started hands that screen to the session (`TerminalPane.checkScreenOnStart`), and its first send compares before typing (`ResumedScreen.continues`).
+Claude has to be idle at its input box, and the last 200 letters and digits between the last prompt and that box have to be the same.
+Line breaks, colors, the banner, the footer, and the "Cogitated for 5s" line do not count, as the terminal's width and Claude's version may have changed.
+A last screen that ended mid-turn, in a question, or in a shell never compares equal: a resume does not come back to those.
+With no screen stored, only the input box is required.
+The send waits up to 30 seconds for the match, as Claude's `SessionStart` hook may report before the conversation is drawn.
+
+Without a match nothing is typed (`SendResult.Refused`): the message stays queued, it and every other armed message of the task are disarmed, and their boxes turn red (`.queue-refused`), with the reason in the status line.
+Focusing a box or typing into it takes its red away.
+The check is asked once, so the next send goes through: the user has been told to look.
+A turn that ran since the resume drops the check, too, as the user went on by hand.
+A resume by play or the **resume** button is not checked, and neither is a tmux window's.
+
+Tags: windows
+
+Covers:
+- req~message-queue~2
+
+Needs: impl, utest
 
 ### Review comments queued from PR reviews
 `dsn~qodo-agent-prompt-queue~12`

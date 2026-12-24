@@ -23,6 +23,7 @@ import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.prefs.Preferences;
 
@@ -192,14 +193,57 @@ public class QueuePane {
         this.onSpawn = onSpawn;
     }
 
+    /// Whether a task's app-owned Claude is known not to run but can be
+    /// resumed for a message; set by the owner.
+    // [impl->dsn~message-queue-resume-send~3]
+    private Predicate<Task> sessionStopped = stopped -> false;
+
+    // [impl->dsn~message-queue-resume-send~3]
+    public void setSessionStopped(Predicate<Task> sessionStopped) {
+        this.sessionStopped = sessionStopped;
+    }
+
+    /// Whether a message has to bring the task's chat back first.
+    // [impl->dsn~message-queue-resume-send~3]
+    private boolean needsResume(Task asked) {
+        return asked.status() == TaskStatus.SUSPENDED || sessionStopped.test(asked);
+    }
+
+    /// The messages held back because the resumed chat differs from its last
+    /// screen, per task id: their boxes are red until focused or typed into.
+    // [impl->dsn~message-queue-resume-check~1]
+    private final Map<String, Set<String>> refused = new HashMap<>();
+    private static final String REFUSED = "queue-refused";
+
+    /// Keeps `text` and everything armed behind it back, in red.
+    // [impl->dsn~message-queue-resume-check~1]
+    private void refuse(String taskId, String text) {
+        Set<String> held = refused.computeIfAbsent(taskId, id -> new HashSet<>());
+        held.add(text);
+        held.addAll(armedFor(taskId));
+        putArmed(taskId, List.of());
+        if (task != null && task.id().equals(taskId)) {
+            commitEdits();
+            rebuild();
+        }
+    }
+
+    /// The user is at the box: it has done its job.
+    // [impl->dsn~message-queue-resume-check~1]
+    private void clearRefused(TextArea area) {
+        if (area.getStyleClass().remove(REFUSED) && task != null) {
+            refused.getOrDefault(task.id(), new HashSet<>()).remove(area.getProperties().get("queue.message"));
+        }
+    }
+
     /// Resumes a suspended task (status back to active, window recreated) —
     /// a send into a suspended chat first brings the chat back.
-    // [impl->dsn~message-queue-resume-send~2]
+    // [impl->dsn~message-queue-resume-send~3]
     private final Consumer<Task> onResume;
     /// The current file state of a task by id, or null when gone: an armed
     /// message carries the task as it was armed, but the resurrect writes a
     /// new window id the delivery must target.
-    // [impl->dsn~message-queue-resume-send~2]
+    // [impl->dsn~message-queue-resume-send~3]
     private final Function<String, @Nullable Task> taskById;
     private final Executor executor;
     /// Notified after every queue write, so the task list can refresh its
@@ -465,6 +509,11 @@ public class QueuePane {
         if (pending != null) {
             armed.put(toId, pending);
             saveArmed();
+        }
+        // [impl->dsn~message-queue-resume-check~1]
+        Set<String> held = refused.remove(fromId);
+        if (held != null) {
+            refused.put(toId, held);
         }
         Task shown = this.task;
         if (shown != null && shown.id().equals(fromId)) {
@@ -1020,10 +1069,12 @@ public class QueuePane {
         area.setWrapText(true);
         area.setPrefRowCount(5);
         installAttachments(area, this::chatIsRemote);
+        area.textProperty().addListener((obs, was, now) -> clearRefused(area));
         // Focus-loss auto-save, like the editor lane: edits persist without
         // an explicit save action.
         area.focusedProperty().addListener((obs, was, focused) -> {
             if (focused) {
+                clearRefused(area);
                 resumeIfSuspended();
             } else {
                 commitEdits();
@@ -1066,6 +1117,11 @@ public class QueuePane {
         }
         area.getProperties().put("queue.message", message);
         area.getProperties().put(SEND_BUTTON, send);
+        // [impl->dsn~message-queue-resume-check~1]
+        area.getStyleClass().remove(REFUSED);
+        if (task != null && refused.getOrDefault(task.id(), Set.of()).contains(message)) {
+            area.getStyleClass().add(REFUSED);
+        }
         while (areas.size() <= index) {
             areas.add(area);
         }
@@ -1301,7 +1357,7 @@ public class QueuePane {
     /// written instead of only when it is sent. `MainWindow.resumeTask`
     /// re-reads the file, so a repeated click on an already-resumed task
     /// resurrects nothing.
-    // [impl->dsn~message-queue-resume-send~2]
+    // [impl->dsn~message-queue-resume-send~3]
     private void resumeIfSuspended() {
         Task focused = this.task;
         if (focused != null && focused.status() == TaskStatus.SUSPENDED) {
@@ -1340,8 +1396,8 @@ public class QueuePane {
         putArmed(armTask.id(), queue);
         rebuild();
         int count = armedFor(armTask.id()).size();
-        if (armTask.status() == TaskStatus.SUSPENDED) {
-            // [impl->dsn~message-queue-resume-send~2]
+        if (needsResume(armTask)) {
+            // [impl->dsn~message-queue-resume-send~3]
             status.setText("Resuming the task — the message goes out once its chat is back …");
             onResume.accept(armTask);
         } else {
@@ -1413,10 +1469,11 @@ public class QueuePane {
             List<String> pending = armedFor(taskId);
             // Fresh: a resumed task's window id is only in the file. Unknown
             // task (not loaded yet, or deleted): its messages stay armed.
-            // [impl->dsn~message-queue-resume-send~2]
+            // [impl->dsn~message-queue-resume-send~3]
             Task sendTask = taskById.apply(taskId);
             String statusKey = delayKey(sendTask);
-            if (statusKey == null) {
+            // A stopped session's status file still holds its last word.
+            if (statusKey == null || sessionStopped.test(sendTask)) {
                 if (pending.isEmpty()) {
                     // Gone or suspended: its window will not report busy.
                     justSent.remove(taskId);
@@ -1504,10 +1561,10 @@ public class QueuePane {
             return;
         }
         String text = messages.get(index);
-        // A suspended chat has no window to paste into: resume it and let the
+        // A suspended or stopped chat has nothing to paste into: resume it and let the
         // message go out on the tick the recreated session reports idle.
-        // [impl->dsn~message-queue-resume-send~2]
-        if (sendTask.status() == TaskStatus.SUSPENDED) {
+        // [impl->dsn~message-queue-resume-send~3]
+        if (needsResume(sendTask)) {
             arm(index);
             return;
         }
@@ -1581,6 +1638,10 @@ public class QueuePane {
                         }
                     }
                     case SendResult.Failed(String reason) -> status.setText(reason);
+                    case SendResult.Refused(String reason) -> {
+                        refuse(sendTask.id(), text);
+                        status.setText(reason);
+                    }
                 }
                 onDone.accept(result);
             });
