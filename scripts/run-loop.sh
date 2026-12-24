@@ -40,7 +40,10 @@ export CONTEXTSWITCHER_RUN_LOOP=1
 
 while :; do
     git pull --no-rebase
-    ./gradlew :app:jpackageImage
+    # No file system watching: it starts by listing every mount and can hang on an
+    # unreachable network one. No daemon: the next build is a restart away, so an
+    # idle one would only hold memory.
+    ./gradlew --no-daemon --no-watch-fs :app:jpackageImage
     jbang changelog-news@koppor/changelog-news --icon extension/chrome/icon-128.png
     set +e
     app/build/jpackage/image/ContextSwitcher/bin/ContextSwitcher
