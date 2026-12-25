@@ -23,17 +23,23 @@ import org.jspecify.annotations.Nullable;
 /// recovered by a line-wise filter (see `TerminalPane.showRemoteFiles`) and
 /// stays plain text — the context menu ([WrappedLink]) and the "Files" menu
 /// remain the ways to reach those.
-// [impl->dsn~terminal-file-links~1]
+// [impl->dsn~terminal-file-links~2]
 public class FileHyperlinkFilter implements HyperlinkFilter {
 
-    /// An absolute (or `~`-rooted) path whose last segment carries an
-    /// extension. The lookbehind keeps it out of a URL's path — that one is
+    /// An absolute path — `/…`, `~/…` or a Windows `C:\…` — whose last segment
+    /// carries an extension. The lookbehind keeps it out of a URL's path — that one is
     /// `DefaultHyperlinkFilter`'s link, and a second one over the same text
     /// would fight it.
     /// The lookahead lets a sentence's full stop end a path.
     private static final Pattern PATH = Pattern.compile(
-            "(?<![\\w:/~.-])~?(?:/[A-Za-z0-9._+@%-]+)*/[A-Za-z0-9._+@%-]*[A-Za-z0-9_-]"
+            "(?:(?<![\\w:/~.-])~?(?:/[A-Za-z0-9._+@%-]+)*/[A-Za-z0-9._+@%-]*[A-Za-z0-9_-]"
+                    + "|(?<![\\w/])[A-Za-z]:(?:[\\\\/][^\\s\\\\/:*?\"<>|'`]+)+)"
                     + "\\.[A-Za-z0-9]{1,8}(?![\\w-]|\\.\\w)");
+
+    /// A Windows path with blanks in it, which only a text that is nothing but the path can tell
+    /// from the words around it.
+    private static final Pattern SPACED_PATH = Pattern.compile(
+            "[A-Za-z]:(?:[\\\\/][^\\\\/:*?\"<>|]+)+\\.[A-Za-z0-9]{1,8}");
 
     private final Consumer<String> onClick;
 
@@ -51,6 +57,24 @@ public class FileHyperlinkFilter implements HyperlinkFilter {
                     new LinkInfo(() -> onClick.accept(path))));
         }
         return items.isEmpty() ? null : new LinkResult(items);
+    }
+
+    /// The file paths in `text`; `code` is a code span or a line of a code block,
+    /// where a Windows path may contain blanks if it is all there is.
+    // [impl->dsn~conversation-bare-links~2]
+    public static List<TextLinks.Link> in(String text, boolean code) {
+        String whole = text.strip();
+        if (code && SPACED_PATH.matcher(whole).matches()) {
+            int start = text.indexOf(whole);
+            return List.of(new TextLinks.Link(start, start + whole.length(), whole));
+        }
+        return PATH.matcher(text).results()
+                .map(match -> new TextLinks.Link(match.start(), match.end(), match.group())).toList();
+    }
+
+    /// Whether a link's target is an absolute path rather than a URL.
+    public static boolean isPath(String target) {
+        return target.matches("(?:~?/|[A-Za-z]:[\\\\/]).*");
     }
 
     /// The path a matched token opens, for the status-bar hover text of

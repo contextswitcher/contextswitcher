@@ -2755,7 +2755,7 @@ A plain `TextArea` maps the pointer to a text index through its skin (`TextAreaS
 An uploaded attachment's **remote path** (`…/.contextswitcher/attachments/<name>`, what the send rewrote a marker to — pasted back from the terminal, say) previews too: the upload keeps the file name, so `Attachments.pathAt(line, offset, attachmentsDir)` maps it to `<attachmentsDir>/<name>` without any stored mapping.
 Editing the text, leaving the box and scrolling hide the popup.
 
-The **terminal** previews the same way: hovering a file link (`dsn~terminal-file-links~1`) pops up the thumbnail of the file it opens on this machine; scrolling and leaving the link hide it.
+The **terminal** previews the same way: hovering a file link (`dsn~terminal-file-links~2`) pops up the thumbnail of the file it opens on this machine; scrolling and leaving the link hide it.
 
 Tags: windows, linux
 

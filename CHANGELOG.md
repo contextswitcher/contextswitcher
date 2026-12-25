@@ -14,6 +14,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 ### Fixed
 
+- File paths in the **Conversation** tab are links: a click opens the file, as in the terminal. Windows paths (`C:\…`) are recognized in both; one with spaces only in the Conversation tab, where Claude set it as code.
 - `just loop` no longer hangs at *INITIALIZING* when a mapped network drive is unreachable, and no Gradle daemon stays in memory while the app runs.
 - Two-finger scrolling over the terminal is no longer faster on a strongly enlarged screen (above 125 %, for example 225 %).
 

@@ -354,6 +354,7 @@ public class TerminalPane {
             }
         });
         conversation.setScreen(this::screenTail);
+        conversation.setOpenPath(this::openLinkedPath);
         conversation.setSuggestion(this::screenSuggestion, () -> withSession(TerminalSession::acceptSuggestion));
         message.getStyleClass().add(Styles.TEXT_MUTED);
         // A failed creation shows the remote's error output here, which can
@@ -1219,7 +1220,7 @@ public class TerminalPane {
     /// spells out the target while the pointer rests on it.
     // [impl->dsn~terminal-hyperlinks~1]
     // [impl->dsn~terminal-issue-links~2]
-    // [impl->dsn~terminal-file-links~1]
+    // [impl->dsn~terminal-file-links~2]
     // [impl->dsn~terminal-doi-links~1]
     // [impl->dsn~terminal-bare-url-links~1]
     // [impl->dsn~terminal-link-hover~1]
@@ -1292,7 +1293,7 @@ public class TerminalPane {
     /// goes straight to its application, anything else is fetched from the
     /// mirrored host first — the "Files" menu's route
     /// ([#downloadGeneratedFile]) without the menu.
-    // [impl->dsn~terminal-file-links~1]
+    // [impl->dsn~terminal-file-links~2]
     private void openLinkedPath(String path) {
         Path local = localPath(path);
         if (local != null) {
