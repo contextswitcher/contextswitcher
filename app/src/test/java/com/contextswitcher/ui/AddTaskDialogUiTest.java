@@ -265,7 +265,7 @@ class AddTaskDialogUiTest {
     /// The category combo groups the active desktop's categories under a
     /// disabled heading ahead of the others, and the host picker next to it
     /// narrows the list to the local categories.
-    // [utest->dsn~task-create-category-pick~1]
+    // [utest->dsn~task-create-category-pick~2]
     @Test
     void categoriesComeGroupedByDesktopAndFilteredByHost() throws Exception {
         Path dir = UiTestSupport.tasksDir;
@@ -300,10 +300,49 @@ class AddTaskDialogUiTest {
         FX_ROBOT.keyboard().type(KeyCode.ESCAPE);
     }
 
+    /// Typing on the focused category combo narrows its list and picks the
+    /// first match; closing the list keeps the pick and lists everything again.
+    // [utest->dsn~task-create-category-pick~2]
+    @Test
+    void typingSearchesTheCategories() throws Exception {
+        for (String name : java.util.List.of("sigma", "tau-quartz", "tau-quill")) {
+            Files.createDirectories(UiTestSupport.tasksDir.resolve(name));
+        }
+        ListView<Object> list = awaitPresent(() -> FX_ROBOT.selectNodes(ListView.class).fromAll()
+                .<ListView<Object>>map(view -> (ListView<Object>) view).findFirst(),
+                "the task ListView");
+        awaitPresent(() -> list.getItems().stream().filter(item -> item instanceof TaskListCell.GroupHeader header
+                && header.name().equals("tau-quill")).findFirst(), "the categories to load");
+        Platform.runLater(() -> mainWindow().addTask("sigma"));
+        ComboBox<String> category = awaitPresent(() -> FX_ROBOT.selectNodes(ComboBox.class).fromAll()
+                .filter(box -> "add-task-category".equals(box.getId()))
+                .<ComboBox<String>>map(box -> (ComboBox<String>) box).findFirst(),
+                "the add-task category combo");
+        java.util.List<String> all = java.util.List.copyOf(category.getItems());
+        Platform.runLater(category::requestFocus);
+        UiTestSupport.awaitFocused(category, "the category combo");
+        FX_ROBOT.keyboard().type(KeyCode.Q, KeyCode.U);
+        awaitPresent(() -> Optional.of(category).filter(box -> box.isShowing()
+                && "tau-quartz".equals(box.getValue()) && !box.getItems().contains("sigma")
+                && !box.getItems().contains("")), "the list narrowed to the matches");
+        // No category contains "quz": the Z is dropped, the I still narrows.
+        FX_ROBOT.keyboard().type(KeyCode.Z, KeyCode.I);
+        awaitPresent(() -> Optional.of(category).filter(box -> "tau-quill".equals(box.getValue())),
+                "the first match of qui");
+        FX_ROBOT.keyboard().type(KeyCode.BACK_SPACE);
+        awaitPresent(() -> Optional.of(category).filter(box -> "tau-quartz".equals(box.getValue())),
+                "the first match of qu again");
+        FX_ROBOT.keyboard().type(KeyCode.I, KeyCode.ENTER);
+        awaitPresent(() -> Optional.of(category).filter(box -> !box.isShowing() && box.getItems().equals(all)),
+                "the whole list after closing");
+        assertThat(category.getValue()).isEqualTo("tau-quill");
+        FX_ROBOT.keyboard().type(KeyCode.ESCAPE);
+    }
+
     /// Opened for a category on the active desktop that is not local, the
     /// `local` filter keeps that category picked — it once landed on the
     /// `Other desktops` heading, which no CS config belongs to.
-    // [utest->dsn~task-create-category-pick~1]
+    // [utest->dsn~task-create-category-pick~2]
     @Test
     void hostFilterNeverPicksAHeading() throws Exception {
         Path dir = UiTestSupport.tasksDir;

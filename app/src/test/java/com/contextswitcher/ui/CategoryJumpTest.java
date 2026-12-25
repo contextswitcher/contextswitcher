@@ -10,7 +10,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /// The jump-to-category popup lists the active desktop's categories first;
 /// the Add-task dialog's host picker narrows them to one host.
 // [utest->dsn~category-jump~4]
-// [utest->dsn~task-create-category-pick~1]
+// [utest->dsn~task-create-category-pick~2]
 class CategoryJumpTest {
 
     private static final Map<String, String> DESKTOPS = Map.of("jabref", "work", "Blog", "home", "jabkit", "work");

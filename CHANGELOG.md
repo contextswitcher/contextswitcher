@@ -11,6 +11,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 ### Added
 
 - On Windows, sending or arming a queued message for a local task whose Claude session is not running resumes the session first. The message goes out only if the resumed chat shows the same last output as before; otherwise it stays queued on a red background until you click into it or type.
+- *Add task*: typing on the **Category** list searches it, as `Ctrl+J` does.
 
 ### Fixed
 
