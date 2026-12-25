@@ -511,7 +511,7 @@ Needs: impl, utest
 ### Start Claude for a new task from the phone
 `dsn~android-live-task~4`
 
-`AddTaskDialog` offers *Start Claude on <remote>* (checked by default) when a remote is known for the picked category — its `CONTEXTSWITCHER.md` `remote`, else (the desktop's `effectiveRemote` rule, with the clone's tasks standing in for the desktop's `remotes` setting) the first remote any task in the clone names —, with *Model* and *Effort* pickers (`ClaudeMode.MODELS`/`EFFORTS`, "as is" leaves the session's) and *Skip permission prompts* (the desktop's `claudeAuto`, remembered in `SettingsStore`); *Start* runs `LiveTaskStarter.start`, the dialog showing each step. Without a remote the dialog adds a plain task as before (`dsn~android-task-create~2`).
+`AddTaskDialog` offers *Start Claude on <remote>* (checked by default) when a remote is known for the picked category — its `CONTEXTSWITCHER.md` `remote`, else (the desktop's `effectiveRemote` rule, with the clone's tasks standing in for the desktop's `remotes` setting) the first remote any task in the clone names —, with *Model* and *Effort* pickers (`ClaudeMode.MODELS`/`EFFORTS`, "as is" leaves the session's) and *Skip permission prompts* (the desktop's `claudeAuto`, remembered in `SettingsStore`); *Start* runs `LiveTaskStarter.start`, the dialog showing each step. Without a remote the dialog adds a plain task as before (`dsn~android-task-create~3`).
 `LiveTaskStarter` does the desktop's live-task creation (`dsn~task-create-live~8`) with the same `:core` code, moved there from `:app` for it: `ClaudeWindowLauncher` (window, Claude start, trust dialog, model/effort, prompt paste with the visibility retries), `ClaudeWindowLauncher.liveTaskPrompt` and `liveTaskContent`. Remote, working directory (`resolveWorkdir`, `mkdir -p`ed first), repository and worktree bootstrap come from the category config; the tmux session is the first one a task on that remote uses, else `0`.
 The task file — `liveTaskContent` plus `addUrlsFrom`, named `<date>-<description>` like the desktop's, with `TaskFileParser.withTmuxSection` for the fresh window — is pushed through `TaskRepoSync.createTaskFile` from the launcher's window callback, before Claude is up; the dialog closes then and the task opens (`onOpenTask`), its *Terminal* page showing Claude start, while the start continues and ends in a Snackbar.
 On a phone the list leaves the screen with that, so its final Snackbar is not seen; the terminal shows the outcome. A window that cannot be created leaves the dialog open with the error — the headline plus the remote's error output (`ClaudeWindowLauncher.failure()`: a refused connection, a missing key, tmux's complaint), as the desktop's `windowFailure` shows it; a push that fails after the window exists is reported with the window id.
@@ -557,7 +557,7 @@ Needs: impl, utest
 `dsn~android-queue-delete~3`
 
 The desktop deletes a queued message through a hover button; a touch screen has none, so `QueuePage` gives every message under *Queued on the desktop* a *Delete* button next to *Edit*, confirmed in a dialog and reading *Deleting…* during the round-trip.
-`TaskRepoSync.deleteQueuedMessage(dir, username, token, taskId, message)` removes the first equal message from `.queues/<task>.yaml` (`QueueFile.save`, which deletes an emptied file) and pushes it through the same write-back as `dsn~android-task-create~2` (fetch + reset, commit, push, one retry after a non-fast-forward, reset on any failure); a message already gone from the fetched queue — sent or deleted on the desktop meanwhile — needs no commit.
+`TaskRepoSync.deleteQueuedMessage(dir, username, token, taskId, message)` removes the first equal message from `.queues/<task>.yaml` (`QueueFile.save`, which deletes an emptied file) and pushes it through the same write-back as `dsn~android-task-create~3` (fetch + reset, commit, push, one retry after a non-fast-forward, reset on any failure); a message already gone from the fetched queue — sent or deleted on the desktop meanwhile — needs no commit.
 `TaskDetailScreen` reloads the queue from the clone afterwards, success or not, and a failure shows in the Snackbar.
 *Edit* on such a message copies it into the message box and remembers the original, also when the box's text becomes a draft (in memory only); sending or enqueueing that text deletes the original the same way, without asking, and a failure shows as *Sent, but cannot remove the queued message* — the send itself stands.
 An original with an attachment marker (`Attachments.paths` not empty) is kept: its files lie on the desktop, which the phone cannot upload, so deleting it would lose them; a Snackbar says the desktop keeps it.
@@ -576,7 +576,7 @@ Needs: impl, utest
 A long press on a task's row in `TaskListBody` opens a menu with *Delete task…*, confirmed in a dialog — the desktop's row context menu (`dsn~task-delete~6`), without its cleanup ticks: the phone only removes the file.
 The task detail's top bar has *Delete* at its right, confirmed in the same dialog; it returns to the list, which deletes the task as below.
 For a task with a remote window, the delete first cancels Claude as `dsn~android-task-cancel~1` does (Oliver, 2026-11-20); a failed cancel does not stop the delete, the Snackbar names it.
-`TaskRepoSync.deleteTask(dir, username, token, taskId)` removes `<task>.md` and pushes it through the write-back of `dsn~android-task-create~2`; a file already gone from the fetched clone needs no commit.
+`TaskRepoSync.deleteTask(dir, username, token, taskId)` removes `<task>.md` and pushes it through the write-back of `dsn~android-task-create~3`; a file already gone from the fetched clone needs no commit.
 The list reloads from the clone afterwards; a Snackbar says *Task deleted* or why not.
 
 Tags: android
@@ -720,10 +720,12 @@ Covers:
 Needs: impl, utest
 
 ### Add a task from the phone
-`dsn~android-task-create~2`
+`dsn~android-task-create~3`
 
 The task list's floating *+* button (shown once a clone exists) opens `com.contextswitcher.android.ui.AddTaskDialog`: a category picker over the list's groups and a title; *Add* is disabled while the title is blank and reads *Adding…* during the round-trip. The dialog stays open on failure with the error under the field, so a title typed on a weak connection survives; its input is `rememberSaveable`.
-The picker defaults to the group whose header is pinned at the top of the scrolled list (`groupAtTop`, from the `LazyListState`'s first visible item), falling back to the first named group, so a list scrolled to a category adds there.
+The picker defaults to the group whose header is pinned at the top of the scrolled list (`groupAtTop`, from the `LazyListState`'s first visible item), falling back to the most recently used category (`dsn~android-recent-categories~2`), then the first named group, so a list scrolled to a category adds there.
+While the list is still empty — at a cold start its task files are being parsed, then the sync runs — the picker offers the clone's directories (`categoryNames`), so a task can be started at once.
+`TaskRepoSync` runs one operation on the clone at a time, so a task added during the sync is pushed after it instead of losing its commit to the sync's reset; a fetch or push gives up on a connection silent for 30 seconds.
 `TaskRepoSync.createTask(dir, username, token, category, title)` fetches and hard-resets the clone, writes `<category>/<slug(title)>.md` (`-2`, `-3`… when taken; `slug`, not `newTaskFileName`, so a `/` in the title picks no folder) with `TaskFileParser.newTaskContent(title, remote, null, false)` + `addUrlsFrom` — the desktop's title task in compact form, `remote` from the category's `CONTEXTSWITCHER.md`, no `workdir`, whose paths are per machine — commits it as *ContextSwitcher Android* and pushes.
 A push rejected as non-fast-forward (the desktop pushed in between) is retried once from the fetch: a new file cannot conflict, so no `TaskMerge` is needed. Any failure hard-resets to `origin/<branch>` again, so the clone stays a mirror and the next sync's reset loses nothing.
 The desktop pulls the task within its periodic sync (`req~task-git-backup~4`, every five minutes).

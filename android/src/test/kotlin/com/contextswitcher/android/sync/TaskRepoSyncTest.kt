@@ -60,7 +60,7 @@ class TaskRepoSyncTest {
         assertThat(result).isInstanceOf(SyncResult.Failed::class.java)
     }
 
-    // [utest->dsn~android-task-create~2]
+    // [utest->dsn~android-task-create~3]
     // [utest->dsn~android-task-images~1]
     @Test
     fun `creating a task pushes it with the category's remote default`(@TempDir tmp: File) {
@@ -87,7 +87,7 @@ class TaskRepoSyncTest {
         assertThat(tasks.getValue("jabref/fix-the-build-ci-2").notes()).contains("See https://ci.example/1")
     }
 
-    // [utest->dsn~android-task-create~2]
+    // [utest->dsn~android-task-create~3]
     @Test
     fun `a push rejected because the desktop pushed meanwhile is retried on top of it`(@TempDir tmp: File) {
         val bare = pushFixture(tmp, "work/first.md" to taskFixture("First"))
@@ -110,7 +110,24 @@ class TaskRepoSyncTest {
         assertThat(ids).containsExactlyInAnyOrder("work/first", "work/from-desktop", "work/from-phone")
     }
 
-    // [utest->dsn~android-task-create~2]
+    // [utest->dsn~android-task-create~3]
+    @Test
+    fun `a sync running meanwhile does not drop the added task`(@TempDir tmp: File) {
+        val bare = pushFixture(tmp, "work/first.md" to taskFixture("First"))
+        val target = File(tmp, "clone")
+        TaskRepoSync().syncInto(target, bare.absolutePath, "user", "token")
+        val syncing = Thread { TaskRepoSync().syncInto(target, bare.absolutePath, "user", "token") }
+        // Without the lock the sync resets the clone here, between commit and push.
+        val sync = TaskRepoSync(beforePush = { syncing.start(); syncing.join(1_000) })
+
+        val result = sync.createTask(target, "user", "token", "work", "From phone")
+        syncing.join()
+
+        assertThat(result).isEqualTo(CreateResult.Created("work/from-phone"))
+        assertThat(File(target, "work/from-phone.md")).exists()
+    }
+
+    // [utest->dsn~android-task-create~3]
     @Test
     fun `a failed push leaves the clone a mirror of the remote`(@TempDir tmp: File) {
         val bare = pushFixture(tmp, "work/first.md" to taskFixture("First"))

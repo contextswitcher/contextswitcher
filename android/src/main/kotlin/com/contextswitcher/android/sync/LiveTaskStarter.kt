@@ -1,6 +1,7 @@
 package com.contextswitcher.android.sync
 
 import com.contextswitcher.android.ui.buildTaskListModel
+import com.contextswitcher.android.ui.categoryNames
 import com.contextswitcher.queue.ClaudeMode
 import com.contextswitcher.queue.MessageSender
 import com.contextswitcher.ssh.SshCommandRunner
@@ -39,7 +40,15 @@ class LiveTaskStarter(
     /// setting). Null only when no remote is known anywhere — then only a
     /// plain task is possible.
     fun remoteOf(dir: File, category: String): String? =
-        config(dir, category).remote() ?: tasks(dir).mapNotNull { it.remote() }.firstOrNull()
+        config(dir, category).remote() ?: firstTaskRemote(dir)
+
+    /// Stops at the first task with a remote instead of parsing them all: the
+    /// *Add task* dialog asks on the UI thread.
+    private fun firstTaskRemote(dir: File): String? =
+        categoryNames(dir).asSequence()
+            .flatMap { File(dir, it).listFiles().orEmpty().sortedBy(File::getName) }
+            .filter { it.name.endsWith(".md") && it.name != TaskRepository.TEMPLATE_FILE_NAME && it.name != TaskRepository.GROUP_CONFIG_FILE_NAME }
+            .firstNotNullOfOrNull { runCatching { TaskFileParser().parse(dir.toPath(), it.toPath()).remote() }.getOrNull() }
 
     fun start(
         dir: File,

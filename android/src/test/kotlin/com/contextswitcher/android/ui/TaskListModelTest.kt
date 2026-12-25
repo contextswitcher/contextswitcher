@@ -37,7 +37,7 @@ class TaskListModelTest {
         assertThat(beta.filterIsInstance<com.contextswitcher.tasks.TaskEntry.Failed>()).hasSize(1)
     }
 
-    // [utest->dsn~android-task-create~2]
+    // [utest->dsn~android-task-create~3]
     @Test
     fun `groupAtTop maps the list's first visible item to its group`() {
         val entry = com.contextswitcher.tasks.TaskEntry.Failed("x", "x.md", "broken")

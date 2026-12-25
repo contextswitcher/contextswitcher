@@ -44,7 +44,7 @@ import com.contextswitcher.queue.ClaudeMode
 /// divider, then all [categories] (the recent ones again, in their place).
 /// An optional *Description* goes into the task's notes and, for a started
 /// Claude, the prompt; with [attachments] its *Attach* adds image markers.
-// [impl->dsn~android-task-create~2]
+// [impl->dsn~android-task-create~3]
 // [impl->dsn~android-task-images~1]
 // [impl->dsn~android-live-task~4]
 // [impl->dsn~android-recent-categories~2]
@@ -73,7 +73,8 @@ fun AddTaskDialog(
     var model by rememberSaveable { mutableStateOf<String?>(null) }
     var effort by rememberSaveable { mutableStateOf<String?>(null) }
     var skipPermissions by rememberSaveable { mutableStateOf(initialSkipPermissions) }
-    val remote = if (onStartClaude == null) null else remoteOf(category)
+    // Remembered: remoteOf reads files, too slow for every keystroke.
+    val remote = remember(category, categories) { if (onStartClaude == null) null else remoteOf(category) }
     val live = remote != null && startClaude
     AlertDialog(
         onDismissRequest = { if (!adding) onDismiss() },

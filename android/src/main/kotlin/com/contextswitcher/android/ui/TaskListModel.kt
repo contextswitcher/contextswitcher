@@ -54,12 +54,22 @@ fun buildTaskListModel(tasksDir: Path): List<TaskGroupUi> {
         .map { (name, groupEntries) -> TaskGroupUi(name, groupEntries.sortedWith(comparator)) }
 }
 
+/// The category names of the synced clone, from its directories alone: at a
+/// cold start they are there at once, while [buildTaskListModel] still parses
+/// every task file. `""` (no category) comes first.
+// [impl->dsn~android-task-create~3]
+fun categoryNames(repoDir: File): List<String> =
+    listOf("") + (repoDir.listFiles() ?: emptyArray())
+        .filter { it.isDirectory && !it.name.startsWith(".") }
+        .map { it.name }
+        .sortedWith(String.CASE_INSENSITIVE_ORDER)
+
 /// The group whose header is pinned at the top of [TaskListBody] when its
 /// `LazyColumn`'s first visible item is [firstVisibleItemIndex]: each group
 /// occupies one header slot plus one per entry, in `groups` order. The
 /// *Add task* dialog preselects it, so a long list scrolled to a category
 /// adds there and not to the alphabetically first one. `""` for no groups.
-// [impl->dsn~android-task-create~2]
+// [impl->dsn~android-task-create~3]
 fun groupAtTop(groups: List<TaskGroupUi>, firstVisibleItemIndex: Int): String {
     var index = firstVisibleItemIndex
     for (group in groups) {

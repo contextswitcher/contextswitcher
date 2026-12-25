@@ -34,6 +34,8 @@ sealed interface CreateResult {
 /// or dropped, so no local commit outlives a call: re-syncing an existing clone is fetch +
 /// **hard reset** to the remote's default branch, never a merge — that is the
 /// honest operation for a mirror, not a destructive one.
+/// Calls run one after the other ([CLONE_LOCK]): a task added while the sync
+/// runs waits for it, as the sync's reset would drop the task's commit.
 /// [beforePush] runs between a new task's commit and its push; tests use it to
 /// let another machine push in between.
 // [impl->dsn~android-task-repo-sync~1]
@@ -41,9 +43,9 @@ class TaskRepoSync(private val beforePush: () -> Unit = {}) {
 
     /// Clones `url` into `dir` when it holds no repo yet, else fetches and
     /// hard-resets the existing clone to the remote's default branch.
-    fun syncInto(dir: File, url: String, username: String, token: String): SyncResult {
+    fun syncInto(dir: File, url: String, username: String, token: String): SyncResult = synchronized(CLONE_LOCK) {
         val credentials = UsernamePasswordCredentialsProvider(username, token)
-        return try {
+        try {
             if (File(dir, ".git").isDirectory) {
                 fetchAndReset(dir, credentials)
             } else {
@@ -68,7 +70,7 @@ class TaskRepoSync(private val beforePush: () -> Unit = {}) {
     private fun fetchAndReset(dir: File, credentials: UsernamePasswordCredentialsProvider): SyncResult {
         FileRepositoryBuilder().setGitDir(File(dir, ".git")).build().use { repository ->
             Git(repository).use { git ->
-                git.fetch().setCredentialsProvider(credentials).call()
+                git.fetch().setTimeout(TIMEOUT_SECONDS).setCredentialsProvider(credentials).call()
                 val before = repository.resolve("HEAD")
                 val after = resetToRemote(repository, git)
                     ?: return SyncResult.Failed("Remote branch '${repository.branch}' not found after fetch")
@@ -93,7 +95,7 @@ class TaskRepoSync(private val beforePush: () -> Unit = {}) {
     /// File name and content follow the desktop's *Add task…* for a title: the
     /// slugged title (`-2`, `-3`… when taken) and compact frontmatter carrying
     /// the category's `remote` default.
-    // [impl->dsn~android-task-create~2]
+    // [impl->dsn~android-task-create~3]
     /// Non-blank `notes` (the dialog's description, image markers included)
     /// go under `# Notes`.
     // [impl->dsn~android-task-images~1]
@@ -109,7 +111,7 @@ class TaskRepoSync(private val beforePush: () -> Unit = {}) {
     /// and `content` (given the category's folder prefix, read after the
     /// clone was brought to the remote) chosen by the caller — the live task
     /// of `dsn~android-live-task~4` writes the desktop's live-task file.
-    // [impl->dsn~android-task-create~2]
+    // [impl->dsn~android-task-create~3]
     fun createTaskFile(
         dir: File,
         username: String,
@@ -183,7 +185,7 @@ class TaskRepoSync(private val beforePush: () -> Unit = {}) {
     /// non-fast-forward (another machine pushed in between) runs `change` once
     /// more on top of that push; any failure resets the clone to the remote
     /// again, so no local commit survives. Null on success, else the error.
-    private fun pushChange(dir: File, username: String, token: String, change: (Git) -> Boolean): String? {
+    private fun pushChange(dir: File, username: String, token: String, change: (Git) -> Boolean): String? = synchronized(CLONE_LOCK) {
         if (!File(dir, ".git").isDirectory) {
             return "Sync the task repo first"
         }
@@ -192,14 +194,14 @@ class TaskRepoSync(private val beforePush: () -> Unit = {}) {
             Git(repository).use { git ->
                 return try {
                     repeat(2) {
-                        git.fetch().setCredentialsProvider(credentials).call()
+                        git.fetch().setTimeout(TIMEOUT_SECONDS).setCredentialsProvider(credentials).call()
                         resetToRemote(repository, git)
                             ?: return "Remote branch '${repository.branch}' not found after fetch"
                         if (!change(git)) {
                             return null
                         }
                         beforePush()
-                        val update = git.push().setCredentialsProvider(credentials).call()
+                        val update = git.push().setTimeout(TIMEOUT_SECONDS).setCredentialsProvider(credentials).call()
                             .flatMap { it.remoteUpdates }.single()
                         if (update.status == RemoteRefUpdate.Status.OK) {
                             return null
@@ -216,6 +218,14 @@ class TaskRepoSync(private val beforePush: () -> Unit = {}) {
                 }
             }
         }
+    }
+
+    private companion object {
+        /// One for all instances: the app has one clone, and creates a [TaskRepoSync] per call.
+        val CLONE_LOCK = Any()
+
+        /// So a dead connection does not hold [CLONE_LOCK] for minutes.
+        const val TIMEOUT_SECONDS = 30
     }
 
     private fun commit(git: Git, message: String) {
