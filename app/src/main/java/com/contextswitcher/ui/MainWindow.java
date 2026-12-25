@@ -4326,7 +4326,7 @@ public class MainWindow {
         // Listed like the Ctrl+J popup: the active desktop's categories under
         // a heading first, the rest under another — and narrowed by the host
         // picker to its right (`(all hosts)`, `local`, each remote).
-        // [impl->dsn~task-create-category-pick~1]
+        // [impl->dsn~task-create-category-pick~2]
         ComboBox<String> categoryBox = new ComboBox<>();
         categoryBox.setId("add-task-category");
         categoryBox.getStyleClass().add(Styles.SMALL);
@@ -4341,25 +4341,63 @@ public class MainWindow {
         hostBox.getItems().addAll(CategoryJump.hosts(hostOf.values()));
         hostBox.setValue(CategoryJump.ALL_HOSTS);
         Set<String> headers = new HashSet<>();
+        StringBuilder categoryQuery = new StringBuilder();
         Runnable refillCategories = () -> {
+            String query = categoryQuery.toString();
             List<CategoryJump.Row> rows = CategoryJump.rows(
                     CategoryJump.onHost(folders, hostOf::get, hostBox.getValue()),
-                    this::groupDesktop, activeDesktop, "");
+                    this::groupDesktop, activeDesktop, query);
             headers.clear();
             rows.stream().filter(CategoryJump.Row::header).map(CategoryJump.Row::text).forEach(headers::add);
             List<String> items = new ArrayList<>();
-            items.add("");
+            if (query.isEmpty()) {
+                items.add("");
+            }
             rows.stream().map(CategoryJump.Row::text).forEach(items::add);
-            if (!items.contains(initialGroup)) {
+            if (query.isEmpty() && !items.contains(initialGroup)) {
                 items.add(initialGroup);
             }
-            String picked = categoryBox.getValue();
+            // While searching, the first match is the pick.
+            String picked = query.isEmpty() ? categoryBox.getValue()
+                    : rows.stream().filter(row -> !row.header()).findFirst().orElseThrow().text();
             categoryBox.getItems().setAll(items);
             categoryBox.setValue(items.contains(picked) ? picked : initialGroup);
         };
         categoryBox.setValue(initialGroup);
         refillCategories.run();
         hostBox.valueProperty().addListener((obs, old, value) -> refillCategories.run());
+        // Typing narrows the list; a character that leaves no match is dropped,
+        // so what is typed always has a pick. Closing the list ends the search.
+        categoryBox.addEventHandler(KeyEvent.KEY_TYPED, event -> {
+            String typed = event.getCharacter();
+            boolean shortcut = event.isMetaDown() || event.isControlDown() != event.isAltDown(); // AltGr is both
+            // Space and Enter open and close the list, Backspace is handled below.
+            if (shortcut || typed.isBlank() || Character.isISOControl(typed.charAt(0))) {
+                return;
+            }
+            event.consume();
+            if (CategoryJump.rows(CategoryJump.onHost(folders, hostOf::get, hostBox.getValue()),
+                    this::groupDesktop, activeDesktop, categoryQuery + typed).isEmpty()) {
+                return;
+            }
+            categoryBox.setMinWidth(categoryBox.getWidth()); // do not shrink with the list
+            categoryQuery.append(typed);
+            refillCategories.run();
+            categoryBox.show();
+        });
+        categoryBox.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+            if (event.getCode() == KeyCode.BACK_SPACE && !categoryQuery.isEmpty()) {
+                event.consume();
+                categoryQuery.setLength(categoryQuery.length() - 1);
+                refillCategories.run();
+            }
+        });
+        categoryBox.setOnHidden(event -> {
+            if (!categoryQuery.isEmpty()) {
+                categoryQuery.setLength(0);
+                refillCategories.run();
+            }
+        });
         categoryBox.setCellFactory(view -> new ListCell<>() {
             @Override
             protected void updateItem(@Nullable String item, boolean empty) {

@@ -15,7 +15,7 @@ import org.jspecify.annotations.Nullable;
 /// virtual desktop, then the rest. Kept out of
 /// [MainWindow] so the grouping is unit-testable.
 // [impl->dsn~category-jump~4]
-// [impl->dsn~task-create-category-pick~1]
+// [impl->dsn~task-create-category-pick~2]
 final class CategoryJump {
 
     /// The host picker's "no filter" entry.
