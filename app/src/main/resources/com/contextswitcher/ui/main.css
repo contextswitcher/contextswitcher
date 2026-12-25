@@ -239,6 +239,12 @@
     -fx-background-color: -color-success-muted;
 }
 
+/* A message held back because the resumed chat is not where its last screen
+   left it; gone once the box is focused or typed into. */
+.queue-refused .content {
+    -fx-background-color: -color-danger-subtle;
+}
+
 /* Reserve the check-mark column even when the item is not ticked. AtlantaFX
    sizes `.check`/`.radio` only under `:checked`, so an unticked item's mark node
    is 0 wide — and toggling one item inside an open menu changes only that item's

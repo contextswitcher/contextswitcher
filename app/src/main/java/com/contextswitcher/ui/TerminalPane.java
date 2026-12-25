@@ -46,6 +46,7 @@ import com.contextswitcher.terminal.StringTtyConnector;
 import com.contextswitcher.terminal.TerminalSettings;
 import com.contextswitcher.terminal.TerminalZoom;
 import com.contextswitcher.terminal.TmuxMirrorCommands;
+import com.contextswitcher.terminal.TouchpadScroll;
 import com.techsenger.jeditermfx.core.Terminal;
 import com.techsenger.jeditermfx.core.TerminalDataStream;
 import com.techsenger.jeditermfx.core.TerminalDisplay;
@@ -353,6 +354,7 @@ public class TerminalPane {
             }
         });
         conversation.setScreen(this::screenTail);
+        conversation.setOpenPath(this::openLinkedPath);
         conversation.setSuggestion(this::screenSuggestion, () -> withSession(TerminalSession::acceptSuggestion));
         message.getStyleClass().add(Styles.TEXT_MUTED);
         // A failed creation shows the remote's error output here, which can
@@ -907,6 +909,10 @@ public class TerminalPane {
     /// `autoCopyReplies` is on. FX thread.
     // [impl->dsn~terminal-markdown-copy~1]
     public void showStatuses(Map<String, String> statuses) {
+        // A turn since the resume: the user went on by hand, so the last
+        // screen is history. [impl->dsn~message-queue-resume-check~1]
+        owned.values().stream().filter(running -> "working".equals(statuses.get(running.statusKey())))
+                .forEach(running -> running.setScreenCheck(null));
         TerminalSession shown = session;
         String key = shown == null ? null : shown.statusKey();
         String status = key == null ? null : statuses.get(key);
@@ -1214,7 +1220,7 @@ public class TerminalPane {
     /// spells out the target while the pointer rests on it.
     // [impl->dsn~terminal-hyperlinks~1]
     // [impl->dsn~terminal-issue-links~2]
-    // [impl->dsn~terminal-file-links~1]
+    // [impl->dsn~terminal-file-links~2]
     // [impl->dsn~terminal-doi-links~1]
     // [impl->dsn~terminal-bare-url-links~1]
     // [impl->dsn~terminal-link-hover~1]
@@ -1287,7 +1293,7 @@ public class TerminalPane {
     /// goes straight to its application, anything else is fetched from the
     /// mirrored host first — the "Files" menu's route
     /// ([#downloadGeneratedFile]) without the menu.
-    // [impl->dsn~terminal-file-links~1]
+    // [impl->dsn~terminal-file-links~2]
     private void openLinkedPath(String path) {
         Path local = localPath(path);
         if (local != null) {
@@ -1741,6 +1747,7 @@ public class TerminalPane {
                 String.join(" ", command));
         try {
             OwnedSession started = OwnedSession.start(key, command, cwd, view);
+            started.setScreenCheck(screenChecks.remove(key));
             owned.put(key, started);
             exitedOwned.remove(key);
             started.onExit(() -> Platform.runLater(() -> {
@@ -1808,7 +1815,49 @@ public class TerminalPane {
             return new SendResult.Failed(
                     "No Claude session is running for this task — start or resume it in the terminal.");
         }
+        if (!cameBack(target)) {
+            return new SendResult.Refused(
+                    "Not sent — the resumed chat does not show its last screen again. Check it, then send.");
+        }
         return target.send(text);
+    }
+
+    /// The checks of owned sessions about to be resumed for a message, by task id.
+    // [impl->dsn~message-queue-resume-check~1]
+    private final Map<String, OwnedSession.ScreenCheck> screenChecks = new ConcurrentHashMap<>();
+
+    /// How long a resumed Claude has to draw its conversation: its status hook
+    /// may report before the screen is there. Shortened by the test.
+    static volatile long screenCheckMillis = 30_000;
+
+    /// The next start of the owned session `key` is for a queued message: its
+    /// first send first compares the screen with `lastScreen` (null: none stored).
+    // [impl->dsn~message-queue-resume-check~1]
+    public void checkScreenOnStart(String key, @Nullable String lastScreen) {
+        screenChecks.put(key, new OwnedSession.ScreenCheck(lastScreen));
+    }
+
+    /// Waits until the resumed `target` shows its last screen again; false when
+    /// it does not. Asked once: after a refusal the user has been told to look,
+    /// so their next send goes through. Blocking.
+    // [impl->dsn~message-queue-resume-check~1]
+    private static boolean cameBack(OwnedSession target) {
+        long deadline = System.currentTimeMillis() + screenCheckMillis;
+        OwnedSession.ScreenCheck check;
+        while ((check = target.screenCheck()) != null) {
+            boolean same = ResumedScreen.continues(check.captured(), screenOf(target.widget()));
+            if (same || !target.isAlive() || System.currentTimeMillis() > deadline) {
+                target.setScreenCheck(null);
+                return same;
+            }
+            try {
+                Thread.sleep(250);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return false;
+            }
+        }
+        return true;
     }
 
     /// Ends every owned session — application shutdown only. The app owns
@@ -2210,15 +2259,25 @@ public class TerminalPane {
     /// (`Shift`+wheel, or no mouse reporting) is left alone — that path
     /// already negates correctly. Remove once a jeditermfx release carries
     /// the upstream fix (techsenger/jeditermfx#24, PR #25).
+    ///
+    /// On an enlarged screen [TouchpadScroll] drops a share of a touchpad's
+    /// events here; that part stays when the direction fix goes.
     // [impl->dsn~terminal-mouse-scroll~9]
+    // [impl->dsn~terminal-touchpad-scroll-scale~1]
     private void installWheelDirectionFix(JediTermFxWidget terminal) {
         boolean[] refiring = {false};
+        TouchpadScroll touchpad = new TouchpadScroll();
         terminal.getPane().addEventFilter(ScrollEvent.SCROLL, event -> {
             if (refiring[0] || event.isControlDown() || Math.abs(event.getDeltaY()) < 0.01
                     || !terminal.getTerminalPanel().isRemoteMouseAction(event)) {
                 return;
             }
             event.consume();
+            // Read per event: the window may move to a screen of another scale.
+            if (!touchpad.passes(event.getDeltaY(),
+                    terminal.getPane().getScene().getWindow().getOutputScaleY())) {
+                return;
+            }
             ScrollEvent inverted = new ScrollEvent(ScrollEvent.SCROLL,
                     event.getSceneX(), event.getSceneY(), event.getScreenX(), event.getScreenY(),
                     event.isShiftDown(), event.isControlDown(), event.isAltDown(), event.isMetaDown(),

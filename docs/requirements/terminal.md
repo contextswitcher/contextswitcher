@@ -336,10 +336,10 @@ Covers:
 Needs: impl, utest
 
 ### File paths in the terminal are clickable
-`dsn~terminal-file-links~1`
+`dsn~terminal-file-links~2`
 
 A path Claude prints — the attachment an image paste uploaded, the report it just wrote into its scratchpad — is opened by clicking it, instead of retyping it into the "Files" menu's "Custom path…" dialog (`dsn~generated-file-download~3`).
-`FileHyperlinkFilter` (package `terminal`) marks an absolute or `~`-rooted path whose last segment ends in an extension; a directory is nothing to open, and the extension is what keeps the slashes of ordinary prose out of the links.
+`FileHyperlinkFilter` (package `terminal`) marks an absolute or `~`-rooted path, or a Windows path with a drive letter and no blanks, whose last segment ends in an extension; a directory is nothing to open, and the extension is what keeps the slashes of ordinary prose out of the links.
 A click opens the file in its registered application when it is on *this* machine (the attachment case: the upload keeps the name, so `Attachments.localCopy` maps `…/.contextswitcher/attachments/<name>` to the local copy even when the remote home differs from the local one), and otherwise downloads it from the mirrored host first — the "Files" menu's own route, `RemoteFiles.stat` then `downloadGeneratedFile`, so the size limit and the "no readable file" alert apply unchanged.
 
 A hyperlink filter sees one line at a time, so a path Claude Code hard-wrapped across two lines is no link to it; a click on such a path opens it whole all the same (`dsn~terminal-link-copy~3`).
@@ -395,11 +395,11 @@ Needs: impl, utest
 `dsn~terminal-link-copy~3`
 
 Copying a path Claude printed by selecting it is fiddly, and a hard-wrapped or truncated one cannot be selected whole.
-While the pointer rests on a link (`dsn~terminal-hyperlinks~1`, `dsn~terminal-issue-links~2`, `dsn~terminal-file-links~1`), the terminal's context menu starts with "Copy path" for a file link and "Copy link" otherwise, which puts the target — the one the status bar shows (`dsn~terminal-link-hover~1`) — on the clipboard.
+While the pointer rests on a link (`dsn~terminal-hyperlinks~1`, `dsn~terminal-issue-links~2`, `dsn~terminal-file-links~2`), the terminal's context menu starts with "Copy path" for a file link and "Copy link" otherwise, which puts the target — the one the status bar shows (`dsn~terminal-link-hover~1`) — on the clipboard.
 The panel adds the entry itself: JediTermFX 1.1.0 ignores a link's own popup group.
 A URL or path Claude Code hard-wrapped across rows gets the same entry with the whole target, from a right-click on any of its rows: the line-wise filters see at most a piece of it, so `WrappedLink` joins the rows around the click, indentation removed, and runs the URL and path patterns over the result.
 A row counts as cut when it ends within four columns of the terminal's width and the next row is not blank, since Claude's own wrap width is unknown here.
-A primary click on any of its rows opens that whole target — a path as described in `dsn~terminal-file-links~1`, a URL in the browser — and wins over a line-wise link on a piece of it, which would open a cut-off path.
+A primary click on any of its rows opens that whole target — a path as described in `dsn~terminal-file-links~2`, a URL in the browser — and wins over a line-wise link on a piece of it, which would open a cut-off path.
 The status bar stays line-wise.
 
 Tags: windows, linux
@@ -455,6 +455,22 @@ An **app-owned** local session (`dsn~terminal-owned-session~7`) takes the same w
 The pane has no local scrollback worth scrolling there — ConPTY repaints the viewport in place rather than scrolling lines into the terminal's history — so an attempt to make the plain wheel scroll the widget's own scrollbar instead (`~6`) left the wheel doing nothing at all, and was reverted.
 `TerminalSettings.sendArrowKeysInAlternativeMode()` is `false` for both session kinds: JediTermFX sends `Up`/`Down` keys for a wheel in the alternate buffer from a handler with no `Shift` guard and no `else` against the mouse-reporting branch beside it, so a program that asked for the wheel would get the report *and* the keys.
 The keys read the raw sign while the report is direction-corrected, which fits what was seen in an owned session — a wheel down scrolled Claude Code down and moved its prompt cursor **up**, then into the previous message; a mirror, a tmux client, is always in the alternate buffer and would double the same way.
+
+Tags: windows, linux
+
+Covers:
+- req~terminal-live-mirror~1
+
+Needs: impl, utest
+
+### Touchpad scroll speed on an enlarged screen
+`dsn~terminal-touchpad-scroll-scale~1`
+
+JediTermFX reports every scroll event as one wheel step, however small its delta, and tmux scrolls five lines per step.
+A touchpad swipe is a stream of small events, so it covers a number of lines, not a distance: at a screen scale of 225 % the lines are 1.8 times as tall as at 125 % and the swipe runs away.
+`TouchpadScroll` therefore passes only the share `(1.25 / scale)²` of the events on above 125 %; `TerminalPane.installWheelDirectionFix` asks it with the window's current output scale, so a scale change or a move to another screen acts at once.
+The square is a measured correction, not derived: with `1.25 / scale`, which makes up for the line height alone, a swipe at 225 % was still almost twice as fast.
+Up to 125 % every event passes. A mouse wheel notch (a multiple of 40 in JavaFX's `deltaY`) always passes, and so does the first event of a new direction.
 
 Tags: windows, linux
 
@@ -641,9 +657,11 @@ Covers:
 Needs: impl, utest
 
 ### Bare links in the conversation
-`dsn~conversation-bare-links~1`
+`dsn~conversation-bare-links~2`
 
 A bare `http(s)://` URL or DOI in a message is a link, like a Markdown link.
+So is a file path as the terminal marks it, and a click opens it the same way (`dsn~terminal-file-links~2`).
+A Windows path may contain blanks where it is all of a code span or of a code block's line; in running text nothing tells where such a path ends.
 
 Tags: windows, linux
 

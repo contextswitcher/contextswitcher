@@ -6,6 +6,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions are release dates ([CalVer](https://calver.org/), `YYYY-MM-DD`), tagged `v<date>` on GitHub.
 Changes collect under *Unreleased* until the next morning's automatic release turns them into that day's version.
 
+## [2026-12-25] - 2026-12-25
+
+### Added
+
+- On Windows, sending or arming a queued message for a local task whose Claude session is not running resumes the session first. The message goes out only if the resumed chat shows the same last output as before; otherwise it stays queued on a red background until you click into it or type.
+- *Add task*: typing on the **Category** list searches it, as `Ctrl+J` does.
+
+### Fixed
+
+- File paths in the **Conversation** tab are links: a click opens the file, as in the terminal. Windows paths (`C:\…`) are recognized in both; one with spaces only in the Conversation tab, where Claude set it as code.
+- `just loop` no longer hangs at *INITIALIZING* when a mapped network drive is unreachable, and no Gradle daemon stays in memory while the app runs.
+- Two-finger scrolling over the terminal is no longer faster on a strongly enlarged screen (above 125 %, for example 225 %).
+- Android: *Add task* offers the categories right after the app starts, with the last used one preselected, instead of only *(no category)* until the task list is loaded. Adding a task while the sync runs no longer fails.
+
 ## [2026-12-24] - 2026-12-24
 
 ### Fixed
@@ -887,6 +901,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 - *Restart to update* in the "What's new" window works while "Checking remote …" is still running.
 - "Review comments sync" no longer queues qodo findings with a stack of repeated "The issue below was found during a code review…" lines: the preamble is stripped again now that qodo writes its headings without `##`.
 
+[2026-12-25]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-24...v2026-12-25
 [2026-12-24]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-23...v2026-12-24
 [2026-12-23]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-22...v2026-12-23
 [2026-12-22]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-20...v2026-12-22

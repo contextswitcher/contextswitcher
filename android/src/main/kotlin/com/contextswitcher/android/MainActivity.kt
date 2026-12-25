@@ -90,6 +90,7 @@ import com.contextswitcher.android.ui.sortTaskList
 import com.contextswitcher.android.ui.ungroupTaskList
 import com.contextswitcher.android.ui.groupAtTop
 import com.contextswitcher.android.ui.buildTaskListModel
+import com.contextswitcher.android.ui.categoryNames
 import com.contextswitcher.android.voice.VoiceTour
 import com.contextswitcher.android.voice.VoiceTourScreen
 import com.contextswitcher.android.update.ApkInstaller
@@ -590,7 +591,7 @@ internal fun TaskListScreen(
         }
     }
 
-    // [impl->dsn~android-task-create~2]
+    // [impl->dsn~android-task-create~3]
     fun addTask(category: String, title: String, notes: String) {
         val settings = settingsStore.load() ?: return
         settingsStore.rememberCategory(category)
@@ -797,12 +798,14 @@ internal fun TaskListScreen(
     }
 
     if (addingTask) {
-        val categories = groups.map { it.name }.ifEmpty { listOf("") }
+        // Not waiting for the list: at a cold start its tasks are still being parsed.
+        val categories = remember(groups) { groups.map { it.name }.ifEmpty { categoryNames(repoDir) } }
+        val recentCategories = remember { settingsStore.loadRecentCategories() }
         AddTaskDialog(
             categories = categories,
-            recentCategories = remember { settingsStore.loadRecentCategories() },
+            recentCategories = recentCategories,
             initialCategory = groupAtTop(shownGroups, listState.firstVisibleItemIndex)
-                .ifEmpty { categories.firstOrNull { it.isNotEmpty() } ?: "" },
+                .ifEmpty { (recentCategories.filter { it in categories } + categories).firstOrNull { it.isNotEmpty() } ?: "" },
             adding = taskBeingAdded,
             error = addTaskError,
             onAdd = ::addTask,

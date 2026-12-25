@@ -929,10 +929,14 @@ public class Main extends Application {
                         w.refreshTaskRows();
                     }
                 },
-                // [impl->dsn~message-queue-resume-send~2]
+                // [impl->dsn~message-queue-resume-send~3]
                 task -> {
                     MainWindow w = this.window;
                     if (w != null) {
+                        // [impl->dsn~message-queue-resume-check~1]
+                        if (ownedClaudeStopped(files, terminalPane, task)) {
+                            terminalPane.checkScreenOnStart(task.id(), lastScreen(task));
+                        }
                         w.resumeTask(task);
                     }
                 },
@@ -1205,6 +1209,8 @@ public class Main extends Application {
         // A queued message becomes a new task in the same working directory.
         // [impl->dsn~message-queue-spawn~1]
         queuePane.setOnSpawn(window::spawnTask);
+        // [impl->dsn~message-queue-resume-send~3]
+        queuePane.setSessionStopped(task -> ownedClaudeStopped(files, terminalPane, task));
         this.stage = stage;
         this.windowPositions = new WindowPositions(configDir());
         this.trackWindowPosition = positionTrackingEnabled(settings);
@@ -6349,6 +6355,15 @@ public class Main extends Application {
                     // Only over a resume: a fresh start does not continue it.
                 }, resume ? lastScreen(task) : null);
         return true;
+    }
+
+    /// Whether the task's Claude is one the app hosts and has no process: a
+    /// queued message can bring it back. Other agents report no status, so a
+    /// message would wait for them forever.
+    // [impl->dsn~message-queue-resume-send~3]
+    private boolean ownedClaudeStopped(MainWindow.TaskFileAccess files, TerminalPane terminal, Task task) {
+        return LocalClaudeLauncher.ownsSession(task) && !terminal.isOwnedRunning(task.id())
+                && ownedCwd(task) != null && task.agent(groupConfig(files, task)).isClaude();
     }
 
     /// The `claude.sessionId`s every task but `taskId` records — the

@@ -1930,7 +1930,7 @@ Tab and Shift+Tab in the description and the Directories field move to the next 
 The field also takes the queue boxes' attachment affordances (`QueuePane.installAttachments`, `dsn~message-queue-ui~31`): files dragged from the OS and pasted clipboard images are stored under the local attachments dir and referenced as `[file: …]`/`[image: …]` markers in the description — the live-task prompt delivery uploads them and rewrites the markers to their remote paths like any queued message (`dsn~task-from-pr~6`), so Claude can read an attached spec right from the initial prompt; in the task file's title and Notes the markers keep pointing at the local copies.
 `Ctrl+T` opens the same dialog from anywhere in the main window (a capture-phase scene filter like `Ctrl+F`'s, `dsn~task-find~9`, so the terminal pane does not swallow it as ^T).
 A **Category** combo box at the top of the dialog picks the group the task lands in, pre-selected with the group it was opened for; choosing another re-evaluates the hints, the enabled buttons and the default button below for that group.
-Its entries are grouped by desktop and narrowed by host (`dsn~task-create-category-pick~1`).
+Its entries are grouped by desktop and narrowed by host (`dsn~task-create-category-pick~2`).
 The toolbar button and `Ctrl+T` target the category in view (`MainWindow.selectedGroup`): the group of the current selection while it is on screen — a selected group header's own name, a selected task's folder — else the group of the topmost visible row, else the root — so adding a task while a category is in view files it into that category (with that group's workdir defaults) rather than always the root.
 A list scrolled away from the selection, or with none, pre-selects the category shown at its top, not the one that sorts first (`~15`, 2026-09-18).
 The per-group affordances still pass their own group explicitly.
@@ -1978,13 +1978,15 @@ Covers:
 Needs: impl, utest
 
 ### The category combo lists the active desktop first and filters by host
-`dsn~task-create-category-pick~1`
+`dsn~task-create-category-pick~2`
 
 With a few dozen categories the Add-task dialog's flat, alphabetical category combo (`dsn~task-create-ui~15`) makes the one wanted a scroll away, although it is almost always one of the active virtual desktop's (Oliver, 2026-10-22).
 The combo therefore lists its entries like the `Ctrl+J` popup does (`CategoryJump.rows`, `dsn~category-jump~4`): `(no category)` first, then the active desktop's categories under a `This desktop (<name>)` heading, then the rest under `Other desktops` — each group alphabetical; with the active desktop unknown (non-Windows, no desktop watch running) the list is flat.
 A heading is a disabled, caption-styled cell; the arrow keys step over it in the direction they were going instead of landing on it.
 A host picker right of the combo (`add-task-host`) narrows the list: `(all hosts)` (the default), `local` for the local categories (a CS config with a directory and no `remote:`, `dsn~task-create-local~5`) and one entry per remote some category resolves to (`CategoryJump.hosts`/`onHost`; a category's host is what `Add remote Claude` would use — its own `remote:`, else the settings fallback).
 A pick that the filter removes falls back to the category the dialog was opened for, which is always listed.
+Typing while the combo has the focus opens the list and narrows it to the categories containing the typed text, case-insensitive, with the first match picked (`~2`, Oliver, 2026-12-25: "why can't i do search-as-you-type here?").
+A character that would leave no match is ignored, Backspace takes the last one back, and closing the list (Enter, Space, Escape, a click) keeps the pick and ends the search.
 
 Tags: windows, linux
 
@@ -2755,7 +2757,7 @@ A plain `TextArea` maps the pointer to a text index through its skin (`TextAreaS
 An uploaded attachment's **remote path** (`…/.contextswitcher/attachments/<name>`, what the send rewrote a marker to — pasted back from the terminal, say) previews too: the upload keeps the file name, so `Attachments.pathAt(line, offset, attachmentsDir)` maps it to `<attachmentsDir>/<name>` without any stored mapping.
 Editing the text, leaving the box and scrolling hide the popup.
 
-The **terminal** previews the same way: hovering a file link (`dsn~terminal-file-links~1`) pops up the thumbnail of the file it opens on this machine; scrolling and leaving the link hide it.
+The **terminal** previews the same way: hovering a file link (`dsn~terminal-file-links~2`) pops up the thumbnail of the file it opens on this machine; scrolling and leaving the link hide it.
 
 Tags: windows, linux
 
@@ -3790,14 +3792,20 @@ Covers:
 Needs: impl, utest
 
 ### Sending to a suspended task resumes it first
-`dsn~message-queue-resume-send~2`
+`dsn~message-queue-resume-send~3`
 
 A suspended task's `tmux:` section names only the session (its `window:` line was dropped, `dsn~task-suspend~6`), so a plain send would paste into whatever window that session currently shows.
 Instead, the send button and the delayed-send toggle on a suspended task **arm** the message (`dsn~message-queue-delayed-send~4`) and resume the task through `MainWindow.resumeTask` — the regular resume: status back to `active`, switch, resurrect with `claude --resume`.
 The armed message goes out on the first poll tick that reports the recreated window idle; for that, `QueuePane.sendDelayed` re-reads the armed task by id from the repository (the resurrect wrote the new window id into the file; the armed `Task` still has none) and skips a task without a window id.
 A freshly resumed session publishes `waiting` from its `SessionStart` hook (README, remote setup) — before that hook existed, a resumed window reported no status until its first `Stop`, and the armed message would have waited for a turn that never came.
 Clicking into a message field of a suspended task — the add box or any queued message's text area — resumes it on the spot, before anything is typed: writing a message is the decision to work on that task again, and starting the resurrect then rather than at the send hides the half minute the window needs to come up.
-The focus path goes through the same `MainWindow.resumeTask`, which re-reads the task file, so clicking between fields of an already-resumed task writes its status once more and resurrects nothing.
+The focus path goes through the same `MainWindow.resumeTask`, which re-reads the task file, so clicking between fields of an already-resumed task does nothing.
+
+A local Claude the app hosts itself (`dsn~terminal-owned-session~7`) is brought back the same way (`~2`→`~3`; Oliver, 2026-12-24: "If I enqueue a message, can the local Claude be automatically resumed?"), whether its task is suspended or active with no process, as after an app restart.
+The send button and the toggle arm the message and press the placeholder's **resume** (`TerminalPane.requestOwnedStart`); before, the send failed with "No Claude session is running", and a suspended task only got the offer.
+Clicking into a field starts it for a suspended task only.
+As the status file of a stopped session still holds its last word, `sendDelayed` skips a task whose session is stopped instead of failing the message.
+Another agent than Claude reports no status, so its message is not armed for a resume.
 
 Tags: windows, linux
 
@@ -3806,6 +3814,30 @@ Covers:
 - req~task-suspend-resume~2
 
 Needs: impl
+
+### A message goes into a resumed local chat only when its last screen is back
+`dsn~message-queue-resume-check~1`
+
+The user writes the message looking at the stored last screen (`dsn~terminal-owned-last-screen~1`), and the resumed session may be elsewhere: continued in another terminal, resumed from a summary, or asking a question.
+So a resume the queue started hands that screen to the session (`TerminalPane.checkScreenOnStart`), and its first send compares before typing (`ResumedScreen.continues`).
+Claude has to be idle at its input box, and the last 200 letters and digits between the last prompt and that box have to be the same.
+Line breaks, colors, the banner, the footer, and the "Cogitated for 5s" line do not count, as the terminal's width and Claude's version may have changed.
+A last screen that ended mid-turn, in a question, or in a shell never compares equal: a resume does not come back to those.
+With no screen stored, only the input box is required.
+The send waits up to 30 seconds for the match, as Claude's `SessionStart` hook may report before the conversation is drawn.
+
+Without a match nothing is typed (`SendResult.Refused`): the message stays queued, it and every other armed message of the task are disarmed, and their boxes turn red (`.queue-refused`), with the reason in the status line.
+Focusing a box or typing into it takes its red away.
+The check is asked once, so the next send goes through: the user has been told to look.
+A turn that ran since the resume drops the check, too, as the user went on by hand.
+A resume by play or the **resume** button is not checked, and neither is a tmux window's.
+
+Tags: windows
+
+Covers:
+- req~message-queue~2
+
+Needs: impl, utest
 
 ### Review comments queued from PR reviews
 `dsn~qodo-agent-prompt-queue~12`
@@ -4112,7 +4144,7 @@ While the app is behind it does **not** announce the bullets: *Later* or closing
 It answers even when the fetch found nothing new (the body then says so), because a bar nobody ends reads as a hang; a window closed meanwhile is simply not filled in.
 When that fetch finds the app not behind (`commitsBehind` 0), there is nothing to restart into: *Restart to update* is removed and *Later* reads *Close* (added in `~8`; through `~7` the restart stayed offered and merely re-ran the build of the same commit), and having seen the bullets is what announces them.
 The restart is that second press, never automatic — the same `AppUpdate.requestRestart()`: a flag plus `Platform.exit()`, so `Main.stop` still runs (task git sync, window geometry) and `Launcher` — back from `launch` with the toolkit down — exits with **55**.
-That code is the whole protocol with `scripts/run-loop.sh` / `.cmd` (`just loop`), which loops `git pull --no-rebase` → `gradlew :app:jpackageImage` → the "What's new" gate of [changelog-news](https://github.com/koppor/changelog-news) (its *Cancel* ends the loop) → run: 55 means "rebuild and start me again", every other code ends the loop, so a normal quit stays a quit.
+That code is the whole protocol with `scripts/run-loop.sh` / `.cmd` (`just loop`), which loops `git pull --no-rebase` → `gradlew --no-daemon --no-watch-fs :app:jpackageImage` → the "What's new" gate of [changelog-news](https://github.com/koppor/changelog-news) (its *Cancel* ends the loop) → run: 55 means "rebuild and start me again", every other code ends the loop, so a normal quit stays a quit.
 Rebuilding outside the app is what makes this safe — the process that is being replaced is gone before its image is overwritten.
 The press disables both buttons and relabels it *Closing …* before leaving (`~11`→`~12`): `Main.stop` blocks the FX thread for seconds — the task git sync commits and pushes — and until then the window sat there unchanged, reading as a hang.
 `Platform.exit` waits for the frame showing the label (`UpdateNews.afterNextFrame`: a post-layout pulse listener, then `runLater`), since the render thread draws what that pulse handed it while the FX thread is busy closing.

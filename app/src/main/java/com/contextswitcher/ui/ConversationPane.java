@@ -3,6 +3,7 @@ package com.contextswitcher.ui;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -15,6 +16,7 @@ import java.util.prefs.Preferences;
 
 import atlantafx.base.theme.Styles;
 import com.contextswitcher.discovery.ClaudeConversation;
+import com.contextswitcher.terminal.FileHyperlinkFilter;
 import com.contextswitcher.terminal.TextLinks;
 import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
@@ -122,6 +124,7 @@ final class ConversationPane {
     private boolean confirm;
     private Consumer<String> composer = text -> { };
     private Consumer<String> openUrl = url -> { };
+    private Consumer<String> openPath = path -> { };
     /// The full text of each folded shell bubble by its key, and the keys unfolded by a click on `…`.
     private final Map<String, String> folded = new HashMap<>();
     private final java.util.Set<String> unfolded = new java.util.HashSet<>();
@@ -426,7 +429,17 @@ final class ConversationPane {
         });
     }
 
+    /// What a click on a file path opens it with.
+    // [impl->dsn~conversation-bare-links~2]
+    void setOpenPath(Consumer<String> openPath) {
+        this.openPath = openPath;
+    }
+
     private void link(String url) {
+        if (FileHyperlinkFilter.isPath(url)) {
+            openPath.accept(url);
+            return;
+        }
         if (!url.startsWith(EXPAND)) {
             openUrl.accept(url);
             return;
@@ -511,8 +524,8 @@ final class ConversationPane {
         return line == null ? null : line + "\n\n[…](" + EXPAND + key + ")";
     }
 
-    /// `markdown` links only `[text](url)` and `<url>`; this also links bare URLs and DOIs.
-    // [impl->dsn~conversation-bare-links~1]
+    /// `markdown` links only `[text](url)` and `<url>`; this also links bare URLs, DOIs and file paths.
+    // [impl->dsn~conversation-bare-links~2]
     static MessageRenderer linking(MessageRenderer markdown) {
         return text -> markdown.render(text).stream().map(ConversationPane::linked).toList();
     }
@@ -528,9 +541,16 @@ final class ConversationPane {
         if (span.link() != null) {
             return List.of(span);
         }
+        List<TextLinks.Link> links = new ArrayList<>(TextLinks.in(span.text()));
+        links.addAll(FileHyperlinkFilter.in(span.text(), span.styles().contains(TextSpan.Style.CODE)));
+        links.sort(Comparator.comparingInt(TextLinks.Link::start));
         List<TextSpan> parts = new ArrayList<>();
         int done = 0;
-        for (TextLinks.Link link : TextLinks.in(span.text())) {
+        for (TextLinks.Link link : links) {
+            if (link.start() < done) {
+                // A path inside a URL.
+                continue;
+            }
             if (link.start() > done) {
                 parts.add(part(span, done, link.start(), null));
             }

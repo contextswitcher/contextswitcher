@@ -163,6 +163,24 @@ class ConversationPaneUiTest {
         assertThat(seen).extracting(messages -> messages.getFirst().text()).containsExactly("known of one", "known of two");
     }
 
+    // [utest->dsn~conversation-bare-links~2]
+    @Test
+    void aClickedPathGoesToTheFileOpenerAndAUrlToTheBrowser() throws Exception {
+        List<String> paths = new java.util.ArrayList<>();
+        List<String> urls = new java.util.ArrayList<>();
+        onFx(() -> {
+            ConversationPane other = new ConversationPane(Runnable::run, (host, cwd, sessionId) -> List.of());
+            other.setActions(urls::add, text -> { });
+            other.setOpenPath(paths::add);
+            ChatPane chat = (ChatPane) new Scene((javafx.scene.Parent) other.getRoot()).lookup(".chat-pane");
+            chat.getLinkHandler().accept("C:\\a b\\c.pdf");
+            chat.getLinkHandler().accept("https://x.org/a.md");
+        });
+
+        assertThat(paths).containsExactly("C:\\a b\\c.pdf");
+        assertThat(urls).containsExactly("https://x.org/a.md");
+    }
+
     // [utest->dsn~conversation-rendering~4]
     @Test
     void aWheelNotchScrollsAFewLinesNotAWholeReply() throws Exception {
