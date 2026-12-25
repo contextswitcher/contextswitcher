@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions are release dates ([CalVer](https://calver.org/), `YYYY-MM-DD`), tagged `v<date>` on GitHub.
 Changes collect under *Unreleased* until the next morning's automatic release turns them into that day's version.
 
+## [Unreleased]
+
+### Fixed
+
+- Android: the sync no longer fails for good with *Cannot lock …/index* after the app was killed during a sync, for example by its own update.
+
 ## [2026-12-25] - 2026-12-25
 
 ### Added
@@ -901,6 +907,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 - *Restart to update* in the "What's new" window works while "Checking remote …" is still running.
 - "Review comments sync" no longer queues qodo findings with a stack of repeated "The issue below was found during a code review…" lines: the preamble is stripped again now that qodo writes its headings without `##`.
 
+[Unreleased]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-25...main
 [2026-12-25]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-24...v2026-12-25
 [2026-12-24]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-23...v2026-12-24
 [2026-12-23]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-22...v2026-12-23

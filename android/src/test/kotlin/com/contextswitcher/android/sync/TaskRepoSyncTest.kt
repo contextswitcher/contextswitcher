@@ -54,6 +54,22 @@ class TaskRepoSyncTest {
     }
 
     @Test
+    fun `locks left by a killed app do not block the sync`(@TempDir tmp: File) {
+        val bare = pushFixture(tmp, "tasks/first.md" to taskFixture("First task"))
+        val target = File(tmp, "clone")
+        // Cloned without TaskRepoSync: for it, this is a clone of an earlier process.
+        Git.cloneRepository().setURI(bare.absolutePath).setDirectory(target).call().close()
+        pushMoreFixtures(tmp, bare, "tasks/second.md" to taskFixture("Second task"))
+        File(target, ".git/index.lock").createNewFile()
+        File(target, ".git/refs/remotes/origin/main.lock").createNewFile()
+
+        val result = TaskRepoSync().syncInto(target, bare.absolutePath, "user", "token")
+
+        assertThat(result).isEqualTo(SyncResult.Updated)
+        assertThat(File(target, "tasks/second.md")).exists()
+    }
+
+    @Test
     fun `a bogus URL reports Failed`(@TempDir tmp: File) {
         val result = TaskRepoSync().syncInto(File(tmp, "clone"), "file:///no/such/repo", "user", "token")
 
