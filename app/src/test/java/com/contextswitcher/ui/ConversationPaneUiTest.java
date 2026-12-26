@@ -505,6 +505,45 @@ class ConversationPaneUiTest {
         assertThat(style[2]).isEqualTo(style[0]);
     }
 
+    // [utest->dsn~conversation-rendering~4]
+    @Test
+    void zoomingKeepsTheMessageBeingRead() throws Exception {
+        ChatPane chat = (ChatPane) scene.lookup(".chat-pane");
+        int[] top = new int[2];
+        onFx(() -> {
+            zoomBack(chat);
+            chat.getMessages().setAll(java.util.stream.IntStream.range(0, 40)
+                    .mapToObj(i -> new ChatMessage(ConversationPane.CLAUDE, "Message " + i + "\n\n## Heading\n\ntext",
+                            Instant.EPOCH, ChatMessage.Direction.INCOMING)).toList());
+        });
+        Thread.sleep(500);
+        try {
+            onFx(() -> {
+                var flow = (javafx.scene.control.skin.VirtualFlow<?>) chat.lookup(".virtual-flow");
+                flow.scrollTo(10);
+                flow.layout();
+                top[0] = flow.getFirstVisibleCell().getIndex();
+                chat.lookup(".list-view").fireEvent(new javafx.scene.input.ScrollEvent(javafx.scene.input.ScrollEvent.SCROLL,
+                        10, 10, 10, 10, false, true, false, false, false, false, 0, 40, 0, 40,
+                        javafx.scene.input.ScrollEvent.HorizontalTextScrollUnits.NONE, 0,
+                        javafx.scene.input.ScrollEvent.VerticalTextScrollUnits.LINES, 3, 0, null));
+            });
+            Thread.sleep(500);
+            onFx(() -> top[1] = ((javafx.scene.control.skin.VirtualFlow<?>) chat.lookup(".virtual-flow"))
+                    .getFirstVisibleCell().getIndex());
+        } finally {
+            onFx(() -> zoomBack(chat));
+        }
+
+        assertThat(top[0]).isBetween(9, 11);
+        assertThat(top[1]).isBetween(top[0] - 1, top[0] + 1);
+    }
+
+    private static void zoomBack(ChatPane chat) {
+        chat.fireEvent(new javafx.scene.input.KeyEvent(javafx.scene.input.KeyEvent.KEY_PRESSED, "", "0",
+                javafx.scene.input.KeyCode.DIGIT0, false, true, false, false));
+    }
+
     private static void onFx(Runnable action) throws InterruptedException {
         CountDownLatch done = new CountDownLatch(1);
         Platform.runLater(() -> {

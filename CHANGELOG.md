@@ -14,6 +14,8 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 ### Fixed
 
+- Zooming the **Conversation** tab with `Ctrl`+wheel keeps the message you are reading in view, instead of jumping to the end of the chat.
+- A double click on a link in a table of the Conversation tab opens it once, and a table in a list or a quote is indented like the text around it.
 - A click in the terminal opens a Windows path with spaces that stands on its own, also when it is wrapped over several lines.
 - Android: the sync no longer fails for good with *Cannot lock …/index* after the app was killed during a sync, for example by its own update.
 
