@@ -8,6 +8,10 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 ## [Unreleased]
 
+### Added
+
+- Right-click a file path in the terminal: **Open directory** shows the file's directory in the file manager, for a file on this machine.
+
 ### Fixed
 
 - A click in the terminal opens a Windows path with spaces that stands on its own, also when it is wrapped over several lines.

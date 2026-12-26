@@ -24,6 +24,8 @@ import java.util.stream.Stream;
 import atlantafx.base.theme.Styles;
 import com.contextswitcher.discovery.ClaudeConversation;
 import com.contextswitcher.discovery.ClaudeReplies;
+import com.contextswitcher.local.LocalCommandRunner;
+import com.contextswitcher.local.LocalFolderFocus;
 import com.contextswitcher.queue.Attachments;
 import com.contextswitcher.queue.ClaudeMode;
 import com.contextswitcher.ssh.RemoteFiles;
@@ -1318,6 +1320,25 @@ public class TerminalPane {
         });
     }
 
+    /// The snapshot terminal's context menu entries, for tests: the popup itself
+    /// reads the AWT clipboard, which a headless run lacks.
+    List<String> snapshotMenu() {
+        return snapshotView == null ? List.of()
+                : snapshotView.getTerminalPanel().getActions().stream().map(TerminalAction::getName).toList();
+    }
+
+    /// Shows the directory of a file on this machine in the file manager.
+    // [impl->dsn~terminal-link-directory~1]
+    private void openDirectoryOf(Path file) {
+        String directory = file.toAbsolutePath().getParent().toString();
+        statusMessage.accept("Opening " + directory + " …");
+        executor.execute(() -> {
+            LocalFolderFocus.FocusResult result = new LocalFolderFocus(new LocalCommandRunner()).focus(directory);
+            Platform.runLater(() -> statusMessage.accept(result.ok()
+                    ? "Opened " + directory + "." : "Cannot open the directory: " + result.detail()));
+        });
+    }
+
     /// The clicked path as a readable file **on this machine**, `~` expanded;
     /// an uploaded attachment's remote path counts as its local copy, however
     /// the remote home differs from this one. Null when it is none of these —
@@ -2214,6 +2235,15 @@ public class TerminalPane {
                         Clipboard.getSystemClipboard().setContent(content);
                         return true;
                     }));
+            // [impl->dsn~terminal-link-directory~1]
+            Path file = path ? localPath(link) : null;
+            if (file != null) {
+                actions.add(new TerminalAction(
+                        new TerminalActionPresentation("Open directory", List.of()), key -> {
+                            openDirectoryOf(file);
+                            return true;
+                        }));
+            }
             actions.addAll(super.getActions());
             return actions;
         }

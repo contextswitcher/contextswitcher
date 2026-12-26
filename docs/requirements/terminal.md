@@ -410,6 +410,20 @@ Covers:
 
 Needs: impl, utest
 
+### The directory of a terminal file link opens
+`dsn~terminal-link-directory~1`
+
+Below "Copy path" (`dsn~terminal-link-copy~4`), the context menu of a file link has "Open directory", which shows the file's directory in the file manager the way a task's directories open (`dsn~explorer-folder-focus~5`): on Windows an Explorer window already showing it comes to the front.
+The entry is there only when the file is on this machine; a file on the remote has no directory a local file manager could show.
+The outcome is reported in the status bar.
+
+Tags: windows, linux
+
+Covers:
+- req~terminal-live-mirror~1
+
+Needs: impl, utest
+
 ### Terminal colors follow the app theme
 `dsn~terminal-theme~2`
 
