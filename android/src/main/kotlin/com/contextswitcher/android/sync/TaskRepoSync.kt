@@ -47,6 +47,7 @@ class TaskRepoSync(private val beforePush: () -> Unit = {}) {
         val credentials = UsernamePasswordCredentialsProvider(username, token)
         try {
             if (File(dir, ".git").isDirectory) {
+                deleteStaleLocks(dir)
                 fetchAndReset(dir, credentials)
             } else {
                 dir.mkdirs()
@@ -76,6 +77,20 @@ class TaskRepoSync(private val beforePush: () -> Unit = {}) {
                     ?: return SyncResult.Failed("Remote branch '${repository.branch}' not found after fetch")
                 return if (after == before) SyncResult.UpToDate else SyncResult.Updated
             }
+        }
+    }
+
+    /// Deletes the lock files a killed app (an update, Android reclaiming
+    /// memory) left in the clone: git never removes them, so every later sync
+    /// would fail with "Cannot lock …/index". Only on this process's first use
+    /// of the clone, when no lock can be its own — JGit's automatic gc after a
+    /// fetch holds locks in the background, outside [CLONE_LOCK].
+    private fun deleteStaleLocks(dir: File) {
+        if (UNLOCKED_CLONES.add(dir.absoluteFile)) {
+            val gitDir = File(dir, ".git")
+            gitDir.walk().onEnter { it != File(gitDir, "objects") }
+                .filter { it.isFile && it.extension == "lock" }
+                .forEach { it.delete() }
         }
     }
 
@@ -189,6 +204,7 @@ class TaskRepoSync(private val beforePush: () -> Unit = {}) {
         if (!File(dir, ".git").isDirectory) {
             return "Sync the task repo first"
         }
+        deleteStaleLocks(dir)
         val credentials = UsernamePasswordCredentialsProvider(username, token)
         FileRepositoryBuilder().setGitDir(File(dir, ".git")).build().use { repository ->
             Git(repository).use { git ->
@@ -223,6 +239,9 @@ class TaskRepoSync(private val beforePush: () -> Unit = {}) {
     private companion object {
         /// One for all instances: the app has one clone, and creates a [TaskRepoSync] per call.
         val CLONE_LOCK = Any()
+
+        /// Clones [deleteStaleLocks] has handled in this process; guarded by [CLONE_LOCK].
+        val UNLOCKED_CLONES = mutableSetOf<File>()
 
         /// So a dead connection does not hold [CLONE_LOCK] for minutes.
         const val TIMEOUT_SECONDS = 30

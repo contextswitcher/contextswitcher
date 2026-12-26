@@ -215,6 +215,7 @@ Needs: dsn
 `dsn~android-task-repo-sync~1`
 
 `com.contextswitcher.android.sync.TaskRepoSync.syncInto(dir, url, username, token)` wraps JGit (`org.eclipse.jgit`): a `dir` without a `.git` subdirectory is cloned; an existing clone is fetched and **hard-reset** to `refs/remotes/origin/<the branch checked out at clone time>` — never a merge, since the phone can hold no local commit to preserve.
+On a process's first use of the clone, `*.lock` files left in `.git` by a killed app are deleted, as they would fail every later sync.
 Credentials are `UsernamePasswordCredentialsProvider` over HTTPS only; ssh deploy keys are out of scope here.
 The result is the sealed `SyncResult` (`UpToDate` / `Updated` / `Failed(message)`) — no exception crosses the call into the UI layer.
 Settings (URL, username, token) live in app-private `SharedPreferences` via `com.contextswitcher.android.settings.SettingsStore`.

@@ -6,6 +6,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions are release dates ([CalVer](https://calver.org/), `YYYY-MM-DD`), tagged `v<date>` on GitHub.
 Changes collect under *Unreleased* until the next morning's automatic release turns them into that day's version.
 
+## [2026-12-26] - 2026-12-26
+
+### Added
+
+- Right-click a file path in the terminal or the **Conversation** tab: **Open directory** shows the file's directory in the file manager, for a file on this machine. In the Conversation tab, the menu also has **Copy path**, and **Copy link** for other links.
+
+### Fixed
+
+- Zooming the **Conversation** tab with `Ctrl`+wheel keeps the message you are reading in view, instead of jumping to the end of the chat.
+- A double click on a link in a table of the Conversation tab opens it once, and a table in a list or a quote is indented like the text around it.
+- A click in the terminal opens a Windows path with spaces that stands on its own, also when it is wrapped over several lines.
+- Android: the sync no longer fails for good with *Cannot lock …/index* after the app was killed during a sync, for example by its own update.
+
 ## [2026-12-25] - 2026-12-25
 
 ### Added
@@ -901,6 +914,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 - *Restart to update* in the "What's new" window works while "Checking remote …" is still running.
 - "Review comments sync" no longer queues qodo findings with a stack of repeated "The issue below was found during a code review…" lines: the preamble is stripped again now that qodo writes its headings without `##`.
 
+[2026-12-26]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-25...v2026-12-26
 [2026-12-25]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-24...v2026-12-25
 [2026-12-24]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-23...v2026-12-24
 [2026-12-23]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-22...v2026-12-23

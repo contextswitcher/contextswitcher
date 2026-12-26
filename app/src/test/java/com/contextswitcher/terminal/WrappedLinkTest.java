@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-// [utest->dsn~terminal-link-copy~3]
+// [utest->dsn~terminal-link-copy~4]
 class WrappedLinkTest {
 
     private static final int WIDTH = 60;
@@ -55,6 +55,34 @@ class WrappedLinkTest {
         assertThat(WrappedLink.at(rows, 1, 4, WIDTH)).isNull();
         assertThat(WrappedLink.at(rows, 2, 0, WIDTH)).isNull();
         assertThat(WrappedLink.at(rows, 2, WIDTH - 1, WIDTH)).isNull();
+    }
+
+    @Test
+    void joinsAWindowsPathWrappedAtItsBlanks() {
+        String path = "C:\\Users\\me\\OneDrive - Uni Ulm\\SE-52 - Debt\\Draft - SE-52_A - kommentiert.pdf";
+        List<String> rows = List.of("  Open this file:", "",
+                "  C:\\Users\\me\\OneDrive - Uni Ulm\\SE-52 - Debt\\Draft -", "  SE-52_A - kommentiert.pdf", "",
+                "  The main points");
+
+        assertThat(WrappedLink.at(rows, 2, 30, WIDTH)).isEqualTo(new WrappedLink.Target(path, true));
+        assertThat(WrappedLink.at(rows, 3, 15, WIDTH)).isEqualTo(new WrappedLink.Target(path, true));
+        assertThat(WrappedLink.at(rows, 3, 40, WIDTH)).isNull();
+        assertThat(WrappedLink.at(rows, 5, 5, WIDTH)).isNull();
+    }
+
+    @Test
+    void joinsAWindowsPathWhoseLongWordIsCut() {
+        String path = "C:\\My Docs\\" + "a".repeat(70) + ".pdf";
+        List<String> rows = List.of("  " + path.substring(0, 57), "  " + path.substring(57));
+
+        assertThat(WrappedLink.at(rows, 1, 5, WIDTH)).isEqualTo(new WrappedLink.Target(path, true));
+    }
+
+    @Test
+    void separateWindowsPathsStaySeparate() {
+        List<String> rows = List.of("  C:\\a b\\c.txt", "  C:\\d e\\f.txt");
+
+        assertThat(WrappedLink.at(rows, 0, 5, WIDTH)).isEqualTo(new WrappedLink.Target("C:\\a b\\c.txt", true));
     }
 
     @Test

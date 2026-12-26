@@ -14,11 +14,13 @@ Recommended on the remote: `tmux set -g mouse on` (wheel scrolls inside tmux) an
   Claude's greyed-out prompt suggestion shows under the chat with an **Accept suggestion** button ([`dsn~conversation-suggestion~1`](requirements/terminal.md)).
   A reply that is only a command and its output shows the start of the command's first line and `…`; click `…` to see it whole ([`dsn~conversation-shell-fold~2`](requirements/terminal.md)).
   Click a file path to open the file; one on the remote is downloaded first ([`dsn~conversation-bare-links~2`](requirements/terminal.md)).
+  Right-click it for **Copy path** and **Open directory**, as in the terminal.
 * **Markdown copy** — a selection of Claude's text is copied as the Markdown Claude wrote, and **Copy reply** copies the whole last reply; `autoCopyReplies: true` copies each reply as it finishes.
 * **Copy from the session** — `… | tmux load-buffer -w -` on the remote puts the text on the clipboard of the machine ContextSwitcher runs on, while the terminal lane shows a window of that tmux session (tmux 3.2 or later).
   To have Claude do it when you ask for a copy, see [Let Claude report its state](claude-status.md).
   Programs that set the clipboard on their own, such as an editor, also need `tmux set -s set-clipboard on`.
 * **Links** — URLs are clickable, and so are issue numbers: `#17038` or `PR 17038` opens that issue or PR of the category's `repo:` (guessed from the checkout's git remote when the category names none). Hovering any link spells out its target in the status bar.
+  Right-click a file path for **Copy path** and, when the file is on this machine, **Open directory**.
 * **Show diff** — pages the task workspace's uncommitted changes, or the last commit when the worktree is clean, through the remote's own git pager in a throwaway tmux window. With `@cs_commit` published and the category's `mainCheckout:` set, it still works after the session deleted its worktree — [see below](claude-status.md).
 * **Files** — downloads a file the session generated: the menu lists the newest files in the remote's Claude scratchpad directories, plus **Custom path…** for anything else. The file lands in `~/Downloads` and opens with its registered application (32 MB limit).
 * **Fork…** — starts a new task in the same category whose Claude session continues this task's conversation (`claude --resume … --fork-session`, the source session is left running): a dialog asks what the fork should do, with the same model/effort pickers as **Add task…**. Needs a remote, a tmux window and a recorded Claude session id; the new task runs in the background and does not take the selection.

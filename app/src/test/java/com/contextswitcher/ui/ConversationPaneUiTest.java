@@ -171,7 +171,7 @@ class ConversationPaneUiTest {
         onFx(() -> {
             ConversationPane other = new ConversationPane(Runnable::run, (host, cwd, sessionId) -> List.of());
             other.setActions(urls::add, text -> { });
-            other.setOpenPath(paths::add);
+            other.setOpenPath(paths::add, path -> null);
             ChatPane chat = (ChatPane) new Scene((javafx.scene.Parent) other.getRoot()).lookup(".chat-pane");
             chat.getLinkHandler().accept("C:\\a b\\c.pdf");
             chat.getLinkHandler().accept("https://x.org/a.md");
@@ -179,6 +179,30 @@ class ConversationPaneUiTest {
 
         assertThat(paths).containsExactly("C:\\a b\\c.pdf");
         assertThat(urls).containsExactly("https://x.org/a.md");
+    }
+
+    // [utest->dsn~conversation-link-menu~1]
+    @Test
+    void aLinksMenuCopiesItsTargetAndOpensTheDirectoryOfALocalFile() throws Exception {
+        List<String> opened = new java.util.ArrayList<>();
+        List<List<String>> menus = new java.util.ArrayList<>();
+        String[] copied = new String[1];
+        onFx(() -> {
+            ConversationPane other = new ConversationPane(Runnable::run, (host, cwd, sessionId) -> List.of());
+            other.setOpenPath(path -> { }, path -> path.startsWith("/here/") ? () -> opened.add(path) : null);
+            var menu = ((ChatPane) new Scene((javafx.scene.Parent) other.getRoot()).lookup(".chat-pane"))
+                    .getLinkMenuItems();
+            for (String target : List.of("/here/a.md", "/remote/a.md", "https://x.org/a.md", ConversationPane.EXPAND + "1")) {
+                menus.add(menu.apply(target).stream().map(javafx.scene.control.MenuItem::getText).toList());
+            }
+            menu.apply("/here/a.md").forEach(javafx.scene.control.MenuItem::fire);
+            copied[0] = javafx.scene.input.Clipboard.getSystemClipboard().getString();
+        });
+
+        assertThat(menus).containsExactly(List.of("Copy path", "Open directory"), List.of("Copy path"),
+                List.of("Copy link"), List.of());
+        assertThat(copied[0]).isEqualTo("/here/a.md");
+        assertThat(opened).containsExactly("/here/a.md");
     }
 
     // [utest->dsn~conversation-rendering~4]
@@ -479,6 +503,45 @@ class ConversationPaneUiTest {
         assertThat(style[0]).contains("-fx-font-size: 1.0em");
         assertThat(style[1]).contains("-fx-font-size: 1.1em");
         assertThat(style[2]).isEqualTo(style[0]);
+    }
+
+    // [utest->dsn~conversation-rendering~4]
+    @Test
+    void zoomingKeepsTheMessageBeingRead() throws Exception {
+        ChatPane chat = (ChatPane) scene.lookup(".chat-pane");
+        int[] top = new int[2];
+        onFx(() -> {
+            zoomBack(chat);
+            chat.getMessages().setAll(java.util.stream.IntStream.range(0, 40)
+                    .mapToObj(i -> new ChatMessage(ConversationPane.CLAUDE, "Message " + i + "\n\n## Heading\n\ntext",
+                            Instant.EPOCH, ChatMessage.Direction.INCOMING)).toList());
+        });
+        Thread.sleep(500);
+        try {
+            onFx(() -> {
+                var flow = (javafx.scene.control.skin.VirtualFlow<?>) chat.lookup(".virtual-flow");
+                flow.scrollTo(10);
+                flow.layout();
+                top[0] = flow.getFirstVisibleCell().getIndex();
+                chat.lookup(".list-view").fireEvent(new javafx.scene.input.ScrollEvent(javafx.scene.input.ScrollEvent.SCROLL,
+                        10, 10, 10, 10, false, true, false, false, false, false, 0, 40, 0, 40,
+                        javafx.scene.input.ScrollEvent.HorizontalTextScrollUnits.NONE, 0,
+                        javafx.scene.input.ScrollEvent.VerticalTextScrollUnits.LINES, 3, 0, null));
+            });
+            Thread.sleep(500);
+            onFx(() -> top[1] = ((javafx.scene.control.skin.VirtualFlow<?>) chat.lookup(".virtual-flow"))
+                    .getFirstVisibleCell().getIndex());
+        } finally {
+            onFx(() -> zoomBack(chat));
+        }
+
+        assertThat(top[0]).isBetween(9, 11);
+        assertThat(top[1]).isBetween(top[0] - 1, top[0] + 1);
+    }
+
+    private static void zoomBack(ChatPane chat) {
+        chat.fireEvent(new javafx.scene.input.KeyEvent(javafx.scene.input.KeyEvent.KEY_PRESSED, "", "0",
+                javafx.scene.input.KeyCode.DIGIT0, false, true, false, false));
     }
 
     private static void onFx(Runnable action) throws InterruptedException {
