@@ -10,7 +10,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 ### Added
 
-- Right-click a file path in the terminal: **Open directory** shows the file's directory in the file manager, for a file on this machine.
+- Right-click a file path in the terminal or the **Conversation** tab: **Open directory** shows the file's directory in the file manager, for a file on this machine. In the Conversation tab, the menu also has **Copy path**, and **Copy link** for other links.
 
 ### Fixed
 

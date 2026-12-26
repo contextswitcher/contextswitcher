@@ -356,7 +356,10 @@ public class TerminalPane {
             }
         });
         conversation.setScreen(this::screenTail);
-        conversation.setOpenPath(this::openLinkedPath);
+        conversation.setOpenPath(this::openLinkedPath, path -> {
+            Path file = localPath(path);
+            return file == null ? null : () -> openDirectoryOf(file);
+        });
         conversation.setSuggestion(this::screenSuggestion, () -> withSession(TerminalSession::acceptSuggestion));
         message.getStyleClass().add(Styles.TEXT_MUTED);
         // A failed creation shows the remote's error output here, which can

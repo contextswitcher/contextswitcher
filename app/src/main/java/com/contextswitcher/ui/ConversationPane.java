@@ -11,6 +11,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.prefs.Preferences;
 
@@ -28,8 +29,11 @@ import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.IndexedCell;
 import javafx.scene.control.Label;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.Tooltip;
 import javafx.scene.control.skin.VirtualFlow;
+import javafx.scene.input.Clipboard;
+import javafx.scene.input.DataFormat;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.ScrollEvent;
@@ -125,6 +129,7 @@ final class ConversationPane {
     private Consumer<String> composer = text -> { };
     private Consumer<String> openUrl = url -> { };
     private Consumer<String> openPath = path -> { };
+    private Function<String, @Nullable Runnable> directoryOpener = path -> null;
     /// The full text of each folded shell bubble by its key, and the keys unfolded by a click on `…`.
     private final Map<String, String> folded = new HashMap<>();
     private final java.util.Set<String> unfolded = new java.util.HashSet<>();
@@ -161,6 +166,7 @@ final class ConversationPane {
             }
         });
         chat.setLinkHandler(this::link);
+        chat.setLinkMenuItems(this::linkMenu);
         chat.getMessageActions().add(new MessageAction("Reply", message -> composer.accept(ClaudeConversation.quote(message.text()))));
         // [impl->dsn~conversation-jump-to-message~1]
         chat.getMessageActions().add(jumpAction("Jump to previous", "↑", -1));
@@ -429,10 +435,32 @@ final class ConversationPane {
         });
     }
 
-    /// What a click on a file path opens it with.
+    /// What a click on a file path opens it with, and what shows its directory: null for a path
+    /// that is no file on this machine.
     // [impl->dsn~conversation-bare-links~2]
-    void setOpenPath(Consumer<String> openPath) {
+    void setOpenPath(Consumer<String> openPath, Function<String, @Nullable Runnable> directoryOpener) {
         this.openPath = openPath;
+        this.directoryOpener = directoryOpener;
+    }
+
+    /// A link's own context menu entries, as in the terminal.
+    // [impl->dsn~conversation-link-menu~1]
+    private List<MenuItem> linkMenu(String target) {
+        if (target.startsWith(EXPAND)) {
+            return List.of();
+        }
+        boolean path = FileHyperlinkFilter.isPath(target);
+        List<MenuItem> items = new ArrayList<>();
+        MenuItem copy = new MenuItem(path ? "Copy path" : "Copy link");
+        copy.setOnAction(event -> Clipboard.getSystemClipboard().setContent(Map.of(DataFormat.PLAIN_TEXT, target)));
+        items.add(copy);
+        Runnable openDirectory = path ? directoryOpener.apply(target) : null;
+        if (openDirectory != null) {
+            MenuItem directory = new MenuItem("Open directory");
+            directory.setOnAction(event -> openDirectory.run());
+            items.add(directory);
+        }
+        return items;
     }
 
     private void link(String url) {

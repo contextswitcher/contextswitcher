@@ -685,6 +685,19 @@ Covers:
 
 Needs: impl, utest
 
+### Menu of a link in the conversation
+`dsn~conversation-link-menu~1`
+
+The context menu of a link in the conversation starts with the terminal's entries for it: "Copy path" for a file path, "Copy link" otherwise, and "Open directory" for a file on this machine (`dsn~terminal-link-directory~1`).
+The `…` of a folded command is no link in this sense and has none.
+
+Tags: windows, linux
+
+Covers:
+- req~conversation-view~1
+
+Needs: impl, utest
+
 ### Conversation jump to bottom
 `dsn~conversation-jump-to-bottom~1`
 

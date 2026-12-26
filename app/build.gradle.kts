@@ -97,7 +97,7 @@ dependencies {
     // commonmark (BSD-2-Clause). Pinned to one timestamped snapshot build —
     // for now a pull request's (tables, block gaps, wheel): back to a build of
     // its main branch once they are merged there.
-    implementation("org.jabref:chatpane:0.1.0-PR5-20261202.143140-1")
+    implementation("org.jabref:chatpane:0.1.0-PR6-20261226.045240-1")
     // Spike https://github.com/contextswitcher/contextswitcher-private/issues/34 / MADR 0007: embedded terminal. JediTermFX is dual-licensed
     // LGPLv3/Apache-2.0 — we elect Apache-2.0; pty4j is EPL-1.0.
     implementation("com.techsenger.jeditermfx:jeditermfx-core:1.1.0")

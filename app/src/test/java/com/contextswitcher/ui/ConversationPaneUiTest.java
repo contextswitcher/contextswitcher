@@ -171,7 +171,7 @@ class ConversationPaneUiTest {
         onFx(() -> {
             ConversationPane other = new ConversationPane(Runnable::run, (host, cwd, sessionId) -> List.of());
             other.setActions(urls::add, text -> { });
-            other.setOpenPath(paths::add);
+            other.setOpenPath(paths::add, path -> null);
             ChatPane chat = (ChatPane) new Scene((javafx.scene.Parent) other.getRoot()).lookup(".chat-pane");
             chat.getLinkHandler().accept("C:\\a b\\c.pdf");
             chat.getLinkHandler().accept("https://x.org/a.md");
@@ -179,6 +179,30 @@ class ConversationPaneUiTest {
 
         assertThat(paths).containsExactly("C:\\a b\\c.pdf");
         assertThat(urls).containsExactly("https://x.org/a.md");
+    }
+
+    // [utest->dsn~conversation-link-menu~1]
+    @Test
+    void aLinksMenuCopiesItsTargetAndOpensTheDirectoryOfALocalFile() throws Exception {
+        List<String> opened = new java.util.ArrayList<>();
+        List<List<String>> menus = new java.util.ArrayList<>();
+        String[] copied = new String[1];
+        onFx(() -> {
+            ConversationPane other = new ConversationPane(Runnable::run, (host, cwd, sessionId) -> List.of());
+            other.setOpenPath(path -> { }, path -> path.startsWith("/here/") ? () -> opened.add(path) : null);
+            var menu = ((ChatPane) new Scene((javafx.scene.Parent) other.getRoot()).lookup(".chat-pane"))
+                    .getLinkMenuItems();
+            for (String target : List.of("/here/a.md", "/remote/a.md", "https://x.org/a.md", ConversationPane.EXPAND + "1")) {
+                menus.add(menu.apply(target).stream().map(javafx.scene.control.MenuItem::getText).toList());
+            }
+            menu.apply("/here/a.md").forEach(javafx.scene.control.MenuItem::fire);
+            copied[0] = javafx.scene.input.Clipboard.getSystemClipboard().getString();
+        });
+
+        assertThat(menus).containsExactly(List.of("Copy path", "Open directory"), List.of("Copy path"),
+                List.of("Copy link"), List.of());
+        assertThat(copied[0]).isEqualTo("/here/a.md");
+        assertThat(opened).containsExactly("/here/a.md");
     }
 
     // [utest->dsn~conversation-rendering~4]

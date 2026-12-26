@@ -14,6 +14,7 @@ Recommended on the remote: `tmux set -g mouse on` (wheel scrolls inside tmux) an
   Claude's greyed-out prompt suggestion shows under the chat with an **Accept suggestion** button ([`dsn~conversation-suggestion~1`](requirements/terminal.md)).
   A reply that is only a command and its output shows the start of the command's first line and `…`; click `…` to see it whole ([`dsn~conversation-shell-fold~2`](requirements/terminal.md)).
   Click a file path to open the file; one on the remote is downloaded first ([`dsn~conversation-bare-links~2`](requirements/terminal.md)).
+  Right-click it for **Copy path** and **Open directory**, as in the terminal.
 * **Markdown copy** — a selection of Claude's text is copied as the Markdown Claude wrote, and **Copy reply** copies the whole last reply; `autoCopyReplies: true` copies each reply as it finishes.
 * **Copy from the session** — `… | tmux load-buffer -w -` on the remote puts the text on the clipboard of the machine ContextSwitcher runs on, while the terminal lane shows a window of that tmux session (tmux 3.2 or later).
   To have Claude do it when you ask for a copy, see [Let Claude report its state](claude-status.md).
