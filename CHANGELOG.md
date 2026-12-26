@@ -10,6 +10,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 ### Fixed
 
+- A click in the terminal opens a Windows path with spaces that stands on its own, also when it is wrapped over several lines.
 - Android: the sync no longer fails for good with *Cannot lock …/index* after the app was killed during a sync, for example by its own update.
 
 ## [2026-12-25] - 2026-12-25

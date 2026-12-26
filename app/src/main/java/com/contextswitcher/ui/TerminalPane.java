@@ -1172,13 +1172,13 @@ public class TerminalPane {
 
     /// The link under the pointer — what the terminal's context menu offers
     /// to copy — and whether it is a file path rather than a URL.
-    // [impl->dsn~terminal-link-copy~3]
+    // [impl->dsn~terminal-link-copy~4]
     private @Nullable String hoveredLink;
     private boolean hoveredPath;
 
     /// The hard-wrapped link under the last right-click — no link to the
     /// hover filters, or only a cut-off piece of one.
-    // [impl->dsn~terminal-link-copy~3]
+    // [impl->dsn~terminal-link-copy~4]
     private WrappedLink.@Nullable Target wrappedLink;
 
     private void hovered(@Nullable String link, boolean path) {
@@ -1249,7 +1249,7 @@ public class TerminalPane {
                 wrappedLink = event.getButton() == MouseButton.SECONDARY
                         && widget.getTerminalPanel() instanceof PanePanel panel ? panel.wrappedLinkAt(event) : null);
         // A filter: a wrapped link wins over the line-wise piece the canvas would open.
-        // [impl->dsn~terminal-link-copy~3]
+        // [impl->dsn~terminal-link-copy~4]
         widget.getPane().addEventFilter(MouseEvent.MOUSE_CLICKED, event -> {
             if (event.getButton() != MouseButton.PRIMARY || event.getClickCount() != 1 || !event.isStillSincePress()
                     || !(widget.getTerminalPanel() instanceof PanePanel panel)) {
@@ -1360,7 +1360,7 @@ public class TerminalPane {
                 Math.max(80, longestVisibleLine(snapshot)),
                 Math.max(1, (int) snapshot.lines().count()),
                 new TerminalSettings(Themes.isDark(), Themes.isEverforest())) {
-            // The panel that knows hard-wrapped links (`dsn~terminal-link-copy~3`).
+            // The panel that knows hard-wrapped links (`dsn~terminal-link-copy~4`).
             @Override
             protected TerminalPanel createTerminalPanel(SettingsProvider provider, StyleState style,
                     TerminalTextBuffer buffer) {
@@ -2197,7 +2197,7 @@ public class TerminalPane {
         /// pointer rests on a link — JediTermFX 1.1.0 drops a link's own
         /// popup group (`LinkInfoEx.PopupMenuGroupProvider`), so the panel adds it.
         /// A hard-wrapped link beats the hover: that one is a piece at best.
-        // [impl->dsn~terminal-link-copy~3]
+        // [impl->dsn~terminal-link-copy~4]
         @Override
         public List<TerminalAction> getActions() {
             WrappedLink.Target wrapped = wrappedLink;

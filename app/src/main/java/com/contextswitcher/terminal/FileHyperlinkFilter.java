@@ -64,12 +64,17 @@ public class FileHyperlinkFilter implements HyperlinkFilter {
     // [impl->dsn~conversation-bare-links~2]
     public static List<TextLinks.Link> in(String text, boolean code) {
         String whole = text.strip();
-        if (code && SPACED_PATH.matcher(whole).matches()) {
+        if (code && isSpacedPath(whole)) {
             int start = text.indexOf(whole);
             return List.of(new TextLinks.Link(start, start + whole.length(), whole));
         }
         return PATH.matcher(text).results()
                 .map(match -> new TextLinks.Link(match.start(), match.end(), match.group())).toList();
+    }
+
+    /// Whether all of `text` is one Windows path, blanks allowed.
+    static boolean isSpacedPath(String text) {
+        return SPACED_PATH.matcher(text).matches();
     }
 
     /// Whether a link's target is an absolute path rather than a URL.

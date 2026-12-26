@@ -41,7 +41,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /// the "No readable file …" alert — which names the path the click resolved.
 ///
 /// Needs a display: `gradlew :app:uiTest` on a desktop, `just uitest` headless.
-// [utest->dsn~terminal-link-copy~3]
+// [utest->dsn~terminal-link-copy~4]
 @Tag("ui")
 @TestFxApplication(WrappedLinkClickUiTest.TestApp.class)
 class WrappedLinkClickUiTest {
@@ -64,11 +64,21 @@ class WrappedLinkClickUiTest {
     @Test
     void clickOnAWrappedPathOpensTheWholePath() throws Exception {
         assertThat(HEAD).hasSize(100);
+        clickOpens(HEAD + "\n" + TAIL, HEAD + TAIL);
+    }
+
+    @Test
+    void clickOnAWindowsPathWrappedAtABlankOpensTheWholePath() throws Exception {
+        String head = "C:\\no such dir\\" + "a".repeat(75) + " -";
+        clickOpens(head + "\nkommentiert.pdf", head + " kommentiert.pdf");
+    }
+
+    private static void clickOpens(String screen, String path) throws Exception {
         AtomicReference<TerminalPane> pane = new AtomicReference<>();
         onFxThread(() -> {
             TerminalPane terminal = new TerminalPane(Executors.newSingleThreadExecutor(), new ProcessSshRunner());
             pane.set(terminal);
-            terminal.showSnapshot("Task is suspended.", HEAD + "\n" + TAIL + "\n");
+            terminal.showSnapshot("Task is suspended.", screen + "\n");
             Region root = (Region) terminal.getRoot();
             ((Pane) STAGE.get().getScene().getRoot()).getChildren().setAll(root);
             root.resize(1500, 850);
@@ -93,7 +103,7 @@ class WrappedLinkClickUiTest {
                 .findFirst().orElse(""));
         Platform.runLater(alertText);
         try {
-            assertThat(alertText.get(20, TimeUnit.SECONDS)).isEqualTo("No readable file " + HEAD + TAIL + ".");
+            assertThat(alertText.get(20, TimeUnit.SECONDS)).isEqualTo("No readable file " + path + ".");
         } finally {
             onFxThread(() -> {
                 Window.getWindows().stream().filter(window -> window != STAGE.get()).toList().forEach(Window::hide);
