@@ -12,6 +12,10 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 - **Pi** ([pi.dev](https://pi.dev)) as a coding agent (`agent: pi` for a category, `claude.agent:` per task, or the agent picker in *Add task*): it runs on whatever provider the host has connected, takes the picked effort as its thinking level, and shows the running dot.
 
+### Fixed
+
+- *Add task*: a click on a category found by typing picks that category, not another one.
+
 ## [2026-12-26] - 2026-12-26
 
 ### Added

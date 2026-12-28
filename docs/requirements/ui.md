@@ -1987,6 +1987,7 @@ A host picker right of the combo (`add-task-host`) narrows the list: `(all hosts
 A pick that the filter removes falls back to the category the dialog was opened for, which is always listed.
 Typing while the combo has the focus opens the list and narrows it to the categories containing the typed text, case-insensitive, with the first match picked (`~2`, Oliver, 2026-12-25: "why can't i do search-as-you-type here?").
 A character that would leave no match is ignored, Backspace takes the last one back, and closing the list (Enter, Space, Escape, a click) keeps the pick and ends the search.
+A click picks the category clicked: the whole list comes back only after the click is handled, as JavaFX closes the list first and then selects the clicked row by its index.
 
 Tags: windows, linux
 
