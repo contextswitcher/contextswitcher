@@ -303,11 +303,11 @@ public class TmuxStatusPoller implements AutoCloseable {
 
     /// tmux format condition: the pane runs the Codex CLI (natively, or as
     /// the npm package's Node wrapper — a guess, no Codex was at hand) or
-    /// OpenCode (`opencode`, seen with 2.4.2).
+    /// OpenCode (`opencode`, seen with 2.4.2) or Pi (`pi`, seen with 1.12.0).
     // ponytail: `node` also matches a dev server in a plain-shell task window (it then reads waiting); a Codex notify hook setting @cs_status would be exact.
     private static final String CODEX_PANE =
             "#{||:#{==:#{pane_current_command},codex},#{||:#{==:#{pane_current_command},node},"
-                    + "#{==:#{pane_current_command},opencode}}}";
+                    + "#{||:#{==:#{pane_current_command},opencode},#{==:#{pane_current_command},pi}}}}";
 
     /// The status column: `@cs_status` when the window publishes one (Claude's
     /// hooks), else derived for the CLIs without hooks — Vibe's tab status
@@ -324,6 +324,13 @@ public class TmuxStatusPoller implements AutoCloseable {
     /// "Working (12s • esc to interrupt)" (guessed from Codex's TUI);
     /// OpenCode's footer reads "esc interrupt" (seen with 2.4.2).
     static final String BUSY = "busy";
+
+    /// Pi puts its state into the input box's top border, a spinner between
+    /// box-drawing characters: `── ⠏ Working ───`, or
+    /// `── ⠏ Compacting context... (escape to cancel) ───` (seen with 1.12.0
+    /// and read in its source). ASCII only, so no locale can break it.
+    static final String BUSY_PATTERN = "esc (to )?interrupt"
+            + "|^[^a-z0-9]+ (Working|.*escape to cancel\\)) [^a-z0-9 ]{2}";
 
     /// One remote shell line: snapshot the host clock, then print
     /// `windowId|status|idleSeconds` per window (idle = now − last pane
@@ -362,7 +369,7 @@ public class TmuxStatusPoller implements AutoCloseable {
                 + "| awk -F'|' -v n=$now 'BEGIN{OFS=FS} {print $1,$2,n-$3,$4,$5,$6,$7}'; "
                 + "for w in $(tmux list-windows -a -F '#{?" + CODEX_PANE + ",#{window_id},}'); do "
                 + "tmux capture-pane -p -J -t $w 2>/dev/null | grep -v '^ *$' | tail -6 "
-                + "| grep -qiE 'esc (to )?interrupt' && echo '" + BUSY + "|'$w; "
+                + "| grep -qiE '" + BUSY_PATTERN + "' && echo '" + BUSY + "|'$w; "
                 + "done; "
                 + "for w in $(tmux list-windows -a -F '#{?@cs_status,#{window_id},}'); do "
                 + "tmux capture-pane -p -J -t $w 2>/dev/null | grep -v '^ *$' | tail -12 "

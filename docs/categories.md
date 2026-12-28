@@ -20,7 +20,7 @@ matchUrls:                                      # more addresses whose pages bel
   - https://github.com/JabRef/jabref-koppor     #   another repository
   - https://github.com/JabRef                   #   a whole organization
 baseBranch: upstream/develop                    # base of the refactoring diff
-agent: vibe                                     # claude (default), claude-api, vibe, codex, opencode or shell
+agent: vibe                                     # claude (default), claude-api, vibe, codex, opencode, pi or shell
 desktop: jabref                                 # virtual desktop this category lives on
 pinned: true                                    # category listed above the unpinned ones
 autoDelete: true                                # let automatisms delete its tasks (off by default)
@@ -49,7 +49,7 @@ A task's own frontmatter always wins over these defaults.
   `workdir:` pins one fixed directory for every session instead and wins when both are set.
 * `mainCheckout:` is a permanent checkout of `repo` (not a per-task worktree): what **Show diff** falls back to once a task's own worktree is deleted, to show the commit the session published.
 * `baseBranch:` is what the category's task worktrees branch from — the base of the refactoring view and badge; unset means `origin/main`.
-* `agent:` is the coding-agent CLI the category's tasks run in their tmux window: `claude` (the default), `claude-api`, `vibe` (Mistral Vibe), `codex` (OpenAI Codex), `opencode` ([OpenCode](https://opencode.ai/docs)) or `shell` (no agent: the window stays a plain shell, `(none)` in the pickers; on Windows a local task runs a Windows Terminal profile of your choice in the app's terminal pane); a task picks its own with `agent:` under its `claude:` section.
+* `agent:` is the coding-agent CLI the category's tasks run in their tmux window: `claude` (the default), `claude-api`, `vibe` (Mistral Vibe), `codex` (OpenAI Codex), `opencode` ([OpenCode](https://opencode.ai/docs)), `pi` ([Pi](https://pi.dev)) or `shell` (no agent: the window stays a plain shell, `(none)` in the pickers; on Windows a local task runs a Windows Terminal profile of your choice in the app's terminal pane); a task picks its own with `agent:` under its `claude:` section.
   It is read whenever the app starts or resumes a window, so changing it applies to the next start, and a recorded session id of the old agent is useless to the new one (the window then starts fresh).
   `claude-api` is Claude Code billed to an API key instead of the subscription — useful when the subscription's limit is reached: the line typed is `ANTHROPIC_API_KEY=${CS_ANTHROPIC_API_KEY:?…} claude`, so the key comes from `CS_ANTHROPIC_API_KEY` in the remote shell — from direnv (an `.envrc` in the working directory with `export CS_ANTHROPIC_API_KEY=…`, after `direnv allow`) or `~/.bashrc` — and a plain `claude` in the same directory keeps using the subscription.
   Without the variable the window prints `CS_ANTHROPIC_API_KEY: not set, export it in .bashrc or in .envrc with direnv allow` and starts nothing.
@@ -58,8 +58,10 @@ A task's own frontmatter always wins over these defaults.
   For Vibe and Codex, resume continues their last session in the directory, and `claudeAuto` means `--auto-approve` or `--dangerously-bypass-approvals-and-sandbox`.
   Their model (and Codex's effort) is picked in *Add task* and applies at the start only — their `/model` opens a picker the app cannot drive; Vibe's thinking level is Vibe's own.
   OpenCode (`opencode`, `opencode --continue`, `--auto`) uses whatever provider the host has connected (`opencode auth login`, or for example `ANTHROPIC_API_KEY` in its shell) — a way to spend a plan's included API credits, which Claude Code itself does not accept; its model is picked inside OpenCode, and it cannot fork.
-  To keep it off the cloud, see [Local models](#local-models-no-prompts-to-a-cloud).
-  The running dot works without hooks: OpenCode's is read from its *esc interrupt* footer; Vibe marks its pane title while it works; Codex's is read from its *esc to interrupt* line (untested).
+  To keep OpenCode off the cloud, see [Local models](#local-models-no-prompts-to-a-cloud).
+  Pi (`pi`, `pi --continue`) also uses the host's own providers (`/login` inside Pi, or an API key in its shell), and its model is picked inside Pi; the effort picked in *Add task* is its thinking level.
+  Pi never asks before it runs a command, with or without `claudeAuto`, and ContextSwitcher starts it with `--approve`, which trusts the directory's own Pi extensions and settings: use it only for repositories you trust.
+  The running dot works without hooks: OpenCode's is read from its *esc interrupt* footer; Pi's from the *Working* in the border of its input box; Vibe marks its pane title while it works; Codex's is read from its *esc to interrupt* line (untested).
   *Add task* also picks the agent for this one task, preset with the category's.
 * `desktop:` is the virtual desktop's name as shown in the Windows Task View; the header's play button switches to it, and the filter menu's **active desktop** entry narrows the list to it.
   A category naming none uses the `fallbackDesktop` setting (`misc` by default; empty turns the fallback off).
