@@ -40,6 +40,11 @@ public enum Agent {
     // can fork or take a model, the interactive start cannot.
     OPENCODE("opencode", "opencode", "--auto",
             "opencode --session %s", "opencode --continue", null),
+    // Flags as of Pi 1.12.0 (`pi --help`). `--approve`: the project trust
+    // question would block the prompt paste, as Vibe's does. No auto flag:
+    // Pi never asks before a tool call.
+    PI("pi", "pi --approve", "",
+            "pi --approve --session %s", "pi --approve --continue", "pi --approve --fork %s"),
     /// No agent: the window keeps its plain shell — nothing typed at the
     /// start or the resurrect, no prompt pasted ([#startsNothing()]).
     // [impl->dsn~shell-agent~1]
@@ -108,6 +113,7 @@ public enum Agent {
             case VIBE -> "Vibe";
             case CODEX -> "Codex";
             case OPENCODE -> "OpenCode";
+            case PI -> "Pi";
             case SHELL -> "shell";
         };
     }
@@ -148,8 +154,8 @@ public enum Agent {
                     "zai-glm-5-3-flash");
             // ponytail: guessed, no Codex at hand; read `codex debug models` (or similar) once one is installed.
             case CODEX -> List.of("gpt-5.5", "gpt-5.5-codex", "gpt-5.5-mini");
-            // Whatever providers the host has connected; picked inside OpenCode.
-            case OPENCODE, SHELL -> List.of();
+            // Whatever providers the host has connected; picked inside the CLI.
+            case OPENCODE, PI, SHELL -> List.of();
         };
     }
 
@@ -161,13 +167,15 @@ public enum Agent {
             case CLAUDE, CLAUDE_API -> ClaudeMode.EFFORTS;
             case VIBE, OPENCODE, SHELL -> List.of();
             case CODEX -> List.of("minimal", "low", "medium", "high", "xhigh");
+            case PI -> List.of("off", "minimal", "low", "medium", "high", "xhigh", "max");
         };
     }
 
     /// [#startLine(boolean)] with `mode`'s model and effort applied at the
     /// start — for the CLIs that cannot be switched by a typed command
     /// (Vibe's and Codex's `/model` only open a picker): `VIBE_ACTIVE_MODEL`
-    /// for Vibe, `-m`/`-c model_reasoning_effort=` for Codex. A value not in
+    /// for Vibe, `-m`/`-c model_reasoning_effort=` for Codex, `--thinking` for
+    /// Pi. A value not in
     /// [#models()]/[#efforts()] is dropped, so nothing unchecked reaches the
     /// shell. Claude Code gets its picks as `/model`/`/effort` after the
     /// start instead, so its line is unchanged.
@@ -180,6 +188,7 @@ public enum Agent {
             case VIBE -> (model == null ? "" : "VIBE_ACTIVE_MODEL=" + model + " ") + startLine(auto);
             case CODEX -> startLine(auto) + (model == null ? "" : " -m " + model)
                     + (effort == null ? "" : " -c model_reasoning_effort=" + effort);
+            case PI -> startLine(auto) + (effort == null ? "" : " --thinking " + effort);
         };
     }
 
@@ -217,12 +226,13 @@ public enum Agent {
             case VIBE -> paneCommand.startsWith("vibe");
             case CODEX -> paneCommand.equals("codex") || paneCommand.equals("node");
             case OPENCODE -> paneCommand.equals("opencode");
+            case PI -> paneCommand.equals("pi");
             // Whatever runs there is the user's: never offer *Start Claude*.
             case SHELL -> true;
         };
     }
 
     private String flags(boolean auto) {
-        return auto ? " " + autoFlag : "";
+        return auto && !autoFlag.isEmpty() ? " " + autoFlag : "";
     }
 }

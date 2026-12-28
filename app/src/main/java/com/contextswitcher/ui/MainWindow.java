@@ -4361,7 +4361,8 @@ public class MainWindow {
             String picked = query.isEmpty() ? categoryBox.getValue()
                     : rows.stream().filter(row -> !row.header()).findFirst().orElseThrow().text();
             categoryBox.getItems().setAll(items);
-            categoryBox.setValue(items.contains(picked) ? picked : initialGroup);
+            // Not setValue: with the value unchanged it leaves no row selected.
+            categoryBox.getSelectionModel().select(items.contains(picked) ? picked : initialGroup);
         };
         categoryBox.setValue(initialGroup);
         refillCategories.run();
@@ -4392,12 +4393,14 @@ public class MainWindow {
                 refillCategories.run();
             }
         });
-        categoryBox.setOnHidden(event -> {
-            if (!categoryQuery.isEmpty()) {
+        // Later: on a click the list closes before the clicked row is selected,
+        // by its index, which must still be the one in the narrowed list.
+        categoryBox.setOnHidden(event -> Platform.runLater(() -> {
+            if (!categoryQuery.isEmpty() && !categoryBox.isShowing()) {
                 categoryQuery.setLength(0);
                 refillCategories.run();
             }
-        });
+        }));
         categoryBox.setCellFactory(view -> new ListCell<>() {
             @Override
             protected void updateItem(@Nullable String item, boolean empty) {

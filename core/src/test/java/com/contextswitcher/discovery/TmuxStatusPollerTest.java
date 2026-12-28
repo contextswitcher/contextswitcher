@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 import java.util.Set;
 
 import com.contextswitcher.queue.ClaudeMode;
@@ -38,7 +39,20 @@ class TmuxStatusPollerTest {
         assertThat(out).containsEntry("h @1", "working").containsEntry("h @2", "waiting")
                 .containsEntry("h @3", "working");
         assertThat(TmuxStatusPoller.statusCommand()).singleElement().asString()
-                .contains("grep -qiE 'esc (to )?interrupt' && echo 'busy|'$w");
+                .contains("grep -qiE '" + TmuxStatusPoller.BUSY_PATTERN + "' && echo 'busy|'$w");
+    }
+
+    /// Lines as Pi 1.12.0 and OpenCode 2.4.2 draw them.
+    // [utest->dsn~agent-status~1]
+    @Test
+    void busyPatternTellsAWorkingPiFromAnIdleOne() {
+        Pattern busy = Pattern.compile(TmuxStatusPoller.BUSY_PATTERN, Pattern.CASE_INSENSITIVE);
+        assertThat(List.of("── ⠏ Working ─────────", "── ⠏ Compacting context... (escape to cancel) ───",
+                "  esc interrupt", "Working (12s • esc to interrupt)"))
+                .allMatch(line -> busy.matcher(line).find());
+        assertThat(List.of("──────────────────────", " Working on it now", "- Working - as designed",
+                " █▀ █ escape interrupt · ctrl+c/ctrl+d clear/exit", "0.0%/128k (auto)          m"))
+                .noneMatch(line -> busy.matcher(line).find());
     }
 
     /// The pane grep only visits windows that publish a status, and the command

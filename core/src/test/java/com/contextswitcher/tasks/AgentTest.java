@@ -75,6 +75,11 @@ class AgentTest {
         assertEquals("opencode", Agent.OPENCODE.forkLine("ses_1", false));
         assertTrue(Agent.OPENCODE.runsIn("opencode"));
         assertEquals(Agent.OPENCODE, Agent.parse("OpenCode"));
+        // Pi has no auto flag: the line must not end in a stray space.
+        assertEquals("pi --approve --continue || pi --approve", Agent.PI.resumeLine(null, true));
+        assertEquals("pi --approve --session 01a2 || pi --approve", Agent.PI.resumeLine("01a2", false));
+        assertEquals("pi --approve --fork 01a2", Agent.PI.forkLine("01a2", true));
+        assertTrue(Agent.PI.runsIn("pi"));
     }
 
     @Test
@@ -98,6 +103,7 @@ class AgentTest {
                 Agent.CODEX.startLine(false, new ClaudeMode("gpt-5.5", "high")));
         assertEquals("claude", Agent.CLAUDE.startLine(false, new ClaudeMode("opus", "max")));
         assertTrue(Agent.VIBE.efforts().isEmpty());
+        assertEquals("pi --approve --thinking high", Agent.PI.startLine(true, new ClaudeMode("opus", "high")));
     }
 
     /// The Add-task pick lands in the new file, so a resume keeps the CLI.

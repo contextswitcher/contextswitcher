@@ -339,6 +339,45 @@ class AddTaskDialogUiTest {
         FX_ROBOT.keyboard().type(KeyCode.ESCAPE);
     }
 
+    /// A click on a match that is not the first one picks that match, although
+    /// closing the list puts all categories back at other positions.
+    // [utest->dsn~task-create-category-pick~2]
+    @Test
+    void clickingASearchedCategoryPicksIt() throws Exception {
+        for (String name : java.util.List.of("omega", "psi-vwa", "psi-vwb", "psi-vwc")) {
+            Files.createDirectories(UiTestSupport.tasksDir.resolve(name));
+        }
+        ListView<Object> list = awaitPresent(() -> FX_ROBOT.selectNodes(ListView.class).fromAll()
+                .<ListView<Object>>map(view -> (ListView<Object>) view).findFirst(),
+                "the task ListView");
+        awaitPresent(() -> list.getItems().stream().filter(item -> item instanceof TaskListCell.GroupHeader header
+                && header.name().equals("psi-vwc")).findFirst(), "the categories to load");
+        Platform.runLater(() -> mainWindow().addTask("omega"));
+        ComboBox<String> category = awaitPresent(() -> FX_ROBOT.selectNodes(ComboBox.class).fromAll()
+                .filter(box -> "add-task-category".equals(box.getId()))
+                .<ComboBox<String>>map(box -> (ComboBox<String>) box).findFirst(),
+                "the add-task category combo");
+        java.util.List<String> all = java.util.List.copyOf(category.getItems());
+        Platform.runLater(category::requestFocus);
+        UiTestSupport.awaitFocused(category, "the category combo");
+        FX_ROBOT.keyboard().type(KeyCode.V, KeyCode.W);
+        awaitPresent(() -> Optional.of(category).filter(box -> box.isShowing()
+                && "psi-vwa".equals(box.getValue())), "the list narrowed to the matches");
+        waitForFx();
+        ListView<String> popup = (ListView<String>) ((javafx.scene.control.skin.ComboBoxListViewSkin<String>)
+                category.getSkin()).getPopupContent();
+        javafx.scene.Node cell = awaitPresent(() -> popup.lookupAll(".list-cell").stream()
+                .filter(node -> node instanceof javafx.scene.control.ListCell<?> c && "psi-vwb".equals(c.getItem()))
+                .findFirst(), "the cell of psi-vwb");
+        FX_ROBOT.mouse().moveTo(cell).click();
+        awaitPresent(() -> Optional.of(category).filter(box -> !box.isShowing() && box.getItems().equals(all)),
+                "the whole list after closing");
+        waitForFx();
+        assertThat(category.getValue()).isEqualTo("psi-vwb");
+        assertThat(category.getSelectionModel().getSelectedItem()).isEqualTo("psi-vwb");
+        FX_ROBOT.keyboard().type(KeyCode.ESCAPE);
+    }
+
     /// Opened for a category on the active desktop that is not local, the
     /// `local` filter keeps that category picked — it once landed on the
     /// `Other desktops` heading, which no CS config belongs to.
