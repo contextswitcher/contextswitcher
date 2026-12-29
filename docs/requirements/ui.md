@@ -1055,7 +1055,7 @@ Needs: impl, utest
 
 `MainWindow.freeCategoryName(name, dismiss)` is asked before a category from a repository URL is created — by `createCategoryFromRepo` (with *Cancel*) and by the setup wizard's *Finish* / *Finish and check up* on its last page (with *Back*; `SetupWizard.show`'s `freeCategoryName` predicate).
 When no category has the name it answers true at once; otherwise a popup *Category exists* shows "Rename the existing category to:" with a text field pre-filled by `MainWindow.clashRenameProposal`: `<name>-<host>`, the host taken from the existing category's `remote` with user (`me@`) and domain (`.example.org`, not for an IP address) dropped and a WSL host's `:` made a `-`, and `<name>-local` for a category without a remote — the usual clash is the same repository on a second machine.
-*Rename* (disabled while the slugged field is empty or names another existing category, which is shown under the field) runs the group rename (`dsn~group-rename~1`) and answers true, so the creation goes on under the freed name; the dismiss button answers false: the wizard stays on its last page, the dialog flow ends.
+*Rename* (disabled while the slugged field is empty or names another existing category, which is shown under the field) runs the group rename (`dsn~group-rename~2`) and answers true, so the creation goes on under the freed name; the dismiss button answers false: the wizard stays on its last page, the dialog flow ends.
 Before the rename, `MainWindow.pinMainCheckout` writes the conventional `mainCheckout: <workspacesRoot>/<repo name>` into the category's `CONTEXTSWITCHER.md` when it spells none (`TaskFileParser.withScalar`): the clone on the host keeps the old name, and the renamed category's live tasks must keep branching from it (`dsn~task-create-live~8`).
 On the very first start the main window is not up yet, so the wizard's predicate answers true and a category a cloned task repository brings is caught by `createCategoryFromRepo` instead.
 
@@ -1399,18 +1399,20 @@ Covers:
 Needs: impl, utest
 
 ### Group rename via folder move
-`dsn~group-rename~1`
+`dsn~group-rename~2`
 
 The group header's context menu offers `Rename group…`: a dialog (pre-filled, name slugged like creation) leads to `TaskFileAccess.renameFolder` = `Files.move` of the directory.
 The watcher handles the rest — the delete event drops the old group and its rows, the create event registers and scans the renamed directory in place.
 Collapsed state and an open editor file follow the new name; an existing target folder refuses (no implicit merge).
+Everything keyed by task id follows too (`~1`→`~2`: a rename left the queued messages, sent history, last screens and armed messages of all its tasks behind under the old name): `QueueFile.renameGroup` moves the files in `.queues/` and `.queues/qodo/` by their `<category>__` prefix, and `renameGroupTo` runs the rename listener of `dsn~task-move-dnd~6` for each task.
+Only the task on screen goes through `MainWindow.taskRenamed`, which swaps its entry in place, so a half-typed message stays in the box; every such swap rebuilds the list, so the other tasks are left to the watcher's single batch.
 
 Tags: windows, linux
 
 Covers:
 - req~group-rename~1
 
-Needs: impl
+Needs: impl, utest
 
 ### Category delete via recursive folder removal
 `dsn~category-delete~1`

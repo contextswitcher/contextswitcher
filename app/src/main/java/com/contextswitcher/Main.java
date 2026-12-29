@@ -4486,11 +4486,15 @@ public class Main extends Application {
                 }
             }
 
-            // [impl->dsn~group-rename~1]
+            // [impl->dsn~group-rename~2]
             @Override
             public @Nullable String renameFolder(String folder, String newFolder) {
                 try {
                     Files.move(tasksDir.resolve(folder), tasksDir.resolve(newFolder));
+                    // Queues and qodo memory are keyed by task id, which
+                    // starts with the folder: they follow, as in `move`.
+                    QueueFile.renameGroup(queuesDir, folder, newFolder);
+                    QueueFile.renameGroup(queuesDir.resolve("qodo"), folder, newFolder);
                     return null;
                 } catch (IOException e) {
                     Logger.warn("Cannot rename folder {} to {}: {}", folder, newFolder, e.getMessage());

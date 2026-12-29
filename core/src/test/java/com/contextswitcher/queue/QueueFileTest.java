@@ -49,6 +49,27 @@ class QueueFileTest {
         QueueFile.rename(dir, "never-existed", "wherever"); // missing queue = silent no-op
     }
 
+    // [utest->dsn~group-rename~2]
+    @Test
+    void renamingACategoryMovesAllItsFilesAndNoOthers() throws IOException {
+        QueueFile.save(QueueFile.file(dir, "jabref/fix"), List.of("pending message"));
+        QueueFile.save(QueueFile.readFile(dir, "jabref/fix"), List.of("pending message"));
+        QueueFile.saveSent(dir, "jabref/fix", "sent message");
+        QueueFile.save(QueueFile.file(dir, "jabref-local/fix"), List.of("other category"));
+        QueueFile.save(QueueFile.file(dir, "jabref"), List.of("task outside any category"));
+
+        QueueFile.renameGroup(dir, "jabref", "jabref-nixos");
+
+        assertThat(QueueFile.load(QueueFile.file(dir, "jabref-nixos/fix"))).containsExactly("pending message");
+        assertThat(QueueFile.load(QueueFile.readFile(dir, "jabref-nixos/fix"))).containsExactly("pending message");
+        assertThat(QueueFile.loadSent(QueueFile.sentFile(dir, "jabref-nixos/fix"))).isEqualTo("sent message");
+        assertThat(QueueFile.load(QueueFile.sentHistoryFile(dir, "jabref-nixos/fix"))).containsExactly("sent message");
+        assertThat(QueueFile.file(dir, "jabref/fix")).doesNotExist();
+        assertThat(QueueFile.file(dir, "jabref-local/fix")).exists();
+        assertThat(QueueFile.file(dir, "jabref")).exists();
+        QueueFile.renameGroup(dir.resolve("absent"), "a", "b"); // no directory = silent no-op
+    }
+
     // [utest->dsn~last-sent-message~5]
     @Test
     void lastSentRoundTripsAndOverwrites() {

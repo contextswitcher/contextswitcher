@@ -233,7 +233,7 @@ public class MainWindow {
 
         /// Renames a project-group folder (the watcher re-scans the moved
         /// directory). Returns null on success, otherwise the error text.
-        // [impl->dsn~group-rename~1]
+        // [impl->dsn~group-rename~2]
         @Nullable String renameFolder(String folder, String newFolder);
 
         /// Deletes a project-group folder and everything inside it (its task
@@ -6529,7 +6529,7 @@ public class MainWindow {
     /// creation). The watcher drops the old group and scans the renamed
     /// directory in place; task ids follow the new path. Collapsed state and
     /// an open editor file follow the new name; an existing target refuses.
-    // [impl->dsn~group-rename~1]
+    // [impl->dsn~group-rename~2]
     private void renameGroup(String group) {
         TextInputDialog dialog = Alerts.owned(dialogOwner(), new TextInputDialog(group));
         dialog.setTitle("Rename group");
@@ -6542,13 +6542,15 @@ public class MainWindow {
 
     /// The rename behind [#renameGroup] and the category-name clash popup;
     /// false (after an error alert) when it did not happen.
-    // [impl->dsn~group-rename~1]
-    private boolean renameGroupTo(String group, String newName) {
+    // [impl->dsn~group-rename~2]
+    boolean renameGroupTo(String group, String newName) {
         if (files.exists(newName)) {
             Alerts.plain(dialogOwner(), Alert.AlertType.ERROR,
                     "Cannot rename %s: %s already exists.".formatted(group, newName)).show();
             return false;
         }
+        List<String> ids = entries.stream().filter(entry -> entry.group().equals(group))
+                .map(TaskEntry::id).toList();
         String error = files.renameFolder(group, newName);
         if (error != null) {
             Alerts.plain(dialogOwner(), Alert.AlertType.ERROR,
@@ -6558,6 +6560,22 @@ public class MainWindow {
         groupConfigCache.remove(group);
         // [impl->dsn~owned-session-follows-task~1]
         terminal.renameOwnedGroup(group, newName);
+        // What else is keyed by task id — armed messages, last screens —
+        // follows per task. Only the task on screen is renamed in the list
+        // right here, so its panes see no switch and keep what is being
+        // typed; each such change rebuilds the list, so the others are left
+        // to the watcher, which applies them as one.
+        Task previewed = previewedTask;
+        for (String id : ids) {
+            String newId = newName + id.substring(group.length());
+            if (id.equals(selectedTaskId()) || id.equals(pendingSelectionId)
+                    || (previewed != null && id.equals(previewed.id()))
+                    || (id + ".md").equals(editedFileName)) {
+                taskRenamed(id, newId);
+            } else {
+                onTaskRenamed.accept(id, newId);
+            }
+        }
         if (collapsedGroups.remove(group)) {
             collapsedGroups.add(newName);
         }
