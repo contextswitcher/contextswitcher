@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions are release dates ([CalVer](https://calver.org/), `YYYY-MM-DD`), tagged `v<date>` on GitHub.
 Changes collect under *Unreleased* until the next morning's automatic release turns them into that day's version.
 
+## [2026-12-29] - 2026-12-29
+
+### Fixed
+
+- *Add task*: after a search in the **Category** list, the closed list shows the picked category, not the *This desktop* heading.
+- Going to a category without tasks shows the category's configuration in **Notes**, not the notes of the task selected before.
+- The *What's new* window shows `*text*` in italics instead of with its asterisks.
+
 ## [2026-12-28] - 2026-12-28
 
 ### Added
@@ -924,6 +932,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 - *Restart to update* in the "What's new" window works while "Checking remote …" is still running.
 - "Review comments sync" no longer queues qodo findings with a stack of repeated "The issue below was found during a code review…" lines: the preamble is stripped again now that qodo writes its headings without `##`.
 
+[2026-12-29]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-28...v2026-12-29
 [2026-12-28]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-26...v2026-12-28
 [2026-12-26]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-25...v2026-12-26
 [2026-12-25]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-24...v2026-12-25

@@ -14,6 +14,7 @@ import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
@@ -23,6 +24,8 @@ import io.gitlab.fxlabs.testfx.junit.jupiter.TestFxApplication;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static com.contextswitcher.ui.UiTestSupport.awaitButton;
 import static com.contextswitcher.ui.UiTestSupport.awaitPresent;
@@ -336,6 +339,60 @@ class AddTaskDialogUiTest {
         awaitPresent(() -> Optional.of(category).filter(box -> !box.isShowing() && box.getItems().equals(all)),
                 "the whole list after closing");
         assertThat(category.getValue()).isEqualTo("tau-quill");
+        FX_ROBOT.keyboard().type(KeyCode.ESCAPE);
+    }
+
+    /// Enter keeps the searched category, and the closed combo shows it: the
+    /// match's row in the narrowed list is the row of the active desktop's
+    /// heading in the whole one, which the combo once showed instead.
+    // [utest->dsn~task-create-category-pick~2]
+    @ParameterizedTest
+    @ValueSource(strings = {"", "rho-hub", "rho-hub-local", "upsilon"})
+    void enterKeepsTheSearchedCategoryBelowAHeading(String openedFor) throws Exception {
+        Path dir = UiTestSupport.tasksDir;
+        for (String name : java.util.List.of("rho-hub", "rho-hub-local", "upsilon")) {
+            Files.createDirectories(dir.resolve(name));
+        }
+        // More than the popup's ten rows, or a layout pass refreshes the combo.
+        for (int i = 0; i < 20; i++) {
+            Files.createDirectories(dir.resolve("filler-" + (char) ('a' + i)));
+        }
+        for (String name : java.util.List.of("rho-hub", "rho-hub-local")) {
+            Files.writeString(dir.resolve(name).resolve("CONTEXTSWITCHER.md"), "---\ndesktop: RhoHub.SumatraPDF\n---\n");
+        }
+        ListView<Object> list = awaitPresent(() -> FX_ROBOT.selectNodes(ListView.class).fromAll()
+                .<ListView<Object>>map(view -> (ListView<Object>) view).findFirst(),
+                "the task ListView");
+        awaitPresent(() -> list.getItems().stream().filter(item -> item instanceof TaskListCell.GroupHeader header
+                && header.name().equals("upsilon")).findFirst(), "the categories to load");
+        Platform.runLater(() -> mainWindow().updateActiveDesktop("RhoHub.SumatraPDF"));
+        Platform.runLater(() -> mainWindow().addTask(openedFor));
+        ComboBox<String> category = awaitPresent(() -> FX_ROBOT.selectNodes(ComboBox.class).fromAll()
+                .filter(box -> "add-task-category".equals(box.getId()))
+                .<ComboBox<String>>map(box -> (ComboBox<String>) box).findFirst(),
+                "the add-task category combo");
+        java.util.List<String> all = java.util.List.copyOf(category.getItems());
+        assertThat(all).startsWith("", "This desktop (RhoHub.SumatraPDF)", "rho-hub", "rho-hub-local");
+        Platform.runLater(category::requestFocus);
+        UiTestSupport.awaitFocused(category, "the category combo");
+        // Opened first, as with a click on it: the narrowed list is the open one.
+        Platform.runLater(category::show);
+        awaitPresent(() -> Optional.of(category).filter(ComboBox::isShowing), "the list open");
+        waitForFx();
+        FX_ROBOT.keyboard().type(KeyCode.R, KeyCode.H, KeyCode.O);
+        awaitPresent(() -> Optional.of(category).filter(box -> box.isShowing()
+                && "rho-hub".equals(box.getValue())), "the list narrowed to the matches");
+        waitForFx();
+        FX_ROBOT.keyboard().type(KeyCode.ENTER);
+        awaitPresent(() -> Optional.of(category).filter(box -> !box.isShowing() && box.getItems().equals(all)),
+                "the whole list after closing");
+        waitForFx();
+        assertThat(category.getValue()).isEqualTo("rho-hub");
+        assertThat(category.getSelectionModel().getSelectedItem()).isEqualTo("rho-hub");
+        // What the closed combo shows, looked up: the skin's getDisplayNode()
+        // refreshes the cell and would hide a stale one.
+        assertThat(category.getChildrenUnmodifiable()).filteredOn(ListCell.class::isInstance)
+                .extracting(cell -> ((ListCell<?>) cell).getText()).containsExactly("rho-hub");
         FX_ROBOT.keyboard().type(KeyCode.ESCAPE);
     }
 

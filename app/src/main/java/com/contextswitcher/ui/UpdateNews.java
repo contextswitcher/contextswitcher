@@ -161,7 +161,7 @@ final class UpdateNews {
         List<String> parts = new ArrayList<>();
         if (!pendingNews.isEmpty()) {
             parts.add(newsTitle(pendingNews, pendingUpstream) + ":\n"
-                    + pendingNews.stream().map(it -> "• " + WhatsNew.shortBy(it.by()) + ": " + it.lines().getFirst().replace("**", ""))
+                    + pendingNews.stream().map(it -> "• " + WhatsNew.shortBy(it.by()) + ": " + WhatsNew.withoutEmphasis(it.lines().getFirst()))
                             .collect(Collectors.joining("\n")));
         }
         if (updateAvailable) {
