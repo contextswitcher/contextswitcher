@@ -4414,6 +4414,16 @@ public class MainWindow {
                 }
             }
         });
+        // The closed combo shows the value, not the item of its row: the skin
+        // leaves the cell on its old row when the list is refilled around an
+        // unchanged value, and that row may now be a heading.
+        categoryBox.setButtonCell(new ListCell<>() {
+            @Override
+            protected void updateItem(@Nullable String item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(categoryBox.getConverter().toString(categoryBox.getValue()));
+            }
+        });
         // A disabled cell still takes the arrow keys' selection: step over a
         // heading in the direction the keys were going.
         categoryBox.valueProperty().addListener((obs, old, value) -> {
