@@ -128,4 +128,54 @@ class CategoryJumpUiTest {
                 && loaded.id().equals("eta/five") ? Optional.of(true) : Optional.empty(),
                 "eta's top task to be selected");
     }
+
+    /// A category without tasks keeps its header selected after the jump: the
+    /// editor lane shows its config, or no file when it has none — not the
+    /// notes of the task selected before (field report 2026-12-29).
+    // [utest->dsn~group-config-create~9]
+    @Test
+    void jumpToAnEmptyCategoryLeavesNoTaskInTheEditor() throws Exception {
+        Path dir = UiTestSupport.tasksDir;
+        Files.createDirectories(dir.resolve("iota"));
+        Files.createDirectories(dir.resolve("theta"));
+        Files.createDirectories(dir.resolve("kappa"));
+        Files.writeString(dir.resolve("iota").resolve("six.md"), "---\ntitle: six\nstatus: active\n---\n");
+        Files.writeString(dir.resolve("theta").resolve("CONTEXTSWITCHER.md"), "---\ndesktop: misc\n---\n");
+
+        ListView<Object> list = awaitPresent(() -> FX_ROBOT.selectNodes(ListView.class).fromAll()
+                .<ListView<Object>>map(view -> (ListView<Object>) view).findFirst(), "the task ListView");
+        for (String group : new String[] {"iota", "theta", "kappa"}) {
+            awaitPresent(() -> list.getItems().stream()
+                    .anyMatch(row -> row instanceof TaskListCell.GroupHeader header && header.name().equals(group))
+                    ? Optional.of(true) : Optional.empty(), "the header of " + group);
+        }
+
+        jumpTo("iota");
+        awaitEditorFile("iota/six.md");
+        jumpTo("theta");
+        awaitEditorFile("theta/CONTEXTSWITCHER.md");
+        jumpTo("iota");
+        awaitEditorFile("iota/six.md");
+        jumpTo("kappa");
+        awaitEditorFile("Category kappa has no configuration file");
+    }
+
+    private static void jumpTo(String group) {
+        Button open = awaitPresent(() -> FX_ROBOT.selectNodes(Button.class).fromAll()
+                .filter(node -> "category-jump-open".equals(node.getId())).findFirst(), "the airplane button");
+        Platform.runLater(open::fire);
+        TextField field = awaitPresent(() -> FX_ROBOT.selectNodes(TextField.class).fromAll()
+                .filter(node -> "category-jump-field".equals(node.getId()) && node.isFocused())
+                .findFirst(), "the jump field to take the keyboard");
+        Platform.runLater(() -> {
+            field.setText(group);
+            field.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ENTER, false, false, false, false));
+        });
+    }
+
+    private static void awaitEditorFile(String status) {
+        awaitPresent(() -> FX_ROBOT.selectNodes(Label.class).fromAll()
+                .filter(label -> label.getText() != null && label.getText().startsWith(status))
+                .findFirst(), status + " in the editor lane");
+    }
 }

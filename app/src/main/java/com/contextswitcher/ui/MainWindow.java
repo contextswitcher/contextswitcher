@@ -3907,6 +3907,7 @@ public class MainWindow {
                 showCategoryInTitle(header.name());
                 onPreviewCleared.run();
                 renderPrHeader();
+                showCategoryInEditor(header.name());
             }
             // A label header has no file behind it either.
             // [impl->dsn~task-label-grouping~3]
@@ -3918,12 +3919,14 @@ public class MainWindow {
                 showCategoryInTitle(header.folder());
                 onPreviewCleared.run();
                 renderPrHeader();
+                showCategoryInEditor(header.folder());
             }
             case LabelHeader header -> {
                 markCurrentGroup("");
                 previewedTask = null;
                 onPreviewCleared.run();
                 renderPrHeader();
+                closeEditorFile("No task selected");
             }
             case null, default -> { }
         }
@@ -8122,11 +8125,31 @@ public class MainWindow {
         previewedTask = null;
         onPreviewCleared.run();
         renderPrHeader();
+        closeEditorFile("No task selected");
+    }
+
+    /// The editor lane follows a selected category header, however it was
+    /// selected (go-to popup, deep link, keyboard): its config, or no file
+    /// when it has none — never the previously selected task's notes. Only a
+    /// press on the header creates a missing config ([#openGroupConfig]).
+    // [impl->dsn~group-config-create~9]
+    private void showCategoryInEditor(String group) {
+        String fileName = groupConfigFileName(group);
+        if (files.exists(fileName)) {
+            openInEditor(fileName);
+        } else {
+            closeEditorFile("Category " + group + " has no configuration file");
+        }
+    }
+
+    /// Leaves the editor lane with no file open and `status` in its status
+    /// line; unsaved edits of the file being left are saved first.
+    private void closeEditorFile(String status) {
         formPanes.forEach(ConfigFormPane::commit);
         saveEditorIfDirty();
         editedFileName = null;
         setEditorText("");
-        editorFileLabel.setText("No task selected");
+        editorFileLabel.setText(status);
     }
 
     private void setEditorText(String content) {

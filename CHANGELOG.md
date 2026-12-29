@@ -11,6 +11,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 ### Fixed
 
 - *Add task*: after a search in the **Category** list, the closed list shows the picked category, not the *This desktop* heading.
+- Going to a category without tasks shows the category's configuration in **Notes**, not the notes of the task selected before.
 
 ## [2026-12-28] - 2026-12-28
 
