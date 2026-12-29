@@ -1145,6 +1145,24 @@ Covers:
 
 Needs: impl, utest
 
+### Agent with its own GitHub account
+`dsn~agent-fork-repo-type~1`
+
+The setting `agentAccount` (`AppSettings`, *Settings → Claude*, default empty) names a GitHub account that coding agents work as, separate from the user's.
+With it set, `RepoType.offered` adds `AGENT_FORK_PR_UPSTREAM` to the wizard's repository types and `RepoType.proposed` preselects it (`SetupWizard.Prefill.agentAccount`); without it the type is left out, since there is no account to fork to, and the proposal stays write access.
+It is a variant of the fork type of its own rather than a flag on it: `origin` is the agent's fork, `upstream` is never pushed to even where the account may, and the template has an *Identity* section.
+`gh repo fork` forks to whichever account `gh` is logged in as, so the setup description has the session check `gh api user` first and stop on a mismatch — a remote host without the agent's login would otherwise fork to the user's account.
+Pushes are checked with a `git push --dry-run` to the fork, not with `ssh -T git@github.com`, which ignores `GIT_SSH_COMMAND` and greets the user where only git is switched to the agent's key.
+`RepoType.template(agentAccount)` fills the account into the template's `<agent>`.
+The app itself sets up neither key nor login: those belong to the machine the sessions run on.
+
+Tags: windows, linux
+
+Covers:
+- req~category-from-url~3
+
+Needs: impl, utest
+
 ### Workspace-root CLAUDE.md templates
 `dsn~claude-md-templates~1`
 

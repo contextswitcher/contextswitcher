@@ -16,7 +16,7 @@ class CategorySetupDescriptionTest {
     @Test
     void plainCloneWithoutExtras() {
         String description = MainWindow.categorySetupDescription(URL, "sailor",
-                "/data/koppor/sailor-workspaces", RepoType.WRITE_ACCESS, null);
+                "/data/koppor/sailor-workspaces", RepoType.WRITE_ACCESS, null, null);
         assertThat(description).contains("Clone the repository into the subdirectory sailor")
                 .doesNotContain("fork", "After setting things up");
     }
@@ -24,7 +24,7 @@ class CategorySetupDescriptionTest {
     @Test
     void forkTypeClonesTheForkInstead() {
         String description = MainWindow.categorySetupDescription(URL, "sailor",
-                "/data/koppor/sailor-workspaces", RepoType.FORK_PR_UPSTREAM, "  ");
+                "/data/koppor/sailor-workspaces", RepoType.FORK_PR_UPSTREAM, null, "  ");
         assertThat(description).contains("Fork the repository", "gh repo fork --clone",
                         "subdirectory sailor")
                 .doesNotContain("After setting things up");
@@ -33,7 +33,7 @@ class CategorySetupDescriptionTest {
     @Test
     void firstMessageIsAppended() {
         String description = MainWindow.categorySetupDescription(URL, "sailor",
-                "/data/koppor/sailor-workspaces", RepoType.ORIGIN_ONLY, " Then run the tests. ");
+                "/data/koppor/sailor-workspaces", RepoType.ORIGIN_ONLY, null, " Then run the tests. ");
         assertThat(description).endsWith("After setting things up, please do the following: "
                 + "Then run the tests.");
     }
@@ -45,10 +45,32 @@ class CategorySetupDescriptionTest {
     @EnumSource(RepoType.class)
     void everyTypeShipsATemplateTheDescriptionPointsAt(RepoType type) {
         String description = MainWindow.categorySetupDescription(URL, "sailor",
-                "/data/koppor/sailor-workspaces", type, null);
+                "/data/koppor/sailor-workspaces", type, "my-agent", null);
         assertThat(description).contains("template at the end of this prompt", "<placeholder>");
         assertThat(type.template())
                 .contains("-workspaces layout and workflow", "<YYYY-MM-DD>-<slug>", "<project>");
+    }
+
+    // [utest->dsn~agent-fork-repo-type~1]
+    @Test
+    void theAgentForksToItsOwnAccountAfterCheckingIt() {
+        String description = MainWindow.categorySetupDescription(URL, "sailor",
+                "/data/koppor/sailor-workspaces", RepoType.AGENT_FORK_PR_UPSTREAM, "my-agent", null);
+        assertThat(description).contains("prints my-agent", "stop and tell me",
+                        "gh repo fork --clone", "subdirectory sailor", "`upstream` remote")
+                .doesNotContain("your own GitHub account");
+        assertThat(RepoType.AGENT_FORK_PR_UPSTREAM.template("my-agent"))
+                .contains("git@github.com:my-agent/<project>.git", "--head my-agent:<branch>")
+                .doesNotContain("<agent>");
+    }
+
+    // [utest->dsn~agent-fork-repo-type~1]
+    @Test
+    void theAgentForkIsProposedOnlyWithAnAccount() {
+        assertThat(RepoType.offered(null)).doesNotContain(RepoType.AGENT_FORK_PR_UPSTREAM).hasSize(4);
+        assertThat(RepoType.proposed(null)).isEqualTo(RepoType.WRITE_ACCESS);
+        assertThat(RepoType.offered("my-agent")).containsExactly(RepoType.values());
+        assertThat(RepoType.proposed("my-agent")).isEqualTo(RepoType.AGENT_FORK_PR_UPSTREAM);
     }
 
     // [utest->dsn~category-from-folder~3]

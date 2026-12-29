@@ -6101,7 +6101,8 @@ public class MainWindow {
     // [impl->dsn~category-from-url~5]
     // [impl->dsn~setup-wizard~13]
     public void createCategoryFromRepo(String url, String workspacesRoot, @Nullable String remote,
-            RepoType type, ClaudeMode mode, @Nullable String firstMessage, @Nullable String desktop) {
+            RepoType type, @Nullable String agentAccount, ClaudeMode mode,
+            @Nullable String firstMessage, @Nullable String desktop) {
         String web = TaskFileParser.repoWebUrl(url);
         String name = TaskFileParser.repoName(url);
         if (web == null || name == null) {
@@ -6114,8 +6115,9 @@ public class MainWindow {
         // An ssh URL is what the session clones with; an https one may be a
         // deep link, which only the web URL cuts back to the repository.
         String clone = url.strip().startsWith("http") ? web : url;
-        startCategorySetup(categorySetupDescription(clone, name, workspacesRoot, type, firstMessage),
-                name, remote, workspacesRoot, web, type.template(), mode);
+        startCategorySetup(categorySetupDescription(clone, name, workspacesRoot, type, agentAccount,
+                        firstMessage),
+                name, remote, workspacesRoot, web, type.template(agentAccount), mode);
     }
 
     /// The setup wizard's other last-page choice: a category for a plain
@@ -6475,21 +6477,30 @@ public class MainWindow {
     // [impl->dsn~category-from-url~5]
     // [impl->dsn~claude-md-templates~1]
     static String categorySetupDescription(String url, String group, String workspacesRoot,
-            RepoType type, @Nullable String firstMessage) {
-        String clone = type.fork()
-                ? "Fork the repository to your own GitHub account and clone the fork into the "
-                        + "subdirectory %s of the current directory (`gh repo fork --clone` reuses "
-                        + "an existing fork; keep the original repository as the `upstream` remote)"
-                : "Clone the repository into the subdirectory %s of the current directory";
-        String description = ("Set up the workspaces root %s for the project %s. "
-                + clone
+            RepoType type, @Nullable String agentAccount, @Nullable String firstMessage) {
+        // `gh repo fork` forks to whoever gh is logged in as, so the agent's
+        // account is checked first. [impl->dsn~agent-fork-repo-type~1]
+        String fork = "clone the fork into the subdirectory " + group + " of the current directory "
+                + "(`gh repo fork --clone` reuses an existing fork; keep the original repository as "
+                + "the `upstream` remote)";
+        String clone = switch (type) {
+            case AGENT_FORK_PR_UPSTREAM -> "First check that `gh api user --jq .login` prints "
+                    + agentAccount + ", the coding agent's own GitHub account. Do the other checks of "
+                    + "the template's Identity section right after cloning. If a check fails, stop and "
+                    + "tell me, without changing any login. Fork the repository to that account and "
+                    + fork;
+            case FORK_PR_UPSTREAM -> "Fork the repository to your own GitHub account and " + fork;
+            default -> "Clone the repository into the subdirectory " + group
+                    + " of the current directory";
+        };
+        String description = ("Set up the workspaces root %s for the project %s. %s"
                 + " (the primary clone, kept clean on its default branch; per-task git worktrees "
                 + "are created next to it). Then write a CLAUDE.md into the current directory "
                 + "from the template at the end of this prompt: replace every <placeholder> with "
                 + "the real value, fill the build, test and pull-request sections from what the "
                 + "clone's README, build files and CI workflows actually say, and delete the "
                 + "sections that do not apply. Keep the rest of the template as it is.")
-                .formatted(workspacesRoot, url.strip(), group);
+                .formatted(workspacesRoot, url.strip(), clone);
         return firstMessage == null || firstMessage.isBlank()
                 ? description
                 : description + " After setting things up, please do the following: "

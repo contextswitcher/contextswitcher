@@ -102,11 +102,21 @@ public final class SetupWizard {
     /// `knownHosts`, the host table's ssh destinations the remote page offers
     /// as choices next to typing a new one, and the `desktop` the new category
     /// is proposed for (the current one), with the `desktops` its field
-    /// suggests. `EMPTY` on the first start.
+    /// suggests, and the `agentAccount` of the settings, null for none
+    /// (`dsn~agent-fork-repo-type~1`). `EMPTY` on the first start.
     public record Prefill(@Nullable String host,
             java.util.function.Function<String, @Nullable String> workspacesParent,
             @Nullable String refactoringMinerHome, boolean categoriesExist, List<String> knownHosts,
-            @Nullable String desktop, List<String> desktops) {
+            @Nullable String desktop, List<String> desktops, @Nullable String agentAccount) {
+
+        /// Without a GitHub account for the agent.
+        public Prefill(@Nullable String host,
+                java.util.function.Function<String, @Nullable String> workspacesParent,
+                @Nullable String refactoringMinerHome, boolean categoriesExist,
+                List<String> knownHosts, @Nullable String desktop, List<String> desktops) {
+            this(host, workspacesParent, refactoringMinerHome, categoriesExist, knownHosts,
+                    desktop, desktops, null);
+        }
 
         public static final Prefill EMPTY =
                 new Prefill(null, sessionHost -> null, null, false, List.of(), null, List.of());
@@ -743,8 +753,9 @@ public final class SetupWizard {
         };
         repoUrl.textProperty().addListener((obs, old, text) -> followUrl.run());
         ComboBox<RepoType> repoType = new ComboBox<>();
-        repoType.getItems().setAll(RepoType.values());
-        repoType.setValue(RepoType.WRITE_ACCESS);
+        // [impl->dsn~agent-fork-repo-type~1]
+        repoType.getItems().setAll(RepoType.offered(prefill.agentAccount()));
+        repoType.setValue(RepoType.proposed(prefill.agentAccount()));
         repoType.getStyleClass().add(Styles.SMALL);
         VBox repoRows = new VBox(8,
                 caption("Repository URL"), repoUrl,

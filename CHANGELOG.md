@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions are release dates ([CalVer](https://calver.org/), `YYYY-MM-DD`), tagged `v<date>` on GitHub.
 Changes collect under *Unreleased* until the next morning's automatic release turns them into that day's version.
 
+## [Unreleased]
+
+### Added
+
+- *Add category*: **Agent fork, PR upstream** for a coding agent with its own GitHub account. The agent works in that account's fork and opens pull requests from there. Set the account in *Settings → Claude* (`agentAccount`); the wizard then offers this type and preselects it.
+
 ## [2026-12-29] - 2026-12-29
 
 ### Fixed
@@ -932,6 +938,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 - *Restart to update* in the "What's new" window works while "Checking remote …" is still running.
 - "Review comments sync" no longer queues qodo findings with a stack of repeated "The issue below was found during a code review…" lines: the preamble is stripped again now that qodo writes its headings without `##`.
 
+[Unreleased]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-29...main
 [2026-12-29]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-28...v2026-12-29
 [2026-12-28]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-26...v2026-12-28
 [2026-12-26]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-25...v2026-12-26

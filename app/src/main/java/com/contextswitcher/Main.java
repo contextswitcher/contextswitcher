@@ -1243,7 +1243,7 @@ public class Main extends Application {
         // [impl->dsn~setup-wizard~13]
         SetupWizard.Result firstProject = this.firstProject;
         if (firstProject != null) {
-            Platform.runLater(() -> createWizardCategory(window, firstProject));
+            Platform.runLater(() -> createWizardCategory(window, firstProject, settings));
         }
 
         // Re-pin the window to all virtual desktops — Windows drops the Task
@@ -4212,7 +4212,7 @@ public class Main extends Application {
                     window::configuredWorkspacesParent,
                     before.refactoringMinerHome(first),
                     window.hasCategories(), before.remotes(), window.activeDesktop(),
-                    window.knownDesktops());
+                    window.knownDesktops(), agentAccount(before));
             SetupWizard.Result result = showSetupWizard(false, prefill, before).orElse(null);
             // Its tools page may have installed the hooks, cancelled or not.
             // [impl->dsn~missing-hooks-bar~1]
@@ -4227,7 +4227,7 @@ public class Main extends Application {
                 message = "Setup saved — restart for the refactoring badge.";
             }
             window.statusBar().message(message);
-            createWizardCategory(window, result);
+            createWizardCategory(window, result, after);
         } catch (IOException e) {
             Logger.warn("Setup wizard: cannot read settings.yaml: {}", e.getMessage());
             Alerts.plain(dialogOwner(), Alert.AlertType.ERROR, "Cannot read settings.yaml: " + e.getMessage()).show();
@@ -4252,11 +4252,18 @@ public class Main extends Application {
         });
     }
 
+    /// The configured GitHub account of the coding agent, null for none.
+    // [impl->dsn~agent-fork-repo-type~1]
+    private static @Nullable String agentAccount(AppSettings settings) {
+        return settings.agentAccount().isEmpty() ? null : settings.agentAccount();
+    }
+
     /// The category the wizard's last page asked for, if any: from a
     /// repository, or for a plain folder (`dsn~category-from-folder~3`).
     // [impl->dsn~setup-wizard~13]
     // [impl->dsn~category-from-folder~3]
-    private static void createWizardCategory(MainWindow window, SetupWizard.Result result) {
+    private static void createWizardCategory(MainWindow window, SetupWizard.Result result,
+            AppSettings settings) {
         String root = result.workspacesRoot();
         if (root == null) {
             return;
@@ -4267,7 +4274,7 @@ public class Main extends Application {
                     result.desktop());
         } else if (result.repoUrl() != null) {
             window.createCategoryFromRepo(result.repoUrl(), root, result.remote(), result.repoType(),
-                    MainWindow.lastMode(), result.firstMessage(), result.desktop());
+                    agentAccount(settings), MainWindow.lastMode(), result.firstMessage(), result.desktop());
         }
     }
 

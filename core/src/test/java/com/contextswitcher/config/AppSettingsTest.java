@@ -92,6 +92,14 @@ class AppSettingsTest {
 
     // [utest->dsn~contexts-only~1]
     @Test
+    void agentAccountIsOptInAndRoundTrips() throws Exception {
+        assertThat(AppSettings.parse("tasksDir: t\nwsPort: 1\nwsToken: x\n").agentAccount()).isEmpty();
+        AppSettings parsed = AppSettings.parse("tasksDir: t\nwsPort: 1\nwsToken: x\nagentAccount: my-agent\n");
+        assertThat(parsed.agentAccount()).isEqualTo("my-agent");
+        assertThat(AppSettings.parse(parsed.dump()).agentAccount()).isEqualTo("my-agent");
+    }
+
+    @Test
     void contextsOnlyIsOptInAndRoundTrips() throws Exception {
         assertThat(AppSettings.parse("tasksDir: t\nwsPort: 1\nwsToken: x\n").contextsOnly()).isFalse();
         AppSettings parsed = AppSettings.parse("tasksDir: t\nwsPort: 1\nwsToken: x\ncontextsOnly: true\n");
