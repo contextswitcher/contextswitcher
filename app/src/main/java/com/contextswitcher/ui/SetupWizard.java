@@ -103,7 +103,7 @@ public final class SetupWizard {
     /// as choices next to typing a new one, and the `desktop` the new category
     /// is proposed for (the current one), with the `desktops` its field
     /// suggests, and the `agentAccount` of the settings, null for none
-    /// (`dsn~agent-fork-repo-type~1`). `EMPTY` on the first start.
+    /// (`dsn~agent-fork-repo-type~2`). `EMPTY` on the first start.
     public record Prefill(@Nullable String host,
             java.util.function.Function<String, @Nullable String> workspacesParent,
             @Nullable String refactoringMinerHome, boolean categoriesExist, List<String> knownHosts,
@@ -753,7 +753,7 @@ public final class SetupWizard {
         };
         repoUrl.textProperty().addListener((obs, old, text) -> followUrl.run());
         ComboBox<RepoType> repoType = new ComboBox<>();
-        // [impl->dsn~agent-fork-repo-type~1]
+        // [impl->dsn~agent-fork-repo-type~2]
         repoType.getItems().setAll(RepoType.offered(prefill.agentAccount()));
         repoType.setValue(RepoType.proposed(prefill.agentAccount()));
         repoType.getStyleClass().add(Styles.SMALL);

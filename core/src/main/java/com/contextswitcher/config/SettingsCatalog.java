@@ -80,7 +80,7 @@ public final class SettingsCatalog {
                             + "own — the window is ended, its last screen kept; sending a message "
                             + "resumes it. Default 2880 (48 h); 0 turns this off. Applies on save: "
                             + "one due task per status poll, counted down in the status bar."),
-            // [impl->dsn~agent-fork-repo-type~1]
+            // [impl->dsn~agent-fork-repo-type~2]
             new Option("agentAccount", "GitHub account of the agent", "Claude", Type.STRING,
                     "An account of its own that coding agents push and open pull requests with. "
                             + "Add category then proposes working in that account's fork. The key "

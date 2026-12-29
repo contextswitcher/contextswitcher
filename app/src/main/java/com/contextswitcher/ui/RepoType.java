@@ -27,7 +27,7 @@ public enum RepoType {
     FORK_PR_UPSTREAM("Fork, PR upstream (no write access)", "fork-pr-upstream", true),
     /// The coding agent has a GitHub account of its own: work in that
     /// account's fork, PR upstream. Offered only with an `agentAccount` set.
-    // [impl->dsn~agent-fork-repo-type~1]
+    // [impl->dsn~agent-fork-repo-type~2]
     AGENT_FORK_PR_UPSTREAM("Agent fork, PR upstream (the agent's own account)",
             "agent-fork-pr-upstream", true),
     /// Write access to the canonical repository: branches live there, PRs are for review.
@@ -49,7 +49,7 @@ public enum RepoType {
 
     /// The types the wizard offers: the agent's fork needs an account to
     /// fork to, so it is left out without one (null).
-    // [impl->dsn~agent-fork-repo-type~1]
+    // [impl->dsn~agent-fork-repo-type~2]
     static List<RepoType> offered(@Nullable String agentAccount) {
         return Arrays.stream(values())
                 .filter(type -> type != AGENT_FORK_PR_UPSTREAM || agentAccount != null)
@@ -57,7 +57,7 @@ public enum RepoType {
     }
 
     /// The type the wizard starts on.
-    // [impl->dsn~agent-fork-repo-type~1]
+    // [impl->dsn~agent-fork-repo-type~2]
     static RepoType proposed(@Nullable String agentAccount) {
         return agentAccount == null ? WRITE_ACCESS : AGENT_FORK_PR_UPSTREAM;
     }
@@ -75,7 +75,7 @@ public enum RepoType {
     }
 
     /// [#template()] with the agent's account filled in.
-    // [impl->dsn~agent-fork-repo-type~1]
+    // [impl->dsn~agent-fork-repo-type~2]
     String template(@Nullable String agentAccount) {
         return agentAccount == null ? template() : template().replace("<agent>", agentAccount);
     }

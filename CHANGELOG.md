@@ -10,7 +10,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 ### Added
 
-- *Add category*: **Agent fork, PR upstream** for a coding agent with its own GitHub account. The agent works in that account's fork and opens pull requests from there. Set the account in *Settings → Claude* (`agentAccount`); the wizard then offers this type and preselects it.
+- *Add category*: **Agent fork, PR upstream** for a coding agent with its own GitHub account. The agent works in that account's fork and opens draft pull requests from there. Set the account in *Settings → Claude* (`agentAccount`); the wizard then offers this type and preselects it.
 
 ### Fixed
 

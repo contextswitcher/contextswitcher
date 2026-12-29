@@ -6479,7 +6479,7 @@ public class MainWindow {
     static String categorySetupDescription(String url, String group, String workspacesRoot,
             RepoType type, @Nullable String agentAccount, @Nullable String firstMessage) {
         // `gh repo fork` forks to whoever gh is logged in as, so the agent's
-        // account is checked first. [impl->dsn~agent-fork-repo-type~1]
+        // account is checked first. [impl->dsn~agent-fork-repo-type~2]
         String fork = "clone the fork into the subdirectory " + group + " of the current directory "
                 + "(`gh repo fork --clone` reuses an existing fork; keep the original repository as "
                 + "the `upstream` remote)";

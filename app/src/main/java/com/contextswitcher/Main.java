@@ -4253,7 +4253,7 @@ public class Main extends Application {
     }
 
     /// The configured GitHub account of the coding agent, null for none.
-    // [impl->dsn~agent-fork-repo-type~1]
+    // [impl->dsn~agent-fork-repo-type~2]
     private static @Nullable String agentAccount(AppSettings settings) {
         return settings.agentAccount().isEmpty() ? null : settings.agentAccount();
     }

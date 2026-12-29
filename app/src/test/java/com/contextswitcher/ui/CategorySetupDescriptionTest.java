@@ -51,7 +51,7 @@ class CategorySetupDescriptionTest {
                 .contains("-workspaces layout and workflow", "<YYYY-MM-DD>-<slug>", "<project>");
     }
 
-    // [utest->dsn~agent-fork-repo-type~1]
+    // [utest->dsn~agent-fork-repo-type~2]
     @Test
     void theAgentForksToItsOwnAccountAfterCheckingIt() {
         String description = MainWindow.categorySetupDescription(URL, "sailor",
@@ -60,11 +60,12 @@ class CategorySetupDescriptionTest {
                         "gh repo fork --clone", "subdirectory sailor", "`upstream` remote")
                 .doesNotContain("your own GitHub account");
         assertThat(RepoType.AGENT_FORK_PR_UPSTREAM.template("my-agent"))
-                .contains("git@github.com:my-agent/<project>.git", "--head my-agent:<branch>")
+                .contains("git@github.com:my-agent/<project>.git", "--head my-agent:<branch>",
+                        "gh pr create --draft", "Co-authored-by")
                 .doesNotContain("<agent>");
     }
 
-    // [utest->dsn~agent-fork-repo-type~1]
+    // [utest->dsn~agent-fork-repo-type~2]
     @Test
     void theAgentForkIsProposedOnlyWithAnAccount() {
         assertThat(RepoType.offered(null)).doesNotContain(RepoType.AGENT_FORK_PR_UPSTREAM).hasSize(4);

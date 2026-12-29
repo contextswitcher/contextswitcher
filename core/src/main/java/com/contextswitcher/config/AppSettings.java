@@ -55,7 +55,7 @@ import com.contextswitcher.tasks.TextFiles;
 /// `todoTxt` (default empty = off) is a todo.txt file whose open lines naming a
 /// task with `cs:<id>` show on that task's row (`dsn~todo-txt-line~1`).
 /// `agentAccount` (default empty = none) is the GitHub account coding agents
-/// work as (`dsn~agent-fork-repo-type~1`).
+/// work as (`dsn~agent-fork-repo-type~2`).
 /// `contextsOnly` (default false) is the mode without Claude: the window
 /// opens without terminal and queue, and the Claude actions are hidden
 /// (`dsn~contexts-only~1`).
@@ -353,7 +353,7 @@ public record AppSettings(Path tasksDir, int wsPort, String wsToken, List<HostSe
                 map.get("todoTxt") == null ? "" : map.get("todoTxt").toString(),
                 // Opt-in: only an explicit `true` counts. [impl->dsn~contexts-only~1]
                 map.get("contextsOnly") instanceof Boolean only && only,
-                // [impl->dsn~agent-fork-repo-type~1]
+                // [impl->dsn~agent-fork-repo-type~2]
                 map.get("agentAccount") == null ? "" : map.get("agentAccount").toString());
     }
 

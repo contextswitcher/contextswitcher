@@ -28,6 +28,9 @@ If one of them is wrong, stop and tell the user. Do not switch accounts, keys or
 yourself, and do not fall back to the user's identity. The user may ask for another commit
 author for a single task.
 
+The agent writes the code, the user reviews it. Add the user as `Co-authored-by` only if they
+really worked on the code themselves, not for prompts or reviews.
+
 ## Remotes: `origin` (the agent's fork, push here) vs `upstream` (PRs go here)
 
 - `origin` — `git@github.com:<agent>/<project>.git`, the agent's fork. **All pushes go here**,
@@ -36,8 +39,9 @@ author for a single task.
   even where the account has write access.
 
 Branch from `upstream/<main>` (the true latest state), push to `origin`, open the PR against
-upstream: `gh pr create --repo <owner>/<project> --base <main> --head <agent>:<branch>`.
-The user reviews and merges; the agent never merges its own PR.
+upstream, always as a draft:
+`gh pr create --draft --repo <owner>/<project> --base <main> --head <agent>:<branch>`.
+The user reviews it, marks it ready and merges; the agent does neither.
 
 ## Workflow: one git worktree per task
 
