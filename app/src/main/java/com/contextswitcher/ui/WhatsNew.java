@@ -263,7 +263,7 @@ public final class WhatsNew {
     }
 
     /// The scrollable window body: the two groups with their day and heading
-    /// labels, `**bold**`, `` `code` `` and bare URLs rendered (the latter
+    /// labels, `**bold**`, `*italic*`, `` `code` `` and bare URLs rendered (the latter
     /// clickable through `openUrl`).
     public static ScrollPane view(List<Item> items, Consumer<String> openUrl) {
         VBox box = new VBox(6);
@@ -311,9 +311,18 @@ public final class WhatsNew {
 
     /// A Markdown autolink `<url>` drops its brackets; a bare URL stops before
     /// trailing sentence punctuation — `>` or `;` in the link made
-    /// `URI.create` refuse it, so the click did nothing.
+    /// `URI.create` refuse it, so the click did nothing. A `*` within a word or
+    /// next to a space is a plain asterisk, not the start of italics.
     static final Pattern INLINE = Pattern.compile(
-            "\\*\\*(.+?)\\*\\*|`([^`]+)`|<(https?://[^\\s<>]+)>|(https?://[^\\s<>]+?)(?=[.,;:!?]?(?:[\\s)\\]>]|$))");
+            "\\*\\*(.+?)\\*\\*|`([^`]+)`|<(https?://[^\\s<>]+)>|(https?://[^\\s<>]+?)(?=[.,;:!?]?(?:[\\s)\\]>]|$))"
+                    + "|(?<![\\w*])\\*(?![\\s*])([^*]+)(?<!\\s)\\*(?![\\w*])");
+
+    /// `line` without its bold and italic markers, for a plain-text tooltip.
+    static String withoutEmphasis(String line) {
+        return INLINE.matcher(line).replaceAll(m -> Matcher.quoteReplacement(
+                m.group(1) != null ? withoutEmphasis(m.group(1))
+                        : m.group(5) != null ? withoutEmphasis(m.group(5)) : m.group()));
+    }
 
     static TextFlow inline(String line, Consumer<String> openUrl) {
         TextFlow flow = new TextFlow();
@@ -324,6 +333,11 @@ public final class WhatsNew {
             if (m.group(1) != null) {
                 for (Node child : List.copyOf(inline(m.group(1), openUrl).getChildren())) { // bold may hold code and links
                     child.getStyleClass().add(Styles.TEXT_BOLD);
+                    flow.getChildren().add(child);
+                }
+            } else if (m.group(5) != null) {
+                for (Node child : List.copyOf(inline(m.group(5), openUrl).getChildren())) {
+                    child.getStyleClass().add(Styles.TEXT_ITALIC);
                     flow.getChildren().add(child);
                 }
             } else if (m.group(2) != null) {

@@ -6,6 +6,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import javafx.scene.text.Text;
+import javafx.scene.text.TextFlow;
+
+import atlantafx.base.theme.Styles;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -152,6 +157,18 @@ class WhatsNewTest {
                 .map(r -> r.group(3) != null ? r.group(3) : r.group(4))
                 .filter(java.util.Objects::nonNull)
                 .toList();
+    }
+
+    @Test
+    void singleAsterisksAreItalics() {
+        TextFlow flow = WhatsNew.inline("*Add task*: the **Category** list, `a *b* c`, 2 * 3 * 4, not *This `x`*.", url -> { });
+        assertThat(flow.getChildren()).filteredOn(node -> node.getStyleClass().contains(Styles.TEXT_ITALIC))
+                .extracting(node -> ((Text) node).getText()).filteredOn(text -> !text.isEmpty())
+                .containsExactly("Add task", "This ", "x");
+        assertThat(flow.getChildren()).extracting(node -> ((Text) node).getText())
+                .contains("a *b* c", ", 2 * 3 * 4, not ");
+        assertThat(WhatsNew.withoutEmphasis("*Add task*: **Bold** and `a *b*`"))
+                .isEqualTo("Add task: Bold and `a *b*`");
     }
 
     @Test
