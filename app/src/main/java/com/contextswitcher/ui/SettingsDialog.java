@@ -455,7 +455,8 @@ final class SettingsDialog {
                 // [impl->dsn~todo-txt-line~1]
                 ((TextField) controls.get("todoTxt")).getText().trim(),
                 // [impl->dsn~contexts-only~1]
-                ((CheckBox) controls.get("contextsOnly")).isSelected());
+                ((CheckBox) controls.get("contextsOnly")).isSelected(),
+                ((TextField) controls.get("agentAccount")).getText().trim());
     }
 
     /// The tag-palette editor: a row per tag pairing a name field with a color

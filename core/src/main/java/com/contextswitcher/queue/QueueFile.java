@@ -148,6 +148,30 @@ public final class QueueFile {
         moveIfPresent(readFile(queuesDir, fromTaskId), readFile(queuesDir, toTaskId));
     }
 
+    /// [#rename] for every task of category `group`, now `newGroup`: moves all
+    /// files in `dir` keyed by one of its task ids. Goes by the file names, so
+    /// it serves the qodo memory ([QodoImported]) as well, and what deleted
+    /// tasks left behind stays with the category.
+    // [impl->dsn~group-rename~2]
+    public static void renameGroup(Path dir, String group, String newGroup) {
+        if (!Files.isDirectory(dir)) {
+            return;
+        }
+        String prefix = group + "__";
+        List<Path> files;
+        try (java.util.stream.Stream<Path> listed = Files.list(dir)) {
+            files = listed.filter(file -> file.getFileName().toString().startsWith(prefix)
+                    && Files.isRegularFile(file)).toList();
+        } catch (IOException e) {
+            org.tinylog.Logger.warn("Cannot list {}: {}", dir, e.getMessage());
+            return;
+        }
+        for (Path file : files) {
+            moveIfPresent(file, dir.resolve(newGroup + "__"
+                    + file.getFileName().toString().substring(prefix.length())));
+        }
+    }
+
     private static void moveIfPresent(Path from, Path to) {
         if (!Files.exists(from)) {
             return;

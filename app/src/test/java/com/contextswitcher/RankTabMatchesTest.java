@@ -13,7 +13,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /// one checking why a workflow of it fails. Activating that PR's tab switched
 /// the app away from the selected task to the other one, terminal mirror
 /// included.
-// [utest->dsn~browser-tab-selects-task~9]
+// [utest->dsn~browser-tab-selects-task~10]
 class RankTabMatchesTest {
 
     private static final String PR = "https://github.com/JabRef/jabref/pull/17071";
@@ -48,6 +48,18 @@ class RankTabMatchesTest {
         Task second = task("g/second", PR);
         assertThat(Main.rankTabMatches(List.of(first, second), PR, null))
                 .containsExactly(first, second);
+    }
+
+    /// Field report 2026-12-30: a tab of another desktop's task moved the list
+    /// to that desktop although the user stayed where they were.
+    @Test
+    void aTaskOfAnotherDesktopIsNotSelected() {
+        Task elsewhere = task("jabref/elsewhere", PR);
+        Task here = task("se/here", PR);
+        assertThat(Main.tabSelection(List.of(elsewhere, here), task -> task.id().startsWith("jabref/")))
+                .contains(here);
+        assertThat(Main.tabSelection(List.of(elsewhere), task -> task.id().startsWith("jabref/")))
+                .isEmpty();
     }
 
     private static Task task(String id, String url) {

@@ -88,6 +88,45 @@ class RenameWhileTypingUiTest {
         assertThat(Files.readString(queueFile(TO))).contains(TYPED);
     }
 
+    /// Renaming the category does the same for the task on screen, and takes
+    /// the queues of its other tasks along.
+    // [utest->dsn~group-rename~2]
+    @Test
+    void aCategoryRenameKeepsTheTypedMessageAndMovesTheQueues() throws Exception {
+        Path dir = UiTestSupport.tasksDir;
+        Files.createDirectories(dir.resolve("oldcat"));
+        for (String name : new String[] {"shown", "neighbour"}) {
+            Files.writeString(dir.resolve("oldcat/" + name + ".md"),
+                    "---\ntitle: " + name + "\nstatus: active\n---\nnotes\n");
+        }
+        Files.createDirectories(queueFile("oldcat/neighbour").getParent());
+        Files.writeString(queueFile("oldcat/neighbour"), "- still to send\n");
+        awaitRow("oldcat/shown");
+        awaitRow("oldcat/neighbour");
+        runFx(() -> mainWindow().selectTask("oldcat/shown"));
+        awaitSelected("oldcat/shown");
+        TextArea box = queueBox();
+        runFx(() -> {
+            box.requestFocus();
+            box.setText(TYPED);
+            box.end();
+        });
+        UiTestSupport.sleep();
+
+        runFx(() -> mainWindow().renameGroupTo("oldcat", "newcat"));
+        awaitSelected("newcat/shown");
+        awaitRow("newcat/neighbour");
+        UiTestSupport.sleep();
+
+        assertThat(callFx(() -> TYPED.equals(queueBox().getText())))
+                .as("the half-typed message survived the rename")
+                .isTrue();
+        assertThat(queueFile("oldcat/shown")).doesNotExist();
+        assertThat(queueFile("oldcat/neighbour")).doesNotExist();
+        assertThat(Files.readString(queueFile("newcat/neighbour"))).contains("still to send");
+        assertThat(dir.resolve("oldcat")).doesNotExist();
+    }
+
     /// The per-task queue file, in the tasks dir's `.queues/` (`Main` keys it
     /// by task id with `/` flattened to `__`).
     private static Path queueFile(String taskId) {

@@ -18,6 +18,7 @@ autoCopyReplies: false       # true = each finished reply of the mirrored Claude
 claudeUpdateRestart: false   # true = quit (/exit) and resume an idle Claude session that shows "Restart to update"
 todoTxt: C:\Users\you\todo.txt   # todo.txt (e.g. koppter's) whose open lines tagged cs:<task id> show on that task's row; empty = off
 contextsOnly: false          # true = without Claude: no terminal and queue, no Claude/tmux actions (after a restart)
+agentAccount: my-agent       # GitHub account coding agents push and open PRs with; Add category then proposes working in its fork; empty = none
 browser: firefox             # browser to start when no extension is connected (a connected one wins): firefox or chrome
 wsPort: 17872                # loopback WebSocket port the browser extension connects to
 wsToken: <generated>         # shared secret; keep the generated value

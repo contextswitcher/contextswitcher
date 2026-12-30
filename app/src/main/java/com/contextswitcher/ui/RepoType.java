@@ -4,6 +4,10 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.List;
+
+import org.jspecify.annotations.Nullable;
 
 /// How the user works with a repository, picked in the `Add category from
 /// URL…` dialog. It decides two things about the setup session: whether it
@@ -21,6 +25,11 @@ public enum RepoType {
 
     /// No write access upstream: work in a personal fork, PR upstream.
     FORK_PR_UPSTREAM("Fork, PR upstream (no write access)", "fork-pr-upstream", true),
+    /// The coding agent has a GitHub account of its own: work in that
+    /// account's fork, PR upstream. Offered only with an `agentAccount` set.
+    // [impl->dsn~agent-fork-repo-type~2]
+    AGENT_FORK_PR_UPSTREAM("Agent fork, PR upstream (the agent's own account)",
+            "agent-fork-pr-upstream", true),
     /// Write access to the canonical repository: branches live there, PRs are for review.
     WRITE_ACCESS("Write access, PR on the repository", "write-access", false),
     /// A one-person repository: no PRs, push straight to the default branch.
@@ -38,6 +47,21 @@ public enum RepoType {
         this.fork = fork;
     }
 
+    /// The types the wizard offers: the agent's fork needs an account to
+    /// fork to, so it is left out without one (null).
+    // [impl->dsn~agent-fork-repo-type~2]
+    static List<RepoType> offered(@Nullable String agentAccount) {
+        return Arrays.stream(values())
+                .filter(type -> type != AGENT_FORK_PR_UPSTREAM || agentAccount != null)
+                .toList();
+    }
+
+    /// The type the wizard starts on.
+    // [impl->dsn~agent-fork-repo-type~2]
+    static RepoType proposed(@Nullable String agentAccount) {
+        return agentAccount == null ? WRITE_ACCESS : AGENT_FORK_PR_UPSTREAM;
+    }
+
     /// Whether the setup session clones a fork of the repository rather than
     /// the repository itself.
     public boolean fork() {
@@ -47,7 +71,13 @@ public enum RepoType {
     /// The workspace-root `CLAUDE.md` template for this repository type.
     /// A missing resource is a packaging bug, not a runtime condition.
     public String template() {
-        return template(resource);
+        return read(resource);
+    }
+
+    /// [#template()] with the agent's account filled in.
+    // [impl->dsn~agent-fork-repo-type~2]
+    String template(@Nullable String agentAccount) {
+        return agentAccount == null ? template() : template().replace("<agent>", agentAccount);
     }
 
     /// The `CLAUDE.md` template for a category in a plain folder — no git, no
@@ -55,10 +85,10 @@ public enum RepoType {
     /// (`dsn~category-from-folder~3`).
     // [impl->dsn~category-from-folder~3]
     public static String localFolderTemplate() {
-        return template("local-folder");
+        return read("local-folder");
     }
 
-    private static String template(String resource) {
+    private static String read(String resource) {
         try (InputStream in = RepoType.class.getResourceAsStream("claudemd/" + resource + ".md")) {
             if (in == null) {
                 throw new IllegalStateException("Missing CLAUDE.md template " + resource);

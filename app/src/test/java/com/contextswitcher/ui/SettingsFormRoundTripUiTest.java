@@ -47,6 +47,7 @@ class SettingsFormRoundTripUiTest {
             autoSuspendMinutes: 30
             mergedCleanupDays: 3
             autoCopyReplies: true
+            agentAccount: my-agent
             browser: chrome
             refactoringMinerPort: 7000
             hosts:

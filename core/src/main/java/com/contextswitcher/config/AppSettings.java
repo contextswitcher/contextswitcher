@@ -54,6 +54,8 @@ import com.contextswitcher.tasks.TextFiles;
 /// an idle Claude session that asks to "Restart to update" (`dsn~claude-update-restart~7`).
 /// `todoTxt` (default empty = off) is a todo.txt file whose open lines naming a
 /// task with `cs:<id>` show on that task's row (`dsn~todo-txt-line~1`).
+/// `agentAccount` (default empty = none) is the GitHub account coding agents
+/// work as (`dsn~agent-fork-repo-type~2`).
 /// `contextsOnly` (default false) is the mode without Claude: the window
 /// opens without terminal and queue, and the Claude actions are hidden
 /// (`dsn~contexts-only~1`).
@@ -80,7 +82,8 @@ public record AppSettings(Path tasksDir, int wsPort, String wsToken, List<HostSe
         List<TagDef> tags, boolean hints, boolean claudeAuto, String theme,
         boolean showOnAllDesktops, int refactoringMinerPort, boolean readlineKeys,
         String fallbackDesktop, int autoSuspendMinutes, Browser browser, int mergedCleanupDays,
-        boolean autoCopyReplies, boolean claudeUpdateRestart, String todoTxt, boolean contextsOnly) {
+        boolean autoCopyReplies, boolean claudeUpdateRestart, String todoTxt, boolean contextsOnly,
+        String agentAccount) {
 
     /// The settings keys `hosts` replaced — read from an older file, removed
     /// from it when the settings dialog writes `hosts`.
@@ -137,7 +140,7 @@ public record AppSettings(Path tasksDir, int wsPort, String wsToken, List<HostSe
         this(tasksDir, wsPort, wsToken, remotes.stream().map(HostSettings::of).toList(), tags,
                 true, false, DEFAULT_THEME, false, DEFAULT_REFACTORING_MINER_PORT, false,
                 DEFAULT_FALLBACK_DESKTOP, DEFAULT_AUTO_SUSPEND_MINUTES, Browser.DEFAULT,
-                DEFAULT_MERGED_CLEANUP_DAYS, false, false, "", false);
+                DEFAULT_MERGED_CLEANUP_DAYS, false, false, "", false, "");
     }
 
     public AppSettings {
@@ -154,6 +157,7 @@ public record AppSettings(Path tasksDir, int wsPort, String wsToken, List<HostSe
         tags = List.copyOf(tags);
         theme = normalizeTheme(theme);
         fallbackDesktop = fallbackDesktop.strip();
+        agentAccount = agentAccount.strip();
     }
 
     /// Every host's ssh destination, in the file's order — what the tmux sync
@@ -193,7 +197,7 @@ public record AppSettings(Path tasksDir, int wsPort, String wsToken, List<HostSe
         return new AppSettings(tasksDir, wsPort, wsToken, replaced, tags, hints, claudeAuto, theme,
                 showOnAllDesktops, refactoringMinerPort, readlineKeys, fallbackDesktop,
                 autoSuspendMinutes, browser, mergedCleanupDays, autoCopyReplies, claudeUpdateRestart,
-                todoTxt, contextsOnly);
+                todoTxt, contextsOnly, agentAccount);
     }
 
     /// `hosts` with `destination`'s entry passed through `change` — or, when
@@ -348,7 +352,9 @@ public record AppSettings(Path tasksDir, int wsPort, String wsToken, List<HostSe
                 autoSuspend, browser, mergedCleanup, autoCopyReplies, claudeUpdateRestart,
                 map.get("todoTxt") == null ? "" : map.get("todoTxt").toString(),
                 // Opt-in: only an explicit `true` counts. [impl->dsn~contexts-only~1]
-                map.get("contextsOnly") instanceof Boolean only && only);
+                map.get("contextsOnly") instanceof Boolean only && only,
+                // [impl->dsn~agent-fork-repo-type~2]
+                map.get("agentAccount") == null ? "" : map.get("agentAccount").toString());
     }
 
     /// The `hosts` list — or, in a file from before it, the hosts the legacy
@@ -431,6 +437,7 @@ public record AppSettings(Path tasksDir, int wsPort, String wsToken, List<HostSe
         data.put("claudeUpdateRestart", claudeUpdateRestart);
         data.put("todoTxt", todoTxt);
         data.put("contextsOnly", contextsOnly);
+        data.put("agentAccount", agentAccount);
         data.put("browser", browser.key());
         data.put("refactoringMinerPort", refactoringMinerPort);
         data.put("hosts", hostMaps());
@@ -474,6 +481,7 @@ public record AppSettings(Path tasksDir, int wsPort, String wsToken, List<HostSe
             case "claudeUpdateRestart" -> claudeUpdateRestart;
             case "todoTxt" -> todoTxt;
             case "contextsOnly" -> contextsOnly;
+            case "agentAccount" -> agentAccount;
             case "browser" -> browser.key();
             case "refactoringMinerPort" -> refactoringMinerPort;
             case "hosts" -> hostMaps();
@@ -505,6 +513,7 @@ public record AppSettings(Path tasksDir, int wsPort, String wsToken, List<HostSe
                 claudeUpdateRestart: false   # true = quit and resume an idle Claude session that shows "Restart to update" (sends /exit)
                 todoTxt: C:\\Users\\you\\todo.txt   # todo.txt whose open lines tagged cs:<task id> show on that task's row; empty = off
                 contextsOnly: false          # true = without Claude: no terminal and queue panes, no Claude actions; only the contexts (notes, browser, folders) are switched
+                agentAccount: my-agent       # GitHub account coding agents push and open PRs with; Add category then proposes working in its fork; empty = none
                 koppterSync: false           # true = share the categories' project: and the profile's context with koppter's filter, both ways
                 oneNoteBacklinks: true       # false = do not have AnchorHub put links back to the tasks and categories at the top of their OneNote pages
                 switchByWindowHotkey: Win+Shift+F   # Windows: global hotkey that switches to the task whose windowTitle: the window in front has in its title; Win/Ctrl/Alt/Shift + a letter, digit or F1-F24; off = none; read at startup

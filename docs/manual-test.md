@@ -1318,7 +1318,7 @@ The pane is now sized to its content (`Alerts.withContent`) and the dialog is re
 - [ ] The same with a long working-directory path → the label wraps onto a second line and the dialog grows to show it.
 - [ ] Delete a category with tasks in it → both lines of its confirmation are readable.
 
-## Browser tab selects task (`dsn~browser-tab-selects-task~9`)
+## Browser tab selects task (`dsn~browser-tab-selects-task~10`)
 
 Needs a real Firefox with the extension loaded — the reporting side lives in the browser.
 
@@ -1330,6 +1330,7 @@ Needs a real Firefox with the extension loaded — the reporting side lives in t
 - [ ] … and the browser is left alone: the tab you activated stays in front, none of the task's other `browser.urls` is opened, no tab group appears. With a second suspended task listing one of those other URLs, that task stays suspended.
 - [ ] Activate that same tab again once it is running → nothing is switched a second time, only the selection.
 - [ ] Activate the tab of a **done** task → it is selected and stays done.
+- [ ] With *Show active desktop only* ticked, activate the tab of a task whose category names **another** desktop → the list stays on this desktop's tasks and its selection; the extension's badge still counts the task.
 - [ ] With task A selected, move between the tabs of A's own tab group → the task list does not move at all: no scroll, no repaint, and a category collapsed over A's row stays collapsed.
 
 ## Task tabs in a tab group (`dsn~browser-tab-group~3`)

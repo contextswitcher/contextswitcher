@@ -233,7 +233,7 @@ public class MainWindow {
 
         /// Renames a project-group folder (the watcher re-scans the moved
         /// directory). Returns null on success, otherwise the error text.
-        // [impl->dsn~group-rename~1]
+        // [impl->dsn~group-rename~2]
         @Nullable String renameFolder(String folder, String newFolder);
 
         /// Deletes a project-group folder and everything inside it (its task
@@ -727,11 +727,11 @@ public class MainWindow {
 
     /// The resurrecting switch of a task resumed from its browser tab — every
     /// action but the browser one; set by `Main`, a no-op until then.
-    /// [impl->dsn~browser-tab-selects-task~9]
+    /// [impl->dsn~browser-tab-selects-task~10]
     private Consumer<Task> onTabResume = task -> { };
 
     /// Installs the browser-less resume switch (see [#onTabResume]).
-    // [impl->dsn~browser-tab-selects-task~9]
+    // [impl->dsn~browser-tab-selects-task~10]
     public void setOnTabResume(Consumer<Task> handler) {
         this.onTabResume = handler;
     }
@@ -3764,7 +3764,7 @@ public class MainWindow {
         // at all, and only a click brought the highlight back (field report
         // 2026-09-10). The task still on screen keeps it instead; the id
         // stays pending and wins as soon as it has a row.
-        // [impl->dsn~browser-tab-selects-task~9]
+        // [impl->dsn~browser-tab-selects-task~10]
         if (onScreenId != null && list != null) {
             int row = rowOf(onScreenId);
             if (row >= 0) {
@@ -5775,7 +5775,7 @@ public class MainWindow {
     /// pages opening in front of it is what they did not ask for. The status
     /// on disk decides: a task no longer suspended (a second report of the
     /// same tab while the resume is in flight) is left as it is.
-    // [impl->dsn~browser-tab-selects-task~9]
+    // [impl->dsn~browser-tab-selects-task~10]
     public void resumeTaskFromTab(Task staleTask) {
         Task task = freshTask(staleTask);
         if (task.status() != TaskStatus.SUSPENDED) {
@@ -6086,6 +6086,18 @@ public class MainWindow {
         }
     }
 
+    /// Whether the list is narrowed to the active desktop and the task's
+    /// category belongs to another one, so the task has no row in view and
+    /// selecting it would mean leaving this desktop's list.
+    // [impl->dsn~browser-tab-selects-task~10]
+    public boolean onOtherDesktop(String taskId) {
+        if (!activeDesktopOnly) {
+            return false;
+        }
+        String desktop = groupDesktop(groupOf(taskId));
+        return desktop != null && !sameDesktop(desktop, activeDesktop);
+    }
+
     /// The current virtual desktop, null while unknown — what the setup
     /// wizard proposes for a new category (`dsn~setup-wizard~13`).
     public @Nullable String activeDesktop() {
@@ -6101,7 +6113,8 @@ public class MainWindow {
     // [impl->dsn~category-from-url~5]
     // [impl->dsn~setup-wizard~13]
     public void createCategoryFromRepo(String url, String workspacesRoot, @Nullable String remote,
-            RepoType type, ClaudeMode mode, @Nullable String firstMessage, @Nullable String desktop) {
+            RepoType type, @Nullable String agentAccount, ClaudeMode mode,
+            @Nullable String firstMessage, @Nullable String desktop) {
         String web = TaskFileParser.repoWebUrl(url);
         String name = TaskFileParser.repoName(url);
         if (web == null || name == null) {
@@ -6114,8 +6127,9 @@ public class MainWindow {
         // An ssh URL is what the session clones with; an https one may be a
         // deep link, which only the web URL cuts back to the repository.
         String clone = url.strip().startsWith("http") ? web : url;
-        startCategorySetup(categorySetupDescription(clone, name, workspacesRoot, type, firstMessage),
-                name, remote, workspacesRoot, web, type.template(), mode);
+        startCategorySetup(categorySetupDescription(clone, name, workspacesRoot, type, agentAccount,
+                        firstMessage),
+                name, remote, workspacesRoot, web, type.template(agentAccount), mode);
     }
 
     /// The setup wizard's other last-page choice: a category for a plain
@@ -6475,21 +6489,30 @@ public class MainWindow {
     // [impl->dsn~category-from-url~5]
     // [impl->dsn~claude-md-templates~1]
     static String categorySetupDescription(String url, String group, String workspacesRoot,
-            RepoType type, @Nullable String firstMessage) {
-        String clone = type.fork()
-                ? "Fork the repository to your own GitHub account and clone the fork into the "
-                        + "subdirectory %s of the current directory (`gh repo fork --clone` reuses "
-                        + "an existing fork; keep the original repository as the `upstream` remote)"
-                : "Clone the repository into the subdirectory %s of the current directory";
-        String description = ("Set up the workspaces root %s for the project %s. "
-                + clone
+            RepoType type, @Nullable String agentAccount, @Nullable String firstMessage) {
+        // `gh repo fork` forks to whoever gh is logged in as, so the agent's
+        // account is checked first. [impl->dsn~agent-fork-repo-type~2]
+        String fork = "clone the fork into the subdirectory " + group + " of the current directory "
+                + "(`gh repo fork --clone` reuses an existing fork; keep the original repository as "
+                + "the `upstream` remote)";
+        String clone = switch (type) {
+            case AGENT_FORK_PR_UPSTREAM -> "First check that `gh api user --jq .login` prints "
+                    + agentAccount + ", the coding agent's own GitHub account. Do the other checks of "
+                    + "the template's Identity section right after cloning. If a check fails, stop and "
+                    + "tell me, without changing any login. Fork the repository to that account and "
+                    + fork;
+            case FORK_PR_UPSTREAM -> "Fork the repository to your own GitHub account and " + fork;
+            default -> "Clone the repository into the subdirectory " + group
+                    + " of the current directory";
+        };
+        String description = ("Set up the workspaces root %s for the project %s. %s"
                 + " (the primary clone, kept clean on its default branch; per-task git worktrees "
                 + "are created next to it). Then write a CLAUDE.md into the current directory "
                 + "from the template at the end of this prompt: replace every <placeholder> with "
                 + "the real value, fill the build, test and pull-request sections from what the "
                 + "clone's README, build files and CI workflows actually say, and delete the "
                 + "sections that do not apply. Keep the rest of the template as it is.")
-                .formatted(workspacesRoot, url.strip(), group);
+                .formatted(workspacesRoot, url.strip(), clone);
         return firstMessage == null || firstMessage.isBlank()
                 ? description
                 : description + " After setting things up, please do the following: "
@@ -6518,7 +6541,7 @@ public class MainWindow {
     /// creation). The watcher drops the old group and scans the renamed
     /// directory in place; task ids follow the new path. Collapsed state and
     /// an open editor file follow the new name; an existing target refuses.
-    // [impl->dsn~group-rename~1]
+    // [impl->dsn~group-rename~2]
     private void renameGroup(String group) {
         TextInputDialog dialog = Alerts.owned(dialogOwner(), new TextInputDialog(group));
         dialog.setTitle("Rename group");
@@ -6531,13 +6554,15 @@ public class MainWindow {
 
     /// The rename behind [#renameGroup] and the category-name clash popup;
     /// false (after an error alert) when it did not happen.
-    // [impl->dsn~group-rename~1]
-    private boolean renameGroupTo(String group, String newName) {
+    // [impl->dsn~group-rename~2]
+    boolean renameGroupTo(String group, String newName) {
         if (files.exists(newName)) {
             Alerts.plain(dialogOwner(), Alert.AlertType.ERROR,
                     "Cannot rename %s: %s already exists.".formatted(group, newName)).show();
             return false;
         }
+        List<String> ids = entries.stream().filter(entry -> entry.group().equals(group))
+                .map(TaskEntry::id).toList();
         String error = files.renameFolder(group, newName);
         if (error != null) {
             Alerts.plain(dialogOwner(), Alert.AlertType.ERROR,
@@ -6547,6 +6572,22 @@ public class MainWindow {
         groupConfigCache.remove(group);
         // [impl->dsn~owned-session-follows-task~1]
         terminal.renameOwnedGroup(group, newName);
+        // What else is keyed by task id — armed messages, last screens —
+        // follows per task. Only the task on screen is renamed in the list
+        // right here, so its panes see no switch and keep what is being
+        // typed; each such change rebuilds the list, so the others are left
+        // to the watcher, which applies them as one.
+        Task previewed = previewedTask;
+        for (String id : ids) {
+            String newId = newName + id.substring(group.length());
+            if (id.equals(selectedTaskId()) || id.equals(pendingSelectionId)
+                    || (previewed != null && id.equals(previewed.id()))
+                    || (id + ".md").equals(editedFileName)) {
+                taskRenamed(id, newId);
+            } else {
+                onTaskRenamed.accept(id, newId);
+            }
+        }
         if (collapsedGroups.remove(group)) {
             collapsedGroups.add(newName);
         }
@@ -10182,7 +10223,7 @@ public class MainWindow {
     /// selection is a header, a corrupt file, or nothing. Survives the
     /// transient clear a row rebuild causes, so it answers "is this task
     /// already the one in view" even while a collapsed category hides its row.
-    // [impl->dsn~browser-tab-selects-task~9]
+    // [impl->dsn~browser-tab-selects-task~10]
     public @Nullable String selectedTaskId() {
         Task previewed = previewedTask;
         return previewed == null ? null : previewed.id();
@@ -10606,7 +10647,7 @@ public class MainWindow {
         // see is no selection, and the browser-tab reporter has no other way
         // to say "this task". `rebuildRows` applies the pending selection
         // itself, so each step only has to reveal.
-        // [impl->dsn~browser-tab-selects-task~9]
+        // [impl->dsn~browser-tab-selects-task~10]
         if (collapsedGroups.remove(groupOf(taskId)) | collapsedWhileFinding.remove(groupOf(taskId))) {
             rebuildRows();
         }

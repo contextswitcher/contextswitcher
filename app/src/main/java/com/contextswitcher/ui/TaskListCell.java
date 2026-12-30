@@ -992,7 +992,7 @@ public class TaskListCell extends ListCell<Object> {
         pinned.setSelected(groupPinned.test(group));
         pinned.setOnAction(event -> onToggleGroupPinned.accept(group));
         menu.getItems().add(pinned);
-        // [impl->dsn~group-rename~1]
+        // [impl->dsn~group-rename~2]
         MenuItem renameGroup = new MenuItem("Rename group…");
         renameGroup.setOnAction(event -> onRenameGroup.accept(group));
         menu.getItems().add(renameGroup);
