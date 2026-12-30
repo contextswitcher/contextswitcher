@@ -32,13 +32,14 @@ Covers:
 Needs: dsn
 
 ### Browser tab selects task
-`req~browser-tab-selects-task~3`
+`req~browser-tab-selects-task~4`
 
 Activating a Firefox tab whose address belongs to a task — one of the task's `browser.urls`, or a page under it — selects that task in ContextSwitcher, the reverse direction of `req~focus-browser-tab~2`.
 For a task that is not suspended, that is all that happens: the application is not raised and no switch is run, since the user is working in the browser and the selection is only there when they look back at the app.
 A **suspended** task is resumed as well, as its row's play button resumes it (`req~task-suspend-resume~2`): its tmux window is recreated and its Claude session resumed, so opening the task's pull request lands on the same live context a running task offers instead of a dead row.
 That resume leaves the browser alone: the user is already in the browser, on the page they chose, so none of the task's other URLs is opened and no tab is activated — a tab-triggered resume never pulls the user away from the tab they activated (field report 2026-10-22: opening a suspended task's page opened its dozen other pages in a tab group and switched to the first of them, which belonged to a second suspended task that resumed in turn).
 A tab belonging to no task leaves the selection alone.
+So does a tab whose task belongs to another virtual desktop while the list shows the active desktop only: the user stays on their desktop, and the list keeps showing that desktop's tasks.
 
 Tags: windows, linux
 
@@ -339,7 +340,7 @@ Tags: windows, linux
 Covers:
 - req~focus-browser-tab~2
 - req~extension-reconnect~1
-- req~browser-tab-selects-task~3
+- req~browser-tab-selects-task~4
 - req~browser-tab-context-count~1
 - req~browser-tab-task-popup~1
 - req~browser-tab-group~3
@@ -516,12 +517,14 @@ Covers:
 Needs: impl, utest
 
 ### Browser tab selection
-`dsn~browser-tab-selects-task~9`
+`dsn~browser-tab-selects-task~10`
 
 The extension listens on `tabs.onActivated`, `tabs.onUpdated` (a URL change in the active tab) and `windows.onFocusChanged` (switching windows fires no `onActivated`) and sends an unsolicited `{"type":"tab-activated","url":…}` — no correlation id, no reply — deduplicated against the last reported URL, since `onUpdated` fires repeatedly per navigation.
 `ExtensionServer` honours the message only on the connection that passed `hello` and hands the URL to `Main.selectTaskForTab`, which picks the task with the best `Task.tabUrlMatch` (2 exact `browser.urls` hit, 1 page under one of them — same `/`, `#`, `?` boundary rule as the extension's `isSameOrSubUrl`, 0 no match) and selects its row.
 A fragment on a task's URL (a PR review comment, `…/pull/1#pullrequestreview-2`) only points into the page, so the page without it and its sub-pages score 1 as well (field report 2026-09-28: a task listing a review comment did not own the PR's `/changes` tab).
 No match, or no window yet, does nothing.
+With the active-desktop filter on (`dsn~active-desktop-filter~6`), `Main.tabSelection` drops every match whose category names another desktop than the active one (`MainWindow.onOtherDesktop`) before the best one is picked, so such a tab neither selects nor resumes a task; the toolbar badge and the popup still count and list all matches.
+Before (`~9`→`~10`, field report 2026-12-30) `MainWindow.revealTask` moved the list to the task's desktop, as it does for a deep link whose switch goes there (`dsn~outside-selection-lifts-filters~1`); a tab report runs no switch, so the list showed desktop "JabRef" while the user sat on "SE", until they switched desktops back and forth.
 A match whose status is `suspended` is additionally handed to `MainWindow.resumeTaskFromTab`: the same status write to `active` as the row's play button and the queue's send-into-a-suspended-chat (`setStatus`, `dsn~task-suspend~6`), with no confirmation, followed by the resurrecting switch through the `onTabResume` hook instead of `onSwitch`.
 `Main` wires that hook to `switchToExceptBrowser`: the task's configured actions (category defaults folded in, as every switch does) minus `browser`, run through the same narrowed `switchTo` the toolbar globe uses with `only = {browser}` — so the tmux window is recreated and Claude resumed, but no `focus-url` is sent: no tab of the task is opened or activated, and the tab group is not assembled.
 A task whose only configured action is the browser has nothing to resurrect; the status flip alone is its resume and no switch chips appear.
@@ -543,7 +546,7 @@ The id stays pending regardless and wins as soon as it has a row.
 Tags: windows, linux
 
 Covers:
-- req~browser-tab-selects-task~3
+- req~browser-tab-selects-task~4
 
 Needs: impl, utest
 
@@ -556,7 +559,7 @@ The field shows while it has the focus or is blank, so the trailing add row stay
 Enter moves to the next field that shows, which is the add row when the rows between read as links.
 Removing a row moves the focus into the add row, since the form only saves when the focus leaves it.
 
-`Main.selectTaskForTab` hands every reported tab URL (`dsn~browser-tab-selects-task~9`, and the re-sync of `dsn~browser-teardown-quiet-tabs~1`) to `MainWindow.showBrowserTab`, down to the form, which keeps it for the forms it builds later; a lost extension connection clears it.
+`Main.selectTaskForTab` hands every reported tab URL (`dsn~browser-tab-selects-task~10`, and the re-sync of `dsn~browser-teardown-quiet-tabs~1`) to `MainWindow.showBrowserTab`, down to the form, which keeps it for the forms it builds later; a lost extension connection clears it.
 A row is marked with the `:browser-tab` pseudo-class when `Task.urlMatch` — the per-URL rule behind `Task.tabUrlMatch` — calls it an exact hit or, failing any, when it is the longest URL the tab is under, so on a PR's `/files` page the PR's row wins over its repository's row.
 The link's tooltip is the entry's title, else the pull request's title the poller knows, else the title of the tab showing it (`list-tabs` carries `titles` parallel to `urls`, asked when the tooltip shows), else the address.
 Ceiling: a page with no open tab and no known pull request shows its address; nothing fetches pages from the web.

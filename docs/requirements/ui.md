@@ -1001,7 +1001,7 @@ Tags: windows, linux
 
 Covers:
 - req~task-status-toggle~2
-- req~browser-tab-selects-task~3
+- req~browser-tab-selects-task~4
 
 Needs: impl, utest
 
@@ -1737,7 +1737,7 @@ Needs: impl, utest
 `OutlookFolderAction` (chip `outlook`) opens the first `anchor://outlook/folder/…` link among the `browser.urls` of the task, or of its category when the task has no `browser:` section (`dsn~category-action-defaults~2`), through `Main.openUrl`.
 Only the first, since a second folder would replace it in the same Outlook window; a mail link opens on a click only.
 The row's `Switch` menu and the play tooltip name it *Outlook folder*, apart from the *Browser URLs*.
-A resume caused by a browser tab (`dsn~browser-tab-selects-task~9`) leaves it out, as it does the browser action: Outlook would come up over the page the user chose.
+A resume caused by a browser tab (`dsn~browser-tab-selects-task~10`) leaves it out, as it does the browser action: Outlook would come up over the page the user chose.
 An experiment (Oliver, 2026-12-16).
 Ceiling: Outlook's window is activated where it is, so Windows may follow it to another virtual desktop.
 
@@ -3323,7 +3323,7 @@ The trail spans desktops, but the list under "Show active desktop only" (`dsn~ac
 Before the switch the task is stored as that desktop's last task (`dsn~desktop-last-task-selection~7`) and handed to `selectTask`, whose pending id the rebuild applies directly: no other task is selected in between, so nothing is recorded and the forward branch survives.
 Without this the task stayed pending, the click changed nothing on screen while the cursor walked on, and the arrows looked dead (field report 2026-12-10).
 A visit replaced within `TRANSIENT_VISIT_NANOS` (1 s) of being appended is no visit: the next task takes its entry instead of being appended after it.
-A desktop switch re-selects that desktop's last task (`dsn~desktop-last-task-selection~7`) and the browser window it activates reports its tab a moment later (`dsn~browser-tab-selects-task~9`); Back then landed on the task that had only flashed, not on the one worked on before (field report 2026-09-13).
+A desktop switch re-selects that desktop's last task (`dsn~desktop-last-task-selection~7`) and the browser window it activates reports its tab a moment later (`dsn~browser-tab-selects-task~10`); Back then landed on the task that had only flashed, not on the one worked on before (field report 2026-09-13).
 Only an append stamps the time and `navigateHistory` clears it, so the replaced entry is always the newest one and a step taken with the arrows is never overwritten.
 
 The two icon buttons (`ARROW_LEFT`, `ARROW_RIGHT`) sit at the **left** end of the list toolbar (`dsn~task-list-toolbar~3`), before the add buttons, where a browser puts them.
@@ -3526,7 +3526,7 @@ Needs: impl, utest
 ### Outside selection lifts the filters
 `dsn~outside-selection-lifts-filters~1`
 
-`MainWindow.revealTask` is the selection of a task named from outside the list: the deep link (`contextswitcher://task|switch/…`, and with it the Stream Deck's switch keys and note links), the switch-by-window hotkey (`dsn~switch-by-window-title~1`), the browser tab report (`dsn~browser-tab-selects-task~9`), the terminal's "which task is this window", the docked window's task menu and a task row of the `Ctrl+E` search popup.
+`MainWindow.revealTask` is the selection of a task named from outside the list: the deep link (`contextswitcher://task|switch/…`, and with it the Stream Deck's switch keys and note links), the switch-by-window hotkey (`dsn~switch-by-window-title~1`), the browser tab report (`dsn~browser-tab-selects-task~10`), the terminal's "which task is this window", the docked window's task menu and a task row of the `Ctrl+E` search popup.
 It runs `selectTask`, which already expands a collapsed category and closes a find query; when the task is loaded but still has no row, a list filter hides it.
 Then, with the active-desktop filter on and the task's category naming a `desktop:`, the list first follows that desktop (`updateActiveDesktop`, as `goToHitOffDesktop` does), since the switch goes there while the desktop watch reports it only later.
 If the task is still hidden, every list filter is switched off — the find scope, the tags, the legend, *Awaits input only*, *Show running tasks only*, *Show active desktop only* and the koppter project and context — the filter menu's items unticked through their own listeners, so the change is stored as a click would store it, and the status bar says "List filters cleared to show <task>.".
@@ -4039,7 +4039,7 @@ Needs: impl, utest
 ### A filter never costs a task its selection
 `dsn~selection-survives-a-filter~2`
 
-Every row rebuild replaces the list's items, which clears the `ListView` selection, so `MainWindow.rebuildRows` turns the task on screen into the pending selection first and re-applies it afterwards (`dsn~browser-tab-selects-task~9`).
+Every row rebuild replaces the list's items, which clears the `ListView` selection, so `MainWindow.rebuildRows` turns the task on screen into the pending selection first and re-applies it afterwards (`dsn~browser-tab-selects-task~10`).
 That preservation skipped a task the rebuilt rows do not contain, and the reason given was a **search**: a query that hides the selected task must not leave its id pending, or clearing the query would jump back to the pre-search task instead of the one the user just found.
 The guard, however, read `narrowed` — search *and* the tag, awaits-input, running and active-desktop filters.
 So a filter that hid the selected task for a moment dropped its selection for good: the row came back, the highlight did not, and no later rebuild had anything left to restore.
@@ -4594,7 +4594,7 @@ Needs: impl, utest
 `dsn~docked-window-unassigned~1`
 
 Below a divider the docked window lists, scrollable, what is open and belongs to no task.
-Browser tabs come from the extension's tab list (`BrowserTabs.list`), under *Browser* and the title of their browser window: `DockThings.unassignedTabs` keeps the `http(s)` and `file` pages no task matches by `Task.tabUrlMatch`, the rule a loaded page selects its task by (`dsn~browser-tab-selects-task~9`).
+Browser tabs come from the extension's tab list (`BrowserTabs.list`), under *Browser* and the title of their browser window: `DockThings.unassignedTabs` keeps the `http(s)` and `file` pages no task matches by `Task.tabUrlMatch`, the rule a loaded page selects its task by (`dsn~browser-tab-selects-task~10`).
 A click on a tab's row brings that tab up, one on a window's row that window, as a click on an *Other windows* entry does.
 The other windows come from `OpenWindows.list`, one `powershell` round with `EnumWindows` and the window filter of `dsn~environment-profile-gather-windows~4` — visible, titled top-level windows, minimized ones and those on other virtual desktops included, without tool windows, owned dialogs, the shell's and the app's own — grouped under their process name.
 `DockThings.unassignedWindows` drops those whose title contains a `windowTitle:` entry of any task or category, compared as the switch-by-window hotkey does (`dsn~switch-by-window-title~1`); while the extension answers, the browsers' own windows are left out, their tabs standing for them.

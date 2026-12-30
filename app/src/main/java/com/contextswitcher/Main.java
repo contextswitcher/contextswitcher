@@ -1078,7 +1078,7 @@ public class Main extends Application {
             return new com.contextswitcher.ui.SwitchMenu.Targets(effective, orchestrator.configuredActions(effective));
         }, (task, only) -> switchTo(orchestrator, files, task, only));
         // A resume the browser triggered: everything but the browser action.
-        // [impl->dsn~browser-tab-selects-task~9]
+        // [impl->dsn~browser-tab-selects-task~10]
         window.setOnTabResume(task -> switchToExceptBrowser(orchestrator, files, task));
         window.setBrowserTabs(new com.contextswitcher.ui.BrowserTabs() {
             @Override
@@ -1408,7 +1408,7 @@ public class Main extends Application {
         }));
         // Clicking a task's tab in the browser selects that task: the
         // extension reports the activated tab, the app follows.
-        // [impl->dsn~browser-tab-selects-task~9]
+        // [impl->dsn~browser-tab-selects-task~10]
         extensionServer.setTabActivatedHandler(url -> Platform.runLater(() -> {
             // Closing a tab activates its neighbour: during a teardown that is
             // the app's own doing, not the user's, and would resume the task
@@ -3449,11 +3449,11 @@ public class Main extends Application {
     /// (or no window yet) does nothing — the user is working in the browser,
     /// and neither a status message nor a raise of the app is wanted there.
     /// A **suspended** match is resumed on top of the selection
-    /// (`dsn~browser-tab-selects-task~9`): its row alone shows nothing to work
+    /// (`dsn~browser-tab-selects-task~10`): its row alone shows nothing to work
     /// with, so the tab opens the same live context a running task's row
     /// already has — minus the browser action, since the user is already on
     /// the page they chose.
-    // [impl->dsn~browser-tab-selects-task~9]
+    // [impl->dsn~browser-tab-selects-task~10]
     // [impl->dsn~browser-tab-context-count~2]
     private void selectTaskForTab(TaskRepository repository, String url, boolean resume) {
         MainWindow window = this.window;
@@ -3470,7 +3470,9 @@ public class Main extends Application {
         // Best match first — the extension badges the tab's toolbar icon with
         // the count and lists the tasks themselves in its popup.
         java.util.List<Task> ranked = rankTabMatches(matches, url, window.selectedTaskId());
-        java.util.Optional<Task> match = ranked.stream().findFirst();
+        // Only a task of the desktop in view is selected: the user stays where
+        // they are, so the list must not follow another desktop's task.
+        java.util.Optional<Task> match = tabSelection(ranked, task -> window.onOtherDesktop(task.id()));
         ExtensionServer server = this.extensionServer;
         if (server != null) {
             // The selection after this report — the best match about to be
@@ -3490,8 +3492,9 @@ public class Main extends Application {
         }
         // The one log line of this path: without it "why did my tab not select
         // the task" is undiagnosable — nothing else on it logs at all.
-        Logger.debug("Tab activated {} -> {} ({} task(s) list it)",
-                url, match.map(Task::id).orElse("no task"), matches.size());
+        Logger.debug("Tab activated {} -> {} ({} task(s) list it, {} on this desktop)",
+                url, match.map(Task::id).orElse("no task"), matches.size(),
+                ranked.stream().filter(task -> !window.onOtherDesktop(task.id())).count());
         // A category's own address — its repository's front page — belongs to
         // all of its tasks alike: the list stays where it is.
         // [impl->dsn~browser-quick-task~2]
@@ -6449,7 +6452,7 @@ public class Main extends Application {
     /// task won, so opening the PR tab of the task you just selected switched
     /// the app (and the terminal mirror) to the *other* one, which reads as
     /// the app switching tasks by itself (field report 2026-09-09).
-    // [impl->dsn~browser-tab-selects-task~9]
+    // [impl->dsn~browser-tab-selects-task~10]
     static java.util.List<Task> rankTabMatches(java.util.List<Task> matches, String url,
             @Nullable String selectedId) {
         return matches.stream()
@@ -6457,6 +6460,19 @@ public class Main extends Application {
                         .thenComparingInt(task -> task.tabUrlMatch(url))
                         .reversed())
                 .toList();
+    }
+
+    /// The task a reported tab selects: the best match that is not a task of
+    /// another virtual desktop.
+    ///
+    /// Field report 2026-12-30: on desktop "SE", a GitHub notification opened
+    /// an issue that a task of the "JabRef" category lists. The list followed
+    /// that task to "JabRef" although no switch ran, and showed that desktop's
+    /// tasks until the user switched desktops back and forth.
+    // [impl->dsn~browser-tab-selects-task~10]
+    static java.util.Optional<Task> tabSelection(java.util.List<Task> ranked,
+            java.util.function.Predicate<Task> onOtherDesktop) {
+        return ranked.stream().filter(onOtherDesktop.negate()).findFirst();
     }
 
     /// The poll's `host window -> session id` map with every id that more than
@@ -6603,7 +6619,7 @@ public class Main extends Application {
     /// task that then resumes in turn — is not what the click meant. A task
     /// whose only configured action is the browser has nothing to resurrect,
     /// and the status flip alone is its resume.
-    // [impl->dsn~browser-tab-selects-task~9]
+    // [impl->dsn~browser-tab-selects-task~10]
     private void switchToExceptBrowser(SwitchOrchestrator orchestrator,
             MainWindow.TaskFileAccess files, Task task) {
         Set<String> only = new java.util.HashSet<>(

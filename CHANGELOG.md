@@ -14,6 +14,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 
 ### Fixed
 
+- With *Show active desktop only*, a browser tab that belongs to a task of another desktop no longer moves the task list to that desktop. The list showed the other desktop's tasks until the next desktop switch.
 - **Rename group…** takes the queued messages, the sent history and the last screens of the category's tasks along. They stayed behind under the old name before.
 
 ## [2026-12-29] - 2026-12-29
