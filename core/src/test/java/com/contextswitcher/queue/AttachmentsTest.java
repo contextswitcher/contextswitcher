@@ -93,7 +93,7 @@ class AttachmentsTest {
     }
 
     // [utest->dsn~attachment-image-hover~2]
-    // [utest->dsn~terminal-file-links~2]
+    // [utest->dsn~terminal-file-links~3]
     @Test
     void uploadedRemotePathLeadsBackToTheLocalCopy() {
         String remote = "/export/home/u/.contextswitcher/attachments/img-20260914-135707-134.png";

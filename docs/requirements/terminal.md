@@ -336,10 +336,11 @@ Covers:
 Needs: impl, utest
 
 ### File paths in the terminal are clickable
-`dsn~terminal-file-links~2`
+`dsn~terminal-file-links~3`
 
 A path Claude prints — the attachment an image paste uploaded, the report it just wrote into its scratchpad — is opened by clicking it, instead of retyping it into the "Files" menu's "Custom path…" dialog (`dsn~generated-file-download~3`).
-`FileHyperlinkFilter` (package `terminal`) marks an absolute or `~`-rooted path, or a Windows path with a drive letter and no blanks, whose last segment ends in an extension; a directory is nothing to open, and the extension is what keeps the slashes of ordinary prose out of the links.
+`FileHyperlinkFilter` (package `terminal`) marks an absolute or `~`-rooted path, or a Windows path with a drive letter and no blanks, whose last segment ends in an extension; the extension is what keeps the slashes of ordinary prose out of the links.
+A Windows directory is marked, too, if it ends in its separator (`C:\tmp\`); a click shows it in the file manager when it is on this machine (`dsn~terminal-link-directory~2`).
 A click opens the file in its registered application when it is on *this* machine (the attachment case: the upload keeps the name, so `Attachments.localCopy` maps `…/.contextswitcher/attachments/<name>` to the local copy even when the remote home differs from the local one), and otherwise downloads it from the mirrored host first — the "Files" menu's own route, `RemoteFiles.stat` then `downloadGeneratedFile`, so the size limit and the "no readable file" alert apply unchanged.
 
 A hyperlink filter sees one line at a time, so a path Claude Code hard-wrapped across two lines is no link to it; a click on such a path opens it whole all the same (`dsn~terminal-link-copy~4`).
@@ -395,12 +396,12 @@ Needs: impl, utest
 `dsn~terminal-link-copy~4`
 
 Copying a path Claude printed by selecting it is fiddly, and a hard-wrapped or truncated one cannot be selected whole.
-While the pointer rests on a link (`dsn~terminal-hyperlinks~1`, `dsn~terminal-issue-links~2`, `dsn~terminal-file-links~2`), the terminal's context menu starts with "Copy path" for a file link and "Copy link" otherwise, which puts the target — the one the status bar shows (`dsn~terminal-link-hover~1`) — on the clipboard.
+While the pointer rests on a link (`dsn~terminal-hyperlinks~1`, `dsn~terminal-issue-links~2`, `dsn~terminal-file-links~3`), the terminal's context menu starts with "Copy path" for a file link and "Copy link" otherwise, which puts the target — the one the status bar shows (`dsn~terminal-link-hover~1`) — on the clipboard.
 The panel adds the entry itself: JediTermFX 1.1.0 ignores a link's own popup group.
 A URL or path Claude Code hard-wrapped across rows gets the same entry with the whole target, from a right-click on any of its rows: the line-wise filters see at most a piece of it, so `WrappedLink` joins the rows around the click, indentation removed, and runs the URL and path patterns over the result.
 A row counts as cut when it ends within four columns of the terminal's width and the next row is not blank, since Claude's own wrap width is unknown here.
 A Windows path with blanks is wrapped at one of them, so the row ends wherever the next word no longer fits: the rows are joined with the blank put back, and count as a path only if they hold nothing else (also a single row, which no line-wise filter recognizes).
-A primary click on any of its rows opens that whole target — a path as described in `dsn~terminal-file-links~2`, a URL in the browser — and wins over a line-wise link on a piece of it, which would open a cut-off path.
+A primary click on any of its rows opens that whole target — a path as described in `dsn~terminal-file-links~3`, a URL in the browser — and wins over a line-wise link on a piece of it, which would open a cut-off path.
 The status bar stays line-wise.
 
 Tags: windows, linux
@@ -411,10 +412,11 @@ Covers:
 Needs: impl, utest
 
 ### The directory of a terminal file link opens
-`dsn~terminal-link-directory~1`
+`dsn~terminal-link-directory~2`
 
 Below "Copy path" (`dsn~terminal-link-copy~4`), the context menu of a file link has "Open directory", which shows the file's directory in the file manager the way a task's directories open (`dsn~explorer-folder-focus~5`): on Windows an Explorer window already showing it comes to the front.
-The entry is there only when the file is on this machine; a file on the remote has no directory a local file manager could show.
+For a link to a directory it shows that directory.
+The entry is there only when the file or directory is on this machine; a file on the remote has no directory a local file manager could show.
 The outcome is reported in the status bar.
 
 Tags: windows, linux
@@ -675,7 +677,7 @@ Needs: impl, utest
 `dsn~conversation-bare-links~2`
 
 A bare `http(s)://` URL or DOI in a message is a link, like a Markdown link.
-So is a file path as the terminal marks it, and a click opens it the same way (`dsn~terminal-file-links~2`).
+So is a file path as the terminal marks it, and a click opens it the same way (`dsn~terminal-file-links~3`).
 A Windows path may contain blanks where it is all of a code span or of a code block's line; in running text nothing tells where such a path ends.
 
 Tags: windows, linux
@@ -688,7 +690,7 @@ Needs: impl, utest
 ### Menu of a link in the conversation
 `dsn~conversation-link-menu~1`
 
-The context menu of a link in the conversation starts with the terminal's entries for it: "Copy path" for a file path, "Copy link" otherwise, and "Open directory" for a file on this machine (`dsn~terminal-link-directory~1`).
+The context menu of a link in the conversation starts with the terminal's entries for it: "Copy path" for a file path, "Copy link" otherwise, and "Open directory" for a file on this machine (`dsn~terminal-link-directory~2`).
 The `…` of a folded command is no link in this sense and has none.
 
 Tags: windows, linux

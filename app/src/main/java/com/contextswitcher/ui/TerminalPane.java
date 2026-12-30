@@ -357,8 +357,8 @@ public class TerminalPane {
         });
         conversation.setScreen(this::screenTail);
         conversation.setOpenPath(this::openLinkedPath, path -> {
-            Path file = localPath(path);
-            return file == null ? null : () -> openDirectoryOf(file);
+            Path directory = localDirectory(path);
+            return directory == null ? null : () -> openDirectory(directory);
         });
         conversation.setSuggestion(this::screenSuggestion, () -> withSession(TerminalSession::acceptSuggestion));
         message.getStyleClass().add(Styles.TEXT_MUTED);
@@ -1225,7 +1225,7 @@ public class TerminalPane {
     /// spells out the target while the pointer rests on it.
     // [impl->dsn~terminal-hyperlinks~1]
     // [impl->dsn~terminal-issue-links~2]
-    // [impl->dsn~terminal-file-links~2]
+    // [impl->dsn~terminal-file-links~3]
     // [impl->dsn~terminal-doi-links~1]
     // [impl->dsn~terminal-bare-url-links~1]
     // [impl->dsn~terminal-link-hover~1]
@@ -1294,15 +1294,20 @@ public class TerminalPane {
         this.knownRepos = List.copyOf(repos);
     }
 
-    /// Opens a path clicked in the mirror: one that exists on this machine
-    /// goes straight to its application, anything else is fetched from the
-    /// mirrored host first — the "Files" menu's route
+    /// Opens a path clicked in the mirror: a file on this machine
+    /// goes straight to its application, a directory to the file manager,
+    /// anything else is fetched from the mirrored host first — the "Files" menu's route
     /// ([#downloadGeneratedFile]) without the menu.
-    // [impl->dsn~terminal-file-links~2]
+    // [impl->dsn~terminal-file-links~3]
     private void openLinkedPath(String path) {
         Path local = localPath(path);
         if (local != null) {
             openLocal(local);
+            return;
+        }
+        Path directory = localDirectory(path);
+        if (directory != null) {
+            openDirectory(directory);
             return;
         }
         TerminalSession shown = session;
@@ -1330,16 +1335,31 @@ public class TerminalPane {
                 : snapshotView.getTerminalPanel().getActions().stream().map(TerminalAction::getName).toList();
     }
 
-    /// Shows the directory of a file on this machine in the file manager.
-    // [impl->dsn~terminal-link-directory~1]
-    private void openDirectoryOf(Path file) {
-        String directory = file.toAbsolutePath().getParent().toString();
+    /// Shows a directory on this machine in the file manager.
+    // [impl->dsn~terminal-link-directory~2]
+    private void openDirectory(Path path) {
+        String directory = path.toString();
         statusMessage.accept("Opening " + directory + " …");
         executor.execute(() -> {
             LocalFolderFocus.FocusResult result = new LocalFolderFocus(new LocalCommandRunner()).focus(directory);
             Platform.runLater(() -> statusMessage.accept(result.ok()
                     ? "Opened " + directory + "." : "Cannot open the directory: " + result.detail()));
         });
+    }
+
+    /// The directory on this machine a clicked path names or its file is in; null when there is none.
+    // [impl->dsn~terminal-link-directory~2]
+    private @Nullable Path localDirectory(String path) {
+        Path file = localPath(path);
+        if (file != null) {
+            return file.toAbsolutePath().getParent();
+        }
+        try {
+            Path directory = Path.of(path);
+            return Files.isDirectory(directory) ? directory.toAbsolutePath() : null;
+        } catch (InvalidPathException e) {
+            return null;
+        }
     }
 
     /// The clicked path as a readable file **on this machine**, `~` expanded;
@@ -2238,12 +2258,12 @@ public class TerminalPane {
                         Clipboard.getSystemClipboard().setContent(content);
                         return true;
                     }));
-            // [impl->dsn~terminal-link-directory~1]
-            Path file = path ? localPath(link) : null;
-            if (file != null) {
+            // [impl->dsn~terminal-link-directory~2]
+            Path directory = path ? localDirectory(link) : null;
+            if (directory != null) {
                 actions.add(new TerminalAction(
                         new TerminalActionPresentation("Open directory", List.of()), key -> {
-                            openDirectoryOf(file);
+                            openDirectory(directory);
                             return true;
                         }));
             }

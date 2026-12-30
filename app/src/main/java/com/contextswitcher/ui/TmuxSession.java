@@ -526,7 +526,7 @@ final class TmuxSession implements TerminalSession {
         return claude == null || sessionId == null ? null : new ReplySource(remote, claude, sessionId);
     }
 
-    // [impl->dsn~terminal-file-links~2]
+    // [impl->dsn~terminal-file-links~3]
     @Override
     public @Nullable String downloadHost() {
         return TmuxHost.isLocal(remote) ? null : remote;
