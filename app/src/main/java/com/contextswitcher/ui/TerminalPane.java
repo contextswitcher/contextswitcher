@@ -1547,7 +1547,7 @@ public class TerminalPane {
 
     /// The bottom lines of the live terminal's screen, where Claude draws its
     /// spinner; empty when no live session is shown. FX thread.
-    // [impl->dsn~conversation-activity~1]
+    // [impl->dsn~conversation-activity~2]
     private List<String> screenTail() {
         TerminalSession shown = session;
         return screenTail(shown == null ? null : shown.widget());

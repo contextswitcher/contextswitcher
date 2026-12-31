@@ -657,6 +657,14 @@
 .chat-pane .message-table-cell {
     -fx-padding: 0.3em 1em 0.3em 0;
 }
+/* No caret blink: JavaFX 27 starts each RichTextArea's endless blink timeline and
+   never stops it, so every bubble ever built stayed in memory, blinking, until the
+   heap was full and the window froze. A timeline of length 0 does not start.
+   Remove with a JavaFX whose VFlow.dispose stops the timeline (28).
+   [dsn~conversation-bubbles-freed~1] */
+.chat-pane .message-body {
+    -fx-caret-blink-period: 0ms;
+}
 /* An edit's diff in the chat (dsn~conversation-tools~2): added lines green, removed ones red. */
 .chat-pane .message-bubble .message-text.token-inserted {
     -fx-fill: -color-success-fg;

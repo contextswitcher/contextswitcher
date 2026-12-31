@@ -646,13 +646,29 @@ Covers:
 Needs: impl, utest
 
 ### Conversation activity
-`dsn~conversation-activity~1`
+`dsn~conversation-activity~2`
 
 Under the bubbles the conversation lane shows what Claude says it is doing right now: the line under its spinner ("Pouncing… (53s · ↓ 852 tokens · …)", without the glyph) and, below it, the tip Claude shows there, if any.
 The transcript has neither — they exist only on Claude's screen — so `TerminalPane.screenTail` hands the pane the bottom 30 rows of the live terminal's text buffer, and `ClaudeActivity.of` finds the last line shaped like a spinner line (a glyph, words ending in "…", optional counters in parentheses) and a `⎿ Tip:` line right under it, joining its indented continuation lines.
 Only while the rows also hold "esc to interrupt" (in the spinner line or Claude's footer): a finished reply can end in a line of the same shape.
 `ConversationPane` reads it once a second while it is on screen, since the counters move; no spinner on the screen, or no live terminal for the session (a Claude run outside the app), shows nothing.
 No extra ssh round-trip: the mirror already carries the screen.
+While Claude waits at its question whether to trust the directory, the line says so and points to the Terminal tab: the chat is empty until it is answered, which read as a dead app, and for the home directory Claude Code asks at every start (`~1`→`~2`).
+
+Tags: windows, linux
+
+Covers:
+- req~conversation-view~1
+
+Needs: impl, utest
+
+### Replaced bubbles are freed
+`dsn~conversation-bubbles-freed~1`
+
+`main.css` sets `-fx-caret-blink-period: 0ms` on the conversation's bubble bodies.
+Each body is a `RichTextArea`, and JavaFX 27 starts its endless caret timeline even without a caret and never stops it, not even in the skin's `dispose`; the animation timer therefore held every bubble ever built, some 3 MB per refresh of a chat, until the heap was full and the app stopped reacting.
+A timeline of length 0 does not start.
+JavaFX's development branch stops the timeline; the rule can go with that release.
 
 Tags: windows, linux
 

@@ -68,6 +68,7 @@ class ConversationPaneUiTest {
 
     @Test
     void showsWhoSaidWhatAndReplyQuotesTheMessage() throws Exception {
+        FETCHED.clear();
         var source = new TerminalSession.ReplySource("devbox",
                 new Task.ClaudeConfig("/home/o/repo", "abc", null, null), "abc");
         ChatPane chat = (ChatPane) scene.lookup(".chat-pane");
@@ -250,7 +251,7 @@ class ConversationPaneUiTest {
         assertThat(gaps[1]).isGreaterThan(gaps[0]);
     }
 
-    // [utest->dsn~conversation-activity~1]
+    // [utest->dsn~conversation-activity~2]
     @Test
     void claudesSpinnerLineAndTipShowUnderTheBubblesWhileItWorks() throws Exception {
         var source = new TerminalSession.ReplySource("devbox",
@@ -274,6 +275,59 @@ class ConversationPaneUiTest {
 
         assertThat(working).containsExactly("Pouncing… (53s · ↓ 852 tokens)", "Tip: run /help");
         assertThat(idle).containsExactly(false, false);
+    }
+
+    // [utest->dsn~conversation-activity~2]
+    @Test
+    void aClaudeWaitingForTrustSaysWhereToAnswer() throws Exception {
+        var source = new TerminalSession.ReplySource("devbox",
+                new Task.ClaudeConfig("/home/o", "trust", null, null), "trust");
+        List<String> screen = new ArrayList<>(List.of(" ❯ 1. No, exit", "   2. Yes, I trust this folder  "));
+        javafx.scene.control.Label activity = (javafx.scene.control.Label) scene.lookup("#conversation-activity");
+        String[] asked = new String[1];
+        boolean[] answered = new boolean[1];
+        onFx(() -> {
+            pane.setScreen(() -> screen);
+            pane.show(source, null);
+            pane.refreshActivity();
+            asked[0] = activity.isVisible() ? activity.getText() : null;
+            screen.clear();
+            pane.refreshActivity();
+            answered[0] = !activity.isVisible();
+        });
+
+        assertThat(asked[0]).isEqualTo(ConversationPane.TRUST_HINT);
+        assertThat(answered[0]).isTrue();
+    }
+
+    /// JavaFX's animation timer held every bubble ever built, until the heap was full and the app froze.
+    // [utest->dsn~conversation-bubbles-freed~1]
+    @Test
+    void replacedBubblesAreFreed() throws Exception {
+        ChatPane chat = (ChatPane) scene.lookup(".chat-pane");
+        java.util.Set<javafx.scene.Node> seen = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+        int[] built = new int[1];
+        for (int i = 0; i < 40; i++) {
+            String text = "Answer, version " + i;
+            onFx(() -> chat.getMessages().setAll(new ChatMessage(ConversationPane.CLAUDE, text,
+                    Instant.now(), ChatMessage.Direction.INCOMING)));
+            onFx(() -> {
+                chat.applyCss();
+                chat.layout();
+                for (javafx.scene.Node body : chat.lookupAll(".message-body")) {
+                    built[0] += seen.add(body) ? 1 : 0;
+                }
+            });
+        }
+        assertThat(built[0]).isGreaterThan(30);
+
+        int[] left = {built[0]};
+        for (int i = 0; i < 50 && left[0] > 10; i++) {
+            System.gc();
+            Thread.sleep(100);
+            onFx(() -> left[0] = seen.size());
+        }
+        assertThat(left[0]).as("bubble bodies still in memory of " + built[0]).isLessThanOrEqualTo(10);
     }
 
     // [utest->dsn~conversation-suggestion~1]

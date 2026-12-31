@@ -141,6 +141,8 @@ final class ConversationPane {
         this.executor = executor;
         this.source = source;
         chat.setMessageLayout(MessageLayout.BUBBLES);
+        // main.css sets the bubbles' caret blink period to 0, or none is ever freed.
+        // [impl->dsn~conversation-bubbles-freed~1]
         chat.setMessageRenderer(linking(MessageRenderer.markdown(ConversationPane::highlight)));
         // [impl->dsn~conversation-rendering~4]
         zoomTo(zoom);
@@ -190,7 +192,7 @@ final class ConversationPane {
         bar.setAlignment(Pos.CENTER_RIGHT);
         StackPane body = new StackPane(chat, hint);
         VBox.setVgrow(body, Priority.ALWAYS);
-        // [impl->dsn~conversation-activity~1]
+        // [impl->dsn~conversation-activity~2]
         activity.setId("conversation-activity");
         tip.setId("conversation-tip");
         for (Label line : List.of(activity, tip)) {
@@ -259,7 +261,7 @@ final class ConversationPane {
 
     /// Where the shown session's screen comes from — its bottom lines, top to
     /// bottom; empty when no terminal shows it. Read on the FX thread.
-    // [impl->dsn~conversation-activity~1]
+    // [impl->dsn~conversation-activity~2]
     void setScreen(Supplier<List<String>> screen) {
         this.screen = screen;
     }
@@ -344,16 +346,22 @@ final class ConversationPane {
         return message.direction() == ChatMessage.Direction.OUTGOING;
     }
 
+    /// Claude Code never remembers the answer for the home directory, so a
+    /// session there waits for it at every start (field report 2026-12-31).
+    static final String TRUST_HINT =
+            "Claude asks whether you trust this directory and waits: answer in the Terminal tab.";
+
     /// Shows Claude's spinner line and tip as the screen has them now, or
-    /// neither; likewise its prompt suggestion.
-    // [impl->dsn~conversation-activity~1]
+    /// neither, or that it waits for the trust question; likewise its prompt suggestion.
+    // [impl->dsn~conversation-activity~2]
     void refreshActivity() {
         String offered = shown == null ? null : suggestionSource.get();
         suggestion.setText(offered == null ? "" : "Suggestion: " + offered);
         suggestionRow.setVisible(offered != null);
         ClaudeActivity now = shown == null ? null : ClaudeActivity.of(screen.get());
-        activity.setText(now == null ? "" : now.status());
-        activity.setVisible(now != null);
+        boolean trust = shown != null && ClaudeActivity.asksForTrust(screen.get());
+        activity.setText(trust ? TRUST_HINT : now == null ? "" : now.status());
+        activity.setVisible(trust || now != null);
         tip.setText(now == null || now.tip() == null ? "" : "Tip: " + now.tip());
         tip.setVisible(now != null && now.tip() != null);
     }

@@ -12,6 +12,8 @@ Recommended on the remote: `tmux set -g mouse on` (wheel scrolls inside tmux) an
   New messages scroll the chat only while you are at its end; scrolled up, it stays where you read.
   **Jump to previous** and **Jump to next** go from one message of yours to the other, past the long replies between them, as do ↑ and ↓ beside your bubbles; **Jump to bottom** scrolls to the last message.
   Claude's greyed-out prompt suggestion shows under the chat with an **Accept suggestion** button ([`dsn~conversation-suggestion~1`](requirements/terminal.md)).
+  If Claude waits for you to trust the directory, a line under the chat says so; answer in the **Terminal** tab.
+  Claude Code asks this at every start in your home directory, so a subdirectory is the better place for a category.
   A reply that is only a command and its output shows the start of the command's first line and `…`; click `…` to see it whole ([`dsn~conversation-shell-fold~2`](requirements/terminal.md)).
   Click a file path to open the file; one on the remote is downloaded first ([`dsn~conversation-bare-links~2`](requirements/terminal.md)).
   Right-click it for **Copy path** and **Open directory**, as in the terminal.

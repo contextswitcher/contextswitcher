@@ -310,7 +310,7 @@ public class ClaudeWindowLauncher {
     }
 
     /// The trust option's label, as Claude Code prints it.
-    static final String TRUST_PROMPT = "Yes, I trust this folder";
+    public static final String TRUST_PROMPT = "Yes, I trust this folder";
 
     /// Moves to the trust option and confirms; the server-side sleep covers
     /// the TUI start that follows, like [#startClaudeCommand].
