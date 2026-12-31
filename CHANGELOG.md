@@ -11,6 +11,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 ### Added
 
 - The **Conversation** tab says when Claude waits for you to trust the directory, and that the answer goes into the **Terminal** tab. In the home directory, Claude Code asks this at every start.
+- *Add category* warns about a directory that is a bad place for a category, such as your home directory, a whole drive, a system directory or a temporary one.
 
 ### Fixed
 

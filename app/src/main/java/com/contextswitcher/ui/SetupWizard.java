@@ -757,10 +757,28 @@ public final class SetupWizard {
         repoType.getItems().setAll(RepoType.offered(prefill.agentAccount()));
         repoType.setValue(RepoType.proposed(prefill.agentAccount()));
         repoType.getStyleClass().add(Styles.SMALL);
+        // A home directory and the like is allowed, but said to be a bad idea.
+        // [impl->dsn~category-place-warning~1]
+        java.util.function.Function<TextField, Label> placeWarning = field -> {
+            Label warning = new Label();
+            warning.setId(field.getId() + "-place");
+            warning.getStyleClass().add(Styles.WARNING);
+            warning.setWrapText(true);
+            warning.setMinHeight(Region.USE_PREF_SIZE);
+            warning.textProperty().bind(Bindings.createStringBinding(() -> {
+                String text = contextsChoice.isSelected() ? null
+                        : CategoryPlace.warning(field.getText(), local.get() ? localParent : remoteHome[0]);
+                return text == null ? "" : text;
+            }, field.textProperty(), local, contextsChoice.selectedProperty()));
+            warning.visibleProperty().bind(warning.textProperty().isNotEmpty());
+            warning.managedProperty().bind(warning.visibleProperty());
+            warning.textProperty().addListener((obs, was, now) -> fit.run());
+            return warning;
+        };
         VBox repoRows = new VBox(8,
                 caption("Repository URL"), repoUrl,
                 caption("Workspaces root (the primary clone and per-task worktrees go under it)"),
-                root,
+                root, placeWarning.apply(root),
                 caption("How you work with the repository"), repoType,
                 muted("A category is created for it and a Claude session sets the root up: "
                         + "clones the repository and writes its CLAUDE.md. Leave the URL empty "
@@ -825,6 +843,7 @@ public final class SetupWizard {
         folderMissing.visibleProperty().addListener((obs, was, now) -> fit.run());
         VBox folderRows = new VBox(8,
                 caption("Directory (on the machine the sessions run on)"), withButton(folder, browse),
+                placeWarning.apply(folder),
                 caption("Category name"), folderName,
                 folderMissing, folderSession,
                 muted("A category is created for the directory. Nothing is cloned and git is not "

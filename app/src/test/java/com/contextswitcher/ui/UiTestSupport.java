@@ -99,7 +99,7 @@ final class UiTestSupport {
     /// when a stage hides. Popups are left alone — on a real display too a
     /// popup and its stage both report focused (see `CategoryJumpUiTest`).
     /// Installed once per JVM; a no-op elsewhere.
-    private static void emulateWindowFocusChanges() {
+    static void emulateWindowFocusChanges() {
         if (focusEmulated || !"headless".equals(System.getProperty("glass.platform"))) {
             return;
         }

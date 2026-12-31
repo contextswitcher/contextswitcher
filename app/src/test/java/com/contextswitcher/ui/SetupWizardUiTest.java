@@ -44,6 +44,7 @@ class SetupWizardUiTest {
 
         @Override
         public void start(Stage stage) {
+            UiTestSupport.emulateWindowFocusChanges();
             stage.setScene(new Scene(new Pane(), 800, 600));
             stage.show();
         }
@@ -426,6 +427,40 @@ class SetupWizardUiTest {
             assertThat(r.folderCategory()).isEqualTo("my-paper");
             assertThat(r.workspacesRoot()).isEqualTo(path);
         });
+    }
+
+    /// The home directory is allowed, with a warning under either field.
+    // [utest->dsn~category-place-warning~1]
+    @Test
+    void theHomeDirectoryAsCategoryIsWarnedAbout(@org.junit.jupiter.api.io.TempDir java.nio.file.Path home) {
+        AtomicReference<Optional<SetupWizard.Result>> result = new AtomicReference<>();
+        Platform.runLater(() -> result.set(SetupWizard.show(FAKE_SSH, LOCAL_OK, FAKE_TOOLS, home.toString(), false, true, SetupWizard.Prefill.EMPTY, EXTENSION)));
+        RadioButton local = awaitPresent(
+                () -> FX_ROBOT.selectNodes(RadioButton.class, "#setup-local").fetchOptional(), "local choice");
+        FX_ROBOT.mouse().moveTo(local).click();
+        clickButton("Next");
+        clickButton("Next");
+        field("#setup-ws-token");
+        clickButton("Next");
+        field("#setup-clone-url");
+        clickButton("Next");
+        type(field("#setup-repo-url"), "https://github.com/org/proj");
+        type(field("#setup-root"), home.toString());
+        awaitPresent(() -> FX_ROBOT.selectNodes(Label.class, "#setup-root-place").fetchOptional()
+                .filter(label -> label.isVisible() && label.getText().contains("home directory")), "root warning");
+        RadioButton fromFolder = awaitPresent(
+                () -> FX_ROBOT.selectNodes(RadioButton.class, "#setup-from-folder").fetchOptional(), "folder choice");
+        FX_ROBOT.mouse().moveTo(fromFolder).click();
+        type(field("#setup-folder"), home.toString());
+        awaitPresent(() -> FX_ROBOT.selectNodes(Label.class, "#setup-folder-place").fetchOptional()
+                .filter(label -> label.isVisible() && label.getText().contains("home directory")), "folder warning");
+        awaitPresent(() -> FX_ROBOT.selectNodes(javafx.scene.control.Button.class, "#setup-checkup")
+                .fetchOptional().filter(button -> button.localToScene(button.getLayoutBounds()).getMaxY()
+                        <= button.getScene().getHeight()), "buttons inside the window");
+        assertThat(UiTestSupport.truncatedTexts(field("#setup-folder"))).isEmpty();
+        clickButtonById("setup-checkup");
+        awaitPresent(() -> Optional.ofNullable(result.get()), "wizard result");
+        assertThat(result.get()).hasValueSatisfying(r -> assertThat(r.workspacesRoot()).isEqualTo(home.toString()));
     }
 
     /// A folder of this machine on the clipboard preselects local sessions
