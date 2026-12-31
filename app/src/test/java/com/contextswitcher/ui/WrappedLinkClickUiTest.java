@@ -78,7 +78,7 @@ class WrappedLinkClickUiTest {
         clickOpens(head + "\nkommentiert.pdf", head + " kommentiert.pdf");
     }
 
-    // [utest->dsn~terminal-link-directory~1]
+    // [utest->dsn~terminal-link-directory~2]
     @Test
     void onlyAFileOnThisMachineOffersItsDirectory(@TempDir Path dir) throws Exception {
         String path = Files.createFile(Files.createDirectory(dir.resolve("d".repeat(120))).resolve("a.txt")).toString();

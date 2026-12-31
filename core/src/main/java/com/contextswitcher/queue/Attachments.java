@@ -130,7 +130,7 @@ public final class Attachments {
 
     /// The local copy in `attachmentsDir` of an uploaded attachment's remote
     /// `path`, or null when `path` is no such path.
-    // [impl->dsn~terminal-file-links~2]
+    // [impl->dsn~terminal-file-links~3]
     public static @Nullable Path localCopy(String path, Path attachmentsDir) {
         Matcher matcher = UPLOADED.matcher(path);
         return matcher.matches() ? attachmentsDir.resolve(matcher.group(1)) : null;

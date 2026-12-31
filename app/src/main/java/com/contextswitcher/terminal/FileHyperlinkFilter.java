@@ -17,29 +17,33 @@ import org.jspecify.annotations.Nullable;
 /// Claude just wrote into its scratchpad — so opening it is a click instead
 /// of a trip through the "Files" menu's "Custom path…" dialog.
 ///
-/// Only paths that **end in an extension** count: a bare directory is nothing
-/// to open, and requiring `.<ext>` keeps the slashes of ordinary prose out of
-/// the links. A path Claude Code hard-wrapped across two lines cannot be
-/// recovered by a line-wise filter (see `TerminalPane.showRemoteFiles`) and
+/// Only paths that **end in an extension** count, which keeps the slashes of
+/// ordinary prose out of the links, and Windows directories that end in a
+/// separator (`C:\tmp\`), which the drive letter tells from prose.
+/// A path Claude Code hard-wrapped across two lines cannot be recovered by a line-wise filter (see `TerminalPane.showRemoteFiles`) and
 /// stays plain text — the context menu ([WrappedLink]) and the "Files" menu
 /// remain the ways to reach those.
-// [impl->dsn~terminal-file-links~2]
+// [impl->dsn~terminal-file-links~3]
 public class FileHyperlinkFilter implements HyperlinkFilter {
 
     /// An absolute path — `/…`, `~/…` or a Windows `C:\…` — whose last segment
-    /// carries an extension. The lookbehind keeps it out of a URL's path — that one is
+    /// carries an extension, or a Windows directory with its closing separator; that one
+    /// comes first, or `C:\a.d\b\` would end at `C:\a.d`. What follows the separator must not
+    /// be a name, or a path with blanks would link its first directories.
+    /// The lookbehind keeps it out of a URL's path — that one is
     /// `DefaultHyperlinkFilter`'s link, and a second one over the same text
     /// would fight it.
     /// The lookahead lets a sentence's full stop end a path.
     private static final Pattern PATH = Pattern.compile(
-            "(?:(?<![\\w:/~.-])~?(?:/[A-Za-z0-9._+@%-]+)*/[A-Za-z0-9._+@%-]*[A-Za-z0-9_-]"
+            "(?<![\\w/])[A-Za-z]:(?:[\\\\/][^\\s\\\\/:*?\"<>|'`]+)+[\\\\/](?=[\\s)\\]}.,;:!?\"'`*]|$)"
+                    + "|(?:(?<![\\w:/~.-])~?(?:/[A-Za-z0-9._+@%-]+)*/[A-Za-z0-9._+@%-]*[A-Za-z0-9_-]"
                     + "|(?<![\\w/])[A-Za-z]:(?:[\\\\/][^\\s\\\\/:*?\"<>|'`]+)+)"
                     + "\\.[A-Za-z0-9]{1,8}(?![\\w-]|\\.\\w)");
 
     /// A Windows path with blanks in it, which only a text that is nothing but the path can tell
     /// from the words around it.
     private static final Pattern SPACED_PATH = Pattern.compile(
-            "[A-Za-z]:(?:[\\\\/][^\\\\/:*?\"<>|]+)+\\.[A-Za-z0-9]{1,8}");
+            "[A-Za-z]:(?:[\\\\/][^\\\\/:*?\"<>|]+)+(?:\\.[A-Za-z0-9]{1,8}|[\\\\/])");
 
     private final Consumer<String> onClick;
 

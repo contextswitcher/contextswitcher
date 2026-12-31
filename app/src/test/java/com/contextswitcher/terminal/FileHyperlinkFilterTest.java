@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-// [utest->dsn~terminal-file-links~2]
+// [utest->dsn~terminal-file-links~3]
 class FileHyperlinkFilterTest {
 
     private final List<String> clicked = new ArrayList<>();
@@ -52,6 +52,16 @@ class FileHyperlinkFilterTest {
     void marksAWindowsPath() {
         assertThat(FileHyperlinkFilter.pathFor("Wrote C:\\Users\\me\\Übung\\a-1.pdf."))
                 .isEqualTo("C:\\Users\\me\\Übung\\a-1.pdf");
+    }
+
+    @Test
+    void marksAWindowsDirectoryWithItsClosingSeparator() {
+        assertThat(FileHyperlinkFilter.pathFor("(directory C:\\TEMP\\probe-v2\\png\\ankreuz\\): b-01.png"))
+                .isEqualTo("C:\\TEMP\\probe-v2\\png\\ankreuz\\");
+        assertThat(FileHyperlinkFilter.pathFor("C:\\a.d\\b\\")).isEqualTo("C:\\a.d\\b\\");
+        assertThat(FileHyperlinkFilter.pathFor("C:\\a\\b\\c.txt")).isEqualTo("C:\\a\\b\\c.txt");
+        assertThat(filter.apply("in C:\\Users\\Jane Doe\\Docs")).isNull();
+        assertThat(FileHyperlinkFilter.isSpacedPath("C:\\My Docs\\a b\\")).isTrue();
     }
 
     @Test
