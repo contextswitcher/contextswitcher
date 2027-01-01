@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-// [utest->dsn~conversation-activity~1]
+// [utest->dsn~conversation-activity~2]
 class ClaudeActivityTest {
 
     @Test

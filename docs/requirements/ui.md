@@ -1087,6 +1087,22 @@ Covers:
 
 Needs: impl, utest
 
+### A bad place for a category is warned about
+`dsn~category-place-warning~1`
+
+Someone made their home directory a category (field report 2026-12-31): Claude then works in all their files, and Claude Code asks for trust in a home directory at every start.
+The setup wizard's last page therefore shows a warning under the *Directory* and the *Workspaces root* field while the path is a home directory, a directory that contains the homes, a whole drive, a system or temporary directory, one where programs keep their settings (`AppData`, `.ssh`, `.claude`, `.config`, `.contextswitcher`, …) or the downloads directory.
+It is a warning only: *Finish* stays enabled.
+`CategoryPlace` judges the path's text alone, so a remote's directory is covered without a round-trip; the home is this machine's or the one the connection check reported, and without one the usual places of homes count.
+With *Without Claude — only contexts* nothing is shown, as no session would work there.
+
+Tags: windows, linux
+
+Covers:
+- req~setup-wizard~1
+
+Needs: impl, utest
+
 ### Without Claude — only contexts
 `req~contexts-only~1`
 

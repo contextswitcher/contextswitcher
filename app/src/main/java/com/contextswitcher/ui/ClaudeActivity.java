@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import com.contextswitcher.switching.ClaudeWindowLauncher;
 import org.jspecify.annotations.Nullable;
 
 /// What Claude Code says it is doing right now, read off its screen: the
@@ -12,7 +13,7 @@ import org.jspecify.annotations.Nullable;
 ///
 /// @param status the spinner's line without the spinner glyph
 /// @param tip    the tip's text without "Tip:", null when none is shown
-// [impl->dsn~conversation-activity~1]
+// [impl->dsn~conversation-activity~2]
 record ClaudeActivity(String status, @Nullable String tip) {
 
     /// A spinner glyph, a phrase of words alone ending in "…", then nothing or the
@@ -52,6 +53,12 @@ record ClaudeActivity(String status, @Nullable String tip) {
             return new ClaudeActivity(status.group(1).strip(), tip == null ? null : tip.toString());
         }
         return null;
+    }
+
+    /// Whether Claude waits at its question for trust in the directory. Apart
+    /// from [#of]: a waiting Claude is not mid-turn.
+    static boolean asksForTrust(List<String> screen) {
+        return screen.stream().anyMatch(line -> line.stripTrailing().endsWith(ClaudeWindowLauncher.TRUST_PROMPT));
     }
 
     /// Claude's greyed-out prompt suggestion — the dim text after the last `❯`

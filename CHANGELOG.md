@@ -6,6 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions are release dates ([CalVer](https://calver.org/), `YYYY-MM-DD`), tagged `v<date>` on GitHub.
 Changes collect under *Unreleased* until the next morning's automatic release turns them into that day's version.
 
+## [2027-01-01] - 2027-01-01
+
+### Added
+
+- The **Conversation** tab says when Claude waits for you to trust the directory, and that the answer goes into the **Terminal** tab. In the home directory, Claude Code asks this at every start.
+- *Add category* warns about a directory that is a bad place for a category, such as your home directory, a whole drive, a system directory or a temporary one.
+
+### Fixed
+
+- The **Conversation** tab kept every message bubble it ever drew in memory. After long use the app got slow and could stop reacting.
+
 ## [2026-12-31] - 2026-12-31
 
 ### Fixed
@@ -949,6 +960,7 @@ Changes collect under *Unreleased* until the next morning's automatic release tu
 - *Restart to update* in the "What's new" window works while "Checking remote …" is still running.
 - "Review comments sync" no longer queues qodo findings with a stack of repeated "The issue below was found during a code review…" lines: the preamble is stripped again now that qodo writes its headings without `##`.
 
+[2027-01-01]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-31...v2027-01-01
 [2026-12-31]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-30...v2026-12-31
 [2026-12-30]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-29...v2026-12-30
 [2026-12-29]: https://github.com/contextswitcher/contextswitcher/compare/v2026-12-28...v2026-12-29
